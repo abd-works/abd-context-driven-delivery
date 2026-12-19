@@ -192,9 +192,11 @@ class SessionExplorer:
     @agent_tool
     @noSessionLog
     def graph_changes_after(self, position: int, shown_whole: dict[str, str] | None = None) -> GraphChanges:
-        """Return the nodes edited in this session's graph since the change log stood at position, with its last position, once an edit is past position: at once when one already is, else as soon as an edit lands, else after GRAPH_CHANGES_WAIT_SECONDS with none. shown_whole names each file the page shows whole, from the project, by the version read_file or file answered for it: the call answers too once one of them holds another version or is gone, naming it under files_changed, since a file written outside the node tools, by a chat's editor or the person's, never reaches the change log. A position below 0 answers the last position at once, with no node. A page showing the graph holds one such call open, so a node a chat edits shows there in a fraction of a second; it reads again only the entries of its tree the changed paths sit in, and each file shown whole that changed."""
+        """Return the nodes edited in this session's graph since the change log stood at position, with its last position, once an edit is past position: at once when one already is, else as soon as an edit lands, else after GRAPH_CHANGES_WAIT_SECONDS with none. shown_whole names each file the page shows whole, from the project, by the version read_file or file answered for it: the call answers too once one of them holds another version or is gone, naming it under files_changed, since a file written outside the node tools, by a chat's editor or the person's, never reaches the change log. A position below 0 answers the last position at once, with no node, and so does a position past the last, as a page asks once the cdd server started again and began its log anew, so the page reads its trees again at once. A page showing the graph holds one such call open, so a node a chat edits shows there in a fraction of a second; it reads again only the entries of its tree the changed paths sit in, and each file shown whole that changed."""
         changes = self.session_graph.changes
-        if position < 0:
+        # Past the log's last position, as every page asks once the cdd server started again and began its log anew:
+        # answered at once, so the page learns the log went back and reads its trees, in place of waiting out the call.
+        if position < 0 or position > changes.last_position:
             return GraphChanges.of(changes, position)
         shown = FilesShownWhole(shown_whole or {}, self.session_files.read, self.session_files.modified)
         deadline = time.monotonic() + GRAPH_CHANGES_WAIT_SECONDS

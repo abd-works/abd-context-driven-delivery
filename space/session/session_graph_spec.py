@@ -696,6 +696,15 @@ with description("a session's graph"):
                 with patch("space.session.files.session_explorer.GRAPH_CHANGES_WAIT_SECONDS", 0.01):
                     expect(self.session.graph_changes_after(2)).to(equal(GraphChanges(2, [])))
 
+        # Card 8db9076feda4: after the cdd server started again its change log began anew below the position every open
+        # page had read at, and each page's call held 25 s with nothing drawn before it learned the log had gone back.
+        with context("asked past the log's last position, as a page asks after the cdd server started again"):
+            with it("should answer at once where the log stands, with no node, so the page reads its trees again"):
+                with patch("space.session.files.session_explorer.GRAPH_CHANGES_WAIT_SECONDS", 5):
+                    started = time.monotonic()
+                    answer = self.session.graph_changes_after(7)
+                    expect((answer, time.monotonic() - started < 1)).to(equal((GraphChanges(2, []), True)))
+
         # Card b4ff53a63098, the judge's first fault: a file the Content Viewer shows whole that a chat's editor or the
         # person's wrote, outside the node tools, never reaches the change log, so the page waited past it for ever.
         with context("showing a file whole that was written outside the node tools"):
