@@ -1,9 +1,10 @@
-// Specs of the Story UI framed as a pane of the guidance page: its failures go to that page's error icon, and the stages
-// chosen there decide whether a story shows its scenarios (the person, 2026-12-17).
+// Specs of the Story UI framed as a pane of the guidance page, as the Stories sub-type holds it (MapFramed): the stages
+// chosen there decide whether a story shows its scenarios (the person, 2026-12-17), and the nodes chosen, opened and
+// closed and the graph's edits pass both ways. Card b4ff53a63098, step 15: the app's FramingPage extended MapFramed to
+// pass the messages; MapFramed now passes them itself, and the app holds one.
 import { describe, expect, it } from 'vitest'
 
-import { StoryMapFailures } from './story-map-failures'
-import { FRAMED_CHOSEN, FRAMED_DISMISSED, FRAMED_FAILURE, FRAMED_OPENED, FRAMED_GRAPH_CHANGES, FRAMED_READY, FRAMED_SCENARIOS_SHOWN, FramingPage } from './story-map-framing'
+import { FRAMED_CHOSEN, FRAMED_DISMISSED, FRAMED_FAILURE, FRAMED_LOOK, FRAMED_OPENED, FRAMED_GRAPH_CHANGES, FRAMED_READY, FRAMED_SAID, FRAMED_SCENARIOS_SHOWN, MapFramed } from './map-framed'
 
 const ORIGIN = 'http://127.0.0.1:6173'
 
@@ -14,27 +15,12 @@ function framingWindow() {
 }
 
 describe('a Story UI framed in the guidance page', () => {
-  describe('that meets a failure', () => {
-    it('should hand it to the guidance page, which lists it on its error icon', () => {
-      const framing = framingWindow()
-      const failures = new StoryMapFailures('', new FramingPage(framing.window, ORIGIN))
-      failures.fail('The story map did not load', 'Reading the story map')
-      expect(framing.posted).toEqual([{ cdd: FRAMED_FAILURE, failure: 'The story map did not load', context: 'Reading the story map' }])
-    })
-
-    it('should hand a thrown failure on in its own words', () => {
-      const framing = framingWindow()
-      new StoryMapFailures('', new FramingPage(framing.window, ORIGIN)).failWith(new Error('fetch failed'), 'Saving a story')
-      expect(framing.posted).toEqual([{ cdd: FRAMED_FAILURE, failure: 'fetch failed', context: 'Saving a story' }])
-    })
-  })
-
   // The judge's fault 1 on card 1fdf43015170: whether scenarios show is the guidance selection's answer
   // (GuidanceSelection.shows_scenarios), which the guidance page hands down as it is.
   describe('told whether the stages chosen show scenarios', () => {
     const told = (shown: boolean, origin = ORIGIN) => {
       const framing = framingWindow()
-      const page = new FramingPage(framing.window, ORIGIN)
+      const page = new MapFramed(framing.window, ORIGIN)
       const stop = page.listenOn(window)
       window.dispatchEvent(new MessageEvent('message', { data: { cdd: FRAMED_SCENARIOS_SHOWN, shown }, origin }))
       stop()
@@ -46,7 +32,7 @@ describe('a Story UI framed in the guidance page', () => {
     })
 
     it('should show scenarios until the guidance page says', () => {
-      expect(new FramingPage(framingWindow().window, ORIGIN).scenariosShown).toBe(true)
+      expect(new MapFramed(framingWindow().window, ORIGIN).scenariosShown).toBe(true)
     })
 
     it('should hold what the guidance page says', () => {
@@ -61,7 +47,7 @@ describe('a Story UI framed in the guidance page', () => {
   // The judge's fault 8 on card 1fdf43015170: a failure the person dismissed on the guidance panel's error icon.
   describe('told a failure it handed was dismissed', () => {
     it('should tell each follower of the dismissals', () => {
-      const page = new FramingPage(framingWindow().window, ORIGIN)
+      const page = new MapFramed(framingWindow().window, ORIGIN)
       const stop = page.listenOn(window)
       let dismissed = 0
       page.onDismissed(() => void (dismissed += 1))
@@ -77,14 +63,14 @@ describe('a Story UI framed in the guidance page', () => {
 describe('a Story UI framed in the guidance page, choosing nodes', () => {
   it('should hand the guidance page a node a person pressed, and hold it chosen at once', () => {
     const framing = framingWindow()
-    const page = new FramingPage(framing.window, ORIGIN)
+    const page = new MapFramed(framing.window, ORIGIN)
     page.choose([{ nodeId: 'stories:Story:one', name: 'Add one book' }])
     expect([framing.posted, page.chosen]).toEqual([[{ cdd: FRAMED_CHOSEN, nodes: [{ nodeId: 'stories:Story:one', name: 'Add one book' }] }], ['stories:Story:one']])
   })
 
   it('should hold the nodes the guidance page hands down chosen, telling each subscriber, and hand nothing back', () => {
     const framing = framingWindow()
-    const page = new FramingPage(framing.window, ORIGIN)
+    const page = new MapFramed(framing.window, ORIGIN)
     const stop = page.listenOn(window)
     let told = 0
     page.subscribe(() => void (told += 1))
@@ -99,13 +85,13 @@ describe('a Story UI framed in the guidance page, choosing nodes', () => {
 describe('a Story UI framed in the guidance page, opening and closing nodes', () => {
   it('should hand the guidance page the nodes a person opened and closed', () => {
     const framing = framingWindow()
-    new FramingPage(framing.window, ORIGIN).shareOpened(['stories:Story:one'], ['stories:Epic:top'])
+    new MapFramed(framing.window, ORIGIN).shareOpened(['stories:Story:one'], ['stories:Epic:top'])
     expect(framing.posted).toEqual([{ cdd: FRAMED_OPENED, opened: ['stories:Story:one'], closed: ['stories:Epic:top'] }])
   })
 
   it('should tell each follower the nodes the guidance page hands down opened and closed, and hand nothing back', () => {
     const framing = framingWindow()
-    const page = new FramingPage(framing.window, ORIGIN)
+    const page = new MapFramed(framing.window, ORIGIN)
     const stop = page.listenOn(window)
     const followed: unknown[] = []
     page.onOpened((opened, closed) => void followed.push([opened, closed]))
@@ -119,7 +105,7 @@ describe('a Story UI framed in the guidance page, opening and closing nodes', ()
 // following of it, so it holds no call of its own open and reads no map every two seconds.
 describe('a Story UI framed in the Graph app, told the edits of its graph', () => {
   const told = (data: unknown, origin = ORIGIN) => {
-    const page = new FramingPage(framingWindow().window, ORIGIN)
+    const page = new MapFramed(framingWindow().window, ORIGIN)
     const heard: string[] = []
     const stop = page.listenOn(window)
     const joined = page.join({ changedAt: async (changed, span) => void heard.push(`${changed.map(node => node.path).join(',')} ${span.after}-${span.upTo}`), rootsChanged: async () => void heard.push('roots') })
@@ -144,7 +130,7 @@ describe('a Story UI framed in the Graph app, told the edits of its graph', () =
   // F1 of the seventh judge of card 17d7688e8ff0: the Story UI joins once its map's read answered, so an edit the framing
   // page told of while the read was out was told to nothing on the page and showed only at the minute's read.
   const joinedAfter = (data: unknown, after: number) => {
-    const page = new FramingPage(framingWindow().window, ORIGIN)
+    const page = new MapFramed(framingWindow().window, ORIGIN)
     const heard: string[] = []
     const stop = page.listenOn(window)
     window.dispatchEvent(new MessageEvent('message', { data, origin: ORIGIN }))
@@ -163,3 +149,35 @@ describe('a Story UI framed in the Graph app, told the edits of its graph', () =
   })
 })
 
+describe('a Story UI framed in the guidance page, handing up what it met', () => {
+  it('should hand up a failure with what the page was doing', () => {
+    const framing = framingWindow()
+    new MapFramed(framing.window, ORIGIN).showFailure('The story map did not load', 'Reading the story map')
+    expect(framing.posted).toEqual([{ cdd: FRAMED_FAILURE, failure: 'The story map did not load', context: 'Reading the story map' }])
+  })
+
+  it('should hand up what it has to say to the person alone', () => {
+    const framing = framingWindow()
+    new MapFramed(framing.window, ORIGIN).say('Not saved: the story is gone')
+    expect(framing.posted).toEqual([{ cdd: FRAMED_SAID, said: 'Not saved: the story is gone' }])
+  })
+})
+
+describe('a Story UI framed in the guidance page, told its look', () => {
+  const toldLook = (look: string) => {
+    const page = new MapFramed(framingWindow().window, ORIGIN)
+    const stop = page.listenOn(window)
+    window.dispatchEvent(new MessageEvent('message', { data: { cdd: FRAMED_LOOK, look }, origin: ORIGIN }))
+    stop()
+    return document.documentElement.dataset.theme
+  }
+
+  it('should wear the engineering look', () => {
+    expect(toldLook('engineering')).toBe('engineering')
+  })
+
+  it('should wear no theme for the light look', () => {
+    toldLook('engineering')
+    expect(toldLook('light')).toBeUndefined()
+  })
+})

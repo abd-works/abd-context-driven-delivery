@@ -2561,7 +2561,7 @@ Requested (2026-12-16, the person, on the log filling the top of the Knowledge G
 
 Inferred: the Executive and Engineering buttons switch the page and editor between light and dark themes and remember the choice (`App.tsx` `applyTheme`, `main.tsx`).
 
-Changed (2026-12-18, the person: "dark mode light mode same", then "we never opoen story ui on its own"): the guidance panel's one look toggle is the only choice of light or dark for the whole page. The Story UI pane offers no Executive or Engineering switch and keeps no look of its own; it wears the look the guidance page tells it, at once and each time the toggle changes it (`story-ui-pane.tsx` `StoryUiPane`, `story-map-framing.ts` `FRAMED_LOOK`).
+Changed (2026-12-18, the person: "dark mode light mode same", then "we never opoen story ui on its own"): the guidance panel's one look toggle is the only choice of light or dark for the whole page. The Story UI pane offers no Executive or Engineering switch and keeps no look of its own; it wears the look the guidance page tells it, at once and each time the toggle changes it (`story-ui-pane.tsx` `StoryUiPane`, `map-framed.ts` `FRAMED_LOOK`).
 
 ### (S) Person --> [Display Drawio File As Diagram](../story_tests/map-work-into-knowledge-graph/set-up-graph-app/set_up_graph_app_story.test.md#story-display-drawio-file-as-diagram)
 

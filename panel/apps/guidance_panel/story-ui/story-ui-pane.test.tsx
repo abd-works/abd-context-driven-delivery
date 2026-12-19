@@ -6,7 +6,7 @@ import type { CddApi } from '@cdd/cdd-shared';
 import type { Look } from '../shared/page-look';
 import type { PressedNode } from '@cdd/harness/graph/chosen-nodes';
 import { WindowSync, type SyncedOpened, type SyncedSelection } from '@cdd/harness/windows/window-sync';
-import { FRAMED_CHOSEN, FRAMED_DISMISSED, FRAMED_FAILURE, FRAMED_LOOK, FRAMED_OPENED, FRAMED_READY, FRAMED_SCENARIOS_SHOWN } from '../../story_ui/story-map/story-map-framing';
+import { FRAMED_CHOSEN, FRAMED_DISMISSED, FRAMED_FAILURE, FRAMED_LOOK, FRAMED_OPENED, FRAMED_READY, FRAMED_SCENARIOS_SHOWN } from '@practices/stories/web';
 import { StoryUiPane } from './story-ui-pane';
 
 afterEach(cleanup);

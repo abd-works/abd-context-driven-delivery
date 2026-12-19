@@ -6,7 +6,7 @@ import type { ChangedNodeData } from '@cdd/space/session/session';
 import { PaneSync, usePaneParent } from '@panes-app/pane-actions';
 
 import { STORY_MAP_PAGE } from '../../story_ui/story-map-page';
-import { FRAMED_CHOSEN, FRAMED_DISMISSED, FRAMED_FAILURE, FRAMED_OPENED, FRAMED_GRAPH_CHANGES, FRAMED_LOOK, FRAMED_READY, FRAMED_SAID, FRAMED_SCENARIOS_SHOWN, type FramedMessage } from '../../story_ui/story-map/story-map-framing';
+import { FRAMED_CHOSEN, FRAMED_DISMISSED, FRAMED_FAILURE, FRAMED_OPENED, FRAMED_GRAPH_CHANGES, FRAMED_LOOK, FRAMED_READY, FRAMED_SAID, FRAMED_SCENARIOS_SHOWN, type FramedMessage } from '@practices/stories/web';
 import type { ChosenInPanes } from '../shared/files/chosen-nodes';
 import type { PageFailureList } from '@cdd/cdd-page-failures';
 import type { PageLook } from '../shared/page-look';

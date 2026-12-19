@@ -21,9 +21,9 @@ import type { EpicData } from '@practices/stories/web/generated/model/epic'
 import type { IncrementData } from '@practices/stories/web/generated/model/increment'
 import type { StoryData } from '@practices/stories/web/generated/model/story'
 import type { StoryMapData } from '@practices/stories/web/generated/model/story-map'
+import { MapFramed } from '@practices/stories/web'
 
 import { StoryMapFailures } from '../../../../panel/apps/story_ui/story-map/story-map-failures'
-import { FramingPage } from '../../../../panel/apps/story_ui/story-map/story-map-framing'
 import { StoryMapWorkspaceView } from '../../../../panel/apps/story_ui/story-map/story-map-views'
 
 const FILE = '.context/story-map.md'
@@ -154,7 +154,7 @@ class BoardServer {
 const answered = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } })
 
 // The Story UI's failures, framed as it always is, as a pane of the guidance page, which this story leaves unheard.
-const framedFailures = () => new StoryMapFailures('', new FramingPage({ postMessage: () => {} } as unknown as Window, 'http://127.0.0.1:6173'))
+const framedFailures = () => new StoryMapFailures('', new MapFramed({ postMessage: () => {} } as unknown as Window, 'http://127.0.0.1:6173'))
 
 // The Story UI page opened on the story map in Increment View.
 // Each scenario opens a page of its own, after closing whatever the scenario before left open, so a step that failed

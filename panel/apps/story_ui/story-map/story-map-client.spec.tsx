@@ -24,7 +24,8 @@ import { EnteredEdits, onRoot } from '@cdd/harness/graph/root-shown-whole'
 import { delivers } from '@practices/stories/web/stories-on-the-map'
 import { StoryMapFailures } from './story-map-failures'
 import { StoryMapFailureView, StoryMapWorkspaceView, type ChangesFollowing } from './story-map-views'
-import { FRAMED_DISMISSED, FRAMED_FAILURE, FRAMED_LOOK, FRAMED_SCENARIOS_SHOWN, FRAMING_PAGE, FramingPage } from './story-map-framing'
+import { FRAMING_PAGE } from './story-map-framing'
+import { FRAMED_DISMISSED, FRAMED_FAILURE, FRAMED_LOOK, FRAMED_SCENARIOS_SHOWN, MapFramed } from '@practices/stories/web'
 import type { ChangesShown } from '@cdd/harness/graph/graph-changes-followed'
 import type { ChangedNodeData } from '@cdd/space/session/session'
 import {
@@ -1187,7 +1188,7 @@ const FRAME_ORIGIN = 'http://127.0.0.1:6173'
 const framesListening: (() => void)[] = []
 afterEach(() => { framesListening.splice(0).forEach(stop => stop()) })
 const framed = (chat: string) => {
-  const frame = new FramingPage({
+  const frame = new MapFramed({
     postMessage: (message: { cdd: string; failure: string; context: string }) => {
       if (message.cdd === FRAMED_FAILURE) saidToFrame.push({ failure: message.failure, context: message.context })
     },
