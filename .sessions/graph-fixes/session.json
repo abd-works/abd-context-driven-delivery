@@ -85,7 +85,7 @@
     }
   },
   "guidance": {
-    "version": 300,
+    "version": 301,
     "stages": [
       "discovery",
       "implementation"
@@ -93,7 +93,7 @@
     "chips": {
       "diagram": false,
       "markdown": true,
-      "code": true
+      "code": false
     },
     "files_shown": "all",
     "rules_on": [
@@ -101,7 +101,7 @@
       "stories/scenarios",
       "stories"
     ],
-    "master_format": "code",
+    "master_format": "",
     "cross_file": false,
     "rules_counted": false
   },
