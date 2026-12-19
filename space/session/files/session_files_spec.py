@@ -402,6 +402,13 @@ with description("the files each fidelity of a session holds") as self:
         self.practices["ddd"].enabled = False
         expect(list(self.held())).to(equal(["code"]))
 
+    # Show Only Chosen Practices And Patterns In Every Open UI, "Every practice turned off lists no file of a practice":
+    # a file none of the practices on held was listed as a file of no practice, so every file was listed once none was on.
+    with it("should ask every practice once every practice is switched off, so a file of one is not taken for a file of none"):
+        for practice in self.practices.values():
+            practice.enabled = False
+        expect(list(self.held())).to(equal(["code", "model"]))
+
     with it("should be worked out again once a fidelity writes in another folder"):
         self.code.roots = [Path("app")]
         self.held()

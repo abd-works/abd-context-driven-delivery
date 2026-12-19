@@ -90,3 +90,10 @@ Each term links to its class in the model, [editor-apps-model.md](../../../../ha
 *When* the Person turns DDD off in the guidance panel  
 *Then* the Knowledge Graph app shows no DDD tree  
   *And* the File Explorer's graph shows no DDD tree
+
+#### Scenario: Every practice turned off lists no file of a practice
+
+*Given* the File Explorer lists ++checkout-flow++'s Session files, *story-map.md* among them  
+*When* the Person turns every practice off in the guidance panel  
+*Then* the File Explorer lists no file of a practice, *story-map.md* gone  
+  *And* it lists *notes.md*, which no practice declares

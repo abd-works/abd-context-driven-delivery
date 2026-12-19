@@ -14,14 +14,16 @@ STORY_MAP = "stories-story-map"
 MODEL = "ddd-bounded-context"
 CODE = "clean-engineering-code"
 SESSION = "checkout-flow"
+CANVAS = ".sessions/_complete/fill-cart/design-canvas/version-1/project/canvas.json"
 
 
-def selection(fidelities: list[str], formats: list[list[str]] | None = None, *, is_stage_chosen: bool = True, practices: tuple[bool, ...] = (True,), of_practices: list[str] | None = None, offered: dict[str, list[list[str]]] | None = None, chosen_by: dict[str, list[list[str]]] | None = None, formats_shown: list[str] | None = None):
+def selection(fidelities: list[str], formats: list[list[str]] | None = None, *, is_stage_chosen: bool = True, practices: tuple[bool, ...] = (True,), of_practices: list[str] | None = None, offered: dict[str, list[list[str]]] | None = None, chosen_by: dict[str, list[list[str]]] | None = None, formats_shown: list[str] | None = None, declared: dict[str, list[str]] | None = None):
     """A guidance selection as the listing reads it: the fidelities it covers, the format groups each of them chose,
     whether stages were chosen, whether each practice is selected, the fidelities of the practices selected in every
     stage (those it covers when none are given), the format groups a fidelity it does not cover chose, and the format
-    groups one fidelity chose apart from the others, by slug; and the format groups left on once a chip was pressed off.
-    Each group is labelled by its first format."""
+    groups one fidelity chose apart from the others, by slug; the format groups left on once a chip was pressed off;
+    and the formats a fidelity declares a file in, by the file's path, as the practice's outputs say (none for any
+    other file). Each group is labelled by its first format."""
     def chosen(each: list[list[str]]) -> list[SimpleNamespace]:
         return [SimpleNamespace(label=group[0], formats=group, is_chosen=True) for group in each]
 
@@ -33,6 +35,7 @@ def selection(fidelities: list[str], formats: list[list[str]] | None = None, *, 
         practices=[SimpleNamespace(is_selected=on) for on in practices],
         fidelities_of_practices=fidelities if of_practices is None else of_practices,
         format_groups_of=lambda slug: of_fidelity.get(slug, chosen(formats or []) if slug in fidelities else []),
+        formats_declaring=lambda slug, path: list((declared or {}).get(path, [])),
     )
 
 
@@ -60,11 +63,12 @@ with description("a listing of a session's files") as self:
         with it("should leave out a file of a fidelity not listed"):
             expect(self.listing.of_fidelity(MODEL, FileEntry(".context/context-map.md", True)).is_listed).to(equal(False))
 
-    # A board published from the story map opens in Claude, so it shows whatever formats are chosen; requested
-    # 2026-11-18: "first of all where is whiteboard link" while only markdown and drawio were chosen.
-    with context("with markdown and drawio selected"):
+    # A board published from the story map is listed with the diagram, which stands for a whiteboard since 2026-11-20
+    # ("whiteboard isn't a separate format, there's only a button for 'diagram'"); requested 2026-11-18: "first of all
+    # where is whiteboard link" while only markdown and drawio were chosen.
+    with context("with markdown and the diagram selected"):
         with before.each:
-            self.listing = listing_of(selection([STORY_MAP], [["markdown"], ["drawio"]]), is_repository=True)
+            self.listing = listing_of(selection([STORY_MAP], [["markdown"], ["drawio", "claude_artifact"]]), is_repository=True)
 
         with it("should list a published whiteboard"):
             expect(self.listing.of_fidelity(STORY_MAP, board(".context/story-map.version-2.whiteboard")).is_listed).to(equal(True))
@@ -148,13 +152,21 @@ with description("a listing of a session's files") as self:
             with it("should list its files in the formats selected that it offers"):
                 expect(self.listing.of_fidelity(CODE, FileEntry("app/checkout/order.py", True)).is_listed).to(equal(True))
 
-    # A design canvas opens in Claude at its link, so All session files lists it whatever formats are chosen, as the
-    # fidelity's own list does; requested 2026-11-16: a design canvas opens where it is published, wherever it lies.
-    with context("for a design canvas under the root, published to its link, with only code selected"):
-        with it("should list it"):
-            listing = listing_of(selection(["ux-mockup"], [["python"]]), is_repository=True)
-            canvas = FileEntry("ux/design-canvas/version-1/project/canvas.json", True).belonging_to(["ux-mockup"]).linked(Publication("https://claude.ai/artifact/canvas", "design canvas"))
-            expect(listing.of_root(canvas).is_listed).to(equal(True))
+    # A design canvas is the UX mockup's Claude artifact, which the diagram chip stands for, so it is listed, at its
+    # link, while the diagram is chosen and left out while it is not, though its canvas.json reads as json by its
+    # extension (Show Only Chosen Formats In Every Open UI, walked 2026-12-19; requested 2026-11-16: a design canvas
+    # opens where it is published, wherever it lies).
+    with context("for a design canvas under the root, published to its link, which the UX mockup declares as its Claude artifact"):
+        with before.each:
+            self.canvas = FileEntry(CANVAS, True).belonging_to(["ux-mockup"]).linked(Publication("https://claude.ai/artifact/canvas", "design canvas"))
+
+        with it("should leave it out with only code selected"):
+            listing = listing_of(selection(["ux-mockup"], [["python"]], declared={CANVAS: ["claude_artifact"]}), is_repository=True)
+            expect(listing.of_root(self.canvas).is_listed).to(equal(False))
+
+        with it("should list it with the diagram selected"):
+            listing = listing_of(selection(["ux-mockup"], [["drawio", "claude_artifact"]], declared={CANVAS: ["claude_artifact"]}), is_repository=True)
+            expect(listing.of_root(self.canvas).is_listed).to(equal(True))
 
     with context("for a file under the root that no fidelity declares"):
         with it("should leave it out while a practice is selected"):
@@ -162,6 +174,22 @@ with description("a listing of a session's files") as self:
 
         with it("should list it while no practice is selected"):
             expect(listing_of(selection([STORY_MAP], practices=(False,)), [], is_repository=True).of_root(FileEntry("notes/plain.txt", True)).is_listed).to(equal(True))
+
+    # The lead, 2026-12-19, on the walk of Show Only Chosen Practices And Patterns: with every practice turned off,
+    # Session files lists no file of a practice; the selection still covers every practice's fidelities then, since a
+    # filter with nothing chosen filters nothing for the actions and the trees.
+    with context("with every practice turned off"):
+        with before.each:
+            self.listing = listing_of(selection([STORY_MAP], practices=(False,)), [STORY_MAP], is_repository=True)
+
+        with it("should list no fidelity's files"):
+            expect(self.listing.listed).to(equal([]))
+
+        with it("should leave out a file of a practice under the root"):
+            expect(self.listing.of_root(FileEntry(".context/story-map.md", True).belonging_to([STORY_MAP])).is_listed).to(equal(False))
+
+        with it("should leave out a file a fidelity declares"):
+            expect(self.listing.of_fidelity(STORY_MAP, FileEntry(".context/story-map.md", True)).is_listed).to(equal(False))
 
     # The person (2026-12-05): All files is every file under the session's roots; no practice, fidelity or format filter
     # applies to it.
@@ -187,10 +215,10 @@ with description("a listing of a session's files") as self:
     # file.
     with context("for a session whose areas hold the story map and the tests of one sub-epic"):
         with before.each:
-            self.listing = listing_of(selection([STORY_MAP, CODE], practices=(False,)), areas=AreaFiles([".context/story-map.md"], ["story_tests/fill-cart"]))
+            self.listing = listing_of(selection([STORY_MAP, CODE]), areas=AreaFiles([".context/story-map.md"], ["story_tests/fill-cart"]))
 
         with it("should list the files the areas hold"):
-            held = [FileEntry(".context/story-map.md", True).belonging_to([STORY_MAP]), FileEntry("story_tests/fill-cart/add_book_story.test.md", True)]
+            held = [FileEntry(".context/story-map.md", True).belonging_to([STORY_MAP]), FileEntry("story_tests/fill-cart/add_book_story.test.py", True).belonging_to([CODE])]
             expect([self.listing.of_root(entry).is_listed for entry in held]).to(equal([True, True]))
 
         with it("should leave out a file none of them holds, blaming no format"):

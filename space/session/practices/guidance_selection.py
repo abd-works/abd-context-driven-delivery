@@ -580,6 +580,17 @@ class GuidanceSelection:
         stage's other fidelities chose. None for a fidelity of no practice selected."""
         return FormatGroup.every([fidelity for fidelity in self._of_practices_in([stage.name for stage in STAGES]) if fidelity.slug == slug])
 
+    def formats_declaring(self, slug: str, path: str) -> list[str]:
+        """The formats the fidelity called slug, of a practice selected in any stage, declares path in, by name, as its
+        outputs name them: a UX mockup's ``canvas.json`` is its ``claude_artifact``, which its extension calls json, so
+        a page lists it under the diagram chip. None for a path it declares in no format, or one only an output named
+        for what it holds names, such as the story map's ``thin_slice``, whose files are in the format their extension
+        names."""
+        return [
+            label for fidelity in self._of_practices_in([stage.name for stage in STAGES]) if fidelity.slug == slug
+            for label in fidelity.outputs if Format(label).is_offered and fidelity.declared.includes(path, label)
+        ]
+
     def _of_practices_in(self, stages: list[str]) -> list[FidelityGuidance]:
         """The fidelities of the practices selected (every practice while none is) in stages, in stage order."""
         outputs = [output for output in self._outputs if output.enabled] or self._outputs

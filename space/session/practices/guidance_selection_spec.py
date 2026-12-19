@@ -354,3 +354,20 @@ with description("whether a guidance selection shows the scenarios of a story") 
     with it("should show them with every stage chosen, as every node type shows"):
         selection = _selection_choosing(self.stories, ["discovery", "specification", "implementation", "hardening"], _LiveGraphRules("stories", "verb-noun-format"))
         expect(selection.shows_scenarios).to(equal(True))
+
+
+# Show Only Chosen Formats In Every Open UI, walked 2026-12-19: with the diagram chip off, Session files listed the UX
+# mockup's design canvases, since a canvas.json reads as json by its extension; the fidelity declares it in its
+# claude_artifact output, which the diagram chip stands for.
+with description("the formats a guidance selection says a fidelity declares a file in") as self:
+    with before.all:
+        from cdd_guidance.practices.ux.ux import Ux
+
+        self.selection = _selection_choosing(Ux(), ["specification"], _LiveGraphRules("ux", "screen-has-regions"))
+
+    with it("should name the Claude artifact for a design canvas's canvas.json, wherever its folder lies"):
+        canvas = ".sessions/_complete/maintain-tickets-on-board/design-canvas/version-1/project/canvas.json"
+        expect(self.selection.formats_declaring("ux-mockup", canvas)).to(equal(["claude_artifact"]))
+
+    with it("should name none for a file the fidelity does not declare"):
+        expect(self.selection.formats_declaring("ux-mockup", "notes/plan.json")).to(equal([]))

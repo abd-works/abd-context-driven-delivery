@@ -260,12 +260,14 @@ class SessionFiles:
         about all of them: what it reads to decide, such as its roots' real paths, is worked out once, not again for each
         of some 6,000 files. None of a fidelity whose practice works in no session, nor of a practice switched off in the
         session, which a page hides the fidelities of and which would otherwise read the graph for nothing, as DDD's
-        claims do (card 16954ff0f043). Kept while those fidelities, the folders they write in, and what the graph holds
+        claims do (card 16954ff0f043); every practice's while none is on, so a file of a practice turned off is not taken
+        for a file no practice declares, which a list shows while none is on. Kept while those fidelities, the folders they write in, and what the graph holds
         and has read stay as they are, and asked again only about the files added or changed since: a list asked again
         asked every fidelity about every file again."""
+        practices = list(self._session.own_practices.values())
         outputs = {
             fidelity.slug: fidelity.session_output
-            for practice in self._session.own_practices.values() if practice.enabled
+            for practice in ([practice for practice in practices if practice.enabled] or practices)
             for fidelity in practice.fidelities if fidelity.session_output is not None
         }
         root = self._session.work_root

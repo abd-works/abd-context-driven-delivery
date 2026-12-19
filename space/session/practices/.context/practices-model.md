@@ -115,6 +115,9 @@ The guidance one session shows in every pane: the stages chosen, the practices a
 // Telling the Session
 + changed(): None
 	-> Session.changed
+
+//
++ formats_declaring(slug: str, path: str): list[str]
 ---<<saves fields>>--> Session
 ---<<annotated with>>--> Identity
 ---<<annotated with>>--> LanguageAdapter

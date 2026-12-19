@@ -370,10 +370,13 @@ with story("Show Only Chosen Stages And Fidelities In Every Open UI"):
             self.page.press("practice", "stories")
         with then("the Knowledge Graph app holds no tree, since no practice reads the files listed"):
             # The page draws no practice while none is selected (TreesKept.of, nothing chosen); the session answers it no
-            # practice selected and a filter.
+            # practice selected.
             expect(([practice["key"] for practice in self.page.guidance()["practices"] if practice["is_selected"]], self.page.nodes_drawn())).to(equal(([], [])))
         with but_("shows no failure"):
-            expect(self.page.graph_filter()).not_to(equal(None))
+            # Session files lists no file of a practice then, so the session's filter says no file shows (None), which the
+            # pane words as nothing in the chosen stages, practices and formats, a status and no failure
+            # (KnowledgeGraphPane, isNothingChosen).
+            expect(self.page.graph_filter()).to(equal(None))
 
     with scenario("The Changed button keeps only the nodes of changed files"):
         pending("Waits for a branch that changed code on this tier, whose git is held in memory: walked 2026-12-19 with nothing changed in the chosen practices (the pane says nothing is chosen and draws no tree, the e2e tier beside this file); the trees of the files listed alone, ticket.py and not board.py, are read in space/session/session_graph_spec.py")

@@ -7,6 +7,7 @@ sys.path.insert(0, str(next(folder for folder in Path(__file__).resolve().parent
 
 from expects import contain, equal, expect
 
+from guidance_page_project import STORY_MAP, GuidancePageProject, write_checkout_flow
 from space.kanban.knowledge_graph_examples import BILLING_REPORT, CHECKOUT_FLOW, EVERY_PRACTICE
 from space.kanban.knowledge_graph_tiers import DomainTier
 from story_test import and_, given, pending, scenario, story, then, when
@@ -19,6 +20,10 @@ from story_test import and_, given, pending, scenario, story, then, when
 # practices the guidance panel has on, is proven in a real browser by
 # show-only-chosen-practices-and-patterns.story.ui_e2e_spec.py beside this file, as the walk of 2026-12-19 did it.
 # Model: harness/.context/editor-apps/.context/editor-apps-model.md#graph-extended.
+# The files the File Explorer lists are the session's answer (FileListing, space/session/practices/file_listing.py), so
+# the steps of "Every practice turned off lists no file of a practice" make the calls the panel and the File Explorer make.
+
+NOTES = "notes.md"
 
 
 def practices_of_graph(ticket: str) -> list[str]:
@@ -87,3 +92,18 @@ with story("Show Only Chosen Practices And Patterns In Every Open UI"):
             raise NotImplementedError
         with and_("the File Explorer's graph shows no DDD tree"):
             raise NotImplementedError
+    with scenario("Every practice turned off lists no file of a practice"):
+        with given("the File Explorer lists checkout-flow's Session files, *story-map.md* among them"):
+            self.page = GuidancePageProject()
+            write_checkout_flow(self.page.repository)
+            self.page.write(NOTES, "# Notes\n")
+            expect(self.page.files_listed()).to(contain(STORY_MAP))
+        with when("the Person turns every practice off in the guidance panel"):
+            for practice in self.page.guidance()["practices"]:
+                if practice["is_selected"]:
+                    self.page.press("practice", practice["key"])
+            self.listed = self.page.files_listed()
+        with then("the File Explorer lists no file of a practice, *story-map.md* gone"):
+            expect(self.listed).not_to(contain(STORY_MAP))
+        with and_("it lists *notes.md*, which no practice declares"):
+            expect(self.listed).to(contain(NOTES))

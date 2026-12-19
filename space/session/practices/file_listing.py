@@ -41,7 +41,10 @@ class FileListing:
 
     @cached_property
     def listed(self) -> list[str]:
-        """The fidelities whose files are listed, by slug."""
+        """The fidelities whose files are listed, by slug: none while every practice is turned off, though the selection
+        then covers every practice's fidelities for the actions and the trees, so no file of a practice is listed."""
+        if self._is_no_practice_selected:
+            return []
         if self._selection.is_stage_chosen:
             return self._selection.fidelities
         of_practices = self._selection.fidelities_of_practices
@@ -55,24 +58,24 @@ class FileListing:
 
     def of_fidelity(self, slug: str, entry: FileEntry) -> FileEntry:
         """entry, a file fidelity slug declares: listed while slug is listed and the format entry is in is one slug chose,
-        or it is published to a link, such as a whiteboard, which opens in Claude whatever format is chosen, and the
-        session's areas hold it or it is yet to be written. The format is the file's own, never the name the fidelity
+        and the session's areas hold it or it is yet to be written. The format is the one the fidelity declares the file
+        in, such as a design canvas's Claude artifact, else the one its extension names, never the name the fidelity
         keeps its files under, such as the story map's thin_slice."""
-        in_format = self._in_formats(entry.format, entry, [slug])
+        in_format = self._in_formats(entry, [slug])
         is_of_listed = slug in self.listed and (not entry.exists or self._areas.holds(entry.path))
         return entry.listed_as(is_of_listed and in_format, self._is_in_changes(entry, is_declared=True), self._hiding([slug], is_of_listed and not in_format))
 
     def of_root(self, entry: FileEntry) -> FileEntry:
         """entry, a file under the session's root: listed while it is in a format one of the fidelities listed that hold
-        it chose, or is published to a link, such as a design canvas, and belongs to a fidelity listed, and the
-        session's areas hold it. A file no fidelity declares, such as a practice's
+        it chose, such as a design canvas in the diagram, and belongs to a fidelity listed, and the session's areas hold
+        it. A file no fidelity declares, such as a practice's
         example, belongs to no practice, so it is listed only while no practice is selected, which filters no practice.
         The session's sketch holds a section for every practice and is the next thing its person reviews, so it is
         listed whatever is selected, as a file of the session's own folder is."""
         if self._paths.is_sketch(Path(entry.path)):
             return self.of_folder(entry)
         of_listed = [slug for slug in entry.fidelities if slug in self.listed]
-        in_format = self._in_formats(entry.format, entry, of_listed)
+        in_format = self._in_formats(entry, of_listed)
         belongs = (bool(of_listed) if entry.fidelities else self._is_no_practice_selected) and self._areas.holds(entry.path)
         return entry.listed_as(in_format and belongs, self._is_in_changes(entry, is_declared=bool(entry.fidelities)), self._hiding(of_listed, belongs and not in_format))
 
@@ -83,7 +86,7 @@ class FileListing:
         if not entry.fidelities:
             return True
         of_listed = [slug for slug in entry.fidelities if slug in self.listed]
-        return bool(of_listed) and self._in_formats(entry.format, entry, of_listed)
+        return bool(of_listed) and self._in_formats(entry, of_listed)
 
     def of_any(self, entry: FileEntry) -> FileEntry:
         """entry, a file under the session's roots as All files lists it: listed whatever stages, practices, fidelities
@@ -105,14 +108,18 @@ class FileListing:
         shown = self._formats_shown
         return [label for label in chosen if not shown or label in shown] or shown
 
-    def _in_formats(self, format: str, entry: FileEntry, slugs: list[str]) -> bool:
-        """Whether entry, in format, is in a format one of the fidelities called slugs chose and no chip left out, or is
-        published to a link; a code file is in the code format whatever language its project writes it in, and
-        a file of no fidelity listed has no formats chosen for it, so no format leaves it out."""
+    def _in_formats(self, entry: FileEntry, slugs: list[str]) -> bool:
+        """Whether entry is in a format one of the fidelities called slugs chose and no chip left out: a format one of
+        them declares it in, such as the UX mockup's Claude artifact for a design canvas's canvas.json, else the one its
+        extension names; a code file is in the code format whatever language its project writes it in, and a file of no
+        fidelity listed has no formats chosen for it, so no format leaves it out."""
         groups = [group for slug in slugs for group in self._chosen_groups_of(slug)]
+        if not groups:
+            return True
         shown = self._formats_shown
         chosen = [group for group in groups if not shown or group.label in shown]
-        return not groups or bool(entry.link) or any(format in group.formats or group.label == self._CODE == Format(format).group for group in chosen)
+        formats = [declared for slug in slugs for declared in self._selection.formats_declaring(slug, entry.path)] or [entry.format]
+        return any(format in group.formats or group.label == self._CODE == Format(format).group for group in chosen for format in formats)
 
     def _chosen_groups_of(self, slug: str) -> list:
         """The format groups the fidelity called slug chose in the session, each read once for the listing: a fidelity's
