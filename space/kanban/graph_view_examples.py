@@ -264,22 +264,62 @@ def session_of(world):
 
 
 def opened_entries(world, paths: list[str], node_filter: dict | None = None) -> Iterator[tuple[dict, list[str]]]:
-    """Each entry of the trees answered for paths and node_filter, in tree order, as its branch answers it once the
-    page opens it, with the names of the entries above it from its tree's root down."""
+    """Each entry of the trees the session answers that the page keeps, in tree order, as its branch answers it once the
+    page opens it, with the names of the entries above it from its tree's root down. The session answers its trees
+    whole (card 9b39e3b56078), so paths, the files the example lists, narrow nothing: the page keeps the trees to what
+    the guidance panel chose (``Session.graph_filter``) and to node_filter by what each entry names of itself
+    (``shown_by_page``), and every entry is opened on the way, as a person opening the trees reads the files below each."""
     session = session_of(world)
-    pending = [(entry, []) for entry in reversed(list(world.data_of(session.graph_trees(paths=paths, node_filter=node_filter))["trees"]))]
-    while pending:
-        entry, above = pending.pop()
-        if entry["children_left_out"]:
-            entry = world.data_of(session.graph_branch(node_id=node_sent(entry)["node_id"], paths=paths, node_filter=node_filter)) or entry
-        yield entry, above
-        below = list(entry["children"])
-        pending.extend((child, [*above, node_sent(entry)["name"]]) for child in reversed(below))
+    panel = session.guidance.graph_filter
+    if panel is None:
+        # No file shows, so no node does.
+        return
+    chosen = {**panel, **(node_filter or {})}
+    practices = chosen.get("practices")
+    roots = [entry for entry in world.data_of(session.graph_trees())["trees"] if not practices or node_sent(entry)["practice"] in practices]
+    for root in roots:
+        yield from _kept_below(world, root, [], chosen)
+
+
+def _kept_below(world, entry: dict, above: list[str], chosen: dict) -> list[tuple[dict, list[str]]]:
+    """entry, opened as the page opens it, and each entry below it, with the names above each, of those the page keeps:
+    one it shows (``shown_by_page``), or one it keeps as the way to one it shows."""
+    if entry["children_left_out"]:
+        entry = world.data_of(session_of(world).graph_branch(node_id=node_sent(entry)["node_id"])) or entry
+    below = [kept for child in entry["children"] for kept in _kept_below(world, child, [*above, node_sent(entry)["name"]], chosen)]
+    return [(entry, above), *below] if below or shown_by_page(entry, chosen) else []
+
+
+def _type_words(node_type: str) -> str:
+    return node_type.replace("_", "").replace(" ", "").lower()
+
+
+def shown_by_page(entry: dict, chosen: dict) -> bool:
+    """Whether the page shows entry's node with chosen, the guidance panel's choice and a node filter, as the base keeps
+    the trees it holds with no read (``ExplorerTrees.keptTo`` and ``ChosenRules`` in the TypeScript templates): of a type
+    chosen, read from or written in a file chosen (``written_in``, ``ExplorerEntry.files``), in a format group chosen
+    (``ExplorerEntry.format_groups``) and, while violations or rules are chosen, breaking one of them. A practice's root
+    or an area shows only as the way to a node shown; a kind chosen by none keeps every node."""
+    node = node_sent(entry)
+    if node["type"] in ("Practice", "Area"):
+        return node["type"] == "Practice" and not chosen.get("written_in")
+    if chosen.get("types") and _type_words(node["type"]) not in {_type_words(each) for each in chosen["types"]}:
+        return False
+    for kind, held in (("written_in", "files"), ("formats", "format_groups")):
+        if chosen.get(kind) and not set(entry.get(held) or []) & set(chosen[kind]):
+            return False
+    if chosen.get("violations") or chosen.get("rules"):
+        failing = [rule for rule in entry["rules"] if rule["status"] in ("violating", "candidate")]
+        return any(not chosen.get("rules") or rule["slug"] in chosen["rules"] for rule in failing)
+    return True
 
 
 def opened_entry_named(world, name: str, paths: list[str]) -> tuple[dict, list[str]]:
-    """The first entry named name in the trees answered for paths, with the names above it."""
-    found = next(((entry, above) for entry, above in opened_entries(world, paths) if node_sent(entry)["name"] == name), None)
+    """The entry named name in the trees, with the names above it: the first read from or written in one of the files at
+    paths (``ExplorerEntry.files``), since the trees hold every file's nodes and one step's words in two files name two
+    entries, else the first of that name, such as a practice's root or a folder, which names no file."""
+    named = [(entry, above) for entry, above in opened_entries(world, paths) if node_sent(entry)["name"] == name]
+    found = next(((entry, above) for entry, above in named if set(entry.get("files") or []) & set(paths)), named[0] if named else None)
     if found is None:
         raise AssertionError(f"no node named {name} in the trees of {paths}")
     return found

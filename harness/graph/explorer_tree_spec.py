@@ -445,6 +445,57 @@ with description("a graph's explorer trees placed in the background, as the warm
 
 
 # The person, 2026-12-16: "violations should show on graph nodes and aggregate up".
+# Card 9b39e3b56078: the trees are read whole and kept to what the guidance panel chose in the page, so a closed entry the
+# panel did not choose needs to say what lies below it, or the page keeps it with nothing below to show.
+with description("an explorer entry that leaves out the entries below it"):
+    with before.all:
+        graph = Graph()
+        part = graph.practices.named("stories").reading.in_graph
+        part.offer_node_types(["Epic", "Story", "Scenario", "Step"])
+        epic = part.add_file("Epic", ".context/story-map.md", "Sell Books")
+        story = part.add_file("Story", ".context/story-map.md", "Add Book")
+        scenario = part.add_file("Scenario", "story_tests/sell-books/add-book.md", "Add one book")
+        graph.edges.link("owns", part.root, epic)
+        graph.edges.link("owns", epic, story)
+        graph.edges.link("scenarios", story, scenario)
+        graph.edges.link("owns", epic, part.add_file("Story", ".context/pay.md", "Pay"))
+        part.root.tree.rebuild()
+        self.part, self.story = part, story
+        self.epic = data_of(graph.explorer_branch(part.root.node_id))["children"][0]
+        self.graph = graph
+
+    with it("should name the node types of every entry below it, every level down"):
+        expect(sorted(self.epic["below"]["types"])).to(equal(["Scenario", "Story"]))
+
+    with it("should name the format groups of the files the nodes below it are read from"):
+        expect(self.epic["below"]["format_groups"]).to(equal(["markdown"]))
+
+    with it("should name the practices of the nodes below it"):
+        expect(self.epic["below"]["practices"]).to(equal(["stories"]))
+
+    with it("should name the files the nodes below it are read from, while they are few"):
+        expect(sorted(self.epic["below"]["files"])).to(equal([".context/pay.md", ".context/story-map.md", "story_tests/sell-books/add-book.md"]))
+
+    with it("should say that is all that lies below it, while every file below is read"):
+        expect(self.epic["below"]["is_whole"]).to(equal(True))
+
+    with it("should name nothing below an entry that leaves nothing out"):
+        story = data_of(self.graph.explorer_branch(self.story.node_id))
+        expect([child["below"] for child in story["children"]]).to(equal([None]))
+
+    with context("with a file below it the graph has not read yet"):
+        with before.all:
+            reading = type(self.graph.practices.named("stories").reading)
+            with patch.object(reading, "is_unread", lambda _reading, node: node.name == "Pay"):
+                self.unread = data_of(self.graph.explorer_branch(self.part.root.node_id))["children"][0]["below"]
+
+        with it("should say it may not be all that lies below it"):
+            expect(self.unread["is_whole"]).to(equal(False))
+
+        with it("should name every node type its practice offers, any of which the file may hold"):
+            expect(set(self.unread["types"]) >= {"Scenario", "Step"}).to(equal(True))
+
+
 with description("an explorer entry totalling the violations of its node and every node under it"):
     with before.all:
         from harness.graph.explorer import ViolationTotals

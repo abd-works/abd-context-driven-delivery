@@ -21,9 +21,9 @@ import { WindowsHub } from '../windows-hub'
 const ADD_ONE_BOOK_ID = 'add-one-book'
 const STORY_MAP = '.context/story-map.md'
 
-// A graph-list entry as session.graph_trees answers it.
+// A graph-list entry as session.graph_trees answers it, naming the file its node is written in, which the list keeps it by.
 const entryOf = (node: Record<string, unknown>, children: ExplorerEntryData[] = []): ExplorerEntryData =>
-  ({ node: { source: null, path: '', file_named_by_tools: '', practice: '', ...node }, label: String(node.name), children, rules: [], rule_texts: {}, metrics: [], warnings: [], edge: null, children_left_out: 0, is_unread: false, violation_total: 0 }) as unknown as ExplorerEntryData
+  ({ node: { source: null, path: '', file_named_by_tools: '', practice: '', ...node }, label: String(node.name), children, rules: [], rule_texts: {}, metrics: [], warnings: [], edge: null, children_left_out: 0, is_unread: false, violation_total: 0, files: node.file_named_by_tools ? [node.file_named_by_tools] : [], format_groups: [], below: null }) as unknown as ExplorerEntryData
 
 // The session's graph: the Stories practice's root with the story Add one book under it.
 const TREES = {

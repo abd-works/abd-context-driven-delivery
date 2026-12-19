@@ -31,7 +31,7 @@ from story_test import and_, background, but_, given, pending, scenario, story, 
 def related_entries(world, step: str, kind: str, paths: list[str] = STEP_LISTED) -> list[dict]:
     """The entries an edge of kind puts below step, in the trees of the files at paths, step's branch opened as the page
     opens it."""
-    opened = world.data_of(session_of(world).graph_branch(node_id=node_id_of(world, step, paths), paths=paths))
+    opened = world.data_of(session_of(world).graph_branch(node_id=node_id_of(world, step, paths)))
     return [child for child in opened["children"] if (child["edge"] or {}).get("kind") == kind]
 
 
@@ -151,7 +151,7 @@ with story("Link To Other Nodes In Open Practice Explorer"):
         with given("the Knowledge Graph app shows checkout-flow's graph of Delete Ticket's Python shared story test, whose docstring names the class Ticket"):
             open_board_project(self)
             seed_checkout_flow_with_graph_files(self)
-            session_of(self).graph_trees(paths=STEP_LISTED)
+            session_of(self).graph_trees()
         with when("the Person views the shared story test"):
             steps = self.data_of(session_of(self).file(path=STEP_STORY, rules=True))["steps"]
             self.callouts = [(callout["line"], callout["title"], callout["target"]["node"]["source"]["file"]) for step in steps for callout in step["callouts"] if callout["kind"] == "call"]

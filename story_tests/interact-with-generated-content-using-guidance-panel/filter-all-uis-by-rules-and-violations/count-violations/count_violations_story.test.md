@@ -101,7 +101,7 @@ section: body
 
 *Given* checkout-flow's ++live graph++ holds 2 ++violation++s of the Stories story map's rules and 1 of the Clean Engineering code's, every file shows, and the ++Knowledge Graph app++ counts 2 on Stories and none on Clean Engineering while the Person has the Discovery stage alone chosen  
 *When* the Person chooses the Implementation stage beside Discovery in the guidance panel  
-*Then* the Knowledge Graph app reads its practice trees again for the node types Implementation adds, every branch it holds read in place, and reads the counts of its entries again, though every file still shows, and Clean Engineering counts 1, the same count as the session gives the practice  
+*Then* the Knowledge Graph app keeps the practice trees it holds to the node types Implementation adds, reading no tree again, and reads the counts of its entries again, though every file still shows, and Clean Engineering counts 1, the same count as the session gives the practice  
   *And* the practices count the 3 violations between them, each on the one practice whose node holds it, as the session's counts of the practices add up to
 
 #### Scenario: A violation of a rule two chosen fidelities carry counts once on its practice

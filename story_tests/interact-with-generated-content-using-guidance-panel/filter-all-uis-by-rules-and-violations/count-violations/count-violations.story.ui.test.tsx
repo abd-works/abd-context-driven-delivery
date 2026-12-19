@@ -121,11 +121,11 @@ describe('Count Violations', () => {
       count(IMPLEMENTATION_COUNTED, IMPLEMENTATION_SHOWN)
     })
 
-    it('Then the Knowledge Graph app reads its practice trees again for the node types Implementation adds, every branch it holds read in place, and reads the counts of its entries again, though every file still shows, and Clean Engineering counts 1, the same count as the session gives the practice', async () => {
-      // The node types Implementation adds are not in the tree held, so the trees are read again, which count their
-      // entries; no branch is open, so no branch is read.
+    it('Then the Knowledge Graph app keeps the practice trees it holds to the node types Implementation adds, reading no tree again, and reads the counts of its entries again, though every file still shows, and Clean Engineering counts 1, the same count as the session gives the practice', async () => {
+      // The trees are read whole once (card 9b39e3b56078), so the node types Implementation adds are kept to in the page
+      // with no read; only the counts of the entries are read again.
       await waitFor(() => expect(totalOn('clean_engineering')).toBe('1'))
-      expect(server.reads).toBe(2)
+      expect(server.reads).toBe(1)
     })
 
     it('And the practices count the 3 violations between them, each on the one practice whose node holds it, as the session\'s counts of the practices add up to', () => {

@@ -35,7 +35,7 @@ describe("the File Explorer's window synced with the other windows", () => {
     const handed: [string[], string[]][] = [];
     vi.spyOn(files.sync, 'opened').mockImplementation((opened, closed) => void handed.push([opened, closed]));
     vi.spyOn(files.graph, 'tree', 'get').mockReturnValue(holding('stories:Story:toggle-formats') as never);
-    files.graph.openNodes.answered({ trees: [], rebuiltBecause: '', filesWaiting: 0, page: 'file-explorer', openNodeIds: [] });
+    files.graph.openNodes.answered({ trees: [], rebuiltBecause: '', page: 'file-explorer', openNodeIds: [] });
     await files.graph.openNodes.open(['stories:Story:toggle-formats']);
     vi.advanceTimersByTime(300);
     expect(handed).toEqual([[['stories:Story:toggle-formats'], []]]);

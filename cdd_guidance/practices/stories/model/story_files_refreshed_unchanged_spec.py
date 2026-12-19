@@ -58,7 +58,7 @@ with description("a story file the graph holds as it reads, refreshed again"):
             path = self.saved.root / MAP
             path.write_text(path.read_text(encoding="utf-8") + "\n", encoding="utf-8")
             session = ToolCall({}, self.saved.root).session
-            session.graph_trees([MAP])
+            session.graph_trees()
             session.file(MAP, folds=True).reaches
 
         with it("should leave each epic counting what is below it"):

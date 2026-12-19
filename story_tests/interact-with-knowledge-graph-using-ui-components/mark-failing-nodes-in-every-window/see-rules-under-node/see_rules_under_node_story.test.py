@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from expects import equal, expect
 from harness.graph.spec_support import node_sent
-from space.kanban.graph_view_examples import STORY_MAP, session_of
+from space.kanban.graph_view_examples import STORY_MAP
 from space.kanban.graph_view_rule_examples import (
     LISTED_WITH_TICKET,
     STORY_NAME_CAPTURES_SYSTEM_MECHANIC,
@@ -70,13 +70,15 @@ with story("See Rules Under Node"):
             open_board_project(self)
             seed_checkout_flow_with_violations_in_two_practices(self)
         with when("the Person turns on Violations"):
-            self.violating = {node_type: names_of(self, node_type, LISTED_WITH_TICKET, VIOLATIONS) for node_type in ("Story", "Parameter")}
+            self.kept = [entry for entry in entries_in(self, LISTED_WITH_TICKET, VIOLATIONS) if node_sent(entry)["type"] in ("Story", "Parameter")]
+            self.violating = {node_type: {node_sent(entry)["name"] for entry in self.kept if node_sent(entry)["type"] == node_type} for node_type in ("Story", "Parameter")}
         with then("the Knowledge Graph app holds only the nodes of Process Ticket Archive name, Handle Ticket Deletion name and Activate Ticket name"):
             expect(self.violating).to(equal({"Story": {"Process Ticket Archive", "Handle Ticket Deletion"}, "Parameter": {"x"}}))
-        with and_("each of them lists only the rules it breaks or is a candidate for"):
-            kept = [entry for entry in entries_in(self, LISTED_WITH_TICKET, VIOLATIONS) if node_sent(entry)["type"] in ("Story", "Parameter")]
-            statuses = {rule["status"] for entry in kept for rule in entry["rules"]}
-            expect((bool(statuses), statuses - {"violating", "candidate"})).to(equal((True, set())))
+        with and_("each of them lists a rule it breaks or is a candidate for"):
+            # The trees are answered whole (card 9b39e3b56078), so each entry carries every rule it runs, and the page lists
+            # those turned on (ChosenRules): what Python answers is that each node kept breaks or is a candidate for one.
+            failing = [[rule for rule in entry["rules"] if rule["status"] in ("violating", "candidate")] for entry in self.kept]
+            expect((bool(self.kept), all(failing))).to(equal((True, True)))
     with scenario("Choosing a rule keeps only the nodes that break it"):
         with given("the Files app shows checkout-flow's violating nodes"):
             open_board_project(self)
@@ -84,7 +86,6 @@ with story("See Rules Under Node"):
             self.violating = names_of(self, "Story", LISTED, VIOLATIONS)
         with when("the Person chooses the rule story-name-captures-system-mechanic"):
             chosen = {**VIOLATIONS, "rules": [STORY_NAME_CAPTURES_SYSTEM_MECHANIC]}
-            self.trees = self.data_of(session_of(self).graph_trees(paths=LISTED, node_filter=chosen))
             self.breaking = names_of(self, "Story", LISTED, chosen)
         with then("the Knowledge Graph app holds only Process Ticket Archive name and Handle Ticket Deletion name"):
             expect((self.breaking, "Delete Ticket" in self.violating)).to(equal(({"Process Ticket Archive", "Handle Ticket Deletion"}, False)))

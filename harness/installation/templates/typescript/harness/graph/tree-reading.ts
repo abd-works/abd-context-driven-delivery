@@ -16,21 +16,22 @@ import type { MissedEdits } from './missed-edits';
 // the session.
 export type NodeChanged = { practice: string; path: string; path_after: string | null };
 
-// The reads of the session's graph a tree makes: its roots for the files listed, kept to a filter, with the nodes page,
-// the page reading them, shows open, each with the entries below it; one node's branch for the same files and filter,
-// null when the graph no longer holds that node, which the page it is opened on (openedOn) shows open from then on; and
-// how many violations each node counts.
+// The reads of the session's graph a tree makes: its roots, read whole for the practices the session has on, with the
+// nodes page, the page reading them, shows open, each with the entries below it; one node's branch, null when the graph
+// no longer holds that node, which the page it is opened on (openedOn) shows open from then on; and how many violations
+// each node counts. Neither read is narrowed by what the guidance panel chooses: the page keeps the trees to that by the
+// files and format groups each entry names (TreesKept), so a stage or a format pressed reads nothing (card 9b39e3b56078).
 export interface TreeReads {
-  graphTrees(paths: string[], filter: Record<string, unknown>, page?: string): Promise<unknown>;
-  graphBranch(nodeId: string, paths: string[], filter: Record<string, unknown>, openedOn?: string): Promise<ExplorerEntryData | null>;
+  graphTrees(page?: string): Promise<unknown>;
+  graphBranch(nodeId: string, openedOn?: string): Promise<ExplorerEntryData | null>;
   graphViolationTotals(nodeIds: string[]): Promise<Record<string, number> | null>;
 }
 
-// What the trees shown were read with, which a branch opened later is read with too, and what else the session's answer
-// depends on (answeredFor), such as the areas and patterns it lays over its graph: never sent, but a change of it reads
-// the trees again; and the practices the trees are to hold (practices): never sent either, but a practice turned on that
-// the trees neither hold nor were read for reads them again, while one turned off, or on again, is kept to in the page.
-export type TreeReadWith = { filter: Record<string, unknown>; paths: string[]; answeredFor?: string; practices?: string[] };
+// What the trees shown were read for: what the session's answer depends on (answeredFor), such as the areas and
+// patterns it lays over its graph: never sent, but a change of it reads the trees again; and the practices the trees are
+// to hold (practices): never sent either, but a practice turned on that the trees neither hold nor were read for reads
+// them again, while one turned off, or on again, is kept to in the page.
+export type TreeReadWith = { answeredFor?: string; practices?: string[] };
 
 // Whether a whole read of the trees is out, and each step the cdd server reported for it, newest last.
 export type TreeReadProgress = { isReading: boolean; log: string[] };
@@ -40,10 +41,9 @@ type ProgressFollowed = { api: CddApi; shown: (reading: TreeReadProgress) => voi
 // How often a whole read under way asks the cdd server what it is doing, in milliseconds.
 const PROGRESS_EVERY = 400;
 
-// What a whole read said of the session's graph besides its trees: why it was read whole again, how many of the files
-// listed it has not read yet, the page it was read for, none for no page, and the id of each node that page shows open,
-// null when it was read for no page.
-export type TreeReadSaid = { trees: ExplorerEntryData[]; rebuiltBecause: string; filesWaiting: number; page: string; openNodeIds: string[] | null };
+// What a whole read said of the session's graph besides its trees: why it was read whole again, the page it was read
+// for, none for no page, and the id of each node that page shows open, null when it was read for no page.
+export type TreeReadSaid = { trees: ExplorerEntryData[]; rebuiltBecause: string; page: string; openNodeIds: string[] | null };
 
 // What a failed read is told to: the page's failures, shown on the guidance panel's error icon and sent to the chat.
 export type TreeFailed = (reason: string, doing: string) => void;
@@ -71,22 +71,21 @@ export interface TreeTaken {
 }
 
 // What a whole read says once the tree it was out for was let go: no trees, since it holds none.
-const NOTHING_HELD: TreeReadSaid = Object.freeze({ trees: [], rebuiltBecause: '', filesWaiting: 0, page: '', openNodeIds: null });
+const NOTHING_HELD: TreeReadSaid = Object.freeze({ trees: [], rebuiltBecause: '', page: '', openNodeIds: null });
 
 // The trees session.graph_trees answered, or none for no answer; an answer that names no trees throws, saying what it
 // answered, so a broken answer is told and never shown as an empty graph.
 export function treesAnswered(answer: unknown, page = ''): TreeReadSaid {
-  if (answer === null || answer === undefined) return { trees: [], rebuiltBecause: '', filesWaiting: 0, page, openNodeIds: null };
-  const answered = (typeof answer === 'object' ? answer : {}) as { trees?: unknown; rebuilt_because?: unknown; files_waiting?: unknown; open_node_ids?: unknown };
+  if (answer === null || answer === undefined) return { trees: [], rebuiltBecause: '', page, openNodeIds: null };
+  const answered = (typeof answer === 'object' ? answer : {}) as { trees?: unknown; rebuilt_because?: unknown; open_node_ids?: unknown };
   if (!Array.isArray(answered.trees)) throw new Error(`The session's graph answered no trees: ${JSON.stringify(answer)}`);
   const rebuiltBecause = typeof answered.rebuilt_because === 'string' ? answered.rebuilt_because : '';
-  const filesWaiting = Array.isArray(answered.files_waiting) ? answered.files_waiting.length : 0;
   const openNodeIds = page ? (Array.isArray(answered.open_node_ids) ? (answered.open_node_ids as string[]) : []) : null;
-  return { trees: answered.trees as ExplorerEntryData[], rebuiltBecause, filesWaiting, page, openNodeIds };
+  return { trees: answered.trees as ExplorerEntryData[], rebuiltBecause, page, openNodeIds };
 }
 
-// The reads of one tree and when each is made. A want the trees held already answer, read for the same files and the
-// same filter but for fewer node types, or held for every practice wanted, needs no read. A whole read reads the roots
+// The reads of one tree and when each is made. A want the trees held already answer, read for the same answer and
+// holding every practice wanted, needs no read. A whole read reads the roots
 // and, with them, every branch the trees held, each put in its place before the trees are shown, so no entry the person
 // opened closes or opens again one level at a time. A branch is read the first time its node opens. An edit of the graph
 // reads again only the entries it changed, each in place, and an entry the graph no longer holds has the entry above it
@@ -183,16 +182,14 @@ export class TreeReading {
     return false;
   }
 
-  // Whether the trees held already have every node of wanted: read for the same files and with the same filter but for
-  // the node types, which held every type or each of the types wanted, and holding, or read for, each practice wanted.
+  // Whether the trees held already have every node of wanted: read for the same answer, and holding, or read for, each
+  // practice wanted; trees read for every practice, as the File Explorer's list reads them, hold every practice.
   holds(wanted: TreeReadWith | null): boolean {
     const held = this.#shown;
-    if (!held || !wanted || this.#answersShown !== this.#answers || held.answeredFor !== wanted.answeredFor || held.paths.join('\n') !== wanted.paths.join('\n') || !isSameBesideTypes(held.filter, wanted.filter)) return false;
-    const turnedOn = (wanted.practices ?? []).filter((practice) => !(held.practices ?? []).includes(practice));
-    if (!this.holdsPractices(turnedOn)) return false;
-    const heldTypes = typesOf(held.filter);
-    const wantedTypes = typesOf(wanted.filter);
-    return heldTypes.length === 0 || (wantedTypes.length > 0 && wantedTypes.every((type) => heldTypes.includes(type)));
+    if (!held || !wanted || this.#answersShown !== this.#answers || held.answeredFor !== wanted.answeredFor) return false;
+    if (!held.practices) return true;
+    const turnedOn = (wanted.practices ?? []).filter((practice) => !held.practices!.includes(practice));
+    return this.holdsPractices(turnedOn);
   }
 
   // Whether the trees held have the root of each practice of practices, so turning practices on and off shows them by
@@ -229,7 +226,7 @@ export class TreeReading {
         const wanted = this.held.wanted();
         const asked = this.#keyOf(wanted);
         this.#readKey = asked;
-        const said = await this.read(wanted && this.#readWith(wanted), () => !this.held.hasPanes() || asked === this.#keyOf(this.held.wanted()));
+        const said = await this.read(wanted, () => !this.held.hasPanes() || asked === this.#keyOf(this.held.wanted()) || isAnsweredBy(wanted, this.held.wanted()));
         if (said) return said;
       }
     } finally {
@@ -330,22 +327,6 @@ export class TreeReading {
     this.held.landed();
   }
 
-  // The filter the trees are read with for wanted: wanted's own, but for its node types while the trees held were read
-  // for the same files with the same filter beside them, which become every type either read, so a stage turned off and
-  // on again finds its nodes held.
-  #readWith(wanted: TreeReadWith): TreeReadWith {
-    const held = this.#shown;
-    if (!held || held.paths.join('\n') !== wanted.paths.join('\n') || !isSameBesideTypes(held.filter, wanted.filter)) return wanted;
-    const heldTypes = typesOf(held.filter);
-    const chosen = typesOf(wanted.filter);
-    if (!heldTypes.length || !chosen.length) {
-      const { types: _types, ...beside } = wanted.filter;
-      return { ...wanted, filter: beside };
-    }
-    if (chosen.every((type) => heldTypes.includes(type))) return { ...wanted, filter: held.filter };
-    return { ...wanted, filter: { ...wanted.filter, types: [...chosen, ...heldTypes.filter((type) => !chosen.includes(type))] } };
-  }
-
   // Reads the trees whole for readWith, for the page the panes show them on, with every branch the trees held that the
   // answer did not open already, while isStill says the panes still want that read; answers what the read said, or null
   // when they wanted another read by the time it answered, which is then made. readWith null reads nothing and shows no
@@ -359,10 +340,10 @@ export class TreeReading {
     const page = this.held.page();
     try {
       const reads = this.reads();
-      const said = treesAnswered(readWith ? await reads.graphTrees(readWith.paths, readWith.filter, page) : null, page);
+      const said = treesAnswered(readWith ? await reads.graphTrees(page) : null, page);
       const answered = new ExplorerTrees(said.trees);
       const leftOut = this.trees.branchesHeld.filter((nodeId) => !isOpenedIn(answered, nodeId));
-      const branches = readWith ? await Promise.all(leftOut.map((nodeId) => reads.graphBranch(nodeId, readWith.paths, readWith.filter))) : [];
+      const branches = readWith ? await Promise.all(leftOut.map((nodeId) => reads.graphBranch(nodeId))) : [];
       if (lettings !== this.#lettings) return NOTHING_HELD;
       if (!isStill()) return null;
       this.#shown = readWith;
@@ -410,12 +391,12 @@ export class TreeReading {
 
   // The entries a closed entry left out, read with what the trees were read with, put in its place; openedOn, the page
   // the person opened it on, shows it open from then on. An answer is dropped when it started before the trees shown
-  // now were read (DrawnEdits.readInto), or when the trees were read with another filter or files since.
+  // now were read (DrawnEdits.readInto), or when the trees were read for another answer since.
   async openBranch(nodeId: string, openedOn?: string): Promise<void> {
     const started = this.drawn.reading();
     try {
       const current = this.#shown;
-      const branch = current && (await this.reads().graphBranch(nodeId, current.paths, current.filter, openedOn));
+      const branch = current && (await this.reads().graphBranch(nodeId, openedOn));
       if (branch && current === this.#shown) this.drawn.readInto((trees) => trees.withBranch(branch), started);
     } catch (cause) {
       this.held.failed(reasonOf(cause), `Opening ${nodeId} in ${this.pane}`);
@@ -448,7 +429,7 @@ export class TreeReading {
     const started = this.drawn.reading();
     try {
       const reads = this.reads();
-      const [rootBranch, ...branches] = await Promise.all([nodeId, ...held].map((each) => reads.graphBranch(each, current.paths, current.filter)));
+      const [rootBranch, ...branches] = await Promise.all([nodeId, ...held].map((each) => reads.graphBranch(each)));
       if (current !== this.#shown) return;
       if (!rootBranch) return void (await this.readWholeWhenShown());
       this.drawn.readInto((trees) => branches.reduce((read, branch) => (branch ? read.withBranch(branch) : read), trees.withReplaced(nodeId, rootBranch)), started);
@@ -504,7 +485,7 @@ export class TreeReading {
     const started = this.drawn.reading();
     try {
       const current = this.#shown;
-      const branch = current && (await this.reads().graphBranch(nodeId, current.paths, current.filter));
+      const branch = current && (await this.reads().graphBranch(nodeId));
       this.#stale.delete(nodeId);
       if (current !== this.#shown) return true;
       if (!branch) return current === null;
@@ -575,42 +556,29 @@ function parentOf(path: string): string {
   return path.slice(0, Math.max(path.lastIndexOf('/'), 0));
 }
 
-// Whether one read serves two wants: the same files, the same answer and the same filter but for node types.
+// Whether one read serves two wants: the same answer of the session.
 export function isSharedWith(one: TreeReadWith, other: TreeReadWith): boolean {
-  return one.paths.join('\n') === other.paths.join('\n') && (one.answeredFor ?? '') === (other.answeredFor ?? '') && isSameBesideTypes(one.filter, other.filter);
+  return (one.answeredFor ?? '') === (other.answeredFor ?? '');
 }
 
-// The want one read of two that share it reads: the node types of both, every type when either names none, and the
-// practices of both, every practice when either names none.
+// Whether a read for read answers wanted as well: for the same answer of the session, holding each practice wanted, a
+// want of no practice taking the practices the session has on, which any read answers, since the practices are never
+// sent (TreeReadWith), so a pane that joins while the trees are read for another reads them no second time.
+function isAnsweredBy(read: TreeReadWith | null, wanted: TreeReadWith | null): boolean {
+  if (!read || !wanted || (read.answeredFor ?? '') !== (wanted.answeredFor ?? '')) return false;
+  return !wanted.practices || !read.practices || wanted.practices.every((practice) => read.practices!.includes(practice));
+}
+
+// The want one read of two that share it reads: the practices of both, every practice when either names none.
 export function joinedWant(one: TreeReadWith, other: TreeReadWith): TreeReadWith {
-  const types = typesOf(one.filter);
-  const otherTypes = typesOf(other.filter);
-  const { types: _types, ...beside } = one.filter;
-  const filter = types.length && otherTypes.length ? { ...beside, types: [...types, ...otherTypes.filter((type) => !types.includes(type))] } : beside;
   const { practices: _practices, ...rest } = one;
-  if (!one.practices || !other.practices) return { ...rest, filter };
-  return { ...rest, filter, practices: [...one.practices, ...other.practices.filter((practice) => !one.practices!.includes(practice))] };
+  if (!one.practices || !other.practices) return rest;
+  return { ...rest, practices: [...one.practices, ...other.practices.filter((practice) => !one.practices!.includes(practice))] };
 }
 
-// The node types filter keeps nodes of; none, every type, when it names none.
-function typesOf(filter: Record<string, unknown>): string[] {
-  return (filter.types as string[] | undefined) ?? [];
-}
-
-// Whether two filters keep the same nodes but for their node types.
-function isSameBesideTypes(one: Record<string, unknown>, other: Record<string, unknown>): boolean {
-  const { types: _one, ...oneBeside } = one;
-  const { types: _other, ...otherBeside } = other;
-  return JSON.stringify(sortedKeys(oneBeside)) === JSON.stringify(sortedKeys(otherBeside));
-}
-
-function sortedKeys(filter: Record<string, unknown>): [string, unknown][] {
-  return Object.entries(filter).sort(([one], [other]) => one.localeCompare(other));
-}
-
-// A want as one text, so a want asked again with the same filter and files is the same want.
+// A want as one text, so a want asked again for the same answer and practices is the same want.
 function keyOf(wanted: TreeReadWith | null): string {
-  return wanted ? `${JSON.stringify(wanted.filter)}\n${wanted.paths.join('\n')}\n${wanted.answeredFor ?? ''}\n${(wanted.practices ?? []).join(',')}` : 'null';
+  return wanted ? `${wanted.answeredFor ?? ''}\n${(wanted.practices ?? []).join(',')}` : 'null';
 }
 
 function reasonOf(cause: unknown): string {

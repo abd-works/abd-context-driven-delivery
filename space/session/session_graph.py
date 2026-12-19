@@ -561,6 +561,21 @@ class SessionGraph(WriteFailuresTold):
         chosen = {Path(overlay).name for overlay in self._session.overlays}
         return [name for name in dict.fromkeys(Path(overlay).name for overlay in self.graph.overlays) if name not in chosen]
 
+    def viewed_whole(self) -> FilterRequest | None:
+        """The filter a read of the session's trees keeps its nodes with: every node of the practices switched on, in the
+        folder the session works in and in its areas, but what only an overlay it did not choose adds; never narrowed by
+        the guidance selection's stages, formats or files shown, which a page keeps the trees it holds to by each entry's
+        files and format groups (``ExplorerEntry.files``), so a press of the panel reads nothing (card 9b39e3b56078).
+        None when no practice is switched on."""
+        practices = self._shown_practices({})
+        if not practices:
+            return None
+        folder = self.graph.folder
+        work = Path(os.path.relpath(self._session.work_root, folder)).as_posix() if folder else "."
+        areas = self._session.filter.shown_areas
+        left_out = self._overlays_left_out
+        return {"practices": practices, **({"paths": [work]} if work != "." else {}), **({"areas": areas} if areas else {}), **({"overlays_left_out": left_out} if left_out else {})}
+
     def _shown_practices(self, node_filter: FilterRequest) -> list[str]:
         """The practices a view shows: those of the graph this session switches on, never those of the session a call
         happens to answer for, kept to those node_filter chooses when it chooses any."""

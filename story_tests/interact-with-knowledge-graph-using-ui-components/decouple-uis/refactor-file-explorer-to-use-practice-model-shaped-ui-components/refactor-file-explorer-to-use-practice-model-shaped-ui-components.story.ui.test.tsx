@@ -22,9 +22,9 @@ import { failures } from '../../../../panel/apps/guidance_panel/shared/page-fail
 const STORY_MAP = '.context/story-map.md'
 const ADD_ONE_BOOK_PATH = 'sell-books/fill-cart/add-one-book'
 
-// A graph-list entry as session.graph_trees answers it.
+// A graph-list entry as session.graph_trees answers it, naming the file its node is written in, which the list keeps it by.
 const entryOf = (node: Record<string, unknown>, children: ExplorerEntryData[] = []): ExplorerEntryData =>
-  ({ node: { source: null, path: '', file_named_by_tools: '', practice: '', ...node }, label: String(node.name), children, rules: [], rule_texts: {}, metrics: [], warnings: [], edge: null, children_left_out: 0, is_unread: false, violation_total: 0 }) as unknown as ExplorerEntryData
+  ({ node: { source: null, path: '', file_named_by_tools: '', practice: '', ...node }, label: String(node.name), children, rules: [], rule_texts: {}, metrics: [], warnings: [], edge: null, children_left_out: 0, is_unread: false, violation_total: 0, files: node.file_named_by_tools ? [node.file_named_by_tools] : [], format_groups: [], below: null }) as unknown as ExplorerEntryData
 
 // The story Add one book, which its tools name by the story map and its path.
 const ADD_ONE_BOOK = entryOf({ node_id: 'add-one-book', name: 'Add one book', type: 'Story', type_label: 'Story', practice: 'stories', path: ADD_ONE_BOOK_PATH, file_named_by_tools: STORY_MAP })
@@ -88,6 +88,9 @@ describe('Refactor File Explorer To Use Practice Model Shaped UI Components', ()
   describe("A node in the File Explorer's graph list is drawn on its practice's node view", () => {
     const server = new OneStoryServer()
     const caught: NodeEntered[] = []
+    // How the Stories root is drawn once the list shows: taken as it shows, since the remove the Then makes leaves the
+    // root no node of the files listed, and the list then shows it no more.
+    let rootDrawn: { isOnNodeView: boolean; hasRemove: boolean } | null = null
 
     afterAll(cleanup)
 
@@ -99,6 +102,8 @@ describe('Refactor File Explorer To Use Practice Model Shaped UI Components', ()
       await shown(server, caught)
       fireEvent.click(screen.getByRole('button', { name: 'Open Stories' }))
       await screen.findByTitle('Story Add one book')
+      const root = screen.getByTitle('Practice Stories').closest('.tree-row') as HTMLElement
+      rootDrawn = { isOnNodeView: root.closest('.cdd-node-view') !== null, hasRemove: within(root).queryByRole('button', { name: /^Remove/ }) !== null }
     })
 
     it("Then the story's entry is drawn on the Stories practice's node view, so what the person enters on it reaches the page's catch as a Stories node", async () => {
@@ -112,9 +117,7 @@ describe('Refactor File Explorer To Use Practice Model Shaped UI Components', ()
     })
 
     it("And an entry of no practice's kind, such as a practice's root, is drawn as before, with no remove", () => {
-      const root = screen.getByTitle('Practice Stories').closest('.tree-row') as HTMLElement
-      expect(root.closest('.cdd-node-view')).toBeNull()
-      expect(within(root).queryByRole('button', { name: /^Remove/ })).toBeNull()
+      expect(rootDrawn).toEqual({ isOnNodeView: false, hasRemove: false })
     })
   })
 

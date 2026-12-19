@@ -42,7 +42,7 @@ def seed_counted(world) -> None:
     then holds the story map's 2 violations and the code's 1, with no validate run."""
     seed_checkout_flow_with_graph_files(world)
     world.project.seed_file(TICKET_CODE, TICKET_WITH_UNNAMED_NUMBER)
-    session_of(world).graph_trees(paths=LISTED)
+    session_of(world).graph_trees()
     for path in LISTED:
         world.data_of(session_of(world).file(path=path, rules=True))
 
@@ -188,7 +188,7 @@ def _(s):
 
     @s.when("the Person opens checkout-flow's practice trees in the Knowledge Graph app")
     def _(world):
-        world.trees = world.data_of(session_of(world).graph_trees(paths=LISTED))["trees"]
+        world.trees = world.data_of(session_of(world).graph_trees())["trees"]
         world.selection = world.data_of(session_of(world).guidance_selection())
 
     @s.then("the Stories practice counts 2 violations and Clean Engineering none, the same counts as the session gives each practice, since the code's rules belong to Implementation, a stage not chosen")
@@ -212,7 +212,7 @@ def _(s):
         session.guidance.toggle("files", "all")
         session.guidance.select(["discovery"], None, None)
         world.filter_before = session.graph_filter()
-        trees = world.data_of(session.graph_trees(paths=LISTED))["trees"]
+        trees = world.data_of(session.graph_trees())["trees"]
         world.totals_before = practice_totals_of(trees)
         # The roots the app holds, by practice: what it reads the counts of again, without its trees.
         world.roots = {tree["node"]["practice"]: tree["node"]["node_id"] for tree in trees}
@@ -226,11 +226,12 @@ def _(s):
         world.totals = {practice: counted[node_id] for practice, node_id in world.roots.items()}
         world.selection = world.data_of(session.guidance_selection())
 
-    @s.then("the Knowledge Graph app reads its practice trees again for the node types Implementation adds, every branch it holds read in place, and reads the counts of its entries again, though every file still shows, and Clean Engineering counts 1, the same count as the session gives the practice")
+    @s.then("the Knowledge Graph app keeps the practice trees it holds to the node types Implementation adds, reading no tree again, and reads the counts of its entries again, though every file still shows, and Clean Engineering counts 1, the same count as the session gives the practice")
     def _(world):
         # Every file still shows, so the graph filter the Knowledge Graph app reads its trees with names node types alone,
-        # and Implementation adds the types of the code to Discovery's: the app reads its trees again for them, and the
-        # counts of every entry it holds (session.graph_violation_totals); the page tier proves what it reads.
+        # and Implementation adds the types of the code to Discovery's: the app keeps the trees it read whole to them, reading
+        # none again, and reads the counts of every entry it holds (session.graph_violation_totals); the page tier proves
+        # what it reads.
         expect((set(world.filter_before), set(world.filter_after), set(world.filter_before["types"]) < set(world.filter_after["types"]))).to(equal(({"types"}, {"types"}, True)))
         expect((world.totals_before, world.totals)).to(equal(({"stories": 2, "clean_engineering": 0}, {"stories": 2, "clean_engineering": 1})))
         expect(practice_counts_of(world.selection)).to(equal(world.totals))
@@ -247,14 +248,14 @@ def _(s):
         seed_checkout_flow_with_graph_files(world)
         world.project.seed_file(TICKET_CODE, TICKET_WITH_UNREADABLE_SETTINGS)
         session = session_of(world)
-        session.graph_trees(paths=LISTED)
+        session.graph_trees()
         for path in LISTED:
             world.data_of(session.file(path=path, rules=True))
         session.guidance.select(["specification", "implementation"], None, None)
 
     @s.when("the Person opens checkout-flow's practice trees in the Knowledge Graph app")
     def _(world):
-        world.trees = world.data_of(session_of(world).graph_trees(paths=LISTED))["trees"]
+        world.trees = world.data_of(session_of(world).graph_trees())["trees"]
         world.selection = world.data_of(session_of(world).guidance_selection())
 
     @s.then("the Clean Engineering model's rules and the code's each count it, since it breaks a rule of each")
@@ -311,7 +312,7 @@ def checked_with_rules_on(world) -> None:
     seed_checkout_flow_with_graph_files(world)
     world.project.seed_file(TICKET_CODE, TICKET_WITH_UNNAMED_NUMBER)
     session = session_of(world)
-    session.graph_trees(paths=LISTED)
+    session.graph_trees()
     session.rules_chosen.count(True)
     session.session_graph.rules_counting.join(60)
 

@@ -50,7 +50,7 @@ const ADD_BOOK_TO_CART = story('Add Book To Cart', 'sell-books/add-book-to-cart'
 const GIFT_WRAP_A_BOOK = story('Gift Wrap A Book', 'sell-books/gift-wrap-a-book')
 
 const entryOf = (node: NodeData): ExplorerEntryData =>
-  ({ node, label: node.name, children: [], creations: [], rules: [], outdated_rules: [], rule_texts: {}, metrics: [], warnings: [], is_unread: false, has_unread_links: false, unread_files_naming_it: 0, files_changed_since_check: 0, edge: null, children_left_out: 0, violation_total: 0 }) as unknown as ExplorerEntryData
+  ({ node, label: node.name, children: [], creations: [], rules: [], outdated_rules: [], rule_texts: {}, metrics: [], warnings: [], is_unread: false, has_unread_links: false, unread_files_naming_it: 0, files_changed_since_check: 0, edge: null, children_left_out: 0, violation_total: 0, files: [node.file_named_by_tools], format_groups: [], below: null }) as unknown as ExplorerEntryData
 
 // The cdd server as the panes reach it: graph.batch held until answered, answering each epic.rename with the epic under
 // its new name, or with refusal when one is set; graph.source answering Sell Books, as the Content Viewer reads a node
@@ -97,7 +97,8 @@ const PANES: Record<string, (server: StoryMapServer) => Promise<ReactNode>> = {
   'Knowledge Graph Explorer': async (server) => <KnowledgeGraphExplorer api={server} />,
   'File Explorer': async (server) => {
     const page = new FilesPage(server, linkTo('bookshop'), () => undefined, vi.fn())
-    page.store.change(() => ({ isListing: false }))
+    // The bar lists the story map, which holds Sell Books: a list of no file shows no node.
+    page.store.change(() => ({ isListing: false, entries: [{ path: STORY_MAP, exists: true, is_changed: false, link: '', format: '', fidelities: [] } as never] }))
     // The graph list shown, as a started page shows it: it joins the tree it shows (FilesGraph.follow).
     page.fileBar.show('graph')
     page.graph.follow()
