@@ -31,8 +31,8 @@ class EditsLeftHalfway:
     finished from the change log: answered with its changes kept, each format whose files hold it already taking them,
     so the replay as the graph is read writes them in every other format, once (``Graph.replayed_from_log``); no file is
     put back, even for a moment, so a server killed again meanwhile loses nothing. One a hand changed a file of since is
-    left as every file holds it, out of the log. A discard, and an edit that kept no change, are taken back, since nobody
-    was told they were made. An edit another running process makes in the same log is left to it
+    left as every file holds it, out of the log. A discard, an edit that kept no change, and one that takes a file away,
+    as a folder move does, are taken back, since nobody was told they were made. An edit another running process makes in the same log is left to it
     (``ChangeLog.left_halfway``)."""
 
     def __init__(self, graph: Graph) -> None:
@@ -47,8 +47,8 @@ class EditsLeftHalfway:
     def settled(self) -> list[Path]:
         """Settle each such edit, the last edit first, and answer the files it wrote, for the graph to read as they are.
         An edit, but for a discard, whose every file holds what it wrote last is kept in its files, and the chat that
-        asked for it is told so; one that made a change is finished from the log, or refused when a hand changed one of
-        its files, each told to that chat. Any other has each file hold what it did before it; a file another hand changed
+        asked for it is told so; one that made a change and takes no file away is finished from the log, or refused when
+        a hand changed one of its files, each told to that chat. Any other has each file hold what it did before it; a file another hand changed
         since is left as it is and named to that chat, or in the server's log: nothing here keeps a server from starting.
         Changes a synch was writing as its server was killed wait in the log as before it, so nobody is told of those but
         for a file left."""
@@ -59,7 +59,7 @@ class EditsLeftHalfway:
             if self._is_written_whole(edit):
                 self._kept(edit)
                 continue
-            if edit.undoes is None and edit.changes:
+            if edit.undoes is None and edit.changes and not _takes_a_file_away(edit):
                 self._settled_forward(edit)
                 continue
             # What is put back is an edit of its own, so a server killed in the middle of that puts the rest back too, and
@@ -167,6 +167,13 @@ class EditsLeftHalfway:
         making = f"discarding change {', '.join(map(str, edit.undoes[1]))}, so it was not discarded" if edit.undoes is not None else "an edit, so the edit was not made"
         said = f"The cdd server ended in the middle of {making}: {files or 'no file'} {'are' if ', ' in files else 'is'} as before it"
         return f"{said}, but for these, which could not be put back, so look at each: {each_held(left)}" if left else said
+
+
+def _takes_a_file_away(edit: EditInLog) -> bool:
+    """Whether edit takes a file away, as a folder it moves or a file it removes does. Such an edit cut halfway is taken
+    back rather than finished: its replay moves or removes the whole of what it names, and refuses a folder it began to
+    move, which is there already, so finishing it would leave the folder split between its two places."""
+    return any(write.after is None for write in edit.writes)
 
 
 def holds_still(texts: FileTexts, path: Path, before: str | None, wrote: list[str | None], folder_made: Path | None) -> str:

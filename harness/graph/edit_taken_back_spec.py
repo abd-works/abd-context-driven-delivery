@@ -108,6 +108,15 @@ def _renamed() -> tuple[EditedProject, _Killed]:
 
 
 _RENAMED = {file: text.replace("Job", "Task") for file, text in _FILES.items()}
+# A module of two files, and its parent, whose folder a rename moves.
+_MODULE = {
+    "shop/.context/module-context.md": "# shop\n\n- **Purpose:** Sell things.\n",
+    "shop/__init__.py": "",
+    "shop/ledger/__init__.py": "",
+    "shop/ledger/.context/module-context.md": "# shop/ledger\n\n- **Purpose:** Keep the books.\n",
+    "shop/ledger/book.py": "class Book:\n    pass\n",
+    "shop/ledger/page.py": "class Page:\n    pass\n",
+}
 
 
 with description("an edit of several files whose server is killed before it answered"):
@@ -273,3 +282,22 @@ with description("an edit of several files whose server is killed before it answ
 
         with it("should leave no folder it made"):
             expect([folder for each in self.next for folder in ("made", "desk") if (each.project.root / folder).exists()]).to(be_empty)
+
+    # Model case 11: a module renamed with its folder, cut after some of its files moved, was left split between the two
+    # folders, and its chat told it was finished: the replay refused to move the module into the folder it had begun.
+    with context("that renames a module with its folder, killed after some of its files moved"):
+        with before.all:
+            project = EditedProject(_MODULE)
+            project.chat = _CHAT
+            killed = _Killed(project, lambda: project.call("module.rename", file="shop/ledger", read_path="shop/ledger", name="accounts"))
+            self.cut = [copy for copy in killed.copies[:-1] if any(file.startswith("shop/accounts/") for file in _tree(copy.root))]
+            self.next = [_NextServer(copy).read(file="shop/ledger/book.py", read_path="shop/ledger/book") for copy in self.cut]
+
+        with it("should have every file where it was and as it was once the next server read the graph"):
+            expect((len(self.cut), [each.tree for each in self.next])).to(equal((7, [{file: text.encode() for file, text in _MODULE.items()}] * 7)))
+
+        with it("should hold no change of it in the change log"):
+            expect([each.logged for each in self.next]).to(equal([[]] * 7))
+
+        with it("should tell the chat that asked for it, in one line, that the edit was not made"):
+            expect([(chat, "so the edit was not made" in said, said.count("\n")) for each in self.next for chat, said in each.told]).to(equal([(_CHAT, True, 0)] * 7))

@@ -6,12 +6,13 @@ import threading
 from collections.abc import Callable
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import patch
 
 from expects import contain, equal, expect, raise_error
 from mamba import after, before, context, description, it
 
 from harness.graph.change_log import ChangeLog, ChangeSource, FidelityFormat, NodeChange
-from harness.graph.files_of_edit import EditPartlyTakenBack, FilesOfEdit
+from harness.graph.files_of_edit import EditPartlyTakenBack, FilesOfEdit, edit_whole
 from harness.graph.file_texts import FileChangedOutside, FileTexts
 from harness.graph.refused_writes_spec_support import NoFilesWait, NothingTakenOut
 from harness.graph.write_failures import EditWaitsInChangeLog
@@ -170,3 +171,35 @@ with description("the files one edit writes together"):
 
         with it("should put nothing back, nor take the change out of the log"):
             expect((self.files.now["model.md"], self.files.graph.changes.after(0))).to(equal(("# Model moved\n", [self.logged])))
+
+
+class _LeftHalfway:
+    """The edits left halfway as an edit starts, which settle no file and finished one from the change log, or none."""
+
+    def __init__(self, finished_any: bool) -> None:
+        self.finished_any = finished_any
+
+    def settled(self) -> list[Path]:
+        return []
+
+
+def _made_after_left_halfway(finished_any: bool) -> list[str]:
+    """What happens, in order, as an edit is made in a graph whose edits left halfway finished one from the log, or none."""
+    files, happened = _Files(), []
+    files.graph.replayed_from_log = lambda: happened.append("the replay wrote it")
+    try:
+        with patch("harness.graph.files_of_edit.EditsLeftHalfway", lambda graph: _LeftHalfway(finished_any)), edit_whole(files.graph):
+            happened.append("the edit is made")
+    finally:
+        files.removed()
+    return happened
+
+
+with description("an edit made after the edits left halfway are settled"):
+    with context("that finished one from the change log"):
+        with it("should have the replay write it in every format before the edit is made"):
+            expect(_made_after_left_halfway(True)).to(equal(["the replay wrote it", "the edit is made"]))
+
+    with context("that finished none"):
+        with it("should make the edit without a replay"):
+            expect(_made_after_left_halfway(False)).to(equal(["the edit is made"]))
