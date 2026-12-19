@@ -146,8 +146,7 @@ describe('The Knowledge Graph tree, an epic dragged over an example, which its t
   });
 });
 
-// Card 6ca69e300aec: a sub-epic dragged in the Knowledge Graph could only be dropped inside another, never before or after
-// a sibling, so sub-epics could not be put in order.
+// Card 6ca69e300aec: a sub-epic is put in order among the sub-epics of its epic, before or after each.
 describe('The Knowledge Graph tree, a sub-epic dragged over a sibling under its epic', () => {
   afterEach(() => {
     carried.clear();
