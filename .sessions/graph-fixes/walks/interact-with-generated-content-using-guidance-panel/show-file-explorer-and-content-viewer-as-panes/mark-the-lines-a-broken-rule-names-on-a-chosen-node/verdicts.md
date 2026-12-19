@@ -1,0 +1,3 @@
+# Show File Explorer And Content Viewer As Panes > Mark the lines a broken rule names on a chosen node
+
+Not walked, 2026-12-19, 5dc622551: the person keeps Rules off, so no rule is broken on any node shown (every chip reads "Not checked yet" or is a prompt), and turning Rules on starts a check of the whole working copy on the shared cdd server, which holds the graph's reads for minutes for every other chat and robot. Proof: panel/apps/content_viewer/chosen-nodes.test.tsx, "should switch to Source when a rule is pressed, which marks the lines it names there". Walk it once the person turns Rules on.

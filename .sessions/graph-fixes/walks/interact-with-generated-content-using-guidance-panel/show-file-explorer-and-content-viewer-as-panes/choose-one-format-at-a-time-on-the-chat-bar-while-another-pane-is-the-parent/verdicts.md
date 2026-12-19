@@ -1,0 +1,3 @@
+# Show File Explorer And Content Viewer As Panes > Choose one format at a time on the chat bar while another pane is the parent
+
+Not walked, 2026-12-19: the chat bar is drawn in Claude Code, outside the browser tab a robot opens. The session decides it the same way whichever page presses (Session.toggle_guidance), as walked from the panel in Choose one format at a time while another pane is the parent. Proof: story_tests/interact-with-generated-content-using-guidance-panel/arrange-panes/show-every-ui-as-a-pane/show-file-explorer-and-content-viewer-as-panes/show_file_explorer_and_content_viewer_as_panes_story.test.py.

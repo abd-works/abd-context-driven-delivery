@@ -110,8 +110,8 @@ Each UI is a pane below the guidance panel, drawn from its own folder of the one
 *When* the Person opens the [guidance page](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepage)
 *Then* the File Explorer shows the session's files and the Knowledge Graph app, and opens no file itself
 *And* the Content Viewer shows only the open files, or the nodes chosen, beside it
-*And* the File Explorer keeps its title, its scope toggles, the Cross-file read toggle, the theme, the violations panel, the format alignment and the graph's node filter
-*But* neither pane draws stage, practice or format toggles, a Rules toggle, a Send fixes directly switch, a failure band or a sync bar of its own
+*And* the File Explorer keeps its title, its list, folder and graph views, the violations panel while rules are counted and the format alignment while a format is behind, in the guidance page's look
+*But* neither pane draws stage, practice or format toggles, a files shown or Rules toggle, a Send fixes directly switch, a failure band or a sync bar of its own, each pane's sync toggle sitting in its title
 
 
 #### Scenario: Choose several formats while the File Explorer is the parent
