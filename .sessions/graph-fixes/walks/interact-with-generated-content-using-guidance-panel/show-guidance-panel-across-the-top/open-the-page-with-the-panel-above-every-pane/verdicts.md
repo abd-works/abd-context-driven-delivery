@@ -1,0 +1,12 @@
+# Show Guidance Panel Across The Top > Open the page with the panel above every pane
+
+Walked by the AI (Refactor robot, card 693e8979e4f3), 2026-12-19, live page at 5dc622551, own tab. Givens set by hand: Story UI, Knowledge Graph and File Explorer on; Content Viewer and Node Editor off. The stage and practices were left as the person had them (Implementation; Stories, UX and CE on; DDD and BDD off) in place of the example's Specification with Stories and CE, so as not to change the person's filters.
+
+| Step | Place | Screenshot | Verdict | Reason |
+|---|---|---|---|---|
+| Then the panel spans the full width, above every pane | story_tests/interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/lay_out_panes_under_guidance_panel_story.test.md:68 | then-page.jpg | meets | The panel runs across the whole top; the three panes sit under it. |
+| And it shows repo, session and stage | story_tests/interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/lay_out_panes_under_guidance_panel_story.test.md:69 | then-panel.png | meets | abd-context-driven-delivery / graph-fixes, Implementation highlighted (the session's stage). |
+| And it shows enabled practices on, disabled dimmed | story_tests/interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/lay_out_panes_under_guidance_panel_story.test.md:70 | then-panel.png | meets | Stories, UX, CE coloured with counts; DDD and BDD dimmed, as the session saved them. |
+| And it shows the pane switches on and off | story_tests/interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/lay_out_panes_under_guidance_panel_story.test.md:71 | then-panel.png | meets | Story UI, Knowledge Graph, File Explorer marked on; Content Viewer, Node Editor off; Kanban and Story Explorer dimmed. |
+| And the three panes show below the panel | story_tests/interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/lay_out_panes_under_guidance_panel_story.test.md:72 | then-page.jpg | meets | Story UI, Knowledge Graph, File Explorer left to right. |
+| But none draws its own top bar | story_tests/interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/lay_out_panes_under_guidance_panel_story.test.md:73 | then-panel.png | meets | Each pane has only its title line (name, sync toggle, close); no session picker or filters inside a pane. |
