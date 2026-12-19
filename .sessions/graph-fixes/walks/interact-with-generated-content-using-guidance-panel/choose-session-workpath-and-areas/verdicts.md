@@ -1,0 +1,15 @@
+# Work In A Session > Choose Session Workpath And Areas
+
+Walked by the AI, 2026-12-19, live app at 5dc622551, session graph-fixes (branch graph-fixes, worktree C:\dev\abd-cdd-graph-fixes). Scenarios: story_tests/interact-with-generated-content-using-guidance-panel/work-in-a-session/work_in_a_session_story.test.md lines 103-158. Increment 1 (.context/thin-slice.md line 593).
+
+The guidance panel draws no areas dialog, no workpath and no Set up with the chat: the page's accessibility tree holds no control named for a workpath or an area (searched "workpath" and "area": the only hit is a folder named test-area in the File Explorer's tree). The guidance panel's model names none either (space/guidance_panel/.context/guidance-panel-model.md: SessionsView line 332, SessionView line 368). The only areas dialog is the CDD Kanban's (space/kanban/app/src/kanban/ticket/root-choice-view.tsx and areas-view.tsx), and the Kanban is not a pane of this page ("CDD Kanban: not in this application yet"). The File Explorer's file menu can add a file's nodes to an area (files-app-model.md line 65, SessionAreas, which only adds), but draws no area and takes nothing out.
+
+| Scenario | Step | Screenshot | Verdict | Reason |
+|---|---|---|---|---|
+| Choose the session's workpath | Then the areas dialog lists *src/billing* and *src/visits* (:118); Then it shows the workpath as *src/visits* (:120) | then-panel-head-no-areas-dialog.png | fails: not built | The panel's head holds the repository, the session picker, the stages, practices, formats, files choice, Rules and the panes; no workpath and no Change. |
+| Add a node to an area and take it out again | Then the areas dialog shows *Book Visit*, then *Send Reminder* (:130); Then only *Book Visit* (:133) | then-panel-head-no-areas-dialog.png | fails: not built | No areas dialog. The File Explorer's Add to area changes the person's session and shows a toast, not the area, so it was not pressed. |
+| Open the areas dialog for a session whose areas are not set | Then the areas dialog opens on *gift-cards* (:138) | none | fails: not built; not walked | Switching sessions in the picker changes what every pane shows for the person, and no dialog exists to open. |
+| Have the session's chat work out the areas, then confirm them | Then the chat shows the areas (:146); Then the dialog shows them (:149) | none | fails: not built; not walked | Asking the chat sends to the person's chat; the panel has no Set up with the chat. |
+| Find no node for a file's path or an empty name | Then the dialog says *No other node has that in its name.* (:154); Then *Find* cannot be pressed (:156) | then-panel-head-no-areas-dialog.png | fails: not built | No Find in the panel. |
+
+Which is wrong: the app lacks what Increment 1 asks; building it is new work, which this session does not do (the lead, 2026-12-19). The scenarios stay as written. Listed in the Backlog idea "Session part of the guidance panel". No story test: every scenario is not built, and a story test that runs no example fails scripts/test.ps1.
