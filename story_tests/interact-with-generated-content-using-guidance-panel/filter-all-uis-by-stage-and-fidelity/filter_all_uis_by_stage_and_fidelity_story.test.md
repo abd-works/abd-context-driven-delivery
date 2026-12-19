@@ -125,5 +125,5 @@ Intended (the person, 2026-12-10, "huge miss: the toggles need to filter all UIs
 
 *Given* checkout-flow's [guidance selection](../../../space/session/practices/.context/practices-model.md#guidanceselection) has the stage Discovery chosen, with Stories and DDD on  
 *When* the **Person** has a chat choose the fidelity ++story map++ on its own in checkout-flow's guidance selection  
-*Then* the guidance selection refuses it, naming the parts it takes: stage, practice, format, master, files, rules, rule and cross_file  
+*Then* the guidance selection refuses it, naming the parts it takes: stage, practice, format, master, files, rules, rule, cross_file and rules_counted  
   *And* it still counts ++story map++ and ++bounded context++, its version unchanged
