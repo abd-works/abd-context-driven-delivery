@@ -214,6 +214,18 @@ with description("a node a view's batch renamed, answered to the view, as the Kn
         with it("should answer the class where the tree shows it now, by its new path and id"):
             expect([(each["entry"]["node"]["path"], each["entry"]["node"]["node_id"].rsplit(":", 1)[-1]) for each in self.viewed["edits"][0]["changed"]]).to(equal([("shop/book", "Book")]))
 
+    # A move that changes a node's level holds it again as another type, an epic as a sub-epic, under that type's id;
+    # the answer looked for a node of the old type at the new path, found none and answered no node changed, so the
+    # Knowledge Graph kept the epic at its old path and its next edit named a node no tool finds (card c03d9fe96bb4).
+    with context("an epic moved under another epic, a sub-epic now"):
+        with before.all:
+            project = BoardsProject({MAP_FILE: f"{FILES[MAP_FILE]}# (E) Keep Boards\n## (E) Save Boards\n### (S) Person --> Save Any Board\n"})
+            moved = {"file": MAP_FILE, "read_path": "keep-boards", "parent": "show-boards"}
+            self.changed = _viewed(project, [{"tool": "epic.move_under", "arguments": moved}])["edits"][0]["changed"]
+
+        with it("should answer the sub-epic where the tree shows it now, by its new path and the id the graph holds it by"):
+            expect([(each["entry"]["node"]["path"], each["entry"]["node"]["node_id"].split(":")[1]) for each in self.changed]).to(equal([("show-boards/keep-boards", "SubEpic")]))
+
     with context("a story's story test made"):
         with before.all:
             project = BoardsProject(_CLOSE_FILES)

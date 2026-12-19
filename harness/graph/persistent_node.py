@@ -2098,12 +2098,14 @@ class PersistentNode(ModelNode):
         """This node as its edit answers it: standing on the node the graph holds at its path now, when a read of its
         file replaced the one it stood on. Another call may ask for that read once the edit is made and before its answer
         is sent, and the node let go of has none above it, so it told the chat a path no tool finds (``ledger`` for
-        ``shop/ledger``). A node that keeps the path a model shown gave it is answered at the path its edit gave it."""
+        ``shop/ledger``). A node that keeps the path a model shown gave it is answered at the path its edit gave it. The
+        node there is taken by its own type or any a tool of its kind names (``loads_type``), since a move that changes
+        a node's level holds it again as another type, an epic as a sub-epic (card c03d9fe96bb4)."""
         node, path = self._graph_node, self._path_answered
         if path is None:
             return self
         if node.practice is not None and self.persisted_on.node(node.node_id) is not node:
-            held = next((each for each in node.practice.reading.in_graph.nodes_at_path(path) if each.type == node.type and _written_in(each, self.change_file)), None)
+            held = next((each for each in node.practice.reading.in_graph.nodes_at_path(path) if (each.type == node.type or self.loads_type(each.type)) and _written_in(each, self.change_file)), None)
             return self if held is None else self.standing_on(held)
         if self.read_path == path:
             return self
@@ -2118,7 +2120,7 @@ class PersistentNode(ModelNode):
         if self._graph_node.practice is not None or practice_class is None:
             return {}
         nodes = self.persisted_on.practices.of(practice_class).reading.in_graph.nodes_at_path(path)
-        held = [each for each in nodes if isinstance(each, PersistentNode) and each.type == self.type]
+        held = [each for each in nodes if isinstance(each, PersistentNode) and (each.type == self.type or self.loads_type(each.type))]
         return {"node_id": held[0].node_id, "file_named_by_tools": held[0].file_named_by_tools} if len(held) == 1 else {}
 
     def _written_before_the_answer(self, change: NodeChange, call: ToolCall) -> None:
