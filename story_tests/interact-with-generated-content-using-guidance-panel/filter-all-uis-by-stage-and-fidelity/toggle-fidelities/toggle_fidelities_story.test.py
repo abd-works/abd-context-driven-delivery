@@ -16,11 +16,6 @@ from story_test import and_, but_, given, pending, scenario, story, then, when
 DISCOVERY = ["stories-story-map", "ddd-bounded-context"]
 DISCOVERY_AND_SPECIFICATION = [*DISCOVERY, "stories-scenarios", "ddd-model"]
 SESSION = "session=.sessions/checkout-flow/session.json"
-FIDELITY_NOT_SELECTABLE = (
-    "Not built: the guidance panel offers no control for a fidelity of its own (FidelitySessionOutput.select is in the "
-    "panel model only), and \"Offer a switch for each stage and practice and none for a fidelity\" says it offers none; "
-    "a stage and a practice together name the fidelities. Walked 2026-12-19: no fidelity control on the panel."
-)
 PANES_FOLLOW_THE_STAGES = (
     "The panes' drawing is proven by show-only-chosen-stages-and-fidelities.story.ui_e2e_spec.py beside "
     "show_only_chosen_stages_and_fidelities_in_every_open_ui_story.test.py. Walked 2026-12-19: each pane drops the "
@@ -63,48 +58,6 @@ def open_on_discovery() -> GuidancePageProject:
 # |
 # | Intended: the guidance selection derives its fidelities from the stages and practices today; selecting a fidelity of its own is `FidelitySessionOutput.select`, which the panel model adds.
 with story("Toggle Fidelities"):
-    with scenario("Select a fidelity"):
-        pending(FIDELITY_NOT_SELECTABLE)
-        with given("checkout-flow's [guidance selection](../../../space/session/practices/.context/practices-model.md#guidanceselection) has the stage Discovery chosen"):
-            pending(FIDELITY_NOT_SELECTABLE)
-        with but_("no [fidelity](../../../space/session/practices/.context/practices-model.md#fidelitysessionoutput) selected"):
-            pending(FIDELITY_NOT_SELECTABLE)
-        with when("the **Person** selects the fidelity ++story map++ in the guidance panel"):
-            pending(FIDELITY_NOT_SELECTABLE)
-        with then("the guidance panel shows ++story map++ selected"):
-            pending(FIDELITY_NOT_SELECTABLE)
-        with but_("nothing is sent to the chat"):
-            pending(FIDELITY_NOT_SELECTABLE)
-    with scenario("Select a second fidelity for one command on both"):
-        pending(FIDELITY_NOT_SELECTABLE)
-        with given("checkout-flow's [guidance selection](../../../space/session/practices/.context/practices-model.md#guidanceselection) has the [fidelity](../../../space/session/practices/.context/practices-model.md#fidelitysessionoutput) ++story map++ selected"):
-            pending(FIDELITY_NOT_SELECTABLE)
-        with when("the **Person** selects the fidelity ++bounded context++ too in the guidance panel"):
-            pending(FIDELITY_NOT_SELECTABLE)
-        with then("the guidance panel shows ++story map++ and ++bounded context++ selected"):
-            pending(FIDELITY_NOT_SELECTABLE)
-        with and_("the generate command reads */actions-generate stories-story-map ddd-bounded-context session=.sessions/checkout-flow/session.json*, with the formats chosen"):
-            pending(FIDELITY_NOT_SELECTABLE)
-    with scenario("Take a fidelity out of the selection"):
-        pending(FIDELITY_NOT_SELECTABLE)
-        with given("checkout-flow's [guidance selection](../../../space/session/practices/.context/practices-model.md#guidanceselection) has the [fidelities](../../../space/session/practices/.context/practices-model.md#fidelitysessionoutput) ++story map++ and ++bounded context++ selected"):
-            pending(FIDELITY_NOT_SELECTABLE)
-        with when("the **Person** takes ++bounded context++ out of the selection in the guidance panel"):
-            pending(FIDELITY_NOT_SELECTABLE)
-        with then("the guidance panel shows only ++story map++ selected"):
-            pending(FIDELITY_NOT_SELECTABLE)
-        with and_("the generate command names *stories-story-map* alone"):
-            pending(FIDELITY_NOT_SELECTABLE)
-    with scenario("Selecting a fidelity of a stage not chosen chooses its stage"):
-        pending(FIDELITY_NOT_SELECTABLE)
-        with given("checkout-flow's [guidance selection](../../../space/session/practices/.context/practices-model.md#guidanceselection) has only the stage Discovery chosen"):
-            pending(FIDELITY_NOT_SELECTABLE)
-        with when("the **Person** selects the [fidelity](../../../space/session/practices/.context/practices-model.md#fidelitysessionoutput) ++scenarios++ in the guidance panel"):
-            pending(FIDELITY_NOT_SELECTABLE)
-        with then("the guidance panel shows the stages Discovery and Specification chosen"):
-            pending(FIDELITY_NOT_SELECTABLE)
-        with and_("++scenarios++ selected"):
-            pending(FIDELITY_NOT_SELECTABLE)
     with scenario("Every open pane shows only the stages and fidelities chosen"):
         # examples: example-1, example-2, example-3, example-4
         # outline-examples: {"example-1": {"pane": "File Explorer", "what it shows": "the story map's files, *.context/story-map.md* and *.context/thin-slice.md*", "what it hides": "the scenario files and the domain model files"}, "example-2": {"pane": "Knowledge Graph app", "what it shows": "the epics, sub-epics, stories and increments", "what it hides": "the scenarios, steps and domain classes"}, "example-3": {"pane": "Story UI", "what it shows": "the epics, sub-epics and stories of the story map", "what it hides": "the scenarios and steps under the stories"}, "example-4": {"pane": "Content Viewer", "what it shows": "the rules of the story map as callouts beside *.context/story-map.md*", "what it hides": "the callouts of other fidelities' rules"}}

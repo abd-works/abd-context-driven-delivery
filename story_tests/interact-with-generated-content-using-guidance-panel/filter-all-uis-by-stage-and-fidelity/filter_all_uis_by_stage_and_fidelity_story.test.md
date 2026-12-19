@@ -36,42 +36,11 @@ In every scenario, the session of the [ticket](../../../space/kanban/.context/ka
 
 | Source | Note |
 |--------|------|
-| `.context/story-map.md`, Toggle Fidelities | replaces Select Fidelity and Select Several Fidelities, whose scenarios move here |
-| `.context/story-map.md` before 5a3313a68, Select Fidelity | Observed: pressing a dot selects that fidelity; nothing is sent to the chat |
-| `.context/story-map.md` before 5a3313a68, Select Several Fidelities | Observed (commit a585473e3): a press adds a fidelity to the selection or takes it out, and an action runs one command on every selected fidelity |
-| `space/session/practices/.context/practices-model.md`, FidelitySessionOutput | `fidelity-session-output.select`: the fidelity shown in every window; selecting a fidelity of a stage not chosen chooses its stage too |
-| `space/session/practices/guidance_selection.py` `commands_on` | one command for every fidelity selected, naming the session, so the chat works on them in one turn |
+| `.context/story-map.md`, Toggle Fidelities | replaces Select Fidelity and Select Several Fidelities |
+| `space/session/practices/guidance_selection.py` `fidelities` | the fidelities that count are those of the stages chosen and the practices on |
+| The person, 2026-12-19 | the panel filters the fidelities only by turning stages and practices on and off; a fidelity is never chosen on its own in the panel |
 
-Intended: the guidance selection derives its fidelities from the stages and practices today; selecting a fidelity of its own is `FidelitySessionOutput.select`, which the panel model adds.
-
-#### Scenario: Select a fidelity
-
-*Given* checkout-flow's [guidance selection](../../../space/session/practices/.context/practices-model.md#guidanceselection) has the stage Discovery chosen  
-  *But* no [fidelity](../../../space/session/practices/.context/practices-model.md#fidelitysessionoutput) selected  
-*When* the **Person** selects the fidelity ++story map++ in the guidance panel  
-*Then* the guidance panel shows ++story map++ selected  
-  *But* nothing is sent to the chat
-
-#### Scenario: Select a second fidelity for one command on both
-
-*Given* checkout-flow's [guidance selection](../../../space/session/practices/.context/practices-model.md#guidanceselection) has the [fidelity](../../../space/session/practices/.context/practices-model.md#fidelitysessionoutput) ++story map++ selected  
-*When* the **Person** selects the fidelity ++bounded context++ too in the guidance panel  
-*Then* the guidance panel shows ++story map++ and ++bounded context++ selected  
-  *And* the generate command reads */actions-generate stories-story-map ddd-bounded-context session=.sessions/checkout-flow/session.json*, with the formats chosen
-
-#### Scenario: Take a fidelity out of the selection
-
-*Given* checkout-flow's [guidance selection](../../../space/session/practices/.context/practices-model.md#guidanceselection) has the [fidelities](../../../space/session/practices/.context/practices-model.md#fidelitysessionoutput) ++story map++ and ++bounded context++ selected  
-*When* the **Person** takes ++bounded context++ out of the selection in the guidance panel  
-*Then* the guidance panel shows only ++story map++ selected  
-  *And* the generate command names *stories-story-map* alone
-
-#### Scenario: Selecting a fidelity of a stage not chosen chooses its stage
-
-*Given* checkout-flow's [guidance selection](../../../space/session/practices/.context/practices-model.md#guidanceselection) has only the stage Discovery chosen  
-*When* the **Person** selects the [fidelity](../../../space/session/practices/.context/practices-model.md#fidelitysessionoutput) ++scenarios++ in the guidance panel  
-*Then* the guidance panel shows the stages Discovery and Specification chosen  
-  *And* ++scenarios++ selected
+Intended: the guidance selection derives its fidelities from the stages and practices; a fidelity shows or hides because its stage or its practice was turned on or off.
 
 #### Scenario Outline: Every open pane shows only the stages and fidelities chosen
 
