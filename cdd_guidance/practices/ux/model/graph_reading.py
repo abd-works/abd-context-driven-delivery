@@ -230,14 +230,13 @@ class UxReading(PracticeReading):
         """Lead node, a screen or a control, to each story and scenario its links name, as a read of its file does."""
         _ServedStoryLinks(self).link_served(node)
 
-    def files_toward(self, node: Node, below: str) -> list[Path]:
-        """What holds what lies at below, and, of a screen, a control or an interaction itself, the story files that hold
-        what it and the parts under it link to: an edit of it checks and writes its stories, its scenarios and the steps
-        its interactions' pairs carry out, which a graph opened by names holds only once those files are read."""
-        files = super().files_toward(node, below)
-        if below or node.type not in (*SERVING_TYPES, "Interaction"):
-            return files
-        return [*files, *_ServedStoryLinks(self).files_linked(node)]
+    def files_linked_from(self, node: Node) -> list[Path]:
+        """Of a screen, a control or an interaction, the story files that hold what it and the parts under it link to: an
+        edit of it checks and writes its stories, its scenarios and the steps its interactions' pairs carry out, which a
+        graph opened by names holds only once those files are read."""
+        if node.type not in (*SERVING_TYPES, "Interaction"):
+            return []
+        return _ServedStoryLinks(self).files_linked(node)
 
     def part_held_under(self, part: UxNode, parent: Node, kind: str) -> None:
         """Hold part, a new node of a map, under parent in its list of kind: a model node's own list records the edge

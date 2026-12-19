@@ -78,7 +78,7 @@ class ReachingLink(NamedTuple):
         story's bullets out of the thin slice and says so (``PersistentNode.named_elsewhere``)."""
         standing = self.standing
         if standing is not None and call.session.session_graph.graph is graph:
-            return self.kind.load(standing.file_named_by_tools, self.path, call=call)
+            return self.kind.load_to_relink(standing.file_named_by_tools, self.path, call=call)
         return self.holder_loaded(call, graph)
 
 

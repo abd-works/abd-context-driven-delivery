@@ -15,6 +15,7 @@ from expects import be_empty, contain, equal, expect
 from mamba import after, before, context, description, it
 
 from harness.agent_tools.tool_call import ToolCall
+from harness.graph.graph_reads import GraphReads
 from harness.graph.links_reaching import ReachingLink
 from harness.installation.repository_toolsets import RepositoryToolsets
 
@@ -118,6 +119,21 @@ _PAIRED = {**_FILES, _UX_FILE: json.dumps({"name": "shop", "screens": [{
 }]}, indent=2)}
 
 
+# _FILES with the Cart screen showing Pay For Cart too, whose scenarios file nothing opened before the rename, and that a
+# load of the screen as its tools load it reads (``UxGraphReading.files_toward``): leading the screen's links on writes
+# none of it.
+_PAY_SCENARIOS = "story_tests/sell-books/pay/pay_story.test.md"
+_SHOWS_PAY = {**_FILES, _PAY_SCENARIOS: (
+    "# Sub-epic: Pay\n\n## Story: Pay For Cart\n\n"
+    "### Scenario: Pay by card\n\n*Given* a cart\n*When* the Customer pays\n*Then* the order is placed\n"
+), _UX_FILE: json.dumps({"name": "shop", "screens": [{
+    "type": "Screen", "name": "Cart", "slug": "cart",
+    "shows": [f"[Add Book To Cart](#{_STORY})", "[Pay For Cart](#sell-books/pay/pay-for-cart)"],
+    "shows_scenarios": [f"[Add Book To Cart › Add one book](#{_ADD_ONE})"],
+    "domain_terms": [_TERM_LINE], "regions": [],
+}]}, indent=2)}
+
+
 def _paths_linked(text: str) -> list[str]:
     """The path each link of text names, in its order."""
     return re.findall(r"\]\(#([^)]*)\)", text)
@@ -211,6 +227,39 @@ with description("a node a node tool renames or moves, another file linking it")
 
         with it("should lead the session's idea file's Story link to the story's new path"):
             expect(_idea_file(self.project).story_paths).to(equal(["sell-books/fill-cart/put-book-in-cart", "sell-books/pay/pay-for-cart"]))
+
+    with context("a Stories story a UX screen and a BDD it link, renamed, the screen showing a story nobody opened"):
+        with before.all:
+            opening = []
+            read_again: list[list[str]] = []
+            open_files = GraphReads.open_files
+            refresh = GraphReads.refresh
+
+            def opened(reads: GraphReads, files: list[Path]) -> None:
+                opening.append(True)
+                try:
+                    open_files(reads, files)
+                finally:
+                    opening.pop()
+
+            def refreshed(reads: GraphReads, paths: list[str], checks: bool = True):
+                if opening:
+                    read_again.append(sorted(Path(path).name for path in paths))
+                return refresh(reads, paths, checks)
+
+            project = BoardsProject(_SHOWS_PAY, shown_first=_SCENARIOS, toolsets=_TOOLSETS)
+            with patch.object(GraphReads, "open_files", opened), patch.object(GraphReads, "refresh", refreshed):
+                project.call_from_chat("story.rename", file=MAP_FILE, read_path=_STORY, name="Put Book In Cart")
+            self.project = project
+            self.read_again = read_again
+
+        # Card c03d9fe96bb4: an epic rename of 79 stories loaded the Guidance page's screen to lead its links on, reading
+        # the story files of every story the screen links, 22 files and 2.6 s, though the relinks wrote none of them.
+        with it("should read only the files linking the story, not the stories the screen links"):
+            expect(self.read_again).to(equal([["queue_spec.py"]]))
+
+        with it("should lead the screen's links to the story's new path"):
+            expect(_paths_linked(self.project.text_of(_UX_FILE))).to(equal(["sell-books/fill-cart/put-book-in-cart", "sell-books/pay/pay-for-cart", "sell-books/fill-cart/put-book-in-cart/add-one-book"]))
 
     with context("a Stories story only the session's idea file links, renamed"):
         with before.all:

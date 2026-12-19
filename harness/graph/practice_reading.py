@@ -450,6 +450,13 @@ class PracticeReading:
         a folder of code names only the files declaring the class an edit names under it."""
         return self.files_behind(node)
 
+    def files_linked_from(self, node: Node) -> list[Path]:
+        """The files, each absolute, an edit of node checks among those its links reach, read with the files toward it
+        (``GraphReads.open_path``) on a graph opened by names: none, unless the practice says an edit of node checks
+        what its links name, as a UX screen's checks the stories it serves. A holder loaded only to lead one of its links
+        on reads none of them (``PersistentNode.load_to_relink``)."""
+        return []
+
     def files_read_with(self, path: Path) -> list[Path]:
         """The files, each absolute, a read of the file at path needs read with it, on a graph opened by names: none,
         unless the practice says one file is read as one with another, as a BDD realization is with the code spec its

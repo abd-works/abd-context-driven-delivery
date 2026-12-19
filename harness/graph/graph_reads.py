@@ -170,20 +170,22 @@ class PathsOpened:
         self._graph = graph
         # What the graph held as the paths were opened, and the paths, each with the practice keying it.
         self._held: tuple[int, frozenset[str] | None] | None = None
-        self._paths: set[tuple[str, str]] = set()
+        # Each with whether the files its links reach were read with it (``GraphReads.open_path``'s linked).
+        self._paths: set[tuple[str, str, bool]] = set()
 
-    def holds(self, practice_key: str, read_path: str) -> bool:
+    def holds(self, practice_key: str, read_path: str, linked: bool = True) -> bool:
         """Whether the files of read_path, in the practice keyed practice_key, were read while the graph held what it
-        holds now."""
-        return (practice_key, read_path) in self._paths and self._held == self._held_now
+        holds now, with the files its links reach when linked; a path opened with them holds it without them too."""
+        opened = (practice_key, read_path, True) in self._paths or (not linked and (practice_key, read_path, False) in self._paths)
+        return opened and self._held == self._held_now
 
-    def add(self, practice_key: str, read_path: str) -> None:
-        """Keep read_path as opened, the graph holding what it holds now; the paths kept before anything changed are
-        let go of."""
+    def add(self, practice_key: str, read_path: str, linked: bool = True) -> None:
+        """Keep read_path as opened, with the files its links reach when linked, the graph holding what it holds now;
+        the paths kept before anything changed are let go of."""
         held = self._held_now
         if held != self._held:
             self._held, self._paths = held, set()
-        self._paths.add((practice_key, read_path))
+        self._paths.add((practice_key, read_path, linked))
 
     @property
     def _held_now(self) -> tuple[int, frozenset[str] | None]:
@@ -561,22 +563,28 @@ class GraphReads:
         if self.opened_by_names and node.practice is not None and not node.is_group:
             self.open_files(node.practice.reading.own_file(node))
 
-    def open_path(self, practice_key: str, read_path: str) -> None:
+    def open_path(self, practice_key: str, read_path: str, linked: bool = True) -> None:
         """Read what the node at read_path holds, and of each node above it what holds the path below it
         (``PracticeReading.files_toward``), as an edit of that node asks before it writes: an edit of a story's notes on
         the story map writes its scenarios file too, a step under a story is held only once the story's scenarios file
-        is read, and a class card is joined to its class only once the code declaring it is read. A path opened while
-        the graph held what it holds now reads nothing again (*PathsOpened*)."""
-        if not self.opened_by_names or self._paths_opened.holds(practice_key, read_path):
+        is read, and a class card is joined to its class only once the code declaring it is read. Unless linked is false,
+        what an edit of the node checks among the files its links reach is read too. A path opened while the graph held
+        what it holds now reads nothing again (*PathsOpened*)."""
+        if not self.opened_by_names or self._paths_opened.holds(practice_key, read_path, linked):
             return
-        self.open_files(self.files_toward(practice_key, read_path))
-        self._paths_opened.add(practice_key, read_path)
+        self.open_files(self.files_toward(practice_key, read_path, linked))
+        self._paths_opened.add(practice_key, read_path, linked)
 
-    def files_toward(self, practice_key: str, read_path: str) -> list[Path]:
-        """What ``open_path`` reads for read_path, and what a practice whose nodes link to it names with its own files: of each node above it and at it, what holds the path below it."""
+    def files_toward(self, practice_key: str, read_path: str, linked: bool = True) -> list[Path]:
+        """What ``open_path`` reads for read_path, and what a practice whose nodes link to it names with its own files: of
+        each node above it and at it, what holds the path below it, and, when linked, what an edit of the node at it
+        checks among the files its links reach (``PracticeReading.files_linked_from``)."""
         reading = self._graph.practices.named(practice_key).reading
         parts = read_path.split("/")
-        return [path for end in range(1, len(parts) + 1) for node in reading.in_graph.nodes_at_path("/".join(parts[:end])) for path in reading.files_toward(node, "/".join(parts[end:]))]
+        toward = [path for end in range(1, len(parts) + 1) for node in reading.in_graph.nodes_at_path("/".join(parts[:end])) for path in reading.files_toward(node, "/".join(parts[end:]))]
+        if not linked:
+            return toward
+        return [*toward, *(path for node in reading.in_graph.nodes_at_path(read_path) for path in reading.files_linked_from(node))]
 
     def holds_path_as_read(self, practice_key: str, file: Path, read_path: str) -> bool:
         """Whether what the graph holds now, without its reads, is what a node tool naming read_path in file would find

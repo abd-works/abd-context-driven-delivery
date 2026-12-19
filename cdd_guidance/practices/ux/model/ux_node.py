@@ -5,6 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any, Callable, List, Optional
 
+from harness.agent_tools.tool_call import ToolCall
 from harness.graph.edit_write import EditWrite
 from harness.markdown.format import Format
 from harness.graph.node_add import NodeAdd
@@ -46,6 +47,14 @@ class UxNode(PersistentNode):
 
     def __init__(self, name: str, sequential_order: int, graph: Optional[Graph] = None) -> None:
         super().__init__(name, sequential_order, graph)
+
+    @classmethod
+    def load_to_relink(cls, file: str, read_path: str, *, call: ToolCall) -> PersistentNode:
+        """The node at read_path read from file, as ``load`` loads it but with none of the story files its links reach
+        read first (``GraphReads.open_path`` not linked): its relink writes the one link a rename or a move leads on, to
+        the node moved, which the move reads. Read with them, the Guidance page's screen read the story files of every
+        story its 260 links reach, 22 files and 2.6 s of an epic rename of 79 stories (card c03d9fe96bb4)."""
+        return cls._loaded(file, read_path, call, linked=False)
 
     def writes_edit_in(self, format: str, edit: str) -> EditWrite:
         """How format writes edit of a UX node: a field is written by rendering the node's record through each format's

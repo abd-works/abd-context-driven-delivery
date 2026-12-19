@@ -682,6 +682,19 @@ class PersistentNode(ModelNode):
         node is looked for as the graph holds it, so a file changed by hand since is not read over before the edit, which
         takes the hand edit as it writes and tells the chat when they conflict; only a path the graph holds no node at has
         the file read again first when it changed on disk, as after a merge renamed the node (card 556ebd3823f5)."""
+        return cls._loaded(file, read_path, call)
+
+    @classmethod
+    def load_to_relink(cls, file: str, read_path: str, *, call: ToolCall) -> PersistentNode:
+        """The node at read_path read from file, loaded to lead on a link a rename or a move leaves behind on it
+        (*LinksToMoved*): as its tools load it (``load``), unless its kind reads fewer files for an edit that writes only
+        that link, to the node moved, which the move itself reads, as a UX node does (``UxNode.load_to_relink``)."""
+        return cls.load(file, read_path, call=call)
+
+    @classmethod
+    def _loaded(cls, file: str, read_path: str, call: ToolCall, linked: bool = True) -> PersistentNode:
+        """The node at read_path read from file, as ``load`` answers it, the files toward it read first, with those its
+        links reach when linked."""
         session = call.session
         held = session.paths.path_named(file)
         graph = session.session_graph
@@ -690,18 +703,19 @@ class PersistentNode(ModelNode):
         graph.current_of(key, [held], call)
         reads = graph.graph.reads
         try:
-            return cls._held_now(held, file, read_path, graph.graph, key)
+            return cls._held_now(held, file, read_path, graph.graph, key, linked=linked)
         except PersistentNodeNotFound:
             if not reads.read_changed_by_hand([held]):
                 raise
         return cls._held_now(held, file, read_path, graph.graph, key, opening=False)
 
     @classmethod
-    def _held_now(cls, held: Path, file: str, read_path: str, graph: Graph, key: str, *, opening: bool = True) -> PersistentNode:
-        """The node at read_path read from file, its files opened first (``GraphReads.open_path``) unless opening is
-        false, as when a path not found is looked for again after a read of its changed file, the first look having opened them."""
+    def _held_now(cls, held: Path, file: str, read_path: str, graph: Graph, key: str, *, opening: bool = True, linked: bool = True) -> PersistentNode:
+        """The node at read_path read from file, its files opened first (``GraphReads.open_path``), with those its links
+        reach when linked, unless opening is false, as when a path not found is looked for again after a read of its
+        changed file, the first look having opened them."""
         if opening:
-            graph.reads.open_path(key, read_path)
+            graph.reads.open_path(key, read_path, linked)
         with graph.reads.unchanging([key]):
             return cls._held_at(held, file, read_path, graph)
 
@@ -809,7 +823,10 @@ class PersistentNode(ModelNode):
     @classmethod
     def replayed_at(cls, change: NodeChange, call: ToolCall) -> PersistentNode:
         """The node at the change's path in its file, as the session's knowledge graph holds it now, to replay change
-        on."""
+        on: loaded as a relink loads it for a relink (``load_to_relink``), which a rename's or a move's links led on are
+        written in the other formats by."""
+        if change.operation == _RELINK:
+            return cls.load_to_relink(change.file, change.node_path, call=call)
         return cls.load(change.file, change.node_path, call=call)
 
     @idempotent
