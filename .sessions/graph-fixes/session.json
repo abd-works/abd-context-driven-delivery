@@ -70,7 +70,8 @@
             "claude_artifact",
             "markdown",
             "python"
-          ]
+          ],
+          "drawn_from": "markdown"
         },
         "code": {
           "formats": [
@@ -86,7 +87,7 @@
     }
   },
   "guidance": {
-    "version": 183,
+    "version": 184,
     "stages": [
       "specification",
       "implementation"
@@ -102,7 +103,7 @@
       "stories/scenarios",
       "stories"
     ],
-    "master_format": "",
+    "master_format": "markdown",
     "cross_file": false,
     "rules_counted": false
   },
