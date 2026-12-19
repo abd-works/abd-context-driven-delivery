@@ -22,6 +22,7 @@ from harness.graph.change_log import NodeChange
 from harness.graph.fidelities_disagree import FidelitiesDisagree
 from harness.graph.moved_in_graph import MovedInGraph
 from harness.graph.node_links import LINK_EDITS
+from cdd_guidance.practices.clean_engineering.reading.annotation_links import AnnotationLinks
 from cdd_guidance.practices.clean_engineering.reading.card_lines import CardLines
 from harness.graph.rule_reach import ChangeSoFar
 from harness.graph.same_places import SamePlaces, tree_places
@@ -691,6 +692,9 @@ class OoadClass(OoadNode):
         # What each file's code names was read for this edit alone: held on the class's node after it, the syntax of
         # every file it read, a hundred thousand objects, stayed until the class's next edit (card 80a52d31028f).
         self._graph_node.__dict__.pop("_names_read", None)
+        # An edit takes the decorators of the class and its members from its code in place, so their annotations are
+        # linked again here, as a read of the file would link them (*AnnotationLinks*).
+        AnnotationLinks(self._graph_node.practice.reading).link_again(self._graph_node)
 
     @property
     def _writes_cards(self) -> bool:

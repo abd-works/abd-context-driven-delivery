@@ -506,6 +506,16 @@ class CodeFile:
                 self._classes_meant[name] = self._in_reach(self._index.classes_named(name), name) if imported is None else self._brought_in(name, imported)
         return self._classes_meant[name]
 
+    @property
+    def imports(self) -> list[ClassReference]:
+        """Each name this file imports, with the module it names it from, in the order the file imports them."""
+        return list(self._imports)
+
+    def module_named(self, name: str) -> str | None:
+        """The module this file imports whole and reaches through name, as a path from the source root or as the import
+        spells one outside it (`functools`); none when it reaches no module through name."""
+        return self._modules_named[name] if self.names_module(name) else None
+
     def names_module(self, name: str) -> bool:
         """Whether this file imports a module whole and reaches it through name, `job` for `import work.job as job`."""
         if self._modules_named is None:

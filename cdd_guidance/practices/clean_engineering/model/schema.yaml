@@ -87,6 +87,7 @@ class:
   namedBy?: [step]
   participants?: [operation | property]
   concepts?: [concept]
+  annotatedWith?: [annotation]
   where:
     - id is the module id, then this class name, joined by dots
     - a class exists when a property, an instance, and a subtype do not fit
@@ -131,6 +132,20 @@ class:
     - gather-members-by-concept
     - write-members-under-the-divider
 
+annotation:
+  fidelity: code
+  id: dotPath
+  name: string
+  identity: string
+  belongsTo?: module | package
+  hasType?: [class]
+  where:
+    - id is the dotted path of the module that declares it, then its name, as identity holds it (harness.mcp.mcp_annotations.mcp, builtins.property, functools.cached_property)
+    - one node for each definition; a class, operation or property links to it by annotatedWith from its own decorators, resolved through the imports of the file that uses it, never by the decorator's name alone
+    - a project file declares one by a module-level assignment of a lower-case name to a class or an instance of one, and holds it at that line; one of a module outside the project, such as builtins, has no file
+    - hasType is the class its declaration assigns or makes an instance of
+    # The annotations fact on the class, operation or property holds what each use wrote, its arguments and keywords; the annotatedWith link says which definition it is.
+
 concept:
   fidelity: model
   id: dotPath
@@ -167,6 +182,7 @@ operation:
   invokes?: [operation | property]
   invokedBy?: [step | observation]
   invariants?: [invariant]
+  annotatedWith?: [annotation]
   where:
     - id is the class id, then this operation name, joined by dots
     - 0..3 parameters on a domain operation (self not counted)
@@ -215,6 +231,7 @@ property:
   hasType?: [class]
   invokes?: [operation | property]
   invariants?: [invariant]
+  annotatedWith?: [annotation]
   where:
     - id is the class id, then this property name, joined by dots
     - hasType is each class its type names, both classes of a list of orders or payments

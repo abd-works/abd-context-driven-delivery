@@ -432,3 +432,7 @@ A rounded modules-view cell.
 + html(): str
 + style(): str
 + from_cell(value: str, sequential_order: int): DrawIOModule | None
+
+## AnnotationLinks
+
+The annotations the code's decorators name: one node for each definition, joined by the dotted path of the module that declares it and its name, and an annotatedWith edge from each class, operation and property to each annotation its own decorators name, resolved through the imports of the file that uses it.

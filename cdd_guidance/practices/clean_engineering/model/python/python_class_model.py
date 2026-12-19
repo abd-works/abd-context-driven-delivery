@@ -198,18 +198,24 @@ class PythonOperation(CodeOperation):
 
 
 def written_annotation(decorator: ast.expr) -> dict:
-    """One annotation as a decorator writes it: its name, without the object it is read from (`mcp` for `@tools.mcp`),
-    its arguments and its keyword arguments, each a string as written, or its source text when it is no string:
-    `@command(name="close-session")` is `{"name": "command", "arguments": [], "keywords": {"name": "close-session"}}`."""
+    """One annotation as a decorator writes it: its name, its arguments and its keyword arguments, each a string as
+    written, or its source text when it is no string: `@command(name="close-session")` is `{"name": "command",
+    "arguments": [], "keywords": {"name": "close-session"}}`. A decorator read from an object also names the object, as
+    written (`{"name": "cached_property", "object": "functools", ...}` for `@functools.cached_property`), which says
+    which definition it is (*AnnotationLinks*)."""
     call = decorator if isinstance(decorator, ast.Call) else None
     named = call.func if call is not None else decorator
+    held_on = ""
     if isinstance(named, ast.Attribute):
-        name = named.attr
+        name, held_on = named.attr, ast.unparse(named.value)
     else:
         name = named.id if isinstance(named, ast.Name) else ast.unparse(named)
     arguments = [_value_written(argument) for argument in call.args] if call is not None else []
     keywords = {keyword.arg: _value_written(keyword.value) for keyword in call.keywords if keyword.arg} if call is not None else {}
-    return {"name": name, "arguments": arguments, "keywords": keywords}
+    written = {"name": name, "arguments": arguments, "keywords": keywords}
+    if held_on:
+        written["object"] = held_on
+    return written
 
 
 def _value_written(value: ast.expr) -> str:

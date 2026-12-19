@@ -54,6 +54,7 @@ from cdd_guidance.practices.clean_engineering.measures.code_measures import (
     NotMeasuredYet,
 )
 from cdd_guidance.practices.clean_engineering.measures.measuring_tools import TOOLS, MeasuringTool
+from cdd_guidance.practices.clean_engineering.reading.annotation_links import AnnotationLinks
 from cdd_guidance.practices.clean_engineering.reading.call_links import FIELD_RELATIONSHIPS, CallLinks, ClassLinks, FieldLinks
 from cdd_guidance.practices.clean_engineering.reading.drawn_documents import DrawnDocuments, is_drawing
 from cdd_guidance.practices.clean_engineering.reading.relinked_files import ANSWER_NOT_KNOWN, ANSWERING_FACTS, RelinkedFiles, answered_class, own_fact
@@ -672,6 +673,7 @@ class GraphReading(HoldsProjectTestCode, PracticeReading):
             # The read works out the files it links again (``relinked_files``) once it has added every node.
             CodeRead(self).read()
         ClassLinks(self).link()
+        AnnotationLinks(self).link()
         changed = CallLinks(self).link()
         self.calls_changed = None if changed is None else [*(self.calls_changed or []), *changed]
         StatementLinks(self).link()
