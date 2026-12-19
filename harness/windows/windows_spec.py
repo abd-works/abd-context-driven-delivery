@@ -1,5 +1,8 @@
 """Windows: the open windows of one project, each synchronized as the parent that drives the others, a child that
 follows the parent, or off, neither driving nor following."""
+import threading
+import time
+
 from expects import be_empty, equal, expect, raise_error
 from mamba import before, describe, it
 
@@ -101,6 +104,41 @@ with describe(Windows):
 
         with it("should tell a window the hub does not hold that the windows changed"):
             expect(told(self.windows.since_each({"gone-1": 0})["gone-1"])).to(equal([("", WINDOWS_CHANGED)]))
+
+    # Card 0515f1bd9a44: an idle page asked once a second, about 65 times a minute; it now holds one ask open, which the
+    # hub answers as soon as there is something to follow.
+    with describe("the windows of one page waiting for news"):
+        with before.each:
+            self.since = self.windows.version
+            self.answers = []
+            self.waiting = threading.Thread(target=lambda: self.answers.append(self.windows.since_each({"viewer-1": self.since}, wait_seconds=5)))
+
+        with it("should answer at once what a window already follows"):
+            self.windows.publish("explorer-1", "selection", "{}")
+            started = time.monotonic()
+            answered = self.windows.since_each({"viewer-1": self.since}, wait_seconds=5)
+            expect([time.monotonic() - started < 0.5, topics(answered["viewer-1"])]).to(equal([True, [("explorer-1", "selection")]]))
+
+        with it("should answer as soon as another window says what a person did"):
+            started = time.monotonic()
+            self.waiting.start()
+            time.sleep(0.02)
+            self.windows.publish("explorer-1", "selection", "{}")
+            self.waiting.join(5)
+            expect([time.monotonic() - started < 0.5, [topics(answer["viewer-1"]) for answer in self.answers]]).to(equal([True, [[("explorer-1", "selection")]]]))
+
+        with it("should answer as soon as another window joins"):
+            started = time.monotonic()
+            self.waiting.start()
+            time.sleep(0.02)
+            self.windows.join("node-1", "node-editor", "Node Editor")
+            self.waiting.join(5)
+            expect([time.monotonic() - started < 0.5, [told(answer["viewer-1"]) for answer in self.answers]]).to(equal([True, [[("", WINDOWS_CHANGED)]]]))
+
+        with it("should answer nothing new once its wait runs out"):
+            started = time.monotonic()
+            answered = self.windows.since_each({"viewer-1": self.since}, wait_seconds=0.05)
+            expect([time.monotonic() - started >= 0.05, answered]).to(equal([True, {"viewer-1": []}]))
 
     with describe("a window made the parent"):
         with before.each:

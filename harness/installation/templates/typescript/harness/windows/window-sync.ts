@@ -17,8 +17,13 @@ export type SyncedSelection = { nodeIds: string[]; files: SyncedFile[] };
 // too, both ways (card 1a0d457442ba).
 export type SyncedOpened = { opened: string[]; closed: string[] };
 
-// How often a page asks the hub what its windows should follow. A second keeps the windows in step as a person works.
+// The least time between two asks of a page, so a page whose windows are told something after something else, as while
+// a person clicks through a tree, draws them no more often than once a second.
 export const FOLLOW_EVERY_MILLISECONDS = 1_000;
+// How long the hub holds a page's ask open while none of its windows has anything to follow (Windows.since_each): it
+// answers as soon as another window says something, so an idle page asks about twice a minute, where it asked every
+// second, about 65 times a minute (card 0515f1bd9a44).
+export const WAIT_FOR_NEWS_SECONDS = 25;
 // How long a window waits to ask again after failedBefore asks before it failed in a row: longer each time, up to the
 // last of READ_AGAIN_AFTER_FAILURES_MS, so a cdd server that is down is not asked every second by every window.
 export function followedAgainAfter(failedBefore: number): number {
@@ -31,16 +36,24 @@ export const FAILED_FOLLOWS_SHOWN = 4;
 // What a window does with what another said, and the id of the window that said it.
 type Follower<Payload> = (payload: Payload, window: string) => Promise<void> | void;
 
-// The asks of one page's windows: one ask a second for every window the page has started, through the hub's since_each,
-// in place of one ask a second for each pane (card 17d7688e8ff0: 176 asks a still minute with four panes shown). A
-// window not joined yet joins first, on the page's next ask; a failed ask is counted against each window it asked for,
-// so each window says its failure as it did alone. The page asks nothing while it holds no started window, and every
-// ask of a started window goes through the page's one ask in turn (followNow too), so no two asks from one version are
-// out at once and no message reaches a window twice.
+// The asks of one page's windows: one ask held open on the hub's since_each for every window the page has started, in
+// place of one ask a second for each pane (card 17d7688e8ff0: 176 asks a still minute with four panes shown), then one
+// ask a second for them all (card 0515f1bd9a44). The hub answers it as soon as a window has something to follow, else
+// with nothing after WAIT_FOR_NEWS_SECONDS, and the next is held FOLLOW_EVERY_MILLISECONDS after it answered. A
+// window not joined yet joins first: its start lets go of the ask held, so it joins at once, and an ask that joins a
+// window asks the others without holding, so the window joined is asked for at the next. followNow lets go of it too,
+// and asks without holding. A failed ask is counted against each window it asked for, so each window says its failure
+// as it did alone. The page asks nothing while it holds no started window, and every ask of a started window goes
+// through the page's one ask in turn, so no two asks from one version are out at once, and an ask let go of is drawn
+// for no window, so no message reaches a window twice.
 class PageWindows {
   readonly client: WindowsClientGenerated;
   private readonly started = new Set<WindowSync>();
   private asks: ReadInTurn | null = null;
+  // What lets go of the ask held now; none while none is out.
+  private letGo: AbortController | null = null;
+  // Whether the next ask answers at once, without being held, as followNow asks.
+  private answersAtOnce = false;
 
   constructor(api: CddApi, private readonly page: PageShown) {
     this.client = new WindowsClientGenerated(api);
@@ -50,20 +63,34 @@ class PageWindows {
   joined(window: WindowSync): () => void {
     this.started.add(window);
     this.asks ??= new ReadInTurn(() => this.ask(), FOLLOW_EVERY_MILLISECONDS, followedAgainAfter, this.page);
-    void this.asks.asked();
+    this.askedAgain();
     return () => this.left(window);
   }
 
   // An ask now for window: the page's next ask in turn when the page asks for it, else window's own, as for a window
   // a spec or a view asks without starting it. Answers whether the hub answered.
   askedNow(window: WindowSync): Promise<boolean> {
-    if (this.asks && this.started.has(window)) return this.asks.asked();
-    return window.followedAlone();
+    if (!this.asks || !this.started.has(window)) return window.followedAlone();
+    this.answersAtOnce = true;
+    return this.askedAgain();
   }
 
-  // What the hub answers each of windows to follow, by window id.
-  async since(windows: WindowSync[]): Promise<Record<string, WindowMessageData[]>> {
-    return (await this.client.sinceEach(Object.fromEntries(windows.map((window) => [window.id, window.followedTo])))) ?? {};
+  // What the hub answers each of windows to follow, by window id: at once, or held open up to waitSeconds while none of
+  // them has anything to follow. One let go of by signal answers nothing, whether or not the api ends it then.
+  async since(windows: WindowSync[], waitSeconds = 0, signal?: AbortSignal): Promise<Record<string, WindowMessageData[]>> {
+    const versions = Object.fromEntries(windows.map((window) => [window.id, window.followedTo]));
+    if (!signal) return (await this.client.sinceEach(versions, waitSeconds)) ?? {};
+    const lettingGo = new Promise<null>((resolve) => signal.addEventListener('abort', () => resolve(null), { once: true }));
+    const asked = this.client.sinceEach(versions, waitSeconds, signal);
+    asked.catch(() => undefined);
+    const answer = await Promise.race([asked.catch((cause) => (signal.aborted ? null : Promise.reject(cause))), lettingGo]);
+    return signal.aborted ? {} : (answer ?? {});
+  }
+
+  // Lets go of the ask held now and asks again at once: the next ask in turn, after the one let go of ends.
+  private askedAgain(): Promise<boolean> {
+    this.letGo?.abort();
+    return this.asks!.asked();
   }
 
   private left(window: WindowSync): void {
@@ -71,6 +98,7 @@ class PageWindows {
     if (this.started.size > 0) return;
     this.asks?.stop();
     this.asks = null;
+    this.letGo?.abort();
   }
 
   // One ask of the page: each window that joins first joins, and the rest are asked together. Answers whether the hub
@@ -79,10 +107,14 @@ class PageWindows {
   private async ask(): Promise<boolean> {
     const windows = [...this.started];
     const following = windows.filter((window) => !window.joinsFirst);
-    const asked = following.length > 0 ? this.since(following) : null;
+    const isHeld = !this.answersAtOnce && following.length === windows.length;
+    this.answersAtOnce = false;
+    const letGo = (this.letGo = new AbortController());
+    const asked = following.length > 0 ? this.since(following, isHeld ? WAIT_FOR_NEWS_SECONDS : 0, letGo.signal) : null;
     const answered = await Promise.all(
       windows.map((window) => (asked && following.includes(window) ? window.keptFollowing(asked.then((answer) => answer[window.id] ?? [])) : window.joinedFirst())),
     );
+    if (this.letGo === letGo) this.letGo = null;
     return answered.some(Boolean);
   }
 }

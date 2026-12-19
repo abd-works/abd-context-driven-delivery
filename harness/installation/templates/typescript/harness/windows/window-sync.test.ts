@@ -419,6 +419,66 @@ describe("a window asked to follow now while its page's ask is out", () => {
   });
 });
 
+// The hub as the cdd server answers a page's ask of what its windows follow (Windows.since_each with wait_seconds): held
+// open until another window says something, else answered with nothing new once its wait runs out.
+class WaitingHub extends FakeHub {
+  private readonly held: (() => void)[] = [];
+
+  override async post<Result>(path: string, body: Record<string, unknown> = {}): Promise<Result | null> {
+    if (path === '/windows/since-each' && this.waiting.length === 0) {
+      await new Promise<void>((answer) => {
+        const ended = setTimeout(answer, Number(body.wait_seconds ?? 0) * 1_000);
+        this.held.push(() => {
+          clearTimeout(ended);
+          answer();
+        });
+      });
+    }
+    return super.post(path, body);
+  }
+
+  // Another window says something: every ask held is answered at once.
+  otherSaid(topic: string, version = 5): number {
+    this.waiting.push({ version, window: 'file-explorer-1', kind: 'file-explorer', topic, payload: JSON.stringify({ nodeIds: [], files: [{ path: 'src/order.py' }] }) });
+    for (const answer of this.held.splice(0)) answer();
+    return version;
+  }
+}
+
+// Card 0515f1bd9a44: an idle guidance page asked the hub what to follow once a second, about 65 times a minute.
+describe('a page whose windows wait for news', () => {
+  let hub: WaitingHub;
+  let sync: WindowSync;
+  let leave: () => void;
+
+  beforeEach(async () => {
+    vi.useFakeTimers();
+    hub = new WaitingHub();
+    sync = new WindowSync(hub, 'content-viewer', 'Content Viewer', () => undefined, 'content-viewer-4');
+    leave = sync.start();
+    await vi.advanceTimersByTimeAsync(0);
+  });
+
+  afterEach(() => {
+    leave();
+    vi.useRealTimers();
+  });
+
+  it('should ask the hub no more than three times in a minute nobody uses it', async () => {
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(hub.asks()).toBeLessThanOrEqual(3);
+  });
+
+  it('should follow what another window says as soon as the hub answers it', async () => {
+    const followed: string[] = [];
+    sync.onSelection((selection) => void followed.push(selection.files[0].path));
+    await vi.advanceTimersByTimeAsync(5_000);
+    hub.otherSaid('selection');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(followed).toEqual(['src/order.py']);
+  });
+});
+
 // The hub as a slow network answers it: each ask waits until the test answers it, in any order, with the windows the
 // hub held when it took the ask.
 class SlowHub implements CddApi {
