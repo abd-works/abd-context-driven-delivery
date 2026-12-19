@@ -84,6 +84,21 @@ class AnnotationLinks:
         for node in nodes:
             self._link_node(node)
 
+    def declared_as(self, class_node: Node) -> list[Node]:
+        """The annotation node of each declaration of class_node's file that assigns class_node, or an instance of it, to
+        a module-level name (`mcp = Mcp`), in the order the file writes them: an annotation kept from its declaration, so
+        it is there before any decorator uses it. The class a declaration assigns is joined to class_node by the file's
+        own reading of that class, never by its name alone."""
+        file = class_node.source.file if class_node.source is not None else ""
+        if not file.endswith(".py"):
+            return []
+        declared = []
+        for name in self._index.answers.declarations_of(file).names_assigned():
+            found = self._declared_in(file, name)
+            if found is not None and self._index.file(file).class_named(found.class_written) is class_node:
+                declared.append(self._node_of(found))
+        return declared
+
     def _link_node(self, node: Node) -> None:
         """Link node, a class, operation or property of Python code, to each annotation its own decorators name."""
         file = node.source.file if node.source is not None else ""

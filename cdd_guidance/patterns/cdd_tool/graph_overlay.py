@@ -30,6 +30,7 @@ from cdd_guidance.patterns.cdd_tool.installer_typing import InstallerTyping
 from cdd_guidance.patterns.cdd_tool.story_typing import PLACES, StoryTyping
 from cdd_guidance.patterns.cdd_tool.tool_files import ToolFiles
 from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngineering
+from cdd_guidance.practices.clean_engineering.reading.annotation_links import AnnotationLinks
 from cdd_guidance.practices.stories.stories import Stories
 
 if TYPE_CHECKING:
@@ -90,6 +91,7 @@ class CddToolOverlay(GraphOverlay):
         for node in dict.fromkeys([*read_now, *typing.held_refined("CddDomainClass")]):
             if typing.is_domain_class(node):
                 typing.domain_class(node)
+        typing.declared_annotations(read_now)
         typing.apps.read()
 
 
@@ -199,6 +201,16 @@ class ToolTyping:
         typed = self.typed("CddAnnotation", annotation, {"spelled": spelled}, name=spelled)
         self.link(_CDD_ANNOTATIONS, self.nodes.root, typed)
         return typed
+
+    def declared_annotations(self, classes: list[Node]) -> None:
+        """Type as a CDD annotation each annotation the files of classes declare for a class of CDD's annotations
+        (``AnnotationLinks.declared_as``), so every CDD annotation is there from its declaration, before any tool uses
+        it: a declaration no decorator names, such as @hosted_only in a read of harness alone, showed nowhere."""
+        links = AnnotationLinks(self.nodes.practice.reading)
+        for cls in classes:
+            if cls.file_language == "python" and self._derives_from_annotation(cls, set()):
+                for annotation in links.declared_as(cls):
+                    self.cdd_annotation(annotation)
 
     def is_cdd_annotation(self, annotation: Node) -> bool:
         """Whether annotation is CDD's: its class derives from Annotation, or, when the graph holds no class of it, the

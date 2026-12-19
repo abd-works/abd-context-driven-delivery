@@ -7,6 +7,7 @@ from pathlib import Path
 from expects import be, be_false, be_true, contain_exactly, contain_only, equal, expect
 from mamba import after, before, description, it
 
+from cdd_guidance.practices.clean_engineering.reading.annotation_links import AnnotationLinks
 from cdd_guidance.practices.clean_engineering.rules.rule_examples import practice_from_files
 from harness.graph.graph import Graph
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
@@ -82,6 +83,20 @@ with description("the annotations Clean Engineering reads from the decorators of
         in_graph = self.practice.reading.in_graph
         edges = in_graph.edge_index.from_parent("hasType", in_graph.node(_MARK))
         expect([edge.child.node_id for edge in edges]).to(contain_exactly("clean_engineering:OoadClass:shop/marks.py:Mark"))
+
+    with description("declared for a class, used by no decorator"):
+        with before.all:
+            self.declaring = practice_from_files({
+                "shop/marks.py": "class Mark:\n    pass\n\n\nclass Plain:\n    pass\n\n\nmark = Mark\nseal = Mark()\nplain = Plain\nlimit = 3\n",
+            })
+            in_graph = self.declaring.practice.reading.in_graph
+            self.declared = AnnotationLinks(self.declaring.practice.reading).declared_as(in_graph.node("clean_engineering:OoadClass:shop/marks.py:Mark"))
+
+        with it("should answer an annotation for each module-level name the file assigns the class, or an instance of it, in the file's order"):
+            expect([node.get_fact("identity") for node in self.declared]).to(equal(["shop.marks.mark", "shop.marks.seal"]))
+
+        with it("should hold each at the line that declares it"):
+            expect([node.source.start_line for node in self.declared]).to(equal([9, 10]))
 
     with description("that a refresh of the using file reads again"):
         with before.all:

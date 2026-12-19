@@ -508,20 +508,42 @@ with description("the CDD tool overlay reading a package of annotated classes") 
             parent = self.tree.practice.reading.graph.edges.direct_parent(_named(self.tree, "CddApp", "panel.apps.shop_app"))
             expect((parent.type, parent.source_file)).to(equal(("Package", "panel/apps/shop_app")))
 
-        with it("should show a package that holds no CDD tool as before"):
-            expect(_branch(self.tree, _package(self.tree, "harness/annotations"))).to(equal([("Annotation", "OoadClass"), ("Destination", "OoadClass"), ("HostedOnly", "OoadClass")]))
+        with it("should show a package that holds no CDD tool as Clean Engineering reads it, the annotation it declares among its entries"):
+            expect(_branch(self.tree, _package(self.tree, "harness/annotations"))).to(equal([("Annotation", "OoadClass"), ("Destination", "OoadClass"), ("HostedOnly", "OoadClass"), ("harness.annotations.annotation.hosted_only", "Annotation")]))
 
         with it("should show the CDD annotations in an area of their own at the top of the tree"):
             expect(_top(self.tree)).to(contain(("CDD annotations", "Area")))
 
-        with it("should hold each CDD annotation in that area"):
-            expect(sorted(label for label, _type in _area(self.tree, "CDD annotations"))).to(equal(["@agent_tool", "@command", "@mcp", "@skill"]))
+        with it("should hold in that area each CDD annotation harness declares, used or not"):
+            expect(sorted(label for label, _type in _area(self.tree, "CDD annotations"))).to(equal(["@agent_tool", "@agent_toolset", "@command", "@hosted_only", "@language_adapter", "@mcp", "@skill"]))
 
         with it("should show no CDD annotation straight under the top of the tree"):
             expect([label for label, node_type in _top(self.tree) if node_type == "CddAnnotation"]).to(equal([]))
 
         with it("should leave no two nodes at one path"):
             expect(self.tree.practice.reading.in_graph.duplicate_paths()).to(equal({}))
+
+    with context("of harness, which declares CDD's annotations, and a tool that uses only some of them"):
+        with before.all:
+            self.declared = RuleFixture(CleanEngineering, _HARNESS)
+            self.declared.practice.reading.graph.set_overlays(["cdd_tool"])
+
+        with it("should type each annotation a module of harness declares as a CDD annotation"):
+            expect(sorted(node.name for node in _typed(self.declared, "CddAnnotation"))).to(equal(["@agent_tool", "@agent_toolset", "@command", "@hosted_only", "@language_adapter", "@mcp", "@skill"]))
+
+        with it("should refine the annotation Clean Engineering keeps for the declaration, joined by the declaring module's dotted path and its name"):
+            refined = self.declared.practice.reading.graph.edges.from_parent("refines", _named(self.declared, "CddAnnotation", "@agent_toolset"))
+            expect([edge.child.get_fact("identity") for edge in refined]).to(equal(["harness.agent_tools.agent_tools.agent_toolset"]))
+
+        with it("should link that annotation to the class its declaration assigns"):
+            annotation = self.declared.practice.reading.in_graph.node("clean_engineering:Annotation:harness.mcp.mcp_annotations.mcp")
+            expect([edge.child.name for edge in self.declared.practice.reading.graph.edges.from_parent("hasType", annotation)]).to(equal(["Mcp"]))
+
+        with it("should type no class that is not an annotation's, such as an installer's, as a CDD annotation"):
+            expect(_named(self.declared, "CddAnnotation", "@McpInstallation")).to(be_none)
+
+        with it("should leave no two nodes at one path"):
+            expect(self.declared.practice.reading.in_graph.duplicate_paths()).to(equal({}))
 
     with context("opened by names, as a session's graph is opened, and a package holding a tool then opened"):
         with before.all:

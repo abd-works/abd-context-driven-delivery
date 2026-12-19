@@ -442,3 +442,4 @@ The annotations the code's decorators name: one node for each definition, joined
 ----
 + link(): None
 + link_again(class_node: Node): None
++ declared_as(class_node: Node): list[Node]

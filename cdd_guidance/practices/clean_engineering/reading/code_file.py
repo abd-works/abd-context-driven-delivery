@@ -735,6 +735,10 @@ class ModuleDeclarations:
         """Where the code first assigns name at the start of a line, with the type the assignment writes (``hint``)."""
         return self._assigned.get(name)
 
+    def names_assigned(self) -> list[str]:
+        """Each name the code assigns at the start of a line, in the order it first assigns them."""
+        return list(self._assigned)
+
     def declared(self, name: str) -> "re.Match | None":
         """Where a script first declares name as one class without assigning it, with that class (``hint``)."""
         return self._declared.get(name)

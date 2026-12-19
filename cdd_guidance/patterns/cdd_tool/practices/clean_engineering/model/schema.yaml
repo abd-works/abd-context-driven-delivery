@@ -436,7 +436,8 @@ cddAnnotation:
   # recognised by: an annotation Clean Engineering read whose class derives from Annotation
   # (harness/annotations/annotation.py), given its lower-case name by an assignment such as
   # agent_tool = AgentToolAnnotation; one whose class the graph does not hold is CDD's when the module that declares it
-  # is in harness
+  # is in harness. Each is typed from its declaration as soon as the file declaring it is read, whether or not a
+  # decorator uses it, so every CDD annotation is listed before any tool is read
   - is: annotation    # the Clean Engineering type this refines; it carries that type's rules too
   - refines: annotation [1]    # link: the Clean Engineering annotation it types, joined by its identity, the declaring module's dotted path and its name
   - name: string    # as code spells it, such as @agent_tool
