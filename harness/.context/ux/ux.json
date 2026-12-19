@@ -1836,7 +1836,7 @@
           "pair": {
             "when": "[Show Story UI As Pane \u203a Show the Story UI under the panel without its own filters \u203a the Person opens the guidance page](#interact-with-generated-content-using-guidance-panel/arrange-panes/show-every-ui-as-a-pane/show-story-ui-as-pane/show-the-story-ui-under-the-panel-without-its-own-filters/step-2)",
             "thens": [
-              "[Show Story UI As Pane \u203a Show the Story UI under the panel without its own filters \u203a the Story UI shows below the guidance panel the story map, with its toolbar's brand, the open file, the theme and whether its edits are saved](#interact-with-generated-content-using-guidance-panel/arrange-panes/show-every-ui-as-a-pane/show-story-ui-as-pane/show-the-story-ui-under-the-panel-without-its-own-filters/step-3)",
+              "[Show Story UI As Pane \u203a Show the Story UI under the panel without its own filters \u203a the Story UI shows below the guidance panel the story map, with its toolbar's brand and the open file, in the guidance page's look, and whether its edits are saved while one is out](#interact-with-generated-content-using-guidance-panel/arrange-panes/show-every-ui-as-a-pane/show-story-ui-as-pane/show-the-story-ui-under-the-panel-without-its-own-filters/step-3)",
               "[Show Story UI As Pane \u203a Show the Story UI under the panel without its own filters \u203a the Story UI draws no format toggles, no ticket scope toggle and no failure band of its own](#interact-with-generated-content-using-guidance-panel/arrange-panes/show-every-ui-as-a-pane/show-story-ui-as-pane/show-the-story-ui-under-the-panel-without-its-own-filters/step-3/step-1)"
             ]
           },

@@ -84,7 +84,7 @@ Each UI is a pane below the guidance panel, drawn from its own folder of the one
 *And* that repo's [session](../../../../space/session/.context/session-model.md#session) [graph-fixes](#interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/show-guidance-panel-across-the-top/graph-fixes) is open, with Stories and Clean Engineering on
 *And* the Story UI [pane](../../../../harness/panes/.context/panes-model.md#pane) is on
 *When* the Person opens the [guidance page](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepage)
-*Then* the Story UI shows below the [guidance panel](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) the story map, with its toolbar's brand, the open file, the theme and whether its edits are saved
+*Then* the Story UI shows below the [guidance panel](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) the story map, with its toolbar's brand and the open file, in the guidance page's look, and whether its edits are saved while one is out
 *But* the Story UI draws no format toggles, no ticket scope toggle and no failure band of its own
 
 
