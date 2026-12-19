@@ -8,16 +8,17 @@ second root, written once in harness, joined to the overlay by links only. A nod
 `refines →` the one Clean Engineering node it types.
 
 Everything here is in the code today, except what is marked *(proposed)*: templates, node tools and the machinery
-other than ProjectToolsets are the build plan's steps 3 and 4 in `cdd_overlay.md`. One node type, `cddHandWrittenView`,
+other than ProjectToolsets are the build plan's steps 4 and 5 in `cdd_overlay.md`. What step 2 removes is marked
+*(goes)*: an overlay needs no pattern class, since `Pattern` finds its reading and rules by convention. One node type, `cddHandWrittenView`,
 is drawn whole as the worked example; the others are drawn on one line each.
 
 ```
 cdd_tool  (cddOverlay)  refines → package cdd_guidance.patterns.cdd_tool
 │  document cdd_tool.md
 │
-├─ patternClass
-│  └─ CddTool  (cddOverlayPatternClass)  baseClass → Pattern  refines → class CddTool        cdd_tool.py
-│     └─ gives → CddToolOverlay
+├─ patternClass  none: Pattern finds the reading in graph_overlay.py and the rules in practices/*/rules by convention
+│  └─ CddTool  (cddOverlayPatternClass)  baseClass → Pattern  refines → class CddTool        cdd_tool.py  (goes)
+│        its only extra, markdown_values, reads the overlay's own rules, which Pattern does for every overlay
 │
 ├─ reading
 │  └─ CddToolOverlay  (cddOverlayReading)  baseClass → GraphOverlay  refines → class CddToolOverlay   graph_overlay.py
