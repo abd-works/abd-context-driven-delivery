@@ -15,3 +15,14 @@ Walked by the AI, 2026-12-19, live app at 5dc622551, session graph-fixes, with t
 ## Raised
 
 - Discrepancy: the story test (view_changes_in_panel_story.test.py) words the second Then of "Show only the changes in every pane" as "the Knowledge Graph app shows the changed story map's stories and not the unchanged class Stock", while the scenario says "the Story UI and the Story Explorer show only the stories whose lines changed". The Story UI part is not built. Left for the next walker: add the Knowledge Graph's step to the scenario through the node tools (step.new_continuation), and give the Story UI step its own words in the story test, pending as not built.
+
+## Walked again, 2026-12-19, live app at 3d220a64e (serves 27150b74b)
+
+Line 15 of view_changes_in_panel_story.test.py (a comment) was changed at 22:03:00 with Changes on, and put back at 22:03:22; `git status` showed the file clean afterwards.
+
+| Scenario | Step | Screenshot | Verdict | Reason |
+|---|---|---|---|---|
+| The count follows each new change | Then the Changes button shows one more | then-count-follows-14-and-list.jpg | meets | With no reload, "Changes, 13 changed" became "14 changed" within 13 s of the write (first look after a 10 s wait), and the File Explorer's Changes list, empty before, listed the story's folder. |
+| | (put back) the count and the list follow the file put back | then-count-follows-back-after-put-back.jpg | meets | Once git saw the file unchanged, the list emptied and the count dropped by the file (14, the walk's new screenshot in this folder being one of the session's changed files). |
+
+Settled, 2026-12-19: the scenario "Show only the changes in every pane" gained the Then "the Knowledge Graph app shows only the nodes of the changed files" (step.new_continuation), which the walk saw meet and the story test already checked; the story test now writes the scenario's four Thens in its order, the Story UI's as pending, not built. Raised: `pending()` written in a step, not first in a scenario, is a no-op in the story test runner (cdd_guidance/practices/stories/templates/py/story_test.py, _make_example_function sets _pending False), so that step shows as passing.

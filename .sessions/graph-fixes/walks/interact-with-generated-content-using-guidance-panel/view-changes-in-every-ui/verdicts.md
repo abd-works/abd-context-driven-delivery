@@ -15,3 +15,15 @@ No story test exists for this story; none is made, since its two built scenarios
 ## Raised
 
 - Discrepancy: List Files In File Explorer's "Open on Session files, changed work in orange" (story_tests/review-generated-work-in-file-windows/list-files-in-file-explorer/list_files_in_file_explorer_story.test.md line 23) says the branch's change shows orange; Track Changes In Git says changed since the last commit. The panel's Changes was moved to "since the last commit" (7bd2c6059) and this walk follows it. That scenario and its e2e spec (keep-folders-open-in-files-app.story.ui_e2e_spec.py, seeded with a branch change) belong to the File Explorer card (891f4839e733) and need the same wording and seed.
+
+## Walked again, 2026-12-19, live app at 3d220a64e (serves 6a9db69bc)
+
+With line 15 of view_changes_in_panel_story.test.py changed (and put back after), All files, Folders view.
+
+| Scenario | Step | Screenshot | Verdict | Reason |
+|---|---|---|---|---|
+| The File Explorer shows changed files in orange | Then the changed file shows in orange | then-file-explorer-orange-changed-file-only.png | meets | view_changes_in_panel_story.test.py drawn rgb(229, 83, 26). |
+| | And the folder holding it shows in orange | then-file-explorer-orange-changed-file-only.png | meets | view-changes-in-panel, track-and-sync-changes-in-git, interact-with-generated-content-using-guidance-panel and story_tests orange. Of the top folders only story_tests and .sessions (whose session files are changed since the last commit) are orange, where 11 were before the fix. |
+| | And an unchanged file shows as before | then-file-explorer-orange-changed-file-only.png | meets | track_changes_in_git_story.test.md, push-work, push-session-to-main and interact-with-knowledge-graph-using-ui-components drawn rgb(17, 17, 19). |
+
+The four folders opened for the walk were closed again.

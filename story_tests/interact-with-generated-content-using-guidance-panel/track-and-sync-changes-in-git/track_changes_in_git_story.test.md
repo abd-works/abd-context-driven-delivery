@@ -142,7 +142,8 @@ session.commit_pass("split the story", correction="don't add that story, split t
 *When* the Person presses Changes on the guidance panel
 *Then* the File Explorer lists only *src/order.py* and *.context/story-map.md*
 *And* the Story UI and the Story Explorer show only the stories whose lines changed
-*And* the Changes button shows it is on
+*And* the Changes button shows it is on  
+  *And* the Knowledge Graph app shows only the nodes of the changed files
 
 #### Scenario: Show everything again
 

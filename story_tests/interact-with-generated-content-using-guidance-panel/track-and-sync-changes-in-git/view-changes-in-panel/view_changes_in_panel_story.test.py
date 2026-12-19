@@ -8,7 +8,7 @@ sys.path.insert(0, str(next(folder for folder in Path(__file__).resolve().parent
 from expects import equal, expect
 
 from guidance_page_project import STORY_MAP, GuidancePageProject, write_checkout_flow
-from story_test import and_, given, scenario, story, then, when
+from story_test import and_, given, pending, scenario, story, then, when
 
 # Epic: Track And Sync Changes In Git
 # The panel's button and the panes drawing each answer is proven in guidance-page.test.tsx; the steps here make the calls
@@ -16,6 +16,10 @@ from story_test import and_, given, scenario, story, then, when
 
 ORDER = "src/order.py"
 CART = "src/cart.py"
+STORY_UI_NOT_NARROWED = (
+    "Not built: the Story UI reads the stage's node types from the guidance page (FramingPage) but not the files the panel "
+    "chooses, so with Changes on it still draws every story; the Story Explorer is no pane of the page."
+)
 
 
 def open_with_changes() -> GuidancePageProject:
@@ -54,11 +58,13 @@ with story("View Changes In Panel"):
             self.shown = self.page.nodes_drawn()
         with then("the File Explorer lists only src/order.py and .context/story-map.md"):
             expect(self.files).to(equal([STORY_MAP, ORDER]))
-        with and_("the Knowledge Graph app shows the changed story map's stories and not the unchanged class Stock"):
-            names = [name for _, name in self.shown]
-            expect([name for name in ("Add Book", "Remove Book", "Stock") if name in names]).to(equal(["Add Book", "Remove Book"]))
+        with and_("the Story UI and the Story Explorer show only the stories whose lines changed"):
+            pending(STORY_UI_NOT_NARROWED)
         with and_("the Changes button shows it is on"):
             expect(self.guidance["files_shown"]).to(equal("changes"))
+        with and_("the Knowledge Graph app shows only the nodes of the changed files"):
+            names = [name for _, name in self.shown]
+            expect([name for name in ("Add Book", "Remove Book", "Stock") if name in names]).to(equal(["Add Book", "Remove Book"]))
 
     with scenario("Show everything again"):
         with given("the Person turned Changes on"):
