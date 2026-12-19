@@ -1,9 +1,12 @@
 """An operation renamed together with its overrides, so none of them stops overriding without a word (card
 e8ba6f4fecb3)."""
 
+from unittest.mock import patch
+
 from expects import be_empty, be_true, contain, equal, expect
 from mamba import after, before, context, description, it
 
+from cdd_guidance.practices.clean_engineering.model import member_overrides
 from cdd_guidance.practices.clean_engineering.model.base_class_model import MemberNotRenamable, OoadClass
 from cdd_guidance.practices.clean_engineering.model.class_facts_spec_support import ShopOnGraph, refused_with
 from cdd_guidance.practices.clean_engineering.model.edited_project_spec_support import EditedProject, projects_closed
@@ -78,6 +81,25 @@ with description("an operation renamed that other classes override"):
 
         with it("should rename it in its own class alone"):
             expect({file: text for file, text in self.project.texts.items() if text != _OTHER_JOB.get(file)}).to(equal({"work/job.py": _JOB.replace("run(", "go(")}))
+
+    # Card 6016e7e26b03: the class headings of every code file were read to find an override the code does not tell,
+    # 1.6 s of a rename on this repository's 2,562 code files.
+    with context("on a graph opened by names, beside a class whose file names neither the operation nor its new name"):
+        with before.all:
+            self.headed = []
+            read = member_overrides._headings_in
+
+            def counted(file, text):
+                self.headed.append(file.name)
+                return read(file, text)
+
+            with patch.object(member_overrides, "_headings_in", counted):
+                EditedProject({"work/job.py": _JOB, "work/parcel.py": "class Parcel:\n    weight: int = 0\n"}, is_read=False).call(
+                    "ooad-class.rename_member", file="work/job.py", read_path="work/job", member="work/job/run", name="go")
+                projects_closed()
+
+        with it("should not read that class's heading"):
+            expect(self.headed).not_to(contain("parcel.py"))
 
 with description("a call of an operation renamed with an override, on an object of its class"):
     with before.all:

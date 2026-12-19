@@ -7,9 +7,8 @@ from __future__ import annotations
 import builtins
 import functools
 import re
-from functools import cached_property
 from pathlib import Path
-from typing import TYPE_CHECKING, Callable
+from typing import TYPE_CHECKING, Callable, Collection, Iterable
 
 from cdd_guidance.practices.clean_engineering.model.kept_of_text import KeptOfText
 from cdd_guidance.practices.clean_engineering.model.source_facts import CONSTRUCTOR_NAMES
@@ -141,16 +140,12 @@ class MemberOverrides:
         which another class of that name has too (card 5ccdc8d8fc57)."""
         if not self._references.is_opened_by_names:
             return
-        headings = self._headings
-        bases: dict[str, list[str]] = {}
-        for each in headings:
-            bases.setdefault(each.name, []).extend(each.bases)
-        declared = re.compile(rf"(?:(?<![\w$.])|\b(?:self|this)\.)(?:{'|'.join(map(re.escape, filter(None, (self._member.name, self._name))))})\s*[(:=?!]")
-
-        def declares(each: ClassHeading) -> bool:
-            return declared.search(self._references.text_of(each.file), *each.lines) is not None
-
-        files = {each.file for each in headings if (each.is_base_not_told(bases) or _PROTOCOL in each.bases) and declares(each)}
+        names = [each for each in (self._member.name, self._name) if each]
+        declared = re.compile(rf"(?:(?<![\w$.])|\b(?:self|this)\.)(?:{'|'.join(map(re.escape, names))})\s*[(:=?!]")
+        naming = [each for each in self._headings_naming(names) if declared.search(self._references.text_of(each.file), *each.lines) is not None]
+        # Whether each base these name and do not import is a class of the code, read in the files that name it alone.
+        classes = {each.name for each in self._headings_naming({base for each in naming for base in each.bases_not_imported})}
+        files = {each.file for each in naming if each.is_base_not_told(classes) or _PROTOCOL in each.bases}
         if any(str(base).split("[")[0].strip().rsplit(".", 1)[-1] == _PROTOCOL for base in declaring.get_fact("bases") or []):
             files |= self._files_satisfying(declaring.name)
         self.files_extending = sorted(files)
@@ -160,16 +155,16 @@ class MemberOverrides:
         """Each file not read yet that one of files imports a class its headings extend through, such as a package's
         `__init__.py`, up to the one that declares it, which is not itself among them: what that one imports, and what it
         extends in turn, is read only where it may declare an override."""
-        declared: dict[Path, set[str]] = {}
-        for each in self._headings:
-            declared.setdefault(each.file, set()).add(each.name)
-        asked = [(each.file, set(each.bases)) for each in self._headings if each.file in files and each.bases]
+        def declared(path: Path) -> set[str]:
+            return {each.name for each in self._headings_of(path)}
+
+        asked = [(each.file, set(each.bases)) for file in files for each in self._headings_of(file) if each.bases]
         found: set[Path] = set()
         for file, names in asked:
-            passing = [path for path in self._references.files_followed(file, names) if path not in found and not names <= declared.get(path, set())]
+            passing = [path for path in self._references.files_followed(file, names) if path not in found and not names <= declared(path)]
             passing = [path for path in passing if any(re.search(rf"(?<![\w$]){re.escape(each)}(?![\w$])|(?:im|ex)port\s+\*", self._references.text_of(path)) for each in names)]
             found.update(passing)
-            asked += [(path, names - declared.get(path, set())) for path in passing]
+            asked += [(path, names - declared(path)) for path in passing]
         return found
 
     def _files_satisfying(self, protocol: str) -> set[Path]:
@@ -179,16 +174,24 @@ class MemberOverrides:
         declaring = [re.compile(rf"(?<![\w$.]){re.escape(each)}\s*[(:=?!]") for each in dict.fromkeys(asked) if not each.startswith("__")]
         return {file for file, text in self._references.code_texts() if "class " in text and all(each.search(text) for each in declaring)}
 
-    @cached_property
-    def _headings(self) -> "list[ClassHeading]":
-        """Each class heading the code of the class's languages writes."""
-        root = self._references.root
-        return [heading for file, text in self._references.code_texts() for heading in _HEADINGS.of(file, root, text, lambda file=file, text=text: _headings_in(file, text))]
+    def _headings_naming(self, words: "Iterable[str]") -> "list[ClassHeading]":
+        """Each class heading the code of the class's languages writes in a file whose text names one of words: a heading
+        names its class, so no other file declares one of them. The headings of every file were read to find an override
+        the code does not tell, 1.6 s of a rename on this repository's code (card 6016e7e26b03)."""
+        asked = [each for each in words if each]
+        if not asked:
+            return []
+        return [heading for file, text in self._references.code_texts() if any(each in text for each in asked) for heading in self._headings_of(file, text)]
 
-    @cached_property
-    def _interfaces(self) -> set[str]:
-        """Each interface a script declares, which the graph holds no class for and which extends no class of it."""
-        return {each.name for each in self._headings if each.is_interface}
+    def _headings_of(self, file: Path, text: str | None = None) -> "list[ClassHeading]":
+        """Each class heading the code of file writes."""
+        text = self._references.text_of(file) if text is None else text
+        return _HEADINGS.of(file, self._references.root, text, lambda: _headings_in(file, text))
+
+    def _is_interface(self, name: str) -> bool:
+        """Whether a script declares an interface called name, which the graph holds no class for and which extends no
+        class of it."""
+        return any(each.is_interface and each.name == name for each in self._headings_naming([name]))
 
     ## the classes
 
@@ -236,7 +239,7 @@ class MemberOverrides:
             not_held = self._bases_not_held(declaring)
             if not_held and self._bases_read(declaring, not_held):
                 not_held = self._bases_not_held(declaring)
-            if any(not causes.is_outside(base) and base not in self._interfaces for base in not_held):
+            if any(not causes.is_outside(base) and not self._is_interface(base) for base in not_held):
                 self._keep(member)
 
     def _bases_not_held(self, declaring: "Node") -> list[str]:
@@ -309,12 +312,17 @@ class ClassHeading:
         # The text is not kept, since the headings of every file are from one edit to the next.
         self._imported = {base for base in self.bases if re.search(rf"\bimport\b[^\n]*\b{re.escape(base)}\b", text)}
 
-    def is_base_not_told(self, declared: dict[str, list[str]]) -> bool:
+    @property
+    def bases_not_imported(self) -> list[str]:
+        """Each base it names that its file does not import and that is not built in."""
+        return [base for base in self.bases if base not in self._imported and not hasattr(builtins, base)]
+
+    def is_base_not_told(self, declared: "Collection[str]") -> bool:
         """Whether what it extends is worked out as the code runs, `class Odd(made()):`, or a name that no class of
         declared has and its file does not import."""
         if not self.bases:
             return False
-        return "(" in self._written or any(base not in declared and base not in self._imported and not hasattr(builtins, base) for base in self.bases)
+        return "(" in self._written or any(base not in declared for base in self.bases_not_imported)
 
 
 def _headings_in(file: Path, text: str) -> list[ClassHeading]:
