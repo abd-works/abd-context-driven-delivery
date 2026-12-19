@@ -15,4 +15,6 @@ At the start no pane of this new tab showed Parent (all three Child), and the pa
 
 Not on the page: the band's action switch itself (the chat bar's). The e2e spec reads the command for each action from the toggle-guidance answer, as the chat bar does.
 
-Seen on the way, not this story's: the commands name ddd-bounded-context and ddd-tactics because DDD was on in the session at that moment (it showed off when the tab opened and on two presses later; another chat may have turned it on).
+Seen on the way, not this story's: the commands name ddd-bounded-context and ddd-tactics because DDD was on in the session at that moment. It showed off when the tab opened; another Refactor robot turned it on in its own tab while checking the deployed TreesKept (the lead, 2026-12-19), and later off again.
+
+Left by this walk: turning code off from "Master at Implementation" made diagram, "Master at Discovery" before, the master at every stage ("Master"). Whether a master set at one stage should spread to every stage when another stage's master is set off is said by no scenario: see show-only-chosen-formats-in-every-open-ui/verdicts.md.
