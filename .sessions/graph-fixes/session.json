@@ -50,7 +50,7 @@
       }
     },
     "ux": {
-      "enabled": true,
+      "enabled": false,
       "fidelities": {
         "ia": {
           "formats": [
@@ -107,7 +107,7 @@
     }
   },
   "guidance": {
-    "version": 331,
+    "version": 332,
     "stages": [
       "discovery",
       "implementation"
