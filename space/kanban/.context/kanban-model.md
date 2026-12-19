@@ -151,6 +151,16 @@ A `@tool_subject` loader or class tool that takes `project` is handed the projec
 	// raises `ColumnNotFoundError` for a column the board does not have
 + stage(name: str): Stage
 	// raises `NotAStageError` for any column that is not a stage, for `stage.*` tools and `ticket.move_to`
++ show_after(version: int, wait_seconds: float = BOARD_WAIT_SECONDS): Board
+
+## BoardSources
+
+The files a board is read from: each session's record and log, open and closed, the board's file, and every file in the Backlog's folder and the folders inside it; with the chats connected and the session the board's chat has open, which a board shows too. Its version is one number from each file's modification time and size, so a page waiting on the board learns of a change without a board being built or a file read whole.
+
+------
+----
++ version(): int
++ stamps(): list[Stamp]
 
 ## CardPlacement
 

@@ -45,6 +45,7 @@ Reach a Claude Code chat from outside it and send it a command. A chat is a fold
 + finish(message: str): Chat
 + resend(message: str): Chat
 + remove(message: str): Chat
++ messages_after(version: int, wait_seconds: float = MESSAGES_WAIT_SECONDS): ChatMessages
 ---<<loads>>--> ChatPointer
 ---<<reads and writes its state with>>--> JsonFile
 ---<<creates>>--> ChatCommand
@@ -53,6 +54,21 @@ Reach a Claude Code chat from outside it and send it a command. A chat is a fold
 ---<<raises>>--> ChatMessageMayBeShowing
 ---<<annotated with>>--> LanguageAdapter
 ---<<creates>>--> HandedWork
+
+## ChatMailbox
+
+The messages sent to one chat, each its own file in the folder of the state it is in: waiting, taken, shown, done or failed. A sender puts a message in and follows it as the chat takes it, shows it and finishes it; its version says what the messages read as, from each file's name, state, modification time and size and whether the chat checks in, so a page waiting on them reads no message whole.
+
+------
++ version: int
+
+## ChatMessages
+
+The latest messages sent to a chat, as a page waiting on them reads them, with the version they read as then: one number that changes whenever a message is sent, moves on, or is removed, or the chat stops or starts checking in. chat.messages_after answers it.
+
+------
++ messages: list[ChatMessage]
++ version: int
 
 ## WorkQueue <<interface>>
 
