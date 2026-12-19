@@ -105,10 +105,9 @@
     }
   },
   "guidance": {
-    "version": 360,
+    "version": 361,
     "stages": [
       "discovery",
-      "specification",
       "implementation"
     ],
     "chips": {
