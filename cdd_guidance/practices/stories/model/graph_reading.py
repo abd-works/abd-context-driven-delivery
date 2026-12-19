@@ -496,6 +496,7 @@ class StoriesReading(PracticeReading):
         return [nearest, *(path for name in THIN_SLICING_FILES if (path := nearest.parent / name).is_file())]
 
     types_viewed_whole = ("Story",)
+    types_opened_with_tree = ("Epic", "SubEpic")
     types_showing_links = ("Scenario", "Background", "Given", "When", "Then", "Step")
 
     def files_linked_in(self, files: Iterable[Path]) -> list[Path]:

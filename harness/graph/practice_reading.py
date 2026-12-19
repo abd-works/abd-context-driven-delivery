@@ -366,6 +366,12 @@ class PracticeReading:
     # The node types whose files behind a view opens, where the files hold more than the node's own does.
     types_viewed_whole: tuple[str, ...] = ()
 
+    # The node types a tree comes holding open, every level down to the first node of another type: those whose children
+    # one file the graph reads by names already holds, as the story map holds its epics, sub-epics and stories, so a page
+    # opens them with no call (the person, 2026-12-19: the Knowledge Graph opens an epic as the Story UI does, from the
+    # tree it holds, and asks the server only at the lowest parent, where files are read).
+    types_opened_with_tree: tuple[str, ...] = ()
+
     def files_viewed(self, node: Node, looked_up: dict | None = None) -> list[Path]:
         """The files a view showing what node holds reads: those behind it for a node of ``types_viewed_whole``, such as
         a story, whose scenarios are written in files of their own; for any other the one file it is written in, since

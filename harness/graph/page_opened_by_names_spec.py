@@ -118,6 +118,13 @@ with description("the Graph app's page opened on a project") as self:
         expect(_CODE.union({STORIES}).intersection(self.read_to_open)).to(be_empty)
         expect([_names(self.page.trees["stories"]), _names(self.page.trees["stories"]["children"][0])]).to(equal([["Story Map"], ["Sell Books"]]))
 
+    with it("should show every epic, sub-epic and story of the story map in its trees, each holding what is below it, having read no scenarios"):
+        sell_books = self.page.trees["stories"]["children"][0]["children"][0]
+        fill_cart = sell_books["children"][0]
+        add_book = fill_cart["children"][0]
+        held = [(entry["node"]["name"], entry["children_left_out"], len(entry["children"])) for entry in (sell_books, fill_cart, add_book)]
+        expect((held, STORIES in self.read_to_open)).to(equal(([("Sell Books", 0, 1), ("Fill Cart", 0, 1), ("Add Book", 1, 0)], False)))
+
     with it("should show a folder of code as one to open, having searched no file for the names of its classes"):
         shop = next(child for child in self.page.trees["clean_engineering"]["children"] if child["node"]["name"] == "shop")
         expect((shop["is_unread"], shop["children_left_out"], self.times_searched)).to(equal((True, 1, 0)))

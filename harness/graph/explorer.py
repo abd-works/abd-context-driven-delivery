@@ -798,6 +798,10 @@ class ExplorerLevel:
 
     def _closed(self, placed: _Placed, labels: _LevelLabels) -> ExplorerEntry:
         node = placed.node
+        if placed.at_home and node.practice is not None and node.type in node.practice.reading.types_opened_with_tree:
+            held = self.opened(node, placed.place, is_answer=False)
+            if held is not None:
+                return held
         label, edge = labels.of(placed), labels.edge_of(placed)
         if not placed.at_home:
             return ExplorerEntry(node, label=label, edge=edge)
