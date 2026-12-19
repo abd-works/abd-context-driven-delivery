@@ -1,4 +1,12 @@
 {
   "open_nodes": [],
+  "closed_nodes": [
+    {
+      "practice": "stories",
+      "path": ""
+    }
+  ],
+  "open_entries": [],
+  "closed_entries": [],
   "position": 4240
 }
