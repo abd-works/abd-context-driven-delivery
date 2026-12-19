@@ -17,7 +17,13 @@ from harness.process.whole_path import whole_path
 from cdd_guidance.practices.stories.model.markdown.nodes import MarkdownScenario
 from cdd_guidance.practices.stories.model.markdown.scenario_file import ScenarioFileReading
 from cdd_guidance.practices.stories.model.story_map import Epic
-from cdd_guidance.practices.stories.model.story_map_files import STORY_GRAPH_FILE, THIN_SLICING_FILES, is_story_map_file, may_hold_scenarios
+from cdd_guidance.practices.stories.model.story_map_files import (
+    STORY_GRAPH_FILE,
+    THIN_SLICING_FILES,
+    is_story_map_file,
+    may_hold_scenarios,
+    story_tests_beside,
+)
 from cdd_guidance.practices.stories.model.stories_off_the_map import StoriesOffTheMap
 from cdd_guidance.practices.stories.model.story_part_files import MAP_TYPES, StoryPartFiles, headed_in
 
@@ -171,7 +177,8 @@ class StoriesReadAgain:
     def _files_of_placed(self, maps: list[Path]) -> set[str]:
         """The files of the stories maps place anew (``_placed_again``) and of those of the same names, since a story
         file writes the story of its name; of each story off the map under an epic maps renamed, moved, added or took
-        off; and of the stories off the map each of those is read with now, as the epics maps write place them."""
+        off; of the stories off the map each of those is read with now, as the epics maps write place them; and the story
+        tests in code at the path of a story maps add (``_story_tests_of_added``), with every story they hold a part of."""
         placed = self._placed_again(maps)
         names = {story.name for story in placed}
         stories = {id(story): story for story in self._in_graph.nodes("Story") if story.name in names}
@@ -180,7 +187,41 @@ class StoriesReadAgain:
         replaced = [story for story in self._off_the_map.stories() if any(f"{story.path}/".startswith(f"{path}/") for path in held ^ written)]
         stories.update((id(story), story) for story in replaced)
         stories.update(self._off_the_map.beside([story.path for story in [*placed, *replaced]], written.__contains__))
-        return self._closed_over(StoryPartFiles(self._reading, self._root), stories, set())
+        parts = StoryPartFiles(self._reading, self._root)
+        tests = self._story_tests_of_added(maps)
+        stories.update(parts.stories_in(tests))
+        return self._closed_over(parts, stories, tests)
+
+    def _story_tests_of_added(self, maps: list[Path]) -> set[str]:
+        """The story tests in code that hold a story at the path of a story maps add (``_added_chains``), as their
+        folders give it (``story_paths_in``): those in the story's own folder and in the folder of the epic above it. Once
+        a map holds stories, a story only a story test holds is drawn nowhere (``ProjectStoryFiles``
+        ``_take_stories_only_code_holds``), so a story renamed by hand and renamed back again has no node left to name the
+        story tests it is written in; a whole read joins them to the map's story by that path, and so does this read
+        (card 44a346e2f1dc)."""
+        added = {self._path_of(chain) for chain in self._added_chains(maps)}
+        if not added:
+            return set()
+        story_files = self._reading.practice.story_files(self._root)
+        found = set()
+        for path in maps:
+            tests_folder = story_tests_beside(whole_path(path))
+            if tests_folder is None:
+                continue
+            for story_path in added:
+                own = tests_folder / story_path
+                for folder in (own, own.parent):
+                    if not long_path(folder).is_dir():
+                        continue
+                    tests = [file for file in sorted(folder.iterdir()) if file.is_file() and story_files.reader_of(file) is not None]
+                    found |= {self._relative(file) for file in tests if story_path in story_files.paths_of_code_stories([file])}
+        return found
+
+    def _added_chains(self, maps: list[Path]) -> set[tuple[str, ...]]:
+        """The chains of the stories maps write that the graph holds no story of the maps at: each story added, renamed
+        or moved there."""
+        held = {self.chain_held(story) for path in maps for story in self._held_from(path) if story.type == "Story"}
+        return {self._chain_written(story) for path in maps for story in self._stories_written_in(path)} - held
 
     def _path_of(self, chain: tuple[str, ...]) -> str:
         """The path of the epic or story chain names, from the top epic down."""
@@ -196,9 +237,8 @@ class StoriesReadAgain:
         maps add has."""
         held = [story for path in maps for story in self._held_from(path) if story.type == "Story"]
         written = {self._chain_written(story) for path in maps for story in self._stories_written_in(path)}
-        kept = {self.chain_held(story) for story in held}
         moved = [story for story in held if self.chain_held(story) not in written]
-        added = {chain[-1] for chain in written - kept}
+        added = {chain[-1] for chain in self._added_chains(maps)}
         unplaced = [story for story in self._in_graph.nodes("Story") if story.name in added and not is_story_map_file(story.source.file or "")]
         return [*moved, *unplaced]
 
