@@ -122,6 +122,7 @@ A `@tool_subject` loader or class tool that takes `project` is handed the projec
 	// each branch's worktree, listed once per board read rather than once per ticket, because the board is read after every call; a project that is no git clone has none
 	-> Repo.is_clone
 	-> Repo.worktrees
++ version: int
 ----
 + load(project: Path): Board
 	// the `@tool_subject` of the `board.*` tools, handed the call's project: the board of that project's main checkout with every practice chosen, so a chat in a ticket's worktree reads the same board
