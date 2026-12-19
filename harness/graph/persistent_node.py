@@ -2541,8 +2541,13 @@ class PersistentNode(ModelNode):
         """Take each drawing beside a file this node is written in for a tool's draw, before an edit the graph has yet to
         take, when it carries no mark and the model the graph holds now draws it as it is (*DrawnAgain* ``claimed``): a
         drawing drawn before tools marked their draws is otherwise read as a person's edit, and the edit's draw keeps
-        its old cards over the model's (card e2a3eca59432)."""
+        its old cards over the model's (card e2a3eca59432). Only in a drawn format the session switched on for a fidelity
+        that writes the node: nothing draws in one switched off, which draws the drawing again from the graph once
+        switched on, and drawing the story map's drawings to take them held a story's rename for 8 s under the lock,
+        drawio being on for Clean Engineering alone (card c03d9fe96bb4)."""
         for format in DRAWN_FORMATS:
+            if not any(format in fidelity.session_output.chosen_formats for fidelity in self.fidelities_writing):
+                continue
             drawn = self._drawn_in(format)
             if drawn is None:
                 continue

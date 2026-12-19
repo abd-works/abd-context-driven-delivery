@@ -1040,12 +1040,18 @@ class ChangeLog:
     def former_paths(self, practice: str, path: str) -> list[str]:
         """Each path the node of practice at path now held before a rename or a move the log keeps, of it or of a node
         above it, the latest first (*FormerPaths*, read from the log once until it changes)."""
+        return self.former_paths_now(practice).of(path)
+
+    def former_paths_now(self, practice: str) -> FormerPaths:
+        """The paths the nodes of practice held before the renames and moves the log keeps now, for a caller that asks
+        them of many nodes at once, such as a drawing of the story map: each ask of ``former_paths`` looks at the log's
+        file on disk, 3,706 looks and 6.9 s in one render of this repository's story map (card c03d9fe96bb4)."""
         with self._lock:
             self._read()
             kept = (len(self._changes), self._last)
             if self._former.get(practice, (None, None))[0] != kept:
                 self._former[practice] = (kept, FormerPaths(self._changes, practice))
-            return self._former[practice][1].of(path)
+            return self._former[practice][1]
 
     def changes_since(self, position: int) -> ChangesSince:
         """The changes kept after position, read once, that bring each of many paths to where it stands: a drawing's

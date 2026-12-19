@@ -10,6 +10,7 @@ from cdd_guidance.practices.stories.model.story_folders import StoryFolders
 from cdd_guidance.practices.stories.model.story_map_files import STORY_FILE_SUFFIXES, is_story_map_file, may_hold_scenarios
 
 if TYPE_CHECKING:
+    from harness.graph.change_log import FormerPaths
     from harness.graph.graph import Node
 
     from cdd_guidance.practices.stories.model.graph_reading import StoriesReading
@@ -31,7 +32,7 @@ class StoryFilesBehind:
         map_folder, path = self._stories.map_folder(story), story.path
         if map_folder not in self._folders:
             self._folders[map_folder] = StoryFolders(map_folder)
-        held = (path, *self._stories.graph.changes.former_paths(self._stories.practice.key, path))
+        held = (path, *self._former_paths.of(path))
         found = dict.fromkeys(file for each in held for file in self._folders[map_folder].files_of(each))
         return [file for file in found if self._writes_stories(file)]
 
@@ -48,6 +49,11 @@ class StoryFilesBehind:
         if path.name.endswith(STORY_FILE_SUFFIXES) or may_hold_scenarios(path):
             return True
         return any(reader.is_story_file(path.as_posix()) for reader in self._code_readers)
+
+    @cached_property
+    def _former_paths(self) -> FormerPaths:
+        """The paths the change log says the stories held before, read once for the whole look."""
+        return self._stories.graph.changes.former_paths_now(self._stories.practice.key)
 
     @cached_property
     def _code_readers(self) -> list:

@@ -75,6 +75,8 @@ def _node(graph: _Graph, formats: DrawingFormats, drawn: tuple[Path, Path] | Non
 
 # The fidelities of the node's practice, as BDD's: a spec's describe tree at behavior, its bodies at development.
 FIDELITIES = [_Fidelity("behavior"), _Fidelity("realization"), _Fidelity("development")]
+# The same, with the drawing's format switched on for the behavior fidelity.
+DRAWN_FIDELITIES = [_Fidelity("behavior", ("markdown", "python", "drawio")), _Fidelity("realization"), _Fidelity("development")]
 
 
 def _renamed(kept: dict | None) -> NodeChange:
@@ -136,11 +138,25 @@ with description("a persistent node drawn in the drawing beside its file") as se
             stamp = self.drawing.stat().st_mtime_ns + 1_000_000_000
             self.drawing.write_bytes(DrawnMark(self.drawing.read_text(encoding="utf-8")).unmarked.encode("utf-8"))
             os.utime(self.drawing, ns=(stamp, stamp))
-            node = _node(self.graph, self.formats, (self.drawing, self.file), _GraphNode("m/order", {}))
+            node = _node(self.graph, self.formats, (self.drawing, self.file), _GraphNode("m/order", {}), DRAWN_FIDELITIES)
             node._with_places_kept(NodeChange("Cart", "m/order", "cart.md", "edit_description", {"description": "Holds lines."}))
 
         with it("should take the drawing for the tool's draw before the edit"):
             expect(self.graph.render_stamps.changed_by_hand(self.drawing)).to(equal(False))
+
+    # Card c03d9fe96bb4: a story's rename drew the story map's drawings for 8 s to take them, under the lock, with
+    # drawio switched off for the session.
+    with context("edited while its drawing is a tool's draw from before tools marked their draws, with drawio switched off for every fidelity of its practice"):
+        with before.each:
+            self.graph.model = DrawnModel(("m/order", "Order"), ("m/line", "Line"))
+            stamp = self.drawing.stat().st_mtime_ns + 1_000_000_000
+            self.drawing.write_bytes(DrawnMark(self.drawing.read_text(encoding="utf-8")).unmarked.encode("utf-8"))
+            os.utime(self.drawing, ns=(stamp, stamp))
+            node = _node(self.graph, self.formats, (self.drawing, self.file), _GraphNode("m/order", {}))
+            node._with_places_kept(NodeChange("Cart", "m/order", "cart.md", "edit_description", {"description": "Holds lines."}))
+
+        with it("should leave the drawing as it is, drawing nothing to take it"):
+            expect(self.graph.render_stamps.changed_by_hand(self.drawing)).to(equal(True))
 
     with context("edited while a person's edit of its drawing carries no mark"):
         with it("should keep the drawing the person's"):
@@ -148,7 +164,7 @@ with description("a persistent node drawn in the drawing beside its file") as se
             stamp = self.drawing.stat().st_mtime_ns + 1_000_000_000
             self.drawing.write_bytes(DrawnMark(self.drawing.read_text(encoding="utf-8")).unmarked.replace('value="Line"', 'value="Row"').encode("utf-8"))
             os.utime(self.drawing, ns=(stamp, stamp))
-            node = _node(self.graph, self.formats, (self.drawing, self.file), _GraphNode("m/order", {}))
+            node = _node(self.graph, self.formats, (self.drawing, self.file), _GraphNode("m/order", {}), DRAWN_FIDELITIES)
             node._with_places_kept(NodeChange("Cart", "m/order", "cart.md", "edit_description", {"description": "Holds lines."}))
             expect(self.graph.render_stamps.changed_by_hand(self.drawing)).to(equal(True))
 

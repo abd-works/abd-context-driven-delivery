@@ -99,6 +99,11 @@ with description("the change log a graph keeps its edits in"):
             self.log.append(NodeChange("stories.Epic", "sales/purchases", ".context/story-map.md", "rename", {"name": "Buying"}, practice="stories"))
             expect(self.log.former_paths("stories", "sales/buying")).to(equal(["sales/purchases", "sales/orders", "orders"]))
 
+        # Card c03d9fe96bb4: a drawing of the story map asked the log for each story's former paths, and each ask looked
+        # at the log's file on disk again, 3,706 looks and 6.9 s for one render of this repository's story map.
+        with it("should give them read once for a caller that asks of many nodes"):
+            expect(self.log.former_paths_now("stories").of("sales/purchases/settle")).to(equal(["sales/orders/settle", "orders/settle", "orders/pay"]))
+
     with it("should hold no change before an edit"):
         expect(self.log.last_position).to(equal(0))
 
