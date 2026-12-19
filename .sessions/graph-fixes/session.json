@@ -87,7 +87,7 @@
     }
   },
   "guidance": {
-    "version": 184,
+    "version": 185,
     "stages": [
       "specification",
       "implementation"
@@ -103,7 +103,7 @@
       "stories/scenarios",
       "stories"
     ],
-    "master_format": "markdown",
+    "master_format": "code",
     "cross_file": false,
     "rules_counted": false
   },
