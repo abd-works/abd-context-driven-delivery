@@ -11,8 +11,8 @@ from space.session.spec_support.throwaway_project import OPEN_PROJECTS
 
 THIN_SLICE = ".context/thin-slice.md"
 STORY = "show-boards/open-boards/open-any-board"
-# Stories a scenarios file holds that the story map does not, as 55 stories of this repository's scenarios files are: the
-# graph hangs them under no parent, so each one's path is its name alone.
+# Stories a scenarios file holds that the story map does not, as 55 stories of this repository's scenarios files are: each
+# is placed under the sub-epic its file's folders name, so its path is under that sub-epic (issue 296).
 UNMAPPED = "\n## Story: Pin Board\n\n#### Scenario: Pin a board\n\n*When* the Person pins the board\n" \
     "\n## Story: Star Board\n\n#### Scenario: Star a board\n\n*When* the Person stars the board\n"
 # Two increments, a story beside the sub-epic Open Boards, a second epic holding a sub-epic of that story's name, List Boards, a second scenario of Open Any Board beside Open a board, and two
@@ -84,10 +84,10 @@ with description("a story map node given a name a node beside it already has") a
 
     with context("that is a story the story map does not hold, renamed to the name of another such story"):
         with before.all:
-            self.refused = _refusal(self.project, "story.rename", file=SCENARIOS_FILE, read_path="star-board", name="Pin Board")
+            self.refused = _refusal(self.project, "story.rename", file=SCENARIOS_FILE, read_path="show-boards/open-boards/star-board", name="Pin Board")
 
         with it("should be refused, naming the story already there"):
-            expect(self.refused).to(contain("already holds pin-board"))
+            expect(self.refused).to(contain("already holds show-boards/open-boards/pin-board"))
 
     with context("that is a sub-epic moved under an epic holding a story of its name"):
         with before.all:

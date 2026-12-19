@@ -27,7 +27,7 @@ from harness.guidance.link_target import LinkTarget
 from harness.markdown.front_matter import FrontMatter
 
 from cdd_guidance.practices.sketch_document.discovery_document import DiscoveryDocument
-from cdd_guidance.practices.stories.model.story_map import Epic, Story, StoryType, actors_in
+from cdd_guidance.practices.stories.model.story_map import NOT_ON_STORY_MAP, Epic, Story, StoryType, actors_in
 from cdd_guidance.practices.stories.model.story_map import Background, Examples, Step, StepType, Scenario
 from cdd_guidance.practices.stories.model.estimate_line import estimate_line
 from cdd_guidance.practices.stories.model.story_notes import DescribedNotes
@@ -561,7 +561,7 @@ class MarkdownEpic(OutlinedNode, Epic):
         lines = _outlined(self, f"{'#' * min(level, _DEEPEST_HEADING)} (E) {strip_backticks(self.name)}")
         held = self.outline is not None and self.outline.estimate_at is not None
         estimate = [estimate_line(self.estimate)] if self.estimate and not held else []
-        stories = [line for story in self.stories for line in story.outline_lines(level + 1, links)]
+        stories = [line for story in self.stories_on_the_map for line in story.outline_lines(level + 1, links)]
         lines.extend([*estimate, *stories] if level == 1 else [*stories, *estimate])
         lines.extend(line for child in self.epics for line in child.outline_lines(level + 1, links))
         return lines
@@ -573,7 +573,7 @@ class MarkdownEpic(OutlinedNode, Epic):
         lines.extend(line for nested in self.epics for line in nested.heading_lines(depth + 1, links))
         if depth == 1:
             return lines
-        for story in self.stories:
+        for story in self.stories_on_the_map:
             lines.append(f"- {story.label(links)}")
             lines.extend(f"  - {scenario.name}" for scenario in story.scenarios)
         return lines
@@ -712,17 +712,25 @@ class MarkdownStoryMap(StoryMap):
     def _keep_unplaced(self, sections: List[StorySection]) -> None:
         """Keep the story each of sections specifies as one this map does not hold, once for each name, with the
         scenarios of every section headed with that name, read where the first of them stands in its scenarios file. A
-        section with no scenarios specifies nothing, so it keeps no
-        story."""
-        # Each unplaced story's path as read, worked out once as it is kept: it hangs under nothing, so it never moves.
+        section with no scenarios specifies nothing, so it keeps no story. Each is marked as not on the story map and
+        placed under the epic or sub-epic of this map its scenarios file's folders under ``story_tests`` name, the
+        deepest the map holds, so the map read, its tools and the graph give it one path (issue 296); one whose folders
+        name no epic of the map is kept under none (``unplaced_stories``)."""
+        epics = {epic.path_by(None): epic for epic in self.descendants.epics()}
+        # Each story kept's path as read, worked out once as it is kept: nothing read here moves it.
         kept: List[tuple] = [(story, story.path_by(None)) for story in self.unplaced_stories]
         for section in sections:
             if not section.scenarios or any(section.names(story, path) for story, path in kept):
                 continue
-            story = self.story_class(section.name.strip(), len(self.unplaced_stories) + 1)
+            holder = _nearest_epic(section.path, epics)
+            story = self.story_class(section.name.strip(), len(holder.stories if holder is not None else self.unplaced_stories) + 1)
             story.source = source_at(section.file, section.line)
+            story.set_fact(NOT_ON_STORY_MAP, True)
+            if holder is not None:
+                holder.stories.append(story)
+            else:
+                self.unplaced_stories.append(story)
             story.load_scenarios(sections)
-            self.unplaced_stories.append(story)
             kept.append((story, story.path_by(None)))
 
     # -- Uniform Callable Surface ----------------------------------------------
@@ -804,7 +812,7 @@ class MarkdownStoryMap(StoryMap):
         if previous and is_outline(previous.splitlines()):
             return True
         # Headings put a top-level epic's own stories nowhere, so a map with any is written as an outline.
-        if any(epic.stories for epic in story_map.epics):
+        if any(epic.stories_on_the_map for epic in story_map.epics):
             return True
         return any(
             self._sub_tree_has_outline_signal(epic) for epic in story_map.epics
@@ -916,3 +924,11 @@ class MarkdownStoryMap(StoryMap):
         story.read_lines = section.lines
         holder.stories.append(story)
         line.node = story
+
+
+def _nearest_epic(story_path: str, epics: Dict[str, Epic]) -> Optional[Epic]:
+    """The epic of epics, by the path each is read at, that the story at story_path, the path its scenarios file's
+    folders under ``story_tests`` and its name give (``story_path_in``), sits under: the one at the folders' whole path,
+    else at the folder above, and so on up; none when story_path is empty or names no epic of them."""
+    folders = story_path.split("/")[:-1] if story_path else []
+    return next((epics[path] for path in ("/".join(folders[:count]) for count in range(len(folders), 0, -1)) if path in epics), None)

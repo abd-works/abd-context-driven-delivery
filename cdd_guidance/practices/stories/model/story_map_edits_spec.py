@@ -4236,7 +4236,7 @@ with description("a story map edited through its tools") as self:
                 "rows by place": (naming_no_row, kept),
                 "row with a colon": (SHELF_OUTLINES.replace("one book", "at 9:30"), kept),
                 "shared examples": (SHELF_EXAMPLES, place_order),
-                "no story": (SHELF_SCENARIOS.replace("## Story: Place Order", f"{alone}## Story: Place Order"), "sub-epic-take-orders/alone"),
+                "no story": (SHELF_SCENARIOS.replace("## Story: Place Order", f"{alone}## Story: Place Order"), "sell-books/take-orders/sub-epic-take-orders/alone"),
                 "made an outline": (SHELF_OUTLINES.replace("Scenario Outline", "Scenario"), kept, "scenario.make_outline"),
             }.items()}
 

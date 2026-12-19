@@ -4115,8 +4115,8 @@ class Story(Grounded):
 
     def record(self, recording: StoryRecording, parent: "Node | None") -> None:
         """Add this story under parent, its epic's node, with the facts of the file it was read from, then its
-        backgrounds and its scenarios. A story the map does not hold has no parent: it is added under no epic and
-        marked as not on the story map."""
+        backgrounds and its scenarios. A story the map does not hold is marked as not on the story map, and added
+        under parent, the epic its scenarios file's folders name, or under none when they name none."""
         recording.announce(self)
         node = recording.add_part(self)
         if parent is None:
@@ -4609,6 +4609,13 @@ class Epic(CodeHeld):
         return not is_story_map_file(file_of(self))
 
     @property
+    def stories_on_the_map(self) -> List["Story"]:
+        """This epic's stories the story map writes, in order: every one but those only a scenarios file or a story
+        test writes, which sit under it as their files' folders place them (``NOT_ON_STORY_MAP``, issue 296), and which a
+        write of the map leaves out."""
+        return [story for story in self.stories if not story.is_off_the_map]
+
+    @property
     def is_sub_epic(self) -> bool:
         """An epic nested under another epic."""
         return isinstance(self.parent, Epic)
@@ -4786,9 +4793,10 @@ class StoryMap(StoryNode, FormatAdapter):
         self.examples = Examples(self)
         self.descendants = Descendants(self)
         self.test_scenarios = StoryTestScenarios(self)
-        # The stories a scenarios file specifies that this map does not hold. Each is recorded on a graph with its
-        # scenarios, under no epic and marked ``not_on_story_map``, so a file that names a story the map lacks is seen
-        # rather than left out.
+        # The stories a scenarios file specifies that this map does not hold and whose file's folders name no epic of
+        # it. Each is recorded on a graph with its scenarios, under no epic and marked ``not_on_story_map``, so a file
+        # that names a story the map lacks is seen rather than left out; one whose folders name an epic of the map sits
+        # under that epic instead (``MarkdownStoryMap._keep_unplaced``, issue 296).
         self.unplaced_stories: List[Story] = []
         # The files this map was read from, so recording the map on a graph finds each node's lines without reading a
         # file again.

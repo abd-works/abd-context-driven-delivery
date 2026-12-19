@@ -359,14 +359,21 @@ class OpenedStoryMap(OpenedSections):
 
     def scenarios_files_astray(self, read_path: str) -> list[ScenariosFileAstray]:
         """Each scenarios file that holds the scenarios of the story a map holds at read_path or above it in a folder
-        that story's path does not lead to: the knowledge graph read from it a story no map holds at the story's own
-        path level, the path a story under no epic is at, as it reads the files a move on the map left behind; empty
+        that story's path does not lead to: the knowledge graph read from it a story no map holds, of the story's name,
+        under the epic the file's folders name (issue 296), as it reads the files a move on the map left behind; empty
         when read_path lies under no story a map holds, whichever file the tool named."""
         story_path = self._story_on_a_map_at_or_above(read_path)
         if story_path is None:
             return []
-        files = {node.source.file for node in self._stories_at(story_path.rpartition("/")[2], on_a_map=False)}
+        files = {node.source.file for node in self._stories_off_the_map_named(story_path.rpartition("/")[2])}
         return [ScenariosFileAstray.of(file, story_path) for file in sorted(files)]
+
+    def _stories_off_the_map_named(self, slug: str) -> list[Node]:
+        """The story nodes the knowledge graph read from a file that no story map holds, whose path ends in slug."""
+        from cdd_guidance.practices.stories.model.story_map import NOT_ON_STORY_MAP
+
+        return [node for node in self._practice.reading.in_graph.nodes("Story")
+                if node.source is not None and node.get_fact(NOT_ON_STORY_MAP) and node.path.rpartition("/")[2] == slug]
 
     def _story_on_a_map_at_or_above(self, read_path: str) -> str | None:
         """The path of the story a map holds at read_path or at a path read_path lies under; none when there is none."""

@@ -78,9 +78,13 @@ with description("a story map read into the graph with a scenarios file beside i
                 equal(["Order one book", "Cancel an open order"])
             )
 
-        with it("should place them under no epic"):
-            tree = StoryTree(self.fixture.practice.reading)
-            expect([tree.epic_of(story) for story in self.unplaced]).to(equal([None, None]))
+        # Issue 296: a story under no epic was at a path of its name alone, which every pane then kept and sent back.
+        with it("should place them under the sub-epic their scenarios file's folder names"):
+            edges = self.fixture.practice.reading.graph.edges
+            expect([edges.direct_parent(story).name for story in self.unplaced]).to(equal(["Take Orders", "Take Orders"]))
+
+        with it("should give each a path under that sub-epic"):
+            expect([story.path for story in self.unplaced]).to(equal(["sell-books/take-orders/gift-order", "sell-books/take-orders/wrap-order"]))
 
         with it("should name the scenarios file as where each was read"):
             expect({story.source.file for story in self.unplaced}).to(equal({_SCENARIOS_FILE}))
@@ -118,9 +122,34 @@ with description("a story map read into the graph with a scenarios file beside i
             with it("should give the story the reworded step"):
                 expect([node.name for node in self.read.nodes("Then")]).to(equal(["then the order holds a line", "then the order is cancelled"]))
 
-            with it("should keep placing them under no epic"):
-                tree = StoryTree(self.fixture.practice.reading)
-                expect([tree.epic_of(story) for story in self.read.nodes("Story") if story.get_fact("not_on_story_map")]).to(equal([None, None]))
+            with it("should keep placing them under the sub-epic their scenarios file's folder names"):
+                expect([story.path for story in self.read.nodes("Story") if story.get_fact("not_on_story_map")]).to(
+                    equal(["sell-books/take-orders/gift-order", "sell-books/take-orders/wrap-order"])
+                )
+
+            with it("should still report each story the map does not hold"):
+                expect(len(self.fixture.hits(BY_SLUG["scenarios-name-a-story-on-the-map"]))).to(equal(2))
+
+
+_GIFT_ORDERS = "story_tests/sell-books/gift-orders/gift_orders_story.test.md"
+
+
+with description("a story map read into the graph with a scenarios file in a sub-epic's folder the map does not hold") as self:
+    # Issue 296: a scenarios file headed by a sub-epic the map does not hold, as one left behind when the map's sub-epic
+    # was renamed, wrote its stories under no epic, each at a path of its name alone.
+    with before.all:
+        self.fixture = RuleFixture(Stories, {"story-map.md": _STORY_MAP, _GIFT_ORDERS: _scenarios_of("Gift Order", "Wrap Order").replace("Take Orders", "Gift Orders")})
+        self.read = self.fixture.practice.reading.in_graph
+
+    with it("should place its stories under the nearest epic of the map its folders name"):
+        expect([story.path for story in self.read.nodes("Story") if story.get_fact("not_on_story_map")]).to(
+            equal(["sell-books/gift-order", "sell-books/wrap-order"])
+        )
+
+    with it("should give each of their scenarios a path under its story"):
+        expect([scenario.path for scenario in self.read.nodes("Scenario")]).to(
+            equal(["sell-books/gift-order/order-one-book", "sell-books/wrap-order/cancel-an-open-order"])
+        )
 
 
 _ADD_BOOK = "story_tests/fill-cart/add-books/add_book_to_cart_story.test.md"

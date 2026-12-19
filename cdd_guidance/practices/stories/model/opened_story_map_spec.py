@@ -101,7 +101,7 @@ class _Project:
         """The story called name, on the map the session's graph holds of file, loaded as a tool loads it, so a graph
         opened by names has read the files behind it, its scenarios file and story tests (``StoryNode.load``)."""
         story_map = StoryMap.load(file, call=self.call)
-        found = next(story for epic in story_map.epics for sub_epic in epic.epics for story in sub_epic.stories if story.name == name)
+        found = next(story for story in story_map.descendants.stories() if story.name == name)
         return Story.load(file, found.read_path, call=self.call)
 
     def write(self, file: str, text: str) -> None:

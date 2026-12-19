@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING
 
 from cdd_guidance.practices.stories.model.graph_story_links import GraphStoryLinks
 from cdd_guidance.practices.stories.model.graph_story_parts import GraphStoryParts
-from cdd_guidance.practices.stories.model.story_map import ACTORS_FACT, ESTIMATE_FACT, STORY_KIND_FACT, Epic, Increment, Story, StoryMap, StoryNode, StoryType
+from cdd_guidance.practices.stories.model.story_map import ACTORS_FACT, ESTIMATE_FACT, NOT_ON_STORY_MAP, STORY_KIND_FACT, Epic, Increment, Story, StoryMap, StoryNode, StoryType
 from cdd_guidance.practices.stories.model.story_files_behind import StoryFilesBehind
 from cdd_guidance.practices.stories.model.story_map_files import STORY_TESTS_FOLDER, is_story_map_file
 from cdd_guidance.practices.stories.model.story_tree import StoryTree
@@ -68,8 +68,21 @@ class GraphStoryMap:
             shown.epics.extend(tops)
             shown.increments.extend(self._increments())
         else:
-            shown.epics.extend(self._as_scenarios_file_reads(self._with_unplaced(tops, kept)))
+            shown.epics.extend(self._as_scenarios_file_reads(self._in_written_order(self._with_unplaced(tops, kept))))
         return shown
+
+    def _in_written_order(self, tops: list[Epic]) -> list[Epic]:
+        """tops with the stories of each epic that holds a story the map does not hold in the order the files write
+        them, as a read of the scenarios file by itself holds them: such a story sits under the epic its file's folders
+        name, after the map's own stories there (``MarkdownStoryMap._keep_unplaced``)."""
+        for epic in (part for top in tops for part in with_parts(top) if isinstance(part, Epic)):
+            if any(self._is_off_the_map(story) for story in epic.stories):
+                epic.stories = sorted(epic.stories, key=self._line_written)
+        return tops
+
+    def _is_off_the_map(self, story: Story) -> bool:
+        node = self._parts.node_of(story)
+        return node is not None and node.has_fact(NOT_ON_STORY_MAP)
 
     def take_now(self, edited: StoryNode, node: Node) -> bool:
         """Have edited, an epic, sub-epic or story of a map this reading of the graph made before, just renamed or added
@@ -237,6 +250,9 @@ class GraphStoryMap:
     def _story(self, node: Node, kept: set[str]) -> Story:
         story = self._parts.made(Story(node.name, story_type=StoryType(node.facts.get(STORY_KIND_FACT) or StoryType.USER.value)), node)
         story.actors = list(node.facts.get(ACTORS_FACT) or [])
+        if node.has_fact(NOT_ON_STORY_MAP):
+            # Only its scenarios file or story test writes it, so a write of the map leaves it out (issue 296).
+            story.set_fact(NOT_ON_STORY_MAP, True)
         tests, scenarios_files = self._tree.tests_and_scenarios_files(node)
         story.node_links = self._links.of(node, tests)
         story.story_test_files = [self._from_project(file) for file in tests]
