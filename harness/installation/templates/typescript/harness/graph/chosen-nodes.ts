@@ -219,8 +219,11 @@ export class ChosenNodes<File> {
 
   // The node pressed becomes the one the Node Editor edits. A pane that handed over no more than its id leaves the node
   // to be read from the graph; one the graph no longer holds by that id, as when it was renamed as it was pressed, is let
-  // go, so the Node Editor never says it is reading it for ever (card db4eb3ba1918).
+  // go, so the Node Editor never says it is reading it for ever (card db4eb3ba1918). The node edited already, pressed
+  // again by its id alone, as a double-click in the Story UI presses it twice, is kept as it is, never read again: a
+  // rename made as it was pressed has the read find it at a path that is gone, while the edits followed take it there.
   chooseToEdit({ nodeId, name, node }: PressedNode): void {
+    if (!node && this.edited?.nodeId === nodeId && this.edited.node) return;
     this.page.store.change(() => ({ edited: { nodeId, name, node: node ?? null } }));
     if (!node) void this.#readToEdit(nodeId);
   }

@@ -172,7 +172,7 @@ describe('The nodes pressed in a pane', () => {
 
 // Card db4eb3ba1918: an epic renamed in the Story UI as it was pressed was handed to the Node Editor by its old id, which
 // the graph no longer held, and the Node Editor said it was reading it for ever.
-describe('A node handed to the Node Editor by an id the graph no longer holds', () => {
+describe('A node handed to the Node Editor by its id alone', () => {
   class ReadsHoldingNone extends SessionReads {
     override async sourceOf(nodeId: string): Promise<NodeSourceData | null> {
       this.asked.push(nodeId);
@@ -180,7 +180,18 @@ describe('A node handed to the Node Editor by an id the graph no longer holds', 
     }
   }
 
-  it('should be let go, so the Node Editor asks for a node to be chosen', async () => {
+  it('should be kept as it is when pressed again by its id alone, never read again', async () => {
+    const reads = new SessionReads();
+    const nodes = new ChosenNodes(pageOf([]), NO_API, reads);
+    nodes.chooseToEdit({ nodeId: 'browse-books', name: 'Browse Books', rules: [] });
+    await new Promise((settled) => setTimeout(settled, 0));
+    const edited = nodes.edited;
+    nodes.chooseToEdit({ nodeId: 'browse-books', name: 'Browse Books', rules: [] });
+    await new Promise((settled) => setTimeout(settled, 0));
+    expect([reads.asked, nodes.edited === edited]).toEqual([['browse-books'], true]);
+  });
+
+  it('should be let go when the graph no longer holds that id, so the Node Editor asks for a node to be chosen', async () => {
     const nodes = new ChosenNodes(pageOf([]), NO_API, new ReadsHoldingNone());
     nodes.chooseToEdit({ nodeId: 'stories:Epic:.context:Browse Books', name: 'Browse Books', rules: [] });
     await new Promise((settled) => setTimeout(settled, 0));
