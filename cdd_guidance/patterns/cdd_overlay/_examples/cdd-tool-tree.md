@@ -13,10 +13,11 @@ cddOverlay                                         an overlay's folder under cdd
    └─ ◆ nodeTypes  cddOverlayNodeType [1..*]        nested as the overlay's own schema nests them
          → refines  the practice node type it stands on [1]
          kind: exactly one of
-         ├─ SchemaNode     its tools are made from its schema entry and pass to the practice's own node tools
-         ├─ PatternNode    a new one is written from templates/<practice>/<nodeType>.<ext> at its found: place,
-         │                 then edited through the practice's own node tools
-         └─ GeneratedNode  the installer writes it: no template, no tools
+         ├─ SchemaNode     the practice's own node, typed by its schema entry: its tools pass straight to the
+         │                 practice's node tools, and it needs no class of its own. One the installer writes
+         │                 (isGenerated: true) gets no tools at all
+         └─ PatternNode    a new one is written from templates/<practice>/<nodeType>.<ext> at its found: place,
+                           then edited through the practice's own node tools
 ```
 
 The code behind the kinds is written once in harness, the same for every overlay: SchemaNodeTools makes a SchemaNode's
@@ -49,7 +50,7 @@ overlay's `schema.yaml` declares them:
 | `→ relation  Type [n]` | a link to a node type drawn elsewhere in the tree |
 | `refines → node` | the practice node it stands on, always exactly one |
 | `[1]` `[0..1]` `[1..*]` `[0..*]` `[2]` | exactly one, at most one, one or more, any number, exactly two |
-| «SchemaNode» «PatternNode» «GeneratedNode» | the node type's kind, as the schema above defines them |
+| «SchemaNode» «PatternNode» | the node type's kind, as the schema above defines them; «SchemaNode, generated» is one the installer writes, with no tools |
 | **gap** | the schema gives the node type no owner, so nothing says which module holds it |
 
 Everything is in the code today except what is marked *(proposed)* (templates, node tools, the machinery other than
@@ -76,37 +77,37 @@ cdd_tool  (cddOverlay)  cdd_guidance/patterns/cdd_tool/   refines → package cd
    │  │     │  │  │  → annotations  cddAnnotation [1..*]
    │  │     │  │  │  → returns      cddDomainClass | class [0..1]
    │  │     │  │  │  → changes      cddDataField [0..*]
-   │  │     │  │  └─ ◆ publishes  cddMcpTool | cddSkill | cddCommand | cddHook [0..*]      each publishedFrom exactly 1   each «GeneratedNode»
+   │  │     │  │  └─ ◆ publishes  cddMcpTool | cddSkill | cddCommand | cddHook [0..*]      each publishedFrom exactly 1   each «SchemaNode, generated»
    │  │     │  └─ cddAgenticInstructions «SchemaNode»                    refines → operation
    │  │     │     │  → annotations  cddAnnotation [1..*]
-   │  │     │     └─ ◆ publishes  cddMcpTool | cddSkill | cddCommand | cddRulesFile [1..*]  each publishedFrom exactly 1   each «GeneratedNode»
+   │  │     │     └─ ◆ publishes  cddMcpTool | cddSkill | cddCommand | cddRulesFile [1..*]  each publishedFrom exactly 1   each «SchemaNode, generated»
    │  │     │
    │  │     ├─ ◆ dataFields  cddDataField «SchemaNode» [0..*]            each belongs to exactly 1 class
    │  │     │     refines → property
    │  │     │     → annotations  cddAnnotation [1..*]
    │  │     │
-   │  │     └─ ◆ generates  cddGeneratedModel «GeneratedNode» [0..1]        only when the class names a languageAdapter
+   │  │     └─ ◆ generates  cddGeneratedModel «SchemaNode, generated» [0..1]        only when the class names a languageAdapter
    │  │        │                                           refines → class;  → mirrors cddDomainClass [1]
    │  │        └─ ◆ extendedBy  [2]: one adapter, one client
    │  │           │
-   │  │           ├─ cddGeneratedAdapter «GeneratedNode»                    refines → class
+   │  │           ├─ cddGeneratedAdapter «SchemaNode, generated»                    refines → class
    │  │           │  │  → calls    cddMcpTool [1..*]
    │  │           │  │  → through  cddBaseComponent [1]
-   │  │           │  ├─ ◆ runBy  cddGeneratedRoutes «GeneratedNode» [1]     refines nothing
+   │  │           │  ├─ ◆ runBy  cddGeneratedRoutes «SchemaNode, generated» [1]     refines nothing
    │  │           │  │     → servedBy  cddAppServer [0..*]
    │  │           │  └─ ◆ extendedBy  cddHandWrittenAdapter «PatternNode» [0..1]          refines → class
    │  │           │        → usedBy  cddAppServer [1..*]
    │  │           │
-   │  │           └─ cddGeneratedClient «GeneratedNode»                     refines → class
+   │  │           └─ cddGeneratedClient «SchemaNode, generated»                     refines → class
    │  │              │  → postsTo  cddGeneratedRoutes [1]
-   │  │              ├─ ◆ dependsOn  cddGeneratedEdits «GeneratedNode» [0..1]          refines → class
+   │  │              ├─ ◆ dependsOn  cddGeneratedEdits «SchemaNode, generated» [0..1]          refines → class
    │  │              │     → names  cddMcpTool [1..*]
    │  │              ├─ ◆ extendedBy  cddHandWrittenClient «PatternNode» [0..1]      refines → class
    │  │              │     → wraps   cddGeneratedClient [0..1]
    │  │              │     → usedBy  cddAppRoot [1..*]
-   │  │              ├─ ◆ readBy  cddGeneratedViewState «GeneratedNode» [1]            refines → operation
+   │  │              ├─ ◆ readBy  cddGeneratedViewState «SchemaNode, generated» [1]            refines → operation
    │  │              │  └─ ◆ usedBy  cddHandWrittenView «PatternNode» [0..*]          (drawn below, under wrappedBy)
-   │  │              └─ ◆ shownBy  cddGeneratedView «GeneratedNode» [1..*]             refines → operation
+   │  │              └─ ◆ shownBy  cddGeneratedView «SchemaNode, generated» [1..*]             refines → operation
    │  │                 │  → uses      cddGeneratedViewState [1]
    │  │                 │  → composes  cddBaseComponent [1..*]
    │  │                 │  → drawnBy   cddAppPage [0..*]
@@ -191,6 +192,6 @@ it is installed from.
 ## In numbers
 
 - 3 practice overlays holding 43 node types: 28 on Clean Engineering, 10 on Stories, 5 on UX.
-- By kind: 19 SchemaNode, 12 PatternNode (the hand-written adapter, client and view, the app's root, page and server,
-  and the six story test files), 12 GeneratedNode (7 generated classes and views, 5 published files).
+- By kind: 31 SchemaNode, 12 of them written by the installer (7 generated classes and views, 5 published files), and
+  12 PatternNode (the hand-written adapter, client and view, the app's root, page and server, and the six story test files).
 - 11 rules: 9 on Clean Engineering, 2 on Stories, none on UX.
