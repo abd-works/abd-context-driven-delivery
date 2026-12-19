@@ -24,3 +24,12 @@ Also seen: in about two minutes the tab made over 750 calls, nearly all fix-send
 `show-only-chosen-practices-and-patterns.story.ui_e2e_spec.py` beside the story test opens the page on checkout-flow (FilterPageStack, which now also takes the practices the session works on) as each graph widget opens it, with every file shown, and reads the practice trees the Knowledge Graph and the File Explorer's graph draw; then turns DDD on and off in the panel, as this walk did. Run 2026-12-19: 5 pass, the board header pending (no board in the stack). With the fix taken out, "And the File Explorer's graph shows no DDD tree" fails with (True, True), as the live app did.
 
 The story test `show_only_chosen_practices_and_patterns_in_every_open_ui_story.test.py` holds both scenarios of the .md in one file (6 examples pass, the new scenario pending, naming the page tests that prove it); the old shared and domain files are gone.
+
+## Checked again on the deployed fix (live checkout at bb92180a9), 2026-12-19
+
+| Step | Screenshot | Seen | Verdict |
+|---|---|---|---|
+| DDD turned on in the panel (Implementation only, Stories, UX and CE on, File Explorer on Graph) | deployed-ddd-on-both-panes.jpg | Both panes drew the ddd tree, about 30 s after the press, the server just restarted (first read after a repin; the Knowledge Graph read its trees whole again, the lead's card 9b39e3b56078) | meets |
+| DDD turned off | deployed-ddd-off-leaves-both-panes.jpg | Within 3 s the Knowledge Graph and the File Explorer's graph both draw stories, ux, clean_engineering, no ddd | MEETS: the fix of 5ba5c4e8a works live |
+
+Since then (0759d5474) both panes keep their trees to the practices on through one piece of the base, TreesKept, which reaches the live app at the next install.
