@@ -1,4 +1,5 @@
 {
+ "cddDrawn": "3a885616cd7df7a0bcbbf57eebee5e73",
  "v": 1,
  "title": "thin-slice",
  "order": [
@@ -272,12 +273,49 @@
   "lane.34a3e9aa4e~13",
   "lane.34a3e9aa4e~14",
   "lane.34a3e9aa4e~15",
-  "epic.9bf84ba9dd",
-  "subepic.0.a9fac6059a",
-  "subepic.0.9dd659529b",
-  "subepic.0.ccabb80fb1",
-  "subepic.0.927e18c177",
-  "subepic.0.352a1d7236",
+  "epic.b70afe162d",
+  "subepic.0.1ee66e9019",
+  "subepic.0.5e4e01e289",
+  "subepic.0.4aef00a7f6",
+  "subepic.0.c7e97561f9",
+  "epic.03a3eac26a",
+  "epic.03a3eac26a~2",
+  "epic.03a3eac26a~3",
+  "subepic.0.d522ff5e6f",
+  "subepic.0.d522ff5e6f~2",
+  "subepic.1.c3239bd48f",
+  "subepic.2.22f1f2fa30",
+  "subepic.2.1a23332169",
+  "subepic.2.dd796802d3",
+  "subepic.2.9cc7f31f65",
+  "subepic.2.c3f54b5b7e",
+  "subepic.1.cf8ac3471f",
+  "subepic.1.89c36b31b7",
+  "subepic.2.e7fe7b58e7",
+  "subepic.2.b315ac7fd2",
+  "subepic.1.7bb6cb0642",
+  "subepic.1.5a0a1a8428",
+  "subepic.2.0cb29adc6b",
+  "subepic.2.f3b64db08e",
+  "subepic.2.1f9b63d6aa",
+  "subepic.2.2589895f2a",
+  "subepic.1.23f6645d06",
+  "subepic.0.376fdbb9b3",
+  "subepic.1.922af4fe73",
+  "subepic.2.436e1cf0fd",
+  "subepic.2.6b584bdbfb",
+  "subepic.1.6d8fd2af13",
+  "subepic.1.09d02ec3fd",
+  "subepic.1.6d03f725af",
+  "subepic.1.c9d4b3f6e3",
+  "subepic.1.c3bf8ddd37",
+  "subepic.2.f4470107e4",
+  "subepic.2.00e94543ed",
+  "subepic.2.15578c46d5",
+  "subepic.2.c1cfde5940",
+  "subepic.2.c415dd536e",
+  "subepic.1.0d4c8d1de4",
+  "subepic.1.6e231a386e",
   "epic.cf9e8e6814",
   "subepic.0.c0210052cc",
   "subepic.0.02eb8d7f2a",
@@ -285,53 +323,37 @@
   "subepic.0.d831d3ffef",
   "subepic.0.ee0c195fbe",
   "subepic.0.19e552ec9e",
-  "epic.b70afe162d",
-  "subepic.0.1ee66e9019",
-  "subepic.0.5e4e01e289",
-  "subepic.0.4aef00a7f6",
-  "subepic.0.c7e97561f9",
-  "epic.1eb57b58a2",
-  "epic.1eb57b58a2~2",
-  "subepic.0.9725ca3189",
-  "subepic.0.84ec1cd077",
-  "subepic.1.b3acfd6e9a",
-  "subepic.1.82cd612aa0",
-  "subepic.0.da1a242b42",
-  "subepic.1.dad20d521c",
-  "subepic.1.7c6199ea7a",
-  "subepic.1.8a64bef479",
-  "subepic.0.6050c104bf",
-  "subepic.0.2781711e0f",
-  "subepic.0.22f5cef118",
-  "subepic.0.949eecf69e",
-  "subepic.1.00dd0c8e38",
-  "subepic.2.abd37681f0",
-  "subepic.2.4d85841479",
-  "subepic.1.8e70828357",
-  "subepic.1.45f41af259",
-  "subepic.0.d049ebddf6",
-  "subepic.0.11cd01d876",
-  "subepic.1.751563bcee",
-  "subepic.1.5d686d3cfd",
-  "subepic.1.5026876073",
-  "subepic.1.c3bfcdbf2c",
+  "epic.9bf84ba9dd",
+  "subepic.0.a9fac6059a",
+  "subepic.0.9dd659529b",
+  "subepic.0.ccabb80fb1",
+  "subepic.0.927e18c177",
+  "subepic.0.352a1d7236",
+  "epic.d355eb6539",
+  "subepic.0.392de6b09b",
+  "subepic.0.d4f26b415f",
+  "subepic.0.65063f5ed9",
+  "subepic.0.84503265b9",
+  "subepic.0.fd32026871",
+  "epic.2ef74880fe",
+  "subepic.0.6105d80b29",
+  "subepic.0.c9ffbb0968",
+  "subepic.0.83d8df48cd",
+  "subepic.0.9b70f46a10",
+  "subepic.0.59956c23b0",
   "epic.aa71b33c23",
-  "epic.665ee6b0fe",
-  "subepic.0.c6315539e7",
-  "subepic.1.943267131e",
-  "subepic.1.d62ba6f7d0",
-  "subepic.0.afe7979f59",
-  "subepic.0.16d50aa014",
-  "subepic.0.8f56eacf4f",
-  "subepic.0.e676c1d19b",
-  "subepic.0.a525afd37b",
-  "subepic.1.2fabef89e4",
-  "subepic.1.20c8f70760",
-  "subepic.1.0027a42144",
-  "subepic.1.c627e002e8",
-  "subepic.1.1331d261c0",
-  "subepic.0.99bdf069e7",
-  "subepic.0.2b63959da6",
+  "epic.f38c2cbace",
+  "epic.f38c2cbace~2",
+  "subepic.0.8083b325ed",
+  "subepic.0.613d6b73d9",
+  "subepic.0.6acd4a5851",
+  "subepic.0.e8160f6d15",
+  "subepic.0.40278b9790",
+  "subepic.0.d4d0691137",
+  "subepic.0.d40e531da2",
+  "subepic.0.02e7a95ff3",
+  "subepic.0.deee932ac7",
+  "subepic.0.866c19ba27",
   "epic.070fa44179",
   "epic.070fa44179~2",
   "subepic.0.1b5d005f3f",
@@ -439,29 +461,6 @@
   "subepic.1.32416c261e",
   "subepic.0.7a541b713e",
   "subepic.0.8a2a830f9b",
-  "epic.f38c2cbace",
-  "epic.f38c2cbace~2",
-  "subepic.0.8083b325ed",
-  "subepic.0.613d6b73d9",
-  "subepic.0.6acd4a5851",
-  "subepic.0.e8160f6d15",
-  "subepic.0.40278b9790",
-  "subepic.0.d4d0691137",
-  "subepic.0.d40e531da2",
-  "subepic.0.02e7a95ff3",
-  "subepic.0.deee932ac7",
-  "epic.d355eb6539",
-  "subepic.0.392de6b09b",
-  "subepic.0.d4f26b415f",
-  "subepic.0.65063f5ed9",
-  "subepic.0.84503265b9",
-  "subepic.0.fd32026871",
-  "epic.2ef74880fe",
-  "subepic.0.6105d80b29",
-  "subepic.0.c9ffbb0968",
-  "subepic.0.83d8df48cd",
-  "subepic.0.9b70f46a10",
-  "subepic.0.59956c23b0",
   "increment.0ad4827eda",
   "story.user.757e182ce3",
   "story.user.24a07eecc9",
@@ -506,51 +505,47 @@
   "story.user.1532603fa7",
   "story.user.a98a2a4015",
   "story.user.2b781198f1",
-  "story.user.ce26c8c84e",
-  "story.user.e63b3bd353",
-  "story.user.e77359b450",
-  "story.user.6470ef7fe2",
-  "story.user.9b6a0ee957",
-  "story.user.92c405658a",
-  "story.user.d1a34c228c",
-  "story.user.69192437bc",
-  "story.user.30a21f3cc2",
-  "story.user.f0d790689a",
-  "story.user.6620ed7c4b",
-  "story.user.44622e605f",
-  "story.user.2cf47344ca",
-  "story.user.f21a51a0be",
-  "story.user.8d6c5e93a8",
-  "story.user.7f0cfdd74b",
-  "story.user.81ed210e69",
-  "story.user.76f5166ffa",
-  "story.user.f1c33e6e4d",
-  "story.user.d20c151f4f",
-  "story.user.da138e7bfd",
-  "story.user.74598e0756",
-  "story.user.3c828320e5",
-  "story.user.57046d037c",
-  "story.user.9028e2197b",
-  "story.user.fbeaa61dd5",
-  "story.user.99b5817e49",
-  "story.user.3b83c05163",
-  "story.user.64345596b9",
+  "story.user.99f4aef5e0",
+  "story.user.7e31e0706a",
+  "story.user.9e892935a8",
+  "story.user.b94d20a7ef",
+  "story.user.f4b6e8269d",
+  "story.user.0eccf70428",
+  "story.user.0ef46de021",
+  "story.user.a4fa00cdfa",
+  "story.user.883a8606f9",
+  "story.user.640e7a1b81",
+  "story.user.58e4b06aa7",
+  "story.user.36e3771a17",
+  "story.user.a76bd304b8",
+  "story.user.cc879de69b",
+  "story.user.fd5e70b684",
+  "story.user.fcddd01c22",
+  "story.user.90ee73969c",
+  "story.user.5fcde31963",
+  "story.user.635a8623a0",
+  "story.user.82b0887d4d",
+  "story.user.3952bbf436",
+  "story.user.25835f277f",
+  "story.user.2783339150",
+  "story.user.0093b37e79",
+  "story.user.27c86348af",
+  "story.user.705ac2f134",
   "story.user.cb3d30fea6",
   "story.user.8514c0d093",
-  "story.user.2fd5a7e15b",
-  "story.user.4a3b4cd542",
-  "story.user.d1ecca4a04",
-  "story.user.9fffbc316c",
-  "story.user.37861c4ae1",
-  "story.user.3b9bd4bd3f",
-  "story.user.2deafafc0b",
-  "story.user.2f2fb08662",
-  "story.user.afc6c2b2df",
-  "story.user.d4afc2ec71",
-  "story.user.2f34ba2c80",
-  "story.user.71f97808de",
-  "story.user.e66b556061",
-  "story.user.329afd0c34",
+  "story.user.6fd9828bec",
+  "story.user.6c376d767f",
+  "story.user.dd28673151",
+  "story.user.391af28663",
+  "story.user.5949965bc1",
+  "story.user.b6f3766107",
+  "story.user.02d835294c",
+  "story.user.d92c52c1c1",
+  "story.user.0b00bf32e1",
+  "story.user.4711c0836b",
+  "story.user.0d742ea7f9",
+  "story.user.49042434df",
+  "story.user.311028416f",
   "story.user.429be17fbc",
   "story.user.97123b68a0",
   "story.user.804f667c19",
@@ -611,7 +606,6 @@
   "story.user.50e1855c3e",
   "story.user.cebf4a6d06",
   "story.user.a8dde5e4f4",
-  "story.user.b495850b65",
   "story.user.549a7cbdd1",
   "story.user.fd739cea4b",
   "story.user.7ce2b8d08a",
@@ -636,32 +630,31 @@
   "story.user.7bfcc37ece",
   "story.user.d2e7acc656",
   "story.user.9fb6db2a61",
-  "story.user.be355756c1",
+  "story.user.b3206d4a7a",
   "story.user.5134c1f0fe",
   "story.user.26bf044a83",
-  "story.user.a52b91c339",
+  "story.user.f4c56b7884",
   "story.user.bb97aed454",
-  "story.user.98c77a0f3c",
-  "story.user.c59ed4a08d",
-  "story.user.5c496a020a",
-  "story.user.cf6da0ac2c",
-  "story.user.cad8ed04bf",
-  "story.user.401ce7a4a8",
-  "story.user.0b1c468735",
-  "story.user.d5776434fc",
-  "story.user.fcebfa0766",
-  "story.user.055f570ad2",
-  "story.user.5c141368f9",
-  "story.user.7ceba3c694",
-  "story.user.fc359593da",
-  "story.user.155477c1a9",
-  "story.user.c1b79f4012",
-  "story.user.982fe8812c",
-  "story.user.10ce3df53f",
-  "story.user.dcd01ff34b",
-  "story.user.af40b29a7a",
-  "story.user.a9294a7e06",
-  "story.user.8855d376dc",
+  "story.user.8a4af0edc8",
+  "story.user.2bb637ab34",
+  "story.user.43aeb23e3f",
+  "story.user.922230df30",
+  "story.user.e8eabff725",
+  "story.user.b6aa076556",
+  "story.user.79309fae1e",
+  "story.user.f7cedb46a8",
+  "story.user.bd02e75fd0",
+  "story.user.a03fee2cf6",
+  "story.user.9015a781a2",
+  "story.user.e6cff77d5b",
+  "story.user.9108760642",
+  "story.user.61981b1bfc",
+  "story.user.e6d050c91b",
+  "story.user.984076d0d0",
+  "story.user.fa7c9c8bca",
+  "story.user.040e01d003",
+  "story.user.96f768bd21",
+  "story.user.cedbf5d522",
   "story.system.6f043e23db",
   "story.system.9927481301",
   "story.system.bd68e3593a",
@@ -671,24 +664,15 @@
   "story.system.fda5adeb13",
   "story.system.b628ded7fd",
   "story.system.74057204df",
-  "story.user.6287c0abae",
-  "story.technical.423e6109f7",
-  "story.technical.805d67e401",
-  "story.technical.d29f9ee70d",
-  "story.user.efdccb29cd",
-  "story.user.b62d3b2d03",
-  "story.user.426c0539b9",
-  "story.user.871c73600d",
-  "story.user.355e36a093",
-  "story.user.89d3285e24",
-  "story.user.51a5e66769",
+  "story.user.fb1b672543",
+  "story.technical.de0e8afcce",
+  "story.technical.3bc345bdce",
+  "story.technical.78ff9a4b8f",
   "story.user.484a7fe298",
   "story.user.697c05b18f",
-  "story.user.b9e89e7c61",
   "story.user.730128bf5f",
   "story.user.4aa0c8b4ad",
   "story.user.2e698b6b63",
-  "story.user.aa5e3bbc24",
   "story.user.220148a270",
   "story.user.201e46a05e",
   "story.user.d1f7201f8a",
@@ -760,29 +744,18 @@
   "story.user.8c990d2d67",
   "story.user.b7dadcd6a5",
   "story.user.6e4612190e",
-  "story.user.41c2959401",
-  "story.user.a54b9b3b1f",
-  "story.user.21febdd1f4",
-  "story.user.85c267c18f",
-  "story.user.0c2860e2a1",
-  "story.user.57d1ee88d5",
-  "story.user.a7be04eb57",
-  "story.user.ea1c8744da",
-  "story.user.394c53f8d9",
-  "story.user.ed4acafc7f",
-  "story.user.c0ab488f01",
-  "story.user.096cb8d845",
-  "story.user.169d59dcd8",
-  "story.user.354f4bf06f",
-  "story.user.f5592e4efb",
-  "story.user.d8d5f2bc4c",
-  "story.user.fa48b5c008",
-  "story.user.78c6da0ffb",
-  "story.user.0048b6b65e",
-  "story.user.e4e51cb200",
-  "story.user.053f992d6f",
-  "story.user.667b97d7b9",
-  "story.user.37a5ee7fc5",
+  "story.user.a571ef26bd",
+  "story.user.b355d89f86",
+  "story.user.5156d8d7e4",
+  "story.user.db10eb1e1b",
+  "story.user.15232afcb9",
+  "story.user.9bfa4ff664",
+  "story.user.66f15a589d",
+  "story.user.dd42485d08",
+  "story.user.cb0ebea260",
+  "story.user.41da618604",
+  "story.user.28f0dd379c",
+  "story.user.7731600a33",
   "story.system.fd16e55bf1",
   "story.user.c199dbd3c1",
   "story.user.531d2305b6",
@@ -814,28 +787,27 @@
   "story.user.2f04e03593",
   "story.user.a8b7d3edb6",
   "story.user.283327e161",
-  "story.user.be26bf785e",
-  "story.user.11c62a9eff",
-  "story.user.5cd61513bd",
-  "story.user.a9fa36f057",
-  "story.user.652fdaa71c",
-  "story.user.835fceb3b7",
-  "story.user.2fa33f014e",
-  "story.user.72de7894ad",
-  "story.user.1b92042909",
-  "story.user.85227a7441",
-  "story.user.73b4055f9c",
-  "story.user.04faa1c2c1",
-  "story.user.dfbf6b2238",
-  "story.user.fea5ae8bb9",
-  "story.user.9ac13e6293",
-  "story.user.bb601dcb43",
-  "story.user.8cd6965d43",
-  "story.user.5960167b71",
-  "story.user.7ca45e280a",
-  "story.user.daed4a06a0",
-  "story.user.15d1d3abe7",
-  "story.user.78e5abac8d",
+  "story.user.499ce09f5c",
+  "story.user.6a7fd7e5bf",
+  "story.user.16456e3dad",
+  "story.user.a6368aac6a",
+  "story.user.e1fc7d4368",
+  "story.user.3140a8b4fd",
+  "story.user.e09239e618",
+  "story.user.57282d761c",
+  "story.user.155d9cc66f",
+  "story.user.2d907f75a5",
+  "story.user.183d340f11",
+  "story.user.9818ee3e9d",
+  "story.user.1eadaf8641",
+  "story.user.48e6b381bf",
+  "story.user.64c3e949e6",
+  "story.user.c66663a141",
+  "story.user.cd2d5c824d",
+  "story.user.a28db194f8",
+  "story.user.e189333dff",
+  "story.user.9bd4641e4c",
+  "story.user.f0394a8da7",
   "story.user.cefd9e339c",
   "story.user.5d911d01ee",
   "story.user.38fb57f405",
@@ -884,7 +856,6 @@
   "story.user.fd5deca5a1",
   "story.user.10e61f5c41",
   "story.user.cbb90e5dfd",
-  "story.user.2b4e7b0e2d",
   "story.user.f555f36c72",
   "story.user.e92d654038",
   "story.user.9df5333612",
@@ -911,8 +882,6 @@
   "story.user.ea930b2bc4",
   "story.user.660e4f5b45",
   "story.user.8368a54dff",
-  "story.user.e2aaf8966c",
-  "story.user.4a5e4e660f",
   "story.user.da5a22e956",
   "story.user.e34bffa46c",
   "story.user.9d126a4a57",
@@ -925,17 +894,10 @@
   "story.user.46e872430a",
   "story.system.686fc90f4c",
   "story.user.1051b1fefc",
-  "story.user.3e3927ec03",
-  "story.user.45b60c255f",
-  "story.user.466f8dfc23",
-  "story.user.39310a3400",
-  "story.system.689a494a5b",
   "story.user.7f1e04f9cd",
   "story.system.aa826a5437",
   "story.system.04ef61a2ae",
-  "story.user.47593cd573",
-  "story.user.cabe3ad3ae",
-  "story.user.d987aee4b7",
+  "story.user.01c9182e41",
   "story.system.c65c2ef625",
   "story.system.ba06f115f6",
   "story.system.830bcdf91c",
@@ -957,7 +919,7 @@
   "story.user.f6df5043f3",
   "story.user.c10fae7c40",
   "story.user.d42c6abd14",
-  "story.user.41b358b3b1",
+  "story.user.f5ec02625f",
   "increment.21793b758a",
   "story.user.727f13a52d",
   "story.user.d62379008e",
@@ -986,26 +948,79 @@
   "story.user.4f82a8d202",
   "story.system.8825650475",
   "story.system.6993b22e43",
+  "story.user.724aa41754",
+  "story.user.15baf49880",
+  "story.user.47065764a9",
+  "story.user.bad919363f",
+  "story.user.6725340084",
+  "story.user.0226839c80",
+  "story.user.12011a958e",
+  "story.user.803df2c73f",
+  "story.user.052c5261a9",
+  "story.user.1a3d5247d8",
+  "story.user.1492409627",
+  "story.user.7af864a620",
+  "story.user.02db9ec977",
+  "story.user.c9b76566d2",
+  "story.technical.6098f0f3a1",
+  "story.technical.ff62e97e8e",
+  "story.user.9767b7d8ae",
+  "story.user.b173dbed6d",
+  "story.user.e5cad388eb",
+  "story.user.6241e9a01a",
+  "story.user.db4657ed86",
+  "story.user.93ca2e7fc5",
+  "story.user.de348b4019",
+  "story.system.6e7627475f",
+  "story.user.2a16e10ce8",
+  "story.user.9f1344606c",
+  "story.system.ebc107b025",
+  "story.system.069e3059bf",
+  "story.system.9ed22a0523",
+  "story.system.16f343e677",
+  "story.user.125a444359",
+  "story.user.8b40cb2366",
+  "story.user.ca12bb62ee",
+  "story.user.cee6a65601",
+  "story.system.975e3685df",
+  "story.user.4ebdffacf9",
+  "story.user.73b506117f",
+  "story.user.54afe75158",
+  "story.user.6820472f9c",
+  "story.user.273cd95649",
+  "story.user.88ca073ae2",
+  "story.user.1aefe6d5cd",
+  "story.user.9d870013cc",
+  "story.user.4c6fa8860e",
+  "story.user.f03defd756",
+  "story.user.119257ba10",
+  "story.user.cf39dd71da",
+  "story.user.be9be428bb",
+  "story.user.60f01d68da",
+  "story.user.aca22bffb3",
+  "story.user.4265f710d7",
+  "story.user.6f7f6ffaf1",
+  "story.user.0ec114558a",
+  "story.technical.be94567791",
+  "story.technical.f632860e49",
+  "story.technical.606c56dfb9",
+  "story.technical.d528b34a32",
+  "story.user.5c5a8fb6a9",
+  "story.user.8437d12900",
+  "story.user.a84ffe5fe9",
+  "story.system.c980b9ac19",
+  "story.user.6d2c06e964",
+  "story.user.9f7357f230",
+  "story.user.84151af142",
+  "story.user.d46aea53df",
   "increment.ec24b2e8cb",
-  "story.user.6910a83836",
-  "story.user.4cf281b3e4",
-  "story.user.b954740373",
-  "story.user.7a90e4d759",
   "story.user.8a6dfa6e91",
-  "story.user.1107b5a323",
   "story.user.cb5e471a40",
-  "story.user.771226e931",
-  "story.user.3a2706ae35",
-  "story.user.b0126bd2b5",
-  "story.user.28c8c92dda",
-  "story.user.cf5d735e71",
-  "story.user.cb77905177",
   "story.user.1898f5ef41",
   "story.user.18c3e4ca9b",
   "story.user.2757315acd",
   "story.user.c03286cda6",
   "story.user.62dc48abd7",
-  "story.user.208f5b12f7",
   "story.user.09f7454b05",
   "story.technical.783c57a1ed",
   "story.technical.afd3ea84d4",
@@ -1013,45 +1028,21 @@
   "story.user.e88b310f44",
   "story.user.cfea9958b9",
   "story.user.ee305b4864",
-  "story.system.d893d82de1",
   "story.user.76a8f903bd",
-  "story.technical.a8ffd8205f",
-  "story.technical.6ca288ee78",
-  "story.technical.4fb63eb824",
-  "story.user.dc99caa862",
   "story.user.2d05a9489f",
   "story.user.3723104f80",
-  "story.user.c51ef6c49f",
   "story.user.6a72a58a36",
   "story.user.db83996c4c",
-  "story.user.18de315fe4",
-  "story.user.518e6c6f5a",
-  "story.user.967fe42f67",
   "story.user.b652b1c4cb",
-  "story.user.9e0a82b9f7",
-  "story.user.c454ac1bd5",
-  "story.user.803ebbd6a9",
-  "story.user.1f28cc2917",
   "story.user.ec4d42e69f",
   "story.user.e6e502b87f",
   "story.user.99a404de25",
-  "story.user.3eaf48034e",
-  "story.technical.4e91f55f1c",
-  "story.technical.d7e4043516",
-  "story.technical.907d1be34b",
   "story.user.dfea8bbcbc",
   "story.user.c53833abda",
   "story.user.f15ec01494",
   "story.technical.fb5f827c4c",
-  "story.user.cabfc3d761",
-  "story.user.17d5be8bc9",
-  "story.user.6b1af74425",
   "story.user.be241935e4",
   "story.user.2554ab93ca",
-  "story.user.9289822365",
-  "story.user.5c12008f6e",
-  "story.user.c4f8b3a0ed",
-  "story.user.edcc9e26e6",
   "story.user.df8317d994",
   "story.user.57dc301a2b",
   "story.user.fb1458493b",
@@ -1063,13 +1054,13 @@
   "story.user.872fb42af3",
   "increment.a59ede4a00",
   "story.system.5c5b67793d",
-  "story.user.3210ff599a",
-  "story.user.d7a0fc55b5",
+  "story.user.c9a3be3ec1",
+  "story.user.a2c24e7cbc",
   "story.user.81bd52b379",
-  "story.user.2d000e0a2a",
-  "story.user.20d1cf202f",
-  "story.user.f5996eb42c",
-  "story.user.1a28f6e48b",
+  "story.user.3c9951ada4",
+  "story.user.dba1fd55af",
+  "story.user.8607140611",
+  "story.user.3d3e21fad8",
   "story.technical.5c4c148121",
   "story.technical.eb3aa04426",
   "story.technical.9af51eb612",
@@ -1091,7 +1082,6 @@
   "story.user.2d4f87133e",
   "story.user.3211cfc6e4",
   "story.user.b560aad908",
-  "story.system.c6fc1e4ca3",
   "story.user.f130c5cec8",
   "story.user.00911a932c",
   "story.user.7920ba9590",
@@ -1115,7 +1105,6 @@
   "story.user.ec390dcbf1",
   "story.user.192fe1ed8d",
   "story.technical.809398acf9",
-  "story.user.74c3110c04",
   "story.user.ded9df7a5d",
   "story.user.dab830a092",
   "story.user.7b88879c70",
@@ -1139,15 +1128,15 @@
   "story.user.bdace96608",
   "story.user.243c2d5540",
   "increment.00a512c719",
-  "story.user.7e9f7e5ebb",
-  "story.user.745981fbf4",
-  "story.user.df056c69c8",
-  "story.user.304496c3e1",
-  "story.user.b3ef7aaee2",
-  "story.user.237963220c",
-  "story.user.490e6fe94d",
-  "story.user.c027884cca",
-  "story.user.a2149b42c1",
+  "story.user.f9230f368e",
+  "story.user.b09c58f361",
+  "story.user.74abd21103",
+  "story.user.132e194546",
+  "story.user.d4a163f63f",
+  "story.user.7c157fad65",
+  "story.user.0093ba6c3a",
+  "story.user.f40968a309",
+  "story.user.8b180dc9d1",
   "increment.7416b40926",
   "story.user.4bcd3fa7ae",
   "story.user.a29de95a04",
@@ -1160,23 +1149,19 @@
   "story.user.94911cede0",
   "story.user.eb8c80f4d3",
   "increment.ab269cc09e",
-  "story.user.7336abf8e5",
   "story.user.9af8997b6e",
   "story.user.6a2931a1f5",
   "story.user.d0c8e23678",
   "increment.9d0ea26603",
   "increment.252ff97913",
-  "story.system.56b7d4b416",
   "story.system.cc18d62b01",
   "story.user.3a1ee0a2c0",
   "story.user.8565e40bec",
   "story.system.098c22a949",
   "story.user.23a8a8d25c",
   "increment.3f660ecb99",
-  "story.user.63e9dfdc6d",
   "story.user.4637489b1c",
   "increment.64a0531d16",
-  "story.user.0718a77e05",
   "story.system.1e84b100af",
   "increment.f8c3d8dced",
   "story.user.db244b7bfb",
@@ -1237,7 +1222,7 @@
    "color": "white",
    "x": 20.0,
    "y": 415,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.0ad4827eda~2": {
@@ -1245,7 +1230,7 @@
    "color": "white",
    "x": 7628.75,
    "y": 415,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.0ad4827eda~3": {
@@ -1253,7 +1238,7 @@
    "color": "white",
    "x": 15237.5,
    "y": 415,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.0ad4827eda~4": {
@@ -1261,7 +1246,7 @@
    "color": "white",
    "x": 22846.25,
    "y": 415,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.0ad4827eda~5": {
@@ -1269,7 +1254,7 @@
    "color": "white",
    "x": 30455.0,
    "y": 415,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.0ad4827eda~6": {
@@ -1277,7 +1262,7 @@
    "color": "white",
    "x": 38063.75,
    "y": 415,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.0ad4827eda~7": {
@@ -1285,7 +1270,7 @@
    "color": "white",
    "x": 45672.5,
    "y": 415,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.0ad4827eda~8": {
@@ -1293,7 +1278,7 @@
    "color": "white",
    "x": 53281.25,
    "y": 415,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.0ad4827eda~9": {
@@ -1301,7 +1286,7 @@
    "color": "white",
    "x": 60890.0,
    "y": 415,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.0ad4827eda~10": {
@@ -1309,7 +1294,7 @@
    "color": "white",
    "x": 68498.75,
    "y": 415,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.0ad4827eda~11": {
@@ -1317,7 +1302,7 @@
    "color": "white",
    "x": 76107.5,
    "y": 415,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.0ad4827eda~12": {
@@ -1325,7 +1310,7 @@
    "color": "white",
    "x": 83716.25,
    "y": 415,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.0ad4827eda~13": {
@@ -1333,7 +1318,7 @@
    "color": "white",
    "x": 91325.0,
    "y": 415,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.0ad4827eda~14": {
@@ -1341,7 +1326,7 @@
    "color": "white",
    "x": 98933.75,
    "y": 415,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.0ad4827eda~15": {
@@ -1349,7 +1334,7 @@
    "color": "white",
    "x": 106542.5,
    "y": 415,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.21793b758a": {
@@ -1357,7 +1342,7 @@
    "color": "white",
    "x": 20.0,
    "y": 639,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.21793b758a~2": {
@@ -1365,7 +1350,7 @@
    "color": "white",
    "x": 7936.533333333334,
    "y": 639,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.21793b758a~3": {
@@ -1373,7 +1358,7 @@
    "color": "white",
    "x": 15853.066666666668,
    "y": 639,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.21793b758a~4": {
@@ -1381,7 +1366,7 @@
    "color": "white",
    "x": 23769.600000000002,
    "y": 639,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.21793b758a~5": {
@@ -1389,7 +1374,7 @@
    "color": "white",
    "x": 31686.133333333335,
    "y": 639,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.21793b758a~6": {
@@ -1397,7 +1382,7 @@
    "color": "white",
    "x": 39602.66666666667,
    "y": 639,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.21793b758a~7": {
@@ -1405,7 +1390,7 @@
    "color": "white",
    "x": 47519.200000000004,
    "y": 639,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.21793b758a~8": {
@@ -1413,7 +1398,7 @@
    "color": "white",
    "x": 55435.73333333334,
    "y": 639,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.21793b758a~9": {
@@ -1421,7 +1406,7 @@
    "color": "white",
    "x": 63352.26666666667,
    "y": 639,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.21793b758a~10": {
@@ -1429,7 +1414,7 @@
    "color": "white",
    "x": 71268.8,
    "y": 639,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.21793b758a~11": {
@@ -1437,7 +1422,7 @@
    "color": "white",
    "x": 79185.33333333334,
    "y": 639,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.21793b758a~12": {
@@ -1445,7 +1430,7 @@
    "color": "white",
    "x": 87101.86666666667,
    "y": 639,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.21793b758a~13": {
@@ -1453,7 +1438,7 @@
    "color": "white",
    "x": 95018.40000000001,
    "y": 639,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.21793b758a~14": {
@@ -1461,7 +1446,7 @@
    "color": "white",
    "x": 102934.93333333333,
    "y": 639,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.21793b758a~15": {
@@ -1469,7 +1454,7 @@
    "color": "white",
    "x": 110851.46666666667,
    "y": 639,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.ec24b2e8cb": {
@@ -1477,7 +1462,7 @@
    "color": "white",
    "x": 20.0,
    "y": 639,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.ec24b2e8cb~2": {
@@ -1485,7 +1470,7 @@
    "color": "white",
    "x": 7628.75,
    "y": 639,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.ec24b2e8cb~3": {
@@ -1493,7 +1478,7 @@
    "color": "white",
    "x": 15237.5,
    "y": 639,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.ec24b2e8cb~4": {
@@ -1501,7 +1486,7 @@
    "color": "white",
    "x": 22846.25,
    "y": 639,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.ec24b2e8cb~5": {
@@ -1509,7 +1494,7 @@
    "color": "white",
    "x": 30455.0,
    "y": 639,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.ec24b2e8cb~6": {
@@ -1517,7 +1502,7 @@
    "color": "white",
    "x": 38063.75,
    "y": 639,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.ec24b2e8cb~7": {
@@ -1525,7 +1510,7 @@
    "color": "white",
    "x": 45672.5,
    "y": 639,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.ec24b2e8cb~8": {
@@ -1533,7 +1518,7 @@
    "color": "white",
    "x": 53281.25,
    "y": 639,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.ec24b2e8cb~9": {
@@ -1541,7 +1526,7 @@
    "color": "white",
    "x": 60890.0,
    "y": 639,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.ec24b2e8cb~10": {
@@ -1549,7 +1534,7 @@
    "color": "white",
    "x": 68498.75,
    "y": 639,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.ec24b2e8cb~11": {
@@ -1557,7 +1542,7 @@
    "color": "white",
    "x": 76107.5,
    "y": 639,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.ec24b2e8cb~12": {
@@ -1565,7 +1550,7 @@
    "color": "white",
    "x": 83716.25,
    "y": 639,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.ec24b2e8cb~13": {
@@ -1573,7 +1558,7 @@
    "color": "white",
    "x": 91325.0,
    "y": 639,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.ec24b2e8cb~14": {
@@ -1581,7 +1566,7 @@
    "color": "white",
    "x": 98933.75,
    "y": 639,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.ec24b2e8cb~15": {
@@ -1589,7 +1574,7 @@
    "color": "white",
    "x": 106542.5,
    "y": 639,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.a59ede4a00": {
@@ -1597,7 +1582,7 @@
    "color": "white",
    "x": 20.0,
    "y": 863,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.a59ede4a00~2": {
@@ -1605,7 +1590,7 @@
    "color": "white",
    "x": 7628.75,
    "y": 863,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.a59ede4a00~3": {
@@ -1613,7 +1598,7 @@
    "color": "white",
    "x": 15237.5,
    "y": 863,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.a59ede4a00~4": {
@@ -1621,7 +1606,7 @@
    "color": "white",
    "x": 22846.25,
    "y": 863,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.a59ede4a00~5": {
@@ -1629,7 +1614,7 @@
    "color": "white",
    "x": 30455.0,
    "y": 863,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.a59ede4a00~6": {
@@ -1637,7 +1622,7 @@
    "color": "white",
    "x": 38063.75,
    "y": 863,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.a59ede4a00~7": {
@@ -1645,7 +1630,7 @@
    "color": "white",
    "x": 45672.5,
    "y": 863,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.a59ede4a00~8": {
@@ -1653,7 +1638,7 @@
    "color": "white",
    "x": 53281.25,
    "y": 863,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.a59ede4a00~9": {
@@ -1661,7 +1646,7 @@
    "color": "white",
    "x": 60890.0,
    "y": 863,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.a59ede4a00~10": {
@@ -1669,7 +1654,7 @@
    "color": "white",
    "x": 68498.75,
    "y": 863,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.a59ede4a00~11": {
@@ -1677,7 +1662,7 @@
    "color": "white",
    "x": 76107.5,
    "y": 863,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.a59ede4a00~12": {
@@ -1685,7 +1670,7 @@
    "color": "white",
    "x": 83716.25,
    "y": 863,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.a59ede4a00~13": {
@@ -1693,7 +1678,7 @@
    "color": "white",
    "x": 91325.0,
    "y": 863,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.a59ede4a00~14": {
@@ -1701,7 +1686,7 @@
    "color": "white",
    "x": 98933.75,
    "y": 863,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.a59ede4a00~15": {
@@ -1709,7 +1694,7 @@
    "color": "white",
    "x": 106542.5,
    "y": 863,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.cbec18db08": {
@@ -1717,7 +1702,7 @@
    "color": "white",
    "x": 20.0,
    "y": 1087,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.cbec18db08~2": {
@@ -1725,7 +1710,7 @@
    "color": "white",
    "x": 7628.75,
    "y": 1087,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.cbec18db08~3": {
@@ -1733,7 +1718,7 @@
    "color": "white",
    "x": 15237.5,
    "y": 1087,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.cbec18db08~4": {
@@ -1741,7 +1726,7 @@
    "color": "white",
    "x": 22846.25,
    "y": 1087,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.cbec18db08~5": {
@@ -1749,7 +1734,7 @@
    "color": "white",
    "x": 30455.0,
    "y": 1087,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.cbec18db08~6": {
@@ -1757,7 +1742,7 @@
    "color": "white",
    "x": 38063.75,
    "y": 1087,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.cbec18db08~7": {
@@ -1765,7 +1750,7 @@
    "color": "white",
    "x": 45672.5,
    "y": 1087,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.cbec18db08~8": {
@@ -1773,7 +1758,7 @@
    "color": "white",
    "x": 53281.25,
    "y": 1087,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.cbec18db08~9": {
@@ -1781,7 +1766,7 @@
    "color": "white",
    "x": 60890.0,
    "y": 1087,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.cbec18db08~10": {
@@ -1789,7 +1774,7 @@
    "color": "white",
    "x": 68498.75,
    "y": 1087,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.cbec18db08~11": {
@@ -1797,7 +1782,7 @@
    "color": "white",
    "x": 76107.5,
    "y": 1087,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.cbec18db08~12": {
@@ -1805,7 +1790,7 @@
    "color": "white",
    "x": 83716.25,
    "y": 1087,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.cbec18db08~13": {
@@ -1813,7 +1798,7 @@
    "color": "white",
    "x": 91325.0,
    "y": 1087,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.cbec18db08~14": {
@@ -1821,7 +1806,7 @@
    "color": "white",
    "x": 98933.75,
    "y": 1087,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.cbec18db08~15": {
@@ -1829,7 +1814,7 @@
    "color": "white",
    "x": 106542.5,
    "y": 1087,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.926e2df45e": {
@@ -1837,7 +1822,7 @@
    "color": "white",
    "x": 20.0,
    "y": 1311,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.926e2df45e~2": {
@@ -1845,7 +1830,7 @@
    "color": "white",
    "x": 7628.75,
    "y": 1311,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.926e2df45e~3": {
@@ -1853,7 +1838,7 @@
    "color": "white",
    "x": 15237.5,
    "y": 1311,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.926e2df45e~4": {
@@ -1861,7 +1846,7 @@
    "color": "white",
    "x": 22846.25,
    "y": 1311,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.926e2df45e~5": {
@@ -1869,7 +1854,7 @@
    "color": "white",
    "x": 30455.0,
    "y": 1311,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.926e2df45e~6": {
@@ -1877,7 +1862,7 @@
    "color": "white",
    "x": 38063.75,
    "y": 1311,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.926e2df45e~7": {
@@ -1885,7 +1870,7 @@
    "color": "white",
    "x": 45672.5,
    "y": 1311,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.926e2df45e~8": {
@@ -1893,7 +1878,7 @@
    "color": "white",
    "x": 53281.25,
    "y": 1311,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.926e2df45e~9": {
@@ -1901,7 +1886,7 @@
    "color": "white",
    "x": 60890.0,
    "y": 1311,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.926e2df45e~10": {
@@ -1909,7 +1894,7 @@
    "color": "white",
    "x": 68498.75,
    "y": 1311,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.926e2df45e~11": {
@@ -1917,7 +1902,7 @@
    "color": "white",
    "x": 76107.5,
    "y": 1311,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.926e2df45e~12": {
@@ -1925,7 +1910,7 @@
    "color": "white",
    "x": 83716.25,
    "y": 1311,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.926e2df45e~13": {
@@ -1933,7 +1918,7 @@
    "color": "white",
    "x": 91325.0,
    "y": 1311,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.926e2df45e~14": {
@@ -1941,7 +1926,7 @@
    "color": "white",
    "x": 98933.75,
    "y": 1311,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.926e2df45e~15": {
@@ -1949,7 +1934,7 @@
    "color": "white",
    "x": 106542.5,
    "y": 1311,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.463acdff62": {
@@ -1957,7 +1942,7 @@
    "color": "white",
    "x": 20.0,
    "y": 1535,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.463acdff62~2": {
@@ -1965,7 +1950,7 @@
    "color": "white",
    "x": 7628.75,
    "y": 1535,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.463acdff62~3": {
@@ -1973,7 +1958,7 @@
    "color": "white",
    "x": 15237.5,
    "y": 1535,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.463acdff62~4": {
@@ -1981,7 +1966,7 @@
    "color": "white",
    "x": 22846.25,
    "y": 1535,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.463acdff62~5": {
@@ -1989,7 +1974,7 @@
    "color": "white",
    "x": 30455.0,
    "y": 1535,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.463acdff62~6": {
@@ -1997,7 +1982,7 @@
    "color": "white",
    "x": 38063.75,
    "y": 1535,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.463acdff62~7": {
@@ -2005,7 +1990,7 @@
    "color": "white",
    "x": 45672.5,
    "y": 1535,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.463acdff62~8": {
@@ -2013,7 +1998,7 @@
    "color": "white",
    "x": 53281.25,
    "y": 1535,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.463acdff62~9": {
@@ -2021,7 +2006,7 @@
    "color": "white",
    "x": 60890.0,
    "y": 1535,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.463acdff62~10": {
@@ -2029,7 +2014,7 @@
    "color": "white",
    "x": 68498.75,
    "y": 1535,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.463acdff62~11": {
@@ -2037,7 +2022,7 @@
    "color": "white",
    "x": 76107.5,
    "y": 1535,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.463acdff62~12": {
@@ -2045,7 +2030,7 @@
    "color": "white",
    "x": 83716.25,
    "y": 1535,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.463acdff62~13": {
@@ -2053,7 +2038,7 @@
    "color": "white",
    "x": 91325.0,
    "y": 1535,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.463acdff62~14": {
@@ -2061,7 +2046,7 @@
    "color": "white",
    "x": 98933.75,
    "y": 1535,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.463acdff62~15": {
@@ -2069,7 +2054,7 @@
    "color": "white",
    "x": 106542.5,
    "y": 1535,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.6b9148022b": {
@@ -2077,7 +2062,7 @@
    "color": "white",
    "x": 20.0,
    "y": 1759,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.6b9148022b~2": {
@@ -2085,7 +2070,7 @@
    "color": "white",
    "x": 7628.75,
    "y": 1759,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.6b9148022b~3": {
@@ -2093,7 +2078,7 @@
    "color": "white",
    "x": 15237.5,
    "y": 1759,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.6b9148022b~4": {
@@ -2101,7 +2086,7 @@
    "color": "white",
    "x": 22846.25,
    "y": 1759,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.6b9148022b~5": {
@@ -2109,7 +2094,7 @@
    "color": "white",
    "x": 30455.0,
    "y": 1759,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.6b9148022b~6": {
@@ -2117,7 +2102,7 @@
    "color": "white",
    "x": 38063.75,
    "y": 1759,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.6b9148022b~7": {
@@ -2125,7 +2110,7 @@
    "color": "white",
    "x": 45672.5,
    "y": 1759,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.6b9148022b~8": {
@@ -2133,7 +2118,7 @@
    "color": "white",
    "x": 53281.25,
    "y": 1759,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.6b9148022b~9": {
@@ -2141,7 +2126,7 @@
    "color": "white",
    "x": 60890.0,
    "y": 1759,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.6b9148022b~10": {
@@ -2149,7 +2134,7 @@
    "color": "white",
    "x": 68498.75,
    "y": 1759,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.6b9148022b~11": {
@@ -2157,7 +2142,7 @@
    "color": "white",
    "x": 76107.5,
    "y": 1759,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.6b9148022b~12": {
@@ -2165,7 +2150,7 @@
    "color": "white",
    "x": 83716.25,
    "y": 1759,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.6b9148022b~13": {
@@ -2173,7 +2158,7 @@
    "color": "white",
    "x": 91325.0,
    "y": 1759,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.6b9148022b~14": {
@@ -2181,7 +2166,7 @@
    "color": "white",
    "x": 98933.75,
    "y": 1759,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.6b9148022b~15": {
@@ -2189,7 +2174,7 @@
    "color": "white",
    "x": 106542.5,
    "y": 1759,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.00a512c719": {
@@ -2197,7 +2182,7 @@
    "color": "white",
    "x": 20.0,
    "y": 1983,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.00a512c719~2": {
@@ -2205,7 +2190,7 @@
    "color": "white",
    "x": 7628.75,
    "y": 1983,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.00a512c719~3": {
@@ -2213,7 +2198,7 @@
    "color": "white",
    "x": 15237.5,
    "y": 1983,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.00a512c719~4": {
@@ -2221,7 +2206,7 @@
    "color": "white",
    "x": 22846.25,
    "y": 1983,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.00a512c719~5": {
@@ -2229,7 +2214,7 @@
    "color": "white",
    "x": 30455.0,
    "y": 1983,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.00a512c719~6": {
@@ -2237,7 +2222,7 @@
    "color": "white",
    "x": 38063.75,
    "y": 1983,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.00a512c719~7": {
@@ -2245,7 +2230,7 @@
    "color": "white",
    "x": 45672.5,
    "y": 1983,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.00a512c719~8": {
@@ -2253,7 +2238,7 @@
    "color": "white",
    "x": 53281.25,
    "y": 1983,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.00a512c719~9": {
@@ -2261,7 +2246,7 @@
    "color": "white",
    "x": 60890.0,
    "y": 1983,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.00a512c719~10": {
@@ -2269,7 +2254,7 @@
    "color": "white",
    "x": 68498.75,
    "y": 1983,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.00a512c719~11": {
@@ -2277,7 +2262,7 @@
    "color": "white",
    "x": 76107.5,
    "y": 1983,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.00a512c719~12": {
@@ -2285,7 +2270,7 @@
    "color": "white",
    "x": 83716.25,
    "y": 1983,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.00a512c719~13": {
@@ -2293,7 +2278,7 @@
    "color": "white",
    "x": 91325.0,
    "y": 1983,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.00a512c719~14": {
@@ -2301,7 +2286,7 @@
    "color": "white",
    "x": 98933.75,
    "y": 1983,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.00a512c719~15": {
@@ -2309,7 +2294,7 @@
    "color": "white",
    "x": 106542.5,
    "y": 1983,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.7416b40926": {
@@ -2317,7 +2302,7 @@
    "color": "white",
    "x": 20.0,
    "y": 2207,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.7416b40926~2": {
@@ -2325,7 +2310,7 @@
    "color": "white",
    "x": 7628.75,
    "y": 2207,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.7416b40926~3": {
@@ -2333,7 +2318,7 @@
    "color": "white",
    "x": 15237.5,
    "y": 2207,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.7416b40926~4": {
@@ -2341,7 +2326,7 @@
    "color": "white",
    "x": 22846.25,
    "y": 2207,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.7416b40926~5": {
@@ -2349,7 +2334,7 @@
    "color": "white",
    "x": 30455.0,
    "y": 2207,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.7416b40926~6": {
@@ -2357,7 +2342,7 @@
    "color": "white",
    "x": 38063.75,
    "y": 2207,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.7416b40926~7": {
@@ -2365,7 +2350,7 @@
    "color": "white",
    "x": 45672.5,
    "y": 2207,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.7416b40926~8": {
@@ -2373,7 +2358,7 @@
    "color": "white",
    "x": 53281.25,
    "y": 2207,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.7416b40926~9": {
@@ -2381,7 +2366,7 @@
    "color": "white",
    "x": 60890.0,
    "y": 2207,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.7416b40926~10": {
@@ -2389,7 +2374,7 @@
    "color": "white",
    "x": 68498.75,
    "y": 2207,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.7416b40926~11": {
@@ -2397,7 +2382,7 @@
    "color": "white",
    "x": 76107.5,
    "y": 2207,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.7416b40926~12": {
@@ -2405,7 +2390,7 @@
    "color": "white",
    "x": 83716.25,
    "y": 2207,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.7416b40926~13": {
@@ -2413,7 +2398,7 @@
    "color": "white",
    "x": 91325.0,
    "y": 2207,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.7416b40926~14": {
@@ -2421,7 +2406,7 @@
    "color": "white",
    "x": 98933.75,
    "y": 2207,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.7416b40926~15": {
@@ -2429,7 +2414,7 @@
    "color": "white",
    "x": 106542.5,
    "y": 2207,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.ab269cc09e": {
@@ -2437,7 +2422,7 @@
    "color": "white",
    "x": 20.0,
    "y": 2431,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.ab269cc09e~2": {
@@ -2445,7 +2430,7 @@
    "color": "white",
    "x": 7628.75,
    "y": 2431,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.ab269cc09e~3": {
@@ -2453,7 +2438,7 @@
    "color": "white",
    "x": 15237.5,
    "y": 2431,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.ab269cc09e~4": {
@@ -2461,7 +2446,7 @@
    "color": "white",
    "x": 22846.25,
    "y": 2431,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.ab269cc09e~5": {
@@ -2469,7 +2454,7 @@
    "color": "white",
    "x": 30455.0,
    "y": 2431,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.ab269cc09e~6": {
@@ -2477,7 +2462,7 @@
    "color": "white",
    "x": 38063.75,
    "y": 2431,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.ab269cc09e~7": {
@@ -2485,7 +2470,7 @@
    "color": "white",
    "x": 45672.5,
    "y": 2431,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.ab269cc09e~8": {
@@ -2493,7 +2478,7 @@
    "color": "white",
    "x": 53281.25,
    "y": 2431,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.ab269cc09e~9": {
@@ -2501,7 +2486,7 @@
    "color": "white",
    "x": 60890.0,
    "y": 2431,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.ab269cc09e~10": {
@@ -2509,7 +2494,7 @@
    "color": "white",
    "x": 68498.75,
    "y": 2431,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.ab269cc09e~11": {
@@ -2517,7 +2502,7 @@
    "color": "white",
    "x": 76107.5,
    "y": 2431,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.ab269cc09e~12": {
@@ -2525,7 +2510,7 @@
    "color": "white",
    "x": 83716.25,
    "y": 2431,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.ab269cc09e~13": {
@@ -2533,7 +2518,7 @@
    "color": "white",
    "x": 91325.0,
    "y": 2431,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.ab269cc09e~14": {
@@ -2541,7 +2526,7 @@
    "color": "white",
    "x": 98933.75,
    "y": 2431,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.ab269cc09e~15": {
@@ -2549,7 +2534,7 @@
    "color": "white",
    "x": 106542.5,
    "y": 2431,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.9d0ea26603": {
@@ -2557,7 +2542,7 @@
    "color": "white",
    "x": 20.0,
    "y": 2655,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.9d0ea26603~2": {
@@ -2565,7 +2550,7 @@
    "color": "white",
    "x": 7628.75,
    "y": 2655,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.9d0ea26603~3": {
@@ -2573,7 +2558,7 @@
    "color": "white",
    "x": 15237.5,
    "y": 2655,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.9d0ea26603~4": {
@@ -2581,7 +2566,7 @@
    "color": "white",
    "x": 22846.25,
    "y": 2655,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.9d0ea26603~5": {
@@ -2589,7 +2574,7 @@
    "color": "white",
    "x": 30455.0,
    "y": 2655,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.9d0ea26603~6": {
@@ -2597,7 +2582,7 @@
    "color": "white",
    "x": 38063.75,
    "y": 2655,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.9d0ea26603~7": {
@@ -2605,7 +2590,7 @@
    "color": "white",
    "x": 45672.5,
    "y": 2655,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.9d0ea26603~8": {
@@ -2613,7 +2598,7 @@
    "color": "white",
    "x": 53281.25,
    "y": 2655,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.9d0ea26603~9": {
@@ -2621,7 +2606,7 @@
    "color": "white",
    "x": 60890.0,
    "y": 2655,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.9d0ea26603~10": {
@@ -2629,7 +2614,7 @@
    "color": "white",
    "x": 68498.75,
    "y": 2655,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.9d0ea26603~11": {
@@ -2637,7 +2622,7 @@
    "color": "white",
    "x": 76107.5,
    "y": 2655,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.9d0ea26603~12": {
@@ -2645,7 +2630,7 @@
    "color": "white",
    "x": 83716.25,
    "y": 2655,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.9d0ea26603~13": {
@@ -2653,7 +2638,7 @@
    "color": "white",
    "x": 91325.0,
    "y": 2655,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.9d0ea26603~14": {
@@ -2661,7 +2646,7 @@
    "color": "white",
    "x": 98933.75,
    "y": 2655,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.9d0ea26603~15": {
@@ -2669,7 +2654,7 @@
    "color": "white",
    "x": 106542.5,
    "y": 2655,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.252ff97913": {
@@ -2677,7 +2662,7 @@
    "color": "white",
    "x": 20.0,
    "y": 2879,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.252ff97913~2": {
@@ -2685,7 +2670,7 @@
    "color": "white",
    "x": 7628.75,
    "y": 2879,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.252ff97913~3": {
@@ -2693,7 +2678,7 @@
    "color": "white",
    "x": 15237.5,
    "y": 2879,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.252ff97913~4": {
@@ -2701,7 +2686,7 @@
    "color": "white",
    "x": 22846.25,
    "y": 2879,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.252ff97913~5": {
@@ -2709,7 +2694,7 @@
    "color": "white",
    "x": 30455.0,
    "y": 2879,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.252ff97913~6": {
@@ -2717,7 +2702,7 @@
    "color": "white",
    "x": 38063.75,
    "y": 2879,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.252ff97913~7": {
@@ -2725,7 +2710,7 @@
    "color": "white",
    "x": 45672.5,
    "y": 2879,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.252ff97913~8": {
@@ -2733,7 +2718,7 @@
    "color": "white",
    "x": 53281.25,
    "y": 2879,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.252ff97913~9": {
@@ -2741,7 +2726,7 @@
    "color": "white",
    "x": 60890.0,
    "y": 2879,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.252ff97913~10": {
@@ -2749,7 +2734,7 @@
    "color": "white",
    "x": 68498.75,
    "y": 2879,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.252ff97913~11": {
@@ -2757,7 +2742,7 @@
    "color": "white",
    "x": 76107.5,
    "y": 2879,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.252ff97913~12": {
@@ -2765,7 +2750,7 @@
    "color": "white",
    "x": 83716.25,
    "y": 2879,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.252ff97913~13": {
@@ -2773,7 +2758,7 @@
    "color": "white",
    "x": 91325.0,
    "y": 2879,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.252ff97913~14": {
@@ -2781,7 +2766,7 @@
    "color": "white",
    "x": 98933.75,
    "y": 2879,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.252ff97913~15": {
@@ -2789,7 +2774,7 @@
    "color": "white",
    "x": 106542.5,
    "y": 2879,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.3f660ecb99": {
@@ -2797,7 +2782,7 @@
    "color": "white",
    "x": 20.0,
    "y": 3103,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.3f660ecb99~2": {
@@ -2805,7 +2790,7 @@
    "color": "white",
    "x": 7628.75,
    "y": 3103,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.3f660ecb99~3": {
@@ -2813,7 +2798,7 @@
    "color": "white",
    "x": 15237.5,
    "y": 3103,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.3f660ecb99~4": {
@@ -2821,7 +2806,7 @@
    "color": "white",
    "x": 22846.25,
    "y": 3103,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.3f660ecb99~5": {
@@ -2829,7 +2814,7 @@
    "color": "white",
    "x": 30455.0,
    "y": 3103,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.3f660ecb99~6": {
@@ -2837,7 +2822,7 @@
    "color": "white",
    "x": 38063.75,
    "y": 3103,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.3f660ecb99~7": {
@@ -2845,7 +2830,7 @@
    "color": "white",
    "x": 45672.5,
    "y": 3103,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.3f660ecb99~8": {
@@ -2853,7 +2838,7 @@
    "color": "white",
    "x": 53281.25,
    "y": 3103,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.3f660ecb99~9": {
@@ -2861,7 +2846,7 @@
    "color": "white",
    "x": 60890.0,
    "y": 3103,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.3f660ecb99~10": {
@@ -2869,7 +2854,7 @@
    "color": "white",
    "x": 68498.75,
    "y": 3103,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.3f660ecb99~11": {
@@ -2877,7 +2862,7 @@
    "color": "white",
    "x": 76107.5,
    "y": 3103,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.3f660ecb99~12": {
@@ -2885,7 +2870,7 @@
    "color": "white",
    "x": 83716.25,
    "y": 3103,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.3f660ecb99~13": {
@@ -2893,7 +2878,7 @@
    "color": "white",
    "x": 91325.0,
    "y": 3103,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.3f660ecb99~14": {
@@ -2901,7 +2886,7 @@
    "color": "white",
    "x": 98933.75,
    "y": 3103,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.3f660ecb99~15": {
@@ -2909,7 +2894,7 @@
    "color": "white",
    "x": 106542.5,
    "y": 3103,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.64a0531d16": {
@@ -2917,7 +2902,7 @@
    "color": "white",
    "x": 20.0,
    "y": 3327,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.64a0531d16~2": {
@@ -2925,7 +2910,7 @@
    "color": "white",
    "x": 7628.75,
    "y": 3327,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.64a0531d16~3": {
@@ -2933,7 +2918,7 @@
    "color": "white",
    "x": 15237.5,
    "y": 3327,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.64a0531d16~4": {
@@ -2941,7 +2926,7 @@
    "color": "white",
    "x": 22846.25,
    "y": 3327,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.64a0531d16~5": {
@@ -2949,7 +2934,7 @@
    "color": "white",
    "x": 30455.0,
    "y": 3327,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.64a0531d16~6": {
@@ -2957,7 +2942,7 @@
    "color": "white",
    "x": 38063.75,
    "y": 3327,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.64a0531d16~7": {
@@ -2965,7 +2950,7 @@
    "color": "white",
    "x": 45672.5,
    "y": 3327,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.64a0531d16~8": {
@@ -2973,7 +2958,7 @@
    "color": "white",
    "x": 53281.25,
    "y": 3327,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.64a0531d16~9": {
@@ -2981,7 +2966,7 @@
    "color": "white",
    "x": 60890.0,
    "y": 3327,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.64a0531d16~10": {
@@ -2989,7 +2974,7 @@
    "color": "white",
    "x": 68498.75,
    "y": 3327,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.64a0531d16~11": {
@@ -2997,7 +2982,7 @@
    "color": "white",
    "x": 76107.5,
    "y": 3327,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.64a0531d16~12": {
@@ -3005,7 +2990,7 @@
    "color": "white",
    "x": 83716.25,
    "y": 3327,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.64a0531d16~13": {
@@ -3013,7 +2998,7 @@
    "color": "white",
    "x": 91325.0,
    "y": 3327,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.64a0531d16~14": {
@@ -3021,7 +3006,7 @@
    "color": "white",
    "x": 98933.75,
    "y": 3327,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.64a0531d16~15": {
@@ -3029,7 +3014,7 @@
    "color": "white",
    "x": 106542.5,
    "y": 3327,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.f8c3d8dced": {
@@ -3037,7 +3022,7 @@
    "color": "white",
    "x": 20.0,
    "y": 3551,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.f8c3d8dced~2": {
@@ -3045,7 +3030,7 @@
    "color": "white",
    "x": 7628.75,
    "y": 3551,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.f8c3d8dced~3": {
@@ -3053,7 +3038,7 @@
    "color": "white",
    "x": 15237.5,
    "y": 3551,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.f8c3d8dced~4": {
@@ -3061,7 +3046,7 @@
    "color": "white",
    "x": 22846.25,
    "y": 3551,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.f8c3d8dced~5": {
@@ -3069,7 +3054,7 @@
    "color": "white",
    "x": 30455.0,
    "y": 3551,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.f8c3d8dced~6": {
@@ -3077,7 +3062,7 @@
    "color": "white",
    "x": 38063.75,
    "y": 3551,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.f8c3d8dced~7": {
@@ -3085,7 +3070,7 @@
    "color": "white",
    "x": 45672.5,
    "y": 3551,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.f8c3d8dced~8": {
@@ -3093,7 +3078,7 @@
    "color": "white",
    "x": 53281.25,
    "y": 3551,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.f8c3d8dced~9": {
@@ -3101,7 +3086,7 @@
    "color": "white",
    "x": 60890.0,
    "y": 3551,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.f8c3d8dced~10": {
@@ -3109,7 +3094,7 @@
    "color": "white",
    "x": 68498.75,
    "y": 3551,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.f8c3d8dced~11": {
@@ -3117,7 +3102,7 @@
    "color": "white",
    "x": 76107.5,
    "y": 3551,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.f8c3d8dced~12": {
@@ -3125,7 +3110,7 @@
    "color": "white",
    "x": 83716.25,
    "y": 3551,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.f8c3d8dced~13": {
@@ -3133,7 +3118,7 @@
    "color": "white",
    "x": 91325.0,
    "y": 3551,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.f8c3d8dced~14": {
@@ -3141,7 +3126,7 @@
    "color": "white",
    "x": 98933.75,
    "y": 3551,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.f8c3d8dced~15": {
@@ -3149,7 +3134,7 @@
    "color": "white",
    "x": 106542.5,
    "y": 3551,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.a3b0c65a46": {
@@ -3157,7 +3142,7 @@
    "color": "white",
    "x": 20.0,
    "y": 3775,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.a3b0c65a46~2": {
@@ -3165,7 +3150,7 @@
    "color": "white",
    "x": 7628.75,
    "y": 3775,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.a3b0c65a46~3": {
@@ -3173,7 +3158,7 @@
    "color": "white",
    "x": 15237.5,
    "y": 3775,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.a3b0c65a46~4": {
@@ -3181,7 +3166,7 @@
    "color": "white",
    "x": 22846.25,
    "y": 3775,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.a3b0c65a46~5": {
@@ -3189,7 +3174,7 @@
    "color": "white",
    "x": 30455.0,
    "y": 3775,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.a3b0c65a46~6": {
@@ -3197,7 +3182,7 @@
    "color": "white",
    "x": 38063.75,
    "y": 3775,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.a3b0c65a46~7": {
@@ -3205,7 +3190,7 @@
    "color": "white",
    "x": 45672.5,
    "y": 3775,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.a3b0c65a46~8": {
@@ -3213,7 +3198,7 @@
    "color": "white",
    "x": 53281.25,
    "y": 3775,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.a3b0c65a46~9": {
@@ -3221,7 +3206,7 @@
    "color": "white",
    "x": 60890.0,
    "y": 3775,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.a3b0c65a46~10": {
@@ -3229,7 +3214,7 @@
    "color": "white",
    "x": 68498.75,
    "y": 3775,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.a3b0c65a46~11": {
@@ -3237,7 +3222,7 @@
    "color": "white",
    "x": 76107.5,
    "y": 3775,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.a3b0c65a46~12": {
@@ -3245,7 +3230,7 @@
    "color": "white",
    "x": 83716.25,
    "y": 3775,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.a3b0c65a46~13": {
@@ -3253,7 +3238,7 @@
    "color": "white",
    "x": 91325.0,
    "y": 3775,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.a3b0c65a46~14": {
@@ -3261,7 +3246,7 @@
    "color": "white",
    "x": 98933.75,
    "y": 3775,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.a3b0c65a46~15": {
@@ -3269,7 +3254,7 @@
    "color": "white",
    "x": 106542.5,
    "y": 3775,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.34a3e9aa4e": {
@@ -3277,7 +3262,7 @@
    "color": "white",
    "x": 20.0,
    "y": 3999,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.34a3e9aa4e~2": {
@@ -3285,7 +3270,7 @@
    "color": "white",
    "x": 7628.75,
    "y": 3999,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.34a3e9aa4e~3": {
@@ -3293,7 +3278,7 @@
    "color": "white",
    "x": 15237.5,
    "y": 3999,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.34a3e9aa4e~4": {
@@ -3301,7 +3286,7 @@
    "color": "white",
    "x": 22846.25,
    "y": 3999,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.34a3e9aa4e~5": {
@@ -3309,7 +3294,7 @@
    "color": "white",
    "x": 30455.0,
    "y": 3999,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.34a3e9aa4e~6": {
@@ -3317,7 +3302,7 @@
    "color": "white",
    "x": 38063.75,
    "y": 3999,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.34a3e9aa4e~7": {
@@ -3325,7 +3310,7 @@
    "color": "white",
    "x": 45672.5,
    "y": 3999,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.34a3e9aa4e~8": {
@@ -3333,7 +3318,7 @@
    "color": "white",
    "x": 53281.25,
    "y": 3999,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.34a3e9aa4e~9": {
@@ -3341,7 +3326,7 @@
    "color": "white",
    "x": 60890.0,
    "y": 3999,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.34a3e9aa4e~10": {
@@ -3349,7 +3334,7 @@
    "color": "white",
    "x": 68498.75,
    "y": 3999,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.34a3e9aa4e~11": {
@@ -3357,7 +3342,7 @@
    "color": "white",
    "x": 76107.5,
    "y": 3999,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.34a3e9aa4e~12": {
@@ -3365,7 +3350,7 @@
    "color": "white",
    "x": 83716.25,
    "y": 3999,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.34a3e9aa4e~13": {
@@ -3373,7 +3358,7 @@
    "color": "white",
    "x": 91325.0,
    "y": 3999,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.34a3e9aa4e~14": {
@@ -3381,7 +3366,7 @@
    "color": "white",
    "x": 98933.75,
    "y": 3999,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
   "lane.34a3e9aa4e~15": {
@@ -3389,73 +3374,477 @@
    "color": "white",
    "x": 106542.5,
    "y": 3999,
-   "w": 7904.0,
+   "w": 7667.733333333334,
    "h": 200
   },
-  "epic.9bf84ba9dd": {
+  "epic.b70afe162d": {
    "type": "shape",
    "color": "purple",
-   "text": "Register And Install Toolsets",
+   "text": "Work In Session",
    "kind": "rounded",
    "size": "body",
-   "x": 4188,
+   "x": 9364,
    "y": 120,
-   "w": 4980,
+   "w": 3208,
    "h": 60
   },
-  "subepic.0.a9fac6059a": {
+  "subepic.0.1ee66e9019": {
    "type": "shape",
    "color": "green",
-   "text": "Register Agent Toolsets",
+   "text": "Select Repo",
    "kind": "rounded",
    "size": "body",
-   "x": 4188,
-   "y": 195,
-   "w": 884,
-   "h": 60
-  },
-  "subepic.0.9dd659529b": {
-   "type": "shape",
-   "color": "green",
-   "text": "Register Guidance And Actions",
-   "kind": "rounded",
-   "size": "body",
-   "x": 5080,
-   "y": 195,
-   "w": 1060,
-   "h": 60
-  },
-  "subepic.0.ccabb80fb1": {
-   "type": "shape",
-   "color": "green",
-   "text": "Install Markdown Files",
-   "kind": "rounded",
-   "size": "body",
-   "x": 6148,
-   "y": 195,
-   "w": 1236,
-   "h": 60
-  },
-  "subepic.0.927e18c177": {
-   "type": "shape",
-   "color": "green",
-   "text": "Install MCP And Hook Manifests",
-   "kind": "rounded",
-   "size": "body",
-   "x": 7392,
+   "x": 9364,
    "y": 195,
    "w": 708,
    "h": 60
   },
-  "subepic.0.352a1d7236": {
+  "subepic.0.5e4e01e289": {
    "type": "shape",
    "color": "green",
-   "text": "Serve CDD Code In Lanes",
+   "text": "Work In Session",
    "kind": "rounded",
    "size": "body",
-   "x": 8108,
+   "x": 10080,
    "y": 195,
    "w": 1060,
+   "h": 60
+  },
+  "subepic.0.4aef00a7f6": {
+   "type": "shape",
+   "color": "green",
+   "text": "Isolate Session in Branch",
+   "kind": "rounded",
+   "size": "body",
+   "x": 11148,
+   "y": 195,
+   "w": 708,
+   "h": 60
+  },
+  "subepic.0.c7e97561f9": {
+   "type": "shape",
+   "color": "green",
+   "text": "Isolate Session Using Work Trees",
+   "kind": "rounded",
+   "size": "body",
+   "x": 11864,
+   "y": 195,
+   "w": 708,
+   "h": 60
+  },
+  "epic.03a3eac26a": {
+   "type": "shape",
+   "color": "purple",
+   "text": "Move Work Forward",
+   "kind": "rounded",
+   "size": "body",
+   "x": 3460.0,
+   "y": 120,
+   "w": 6621.333333333333,
+   "h": 60
+  },
+  "epic.03a3eac26a~2": {
+   "type": "shape",
+   "color": "purple",
+   "kind": "rounded",
+   "size": "body",
+   "x": 10081.333333333332,
+   "y": 120,
+   "w": 6621.333333333333,
+   "h": 60
+  },
+  "epic.03a3eac26a~3": {
+   "type": "shape",
+   "color": "purple",
+   "kind": "rounded",
+   "size": "body",
+   "x": 16702.666666666664,
+   "y": 120,
+   "w": 6621.333333333333,
+   "h": 60
+  },
+  "subepic.0.d522ff5e6f": {
+   "type": "shape",
+   "color": "green",
+   "text": "Move Work Forward On Board",
+   "kind": "rounded",
+   "size": "body",
+   "x": 3460.0,
+   "y": 195,
+   "w": 6334.0,
+   "h": 60
+  },
+  "subepic.0.d522ff5e6f~2": {
+   "type": "shape",
+   "color": "green",
+   "kind": "rounded",
+   "size": "body",
+   "x": 9794.0,
+   "y": 195,
+   "w": 6334.0,
+   "h": 60
+  },
+  "subepic.1.c3239bd48f": {
+   "type": "shape",
+   "color": "green",
+   "text": "Steer Ticket Sessions",
+   "kind": "rounded",
+   "size": "body",
+   "x": 15080,
+   "y": 195,
+   "w": 5860,
+   "h": 60
+  },
+  "subepic.2.22f1f2fa30": {
+   "type": "shape",
+   "color": "green",
+   "text": "Display Ticket Board",
+   "kind": "rounded",
+   "size": "body",
+   "x": 13296,
+   "y": 263,
+   "w": 1236,
+   "h": 60
+  },
+  "subepic.2.1a23332169": {
+   "type": "shape",
+   "color": "green",
+   "text": "Manage Backlog",
+   "kind": "rounded",
+   "size": "body",
+   "x": 15080,
+   "y": 263,
+   "w": 1412,
+   "h": 60
+  },
+  "subepic.2.dd796802d3": {
+   "type": "shape",
+   "color": "green",
+   "text": "Manage The Tickets On The Board",
+   "kind": "rounded",
+   "size": "body",
+   "x": 17404,
+   "y": 195,
+   "w": 1412,
+   "h": 60
+  },
+  "subepic.2.9cc7f31f65": {
+   "type": "shape",
+   "color": "green",
+   "text": "Invoke Practice Tools From A Ticket",
+   "kind": "rounded",
+   "size": "body",
+   "x": 20244,
+   "y": 195,
+   "w": 1236,
+   "h": 60
+  },
+  "subepic.2.c3f54b5b7e": {
+   "type": "shape",
+   "color": "green",
+   "text": "Close Ticket And Hand Off Session",
+   "kind": "rounded",
+   "size": "body",
+   "x": 16512,
+   "y": 263,
+   "w": 884,
+   "h": 60
+  },
+  "subepic.1.cf8ac3471f": {
+   "type": "shape",
+   "color": "green",
+   "text": "Organize Ticket Hierarchy",
+   "kind": "rounded",
+   "size": "body",
+   "x": 18824,
+   "y": 195,
+   "w": 1412,
+   "h": 60
+  },
+  "subepic.1.89c36b31b7": {
+   "type": "shape",
+   "color": "green",
+   "text": "Customize Board Workflow",
+   "kind": "rounded",
+   "size": "body",
+   "x": 21488,
+   "y": 263,
+   "w": 1964,
+   "h": 60
+  },
+  "subepic.2.e7fe7b58e7": {
+   "type": "shape",
+   "color": "green",
+   "text": "Define Board Workflow",
+   "kind": "rounded",
+   "size": "body",
+   "x": 21488,
+   "y": 331,
+   "w": 708,
+   "h": 60
+  },
+  "subepic.2.b315ac7fd2": {
+   "type": "shape",
+   "color": "green",
+   "text": "Run Tickets Through Customized Workflow",
+   "kind": "rounded",
+   "size": "body",
+   "x": 22204,
+   "y": 331,
+   "w": 1060,
+   "h": 60
+  },
+  "subepic.1.7bb6cb0642": {
+   "type": "shape",
+   "color": "green",
+   "text": "Work Tickets In Swim Lanes",
+   "kind": "rounded",
+   "size": "body",
+   "x": 21488,
+   "y": 195,
+   "w": 3736,
+   "h": 60
+  },
+  "subepic.1.5a0a1a8428": {
+   "type": "shape",
+   "color": "green",
+   "text": "Work Fidelity Outputs On Board",
+   "kind": "rounded",
+   "size": "body",
+   "x": 25772,
+   "y": 195,
+   "w": 2680,
+   "h": 60
+  },
+  "subepic.2.0cb29adc6b": {
+   "type": "shape",
+   "color": "green",
+   "text": "Generate Fidelity Outputs On Board",
+   "kind": "rounded",
+   "size": "body",
+   "x": 25772,
+   "y": 263,
+   "w": 1060,
+   "h": 60
+  },
+  "subepic.2.f3b64db08e": {
+   "type": "shape",
+   "color": "green",
+   "text": "Validate Fidelity Outputs On Board",
+   "kind": "rounded",
+   "size": "body",
+   "x": 26840,
+   "y": 263,
+   "w": 356,
+   "h": 60
+  },
+  "subepic.2.1f9b63d6aa": {
+   "type": "shape",
+   "color": "green",
+   "text": "Review Fidelity Outputs On Board",
+   "kind": "rounded",
+   "size": "body",
+   "x": 27204,
+   "y": 263,
+   "w": 884,
+   "h": 60
+  },
+  "subepic.2.2589895f2a": {
+   "type": "shape",
+   "color": "green",
+   "text": "Integrate Practice Content Editor Apps On Board",
+   "kind": "rounded",
+   "size": "body",
+   "x": 28096,
+   "y": 263,
+   "w": 356,
+   "h": 60
+  },
+  "subepic.1.23f6645d06": {
+   "type": "shape",
+   "color": "green",
+   "text": "View Ticket Details",
+   "kind": "rounded",
+   "size": "body",
+   "x": 14188,
+   "y": 263,
+   "w": 884,
+   "h": 60
+  },
+  "subepic.0.376fdbb9b3": {
+   "type": "shape",
+   "color": "green",
+   "text": "Move Work Forward From Chat Bar",
+   "kind": "rounded",
+   "size": "body",
+   "x": 16136,
+   "y": 195,
+   "w": 7188,
+   "h": 60
+  },
+  "subepic.1.922af4fe73": {
+   "type": "shape",
+   "color": "green",
+   "text": "Check CDD Server Health In Chat Bar",
+   "kind": "rounded",
+   "size": "body",
+   "x": 28648,
+   "y": 195,
+   "w": 1072,
+   "h": 60
+  },
+  "subepic.2.436e1cf0fd": {
+   "type": "shape",
+   "color": "green",
+   "text": "Check CDD Server And Apps In Chat Bar",
+   "kind": "rounded",
+   "size": "body",
+   "x": 28648,
+   "y": 263,
+   "w": 884,
+   "h": 60
+  },
+  "subepic.2.6b584bdbfb": {
+   "type": "shape",
+   "color": "green",
+   "text": "Keep CDD Version Current In Chat Bar",
+   "kind": "rounded",
+   "size": "body",
+   "x": 29540,
+   "y": 263,
+   "w": 180,
+   "h": 60
+  },
+  "subepic.1.6d8fd2af13": {
+   "type": "shape",
+   "color": "green",
+   "text": "See Work In Chat Bar",
+   "kind": "rounded",
+   "size": "body",
+   "x": 29728,
+   "y": 195,
+   "w": 532,
+   "h": 60
+  },
+  "subepic.1.09d02ec3fd": {
+   "type": "shape",
+   "color": "green",
+   "text": "Steer Sessions",
+   "kind": "rounded",
+   "size": "body",
+   "x": 30268,
+   "y": 195,
+   "w": 708,
+   "h": 60
+  },
+  "subepic.1.6d03f725af": {
+   "type": "shape",
+   "color": "green",
+   "text": "Guide Work Through Practices In Chat Bar",
+   "kind": "rounded",
+   "size": "body",
+   "x": 30808,
+   "y": 195,
+   "w": 708,
+   "h": 60
+  },
+  "subepic.1.c9d4b3f6e3": {
+   "type": "shape",
+   "color": "green",
+   "text": "Choose Session Practices And Overlays In Chat Bar",
+   "kind": "rounded",
+   "size": "body",
+   "x": 31524,
+   "y": 195,
+   "w": 356,
+   "h": 60
+  },
+  "subepic.1.c3bf8ddd37": {
+   "type": "shape",
+   "color": "green",
+   "text": "Work Fidelity Outputs In Chat Bar",
+   "kind": "rounded",
+   "size": "body",
+   "x": 31888,
+   "y": 195,
+   "w": 2516,
+   "h": 60
+  },
+  "subepic.2.f4470107e4": {
+   "type": "shape",
+   "color": "green",
+   "text": "Generate Fidelity Outputs In Chat Bar",
+   "kind": "rounded",
+   "size": "body",
+   "x": 31888,
+   "y": 263,
+   "w": 708,
+   "h": 60
+  },
+  "subepic.2.00e94543ed": {
+   "type": "shape",
+   "color": "green",
+   "text": "Review Fidelity Outputs In Chat Bar",
+   "kind": "rounded",
+   "size": "body",
+   "x": 32604,
+   "y": 263,
+   "w": 356,
+   "h": 60
+  },
+  "subepic.2.15578c46d5": {
+   "type": "shape",
+   "color": "green",
+   "text": "Integrate Practice Content Editor Apps In Chat Bar",
+   "kind": "rounded",
+   "size": "body",
+   "x": 32968,
+   "y": 263,
+   "w": 180,
+   "h": 60
+  },
+  "subepic.2.c1cfde5940": {
+   "type": "shape",
+   "color": "green",
+   "text": "Edit Story Map Files In Story UI",
+   "kind": "rounded",
+   "size": "body",
+   "x": 33156,
+   "y": 263,
+   "w": 708,
+   "h": 60
+  },
+  "subepic.2.c415dd536e": {
+   "type": "shape",
+   "color": "green",
+   "text": "Capture Session Knowledge",
+   "kind": "rounded",
+   "size": "body",
+   "x": 33872,
+   "y": 263,
+   "w": 532,
+   "h": 60
+  },
+  "subepic.1.0d4c8d1de4": {
+   "type": "shape",
+   "color": "green",
+   "text": "Enter CDD Commands Faster",
+   "kind": "rounded",
+   "size": "body",
+   "x": 34412,
+   "y": 195,
+   "w": 708,
+   "h": 60
+  },
+  "subepic.1.6e231a386e": {
+   "type": "shape",
+   "color": "green",
+   "text": "Guard Work Against Rules",
+   "kind": "rounded",
+   "size": "body",
+   "x": 35128,
+   "y": 195,
+   "w": 708,
    "h": 60
   },
   "epic.cf9e8e6814": {
@@ -3535,333 +3924,202 @@
    "w": 532,
    "h": 60
   },
-  "epic.b70afe162d": {
+  "epic.9bf84ba9dd": {
    "type": "shape",
    "color": "purple",
-   "text": "Work In Session",
+   "text": "Register And Install Toolsets",
    "kind": "rounded",
    "size": "body",
-   "x": 9364,
+   "x": 4188,
    "y": 120,
-   "w": 3208,
+   "w": 4980,
    "h": 60
   },
-  "subepic.0.1ee66e9019": {
+  "subepic.0.a9fac6059a": {
    "type": "shape",
    "color": "green",
-   "text": "Select Repo",
+   "text": "Register Agent Toolsets",
    "kind": "rounded",
    "size": "body",
-   "x": 9364,
+   "x": 4188,
    "y": 195,
-   "w": 708,
+   "w": 884,
    "h": 60
   },
-  "subepic.0.5e4e01e289": {
+  "subepic.0.9dd659529b": {
    "type": "shape",
    "color": "green",
-   "text": "Work In Session",
+   "text": "Register Guidance And Actions",
    "kind": "rounded",
    "size": "body",
-   "x": 10080,
+   "x": 5080,
    "y": 195,
    "w": 1060,
    "h": 60
   },
-  "subepic.0.4aef00a7f6": {
+  "subepic.0.ccabb80fb1": {
    "type": "shape",
    "color": "green",
-   "text": "Isolate Session in Branch",
+   "text": "Install Markdown Files",
    "kind": "rounded",
    "size": "body",
-   "x": 11148,
-   "y": 195,
-   "w": 708,
-   "h": 60
-  },
-  "subepic.0.c7e97561f9": {
-   "type": "shape",
-   "color": "green",
-   "text": "Isolate Session Using Work Trees",
-   "kind": "rounded",
-   "size": "body",
-   "x": 11864,
-   "y": 195,
-   "w": 708,
-   "h": 60
-  },
-  "epic.1eb57b58a2": {
-   "type": "shape",
-   "color": "purple",
-   "text": "Move Work Forward On Board",
-   "kind": "rounded",
-   "size": "body",
-   "x": 12580.0,
-   "y": 120,
-   "w": 7936.0,
-   "h": 60
-  },
-  "epic.1eb57b58a2~2": {
-   "type": "shape",
-   "color": "purple",
-   "kind": "rounded",
-   "size": "body",
-   "x": 20516.0,
-   "y": 120,
-   "w": 7936.0,
-   "h": 60
-  },
-  "subepic.0.9725ca3189": {
-   "type": "shape",
-   "color": "green",
-   "text": "Check CDD Server Health On Board",
-   "kind": "rounded",
-   "size": "body",
-   "x": 12580,
-   "y": 195,
-   "w": 708,
-   "h": 60
-  },
-  "subepic.0.84ec1cd077": {
-   "type": "shape",
-   "color": "green",
-   "text": "See Work On Session Board",
-   "kind": "rounded",
-   "size": "body",
-   "x": 13296,
-   "y": 195,
-   "w": 1776,
-   "h": 60
-  },
-  "subepic.1.b3acfd6e9a": {
-   "type": "shape",
-   "color": "green",
-   "text": "Show Tickets On Board",
-   "kind": "rounded",
-   "size": "body",
-   "x": 13296,
-   "y": 263,
-   "w": 884,
-   "h": 60
-  },
-  "subepic.1.82cd612aa0": {
-   "type": "shape",
-   "color": "green",
-   "text": "Arrange Board And Ticket Details",
-   "kind": "rounded",
-   "size": "body",
-   "x": 14188,
-   "y": 263,
-   "w": 884,
-   "h": 60
-  },
-  "subepic.0.da1a242b42": {
-   "type": "shape",
-   "color": "green",
-   "text": "Steer Ticket Sessions",
-   "kind": "rounded",
-   "size": "body",
-   "x": 15080,
-   "y": 195,
-   "w": 2316,
-   "h": 60
-  },
-  "subepic.1.dad20d521c": {
-   "type": "shape",
-   "color": "green",
-   "text": "Open Ticket Sessions",
-   "kind": "rounded",
-   "size": "body",
-   "x": 15080,
-   "y": 263,
-   "w": 884,
-   "h": 60
-  },
-  "subepic.1.7c6199ea7a": {
-   "type": "shape",
-   "color": "green",
-   "text": "Activate And Move Ticket Sessions",
-   "kind": "rounded",
-   "size": "body",
-   "x": 15972,
-   "y": 263,
-   "w": 532,
-   "h": 60
-  },
-  "subepic.1.8a64bef479": {
-   "type": "shape",
-   "color": "green",
-   "text": "Close And Hand Off Ticket Sessions",
-   "kind": "rounded",
-   "size": "body",
-   "x": 16512,
-   "y": 263,
-   "w": 884,
-   "h": 60
-  },
-  "subepic.0.6050c104bf": {
-   "type": "shape",
-   "color": "green",
-   "text": "Maintain Tickets",
-   "kind": "rounded",
-   "size": "body",
-   "x": 17404,
-   "y": 195,
-   "w": 1412,
-   "h": 60
-  },
-  "subepic.0.2781711e0f": {
-   "type": "shape",
-   "color": "green",
-   "text": "Organize Ticket Hierarchy",
-   "kind": "rounded",
-   "size": "body",
-   "x": 18824,
-   "y": 195,
-   "w": 1412,
-   "h": 60
-  },
-  "subepic.0.22f5cef118": {
-   "type": "shape",
-   "color": "green",
-   "text": "Guide Work Through Practices On Board",
-   "kind": "rounded",
-   "size": "body",
-   "x": 20244,
+   "x": 6148,
    "y": 195,
    "w": 1236,
    "h": 60
   },
-  "subepic.0.949eecf69e": {
+  "subepic.0.927e18c177": {
    "type": "shape",
    "color": "green",
-   "text": "Work Tickets In Swim Lanes",
+   "text": "Install MCP And Hook Manifests",
    "kind": "rounded",
    "size": "body",
-   "x": 21488,
+   "x": 7392,
    "y": 195,
-   "w": 3736,
-   "h": 60
-  },
-  "subepic.1.00dd0c8e38": {
-   "type": "shape",
-   "color": "green",
-   "text": "Customize Board Workflow",
-   "kind": "rounded",
-   "size": "body",
-   "x": 21488,
-   "y": 263,
-   "w": 1776,
-   "h": 60
-  },
-  "subepic.2.abd37681f0": {
-   "type": "shape",
-   "color": "green",
-   "text": "Define Board Workflow",
-   "kind": "rounded",
-   "size": "body",
-   "x": 21488,
-   "y": 331,
    "w": 708,
    "h": 60
   },
-  "subepic.2.4d85841479": {
+  "subepic.0.352a1d7236": {
    "type": "shape",
    "color": "green",
-   "text": "Run Tickets Through Customized Workflow",
+   "text": "Serve CDD Code In Lanes",
    "kind": "rounded",
    "size": "body",
-   "x": 22204,
-   "y": 331,
+   "x": 8108,
+   "y": 195,
    "w": 1060,
    "h": 60
   },
-  "subepic.1.8e70828357": {
+  "epic.d355eb6539": {
    "type": "shape",
-   "color": "green",
-   "text": "Arrange Swim Lanes",
+   "color": "purple",
+   "text": "Draw Practice Models On Claude Whiteboard",
    "kind": "rounded",
    "size": "body",
-   "x": 23272,
-   "y": 263,
+   "x": 114952,
+   "y": 120,
+   "w": 3220,
+   "h": 60
+  },
+  "subepic.0.392de6b09b": {
+   "type": "shape",
+   "color": "green",
+   "text": "Lay Out Shared Whiteboard Elements",
+   "kind": "rounded",
+   "size": "body",
+   "x": 114952,
+   "y": 195,
    "w": 884,
    "h": 60
   },
-  "subepic.1.45f41af259": {
+  "subepic.0.d4f26b415f": {
    "type": "shape",
    "color": "green",
-   "text": "Deliver Swim Lane Work On Its Branch",
+   "text": "Render Practice Models To Whiteboard",
    "kind": "rounded",
    "size": "body",
-   "x": 24164,
-   "y": 263,
-   "w": 1060,
+   "x": 115844,
+   "y": 195,
+   "w": 708,
    "h": 60
   },
-  "subepic.0.d049ebddf6": {
+  "subepic.0.65063f5ed9": {
    "type": "shape",
    "color": "green",
-   "text": "Show Board Quickly",
+   "text": "Publish Board To Claude",
    "kind": "rounded",
    "size": "body",
-   "x": 25232,
+   "x": 116560,
+   "y": 195,
+   "w": 708,
+   "h": 60
+  },
+  "subepic.0.84503265b9": {
+   "type": "shape",
+   "color": "green",
+   "text": "Load Whiteboard Into Practice Model",
+   "kind": "rounded",
+   "size": "body",
+   "x": 117276,
    "y": 195,
    "w": 532,
    "h": 60
   },
-  "subepic.0.11cd01d876": {
+  "subepic.0.fd32026871": {
    "type": "shape",
    "color": "green",
-   "text": "Work Fidelity Outputs On Board",
+   "text": "Choose Whiteboard Format In Channels",
    "kind": "rounded",
    "size": "body",
-   "x": 25772,
+   "x": 117816,
    "y": 195,
-   "w": 2680,
+   "w": 356,
    "h": 60
   },
-  "subepic.1.751563bcee": {
+  "epic.2ef74880fe": {
    "type": "shape",
-   "color": "green",
-   "text": "Generate Fidelity Outputs On Board",
+   "color": "purple",
+   "text": "Review End-To-End Screens",
    "kind": "rounded",
    "size": "body",
-   "x": 25772,
-   "y": 263,
+   "x": 118180,
+   "y": 120,
+   "w": 3572,
+   "h": 60
+  },
+  "subepic.0.6105d80b29": {
+   "type": "shape",
+   "color": "green",
+   "text": "Walk Scenarios By Hand",
+   "kind": "rounded",
+   "size": "body",
+   "x": 118180,
+   "y": 195,
+   "w": 708,
+   "h": 60
+  },
+  "subepic.0.c9ffbb0968": {
+   "type": "shape",
+   "color": "green",
+   "text": "Capture End-To-End Steps",
+   "kind": "rounded",
+   "size": "body",
+   "x": 118896,
+   "y": 195,
+   "w": 708,
+   "h": 60
+  },
+  "subepic.0.83d8df48cd": {
+   "type": "shape",
+   "color": "green",
+   "text": "Review E2E Runs For Regressions",
+   "kind": "rounded",
+   "size": "body",
+   "x": 119612,
+   "y": 195,
    "w": 1060,
    "h": 60
   },
-  "subepic.1.5d686d3cfd": {
+  "subepic.0.9b70f46a10": {
    "type": "shape",
    "color": "green",
-   "text": "Validate Fidelity Outputs On Board",
+   "text": "Run Test Tiers One At A Time",
    "kind": "rounded",
    "size": "body",
-   "x": 26840,
-   "y": 263,
+   "x": 120680,
+   "y": 195,
    "w": 356,
    "h": 60
   },
-  "subepic.1.5026876073": {
+  "subepic.0.59956c23b0": {
    "type": "shape",
    "color": "green",
-   "text": "Review Fidelity Outputs On Board",
+   "text": "Read E2E Reports",
    "kind": "rounded",
    "size": "body",
-   "x": 27204,
-   "y": 263,
-   "w": 884,
-   "h": 60
-  },
-  "subepic.1.c3bfcdbf2c": {
-   "type": "shape",
-   "color": "green",
-   "text": "Integrate Practice Content Editor Apps On Board",
-   "kind": "rounded",
-   "size": "body",
-   "x": 28096,
-   "y": 263,
-   "w": 356,
+   "x": 121044,
+   "y": 195,
+   "w": 708,
    "h": 60
   },
   "epic.aa71b33c23": {
@@ -3875,178 +4133,133 @@
    "w": 180,
    "h": 60
   },
-  "epic.665ee6b0fe": {
+  "epic.f38c2cbace": {
    "type": "shape",
    "color": "purple",
-   "text": "Move Work Forward From Chat Bar",
+   "text": "Queue Prompts For Later",
    "kind": "rounded",
    "size": "body",
-   "x": 28648,
+   "x": 106220.0,
    "y": 120,
-   "w": 7188,
+   "w": 4720.0,
    "h": 60
   },
-  "subepic.0.c6315539e7": {
+  "epic.f38c2cbace~2": {
    "type": "shape",
-   "color": "green",
-   "text": "Check CDD Server Health In Chat Bar",
+   "color": "purple",
    "kind": "rounded",
    "size": "body",
-   "x": 28648,
+   "x": 110582.0,
+   "y": 120,
+   "w": 4720.0,
+   "h": 60
+  },
+  "subepic.0.8083b325ed": {
+   "type": "shape",
+   "color": "green",
+   "text": "Build Prompt Queue",
+   "kind": "rounded",
+   "size": "body",
+   "x": 106220,
    "y": 195,
-   "w": 1072,
+   "w": 1588,
    "h": 60
   },
-  "subepic.1.943267131e": {
+  "subepic.0.613d6b73d9": {
    "type": "shape",
    "color": "green",
-   "text": "Check CDD Server And Apps In Chat Bar",
+   "text": "Keep Queue Files Safe",
    "kind": "rounded",
    "size": "body",
-   "x": 28648,
-   "y": 263,
+   "x": 107816,
+   "y": 195,
+   "w": 532,
+   "h": 60
+  },
+  "subepic.0.6acd4a5851": {
+   "type": "shape",
+   "color": "green",
+   "text": "Work Through Prompt Queue",
+   "kind": "rounded",
+   "size": "body",
+   "x": 108356,
+   "y": 195,
+   "w": 1588,
+   "h": 60
+  },
+  "subepic.0.e8160f6d15": {
+   "type": "shape",
+   "color": "green",
+   "text": "Nest Prompt Steps In Queue",
+   "kind": "rounded",
+   "size": "body",
+   "x": 109952,
+   "y": 195,
+   "w": 1060,
+   "h": 60
+  },
+  "subepic.0.40278b9790": {
+   "type": "shape",
+   "color": "green",
+   "text": "Track Working Prompt From Chat",
+   "kind": "rounded",
+   "size": "body",
+   "x": 111020,
+   "y": 195,
    "w": 884,
    "h": 60
   },
-  "subepic.1.d62ba6f7d0": {
+  "subepic.0.d4d0691137": {
    "type": "shape",
    "color": "green",
-   "text": "Keep CDD Version Current In Chat Bar",
+   "text": "Share Queue Among Robots",
    "kind": "rounded",
    "size": "body",
-   "x": 29540,
-   "y": 263,
+   "x": 111912,
+   "y": 195,
+   "w": 1060,
+   "h": 60
+  },
+  "subepic.0.d40e531da2": {
+   "type": "shape",
+   "color": "green",
+   "text": "Guide Robots Through Cards",
+   "kind": "rounded",
+   "size": "body",
+   "x": 112980,
+   "y": 195,
    "w": 180,
    "h": 60
   },
-  "subepic.0.afe7979f59": {
+  "subepic.0.02e7a95ff3": {
    "type": "shape",
    "color": "green",
-   "text": "See Work In Chat Bar",
+   "text": "Build Queue In One Call",
    "kind": "rounded",
    "size": "body",
-   "x": 29728,
+   "x": 113168,
    "y": 195,
-   "w": 532,
+   "w": 884,
    "h": 60
   },
-  "subepic.0.16d50aa014": {
+  "subepic.0.deee932ac7": {
    "type": "shape",
    "color": "green",
-   "text": "Steer Sessions",
+   "text": "Plan Queue With Strategy",
    "kind": "rounded",
    "size": "body",
-   "x": 30268,
+   "x": 114060,
    "y": 195,
-   "w": 532,
+   "w": 884,
    "h": 60
   },
-  "subepic.0.8f56eacf4f": {
+  "subepic.0.866c19ba27": {
    "type": "shape",
    "color": "green",
-   "text": "Guide Work Through Practices In Chat Bar",
+   "text": "Record Runs On Cards",
    "kind": "rounded",
    "size": "body",
-   "x": 30808,
-   "y": 195,
-   "w": 708,
-   "h": 60
-  },
-  "subepic.0.e676c1d19b": {
-   "type": "shape",
-   "color": "green",
-   "text": "Choose Session Practices And Overlays In Chat Bar",
-   "kind": "rounded",
-   "size": "body",
-   "x": 31524,
-   "y": 195,
-   "w": 356,
-   "h": 60
-  },
-  "subepic.0.a525afd37b": {
-   "type": "shape",
-   "color": "green",
-   "text": "Work Fidelity Outputs In Chat Bar",
-   "kind": "rounded",
-   "size": "body",
-   "x": 31888,
-   "y": 195,
-   "w": 2516,
-   "h": 60
-  },
-  "subepic.1.2fabef89e4": {
-   "type": "shape",
-   "color": "green",
-   "text": "Generate Fidelity Outputs In Chat Bar",
-   "kind": "rounded",
-   "size": "body",
-   "x": 31888,
-   "y": 263,
-   "w": 708,
-   "h": 60
-  },
-  "subepic.1.20c8f70760": {
-   "type": "shape",
-   "color": "green",
-   "text": "Review Fidelity Outputs In Chat Bar",
-   "kind": "rounded",
-   "size": "body",
-   "x": 32604,
-   "y": 263,
-   "w": 356,
-   "h": 60
-  },
-  "subepic.1.0027a42144": {
-   "type": "shape",
-   "color": "green",
-   "text": "Integrate Practice Content Editor Apps In Chat Bar",
-   "kind": "rounded",
-   "size": "body",
-   "x": 32968,
-   "y": 263,
-   "w": 180,
-   "h": 60
-  },
-  "subepic.1.c627e002e8": {
-   "type": "shape",
-   "color": "green",
-   "text": "Edit Story Map Files In Story UI",
-   "kind": "rounded",
-   "size": "body",
-   "x": 33156,
-   "y": 263,
-   "w": 708,
-   "h": 60
-  },
-  "subepic.1.1331d261c0": {
-   "type": "shape",
-   "color": "green",
-   "text": "Capture Session Knowledge",
-   "kind": "rounded",
-   "size": "body",
-   "x": 33872,
-   "y": 263,
-   "w": 532,
-   "h": 60
-  },
-  "subepic.0.99bdf069e7": {
-   "type": "shape",
-   "color": "green",
-   "text": "Enter CDD Commands Faster",
-   "kind": "rounded",
-   "size": "body",
-   "x": 34412,
-   "y": 195,
-   "w": 708,
-   "h": 60
-  },
-  "subepic.0.2b63959da6": {
-   "type": "shape",
-   "color": "green",
-   "text": "Guard Work Against Rules",
-   "kind": "rounded",
-   "size": "body",
-   "x": 35128,
+   "x": 47816,
    "y": 195,
    "w": 708,
    "h": 60
@@ -4223,7 +4436,7 @@
    "size": "body",
    "x": 45844.0,
    "y": 120,
-   "w": 6082.0,
+   "w": 6170.0,
    "h": 60
   },
   "epic.51ae2d046d~2": {
@@ -4233,7 +4446,7 @@
    "size": "body",
    "x": 53070.0,
    "y": 120,
-   "w": 6082.0,
+   "w": 6170.0,
    "h": 60
   },
   "subepic.0.a423aa314f": {
@@ -4310,7 +4523,7 @@
    "size": "body",
    "x": 50492,
    "y": 195,
-   "w": 884,
+   "w": 1588,
    "h": 60
   },
   "subepic.0.5446060655": {
@@ -4541,7 +4754,7 @@
    "size": "body",
    "x": 65832.0,
    "y": 120,
-   "w": 7666.0,
+   "w": 7314.0,
    "h": 60
   },
   "epic.d91d495970~2": {
@@ -4551,7 +4764,7 @@
    "size": "body",
    "x": 73498.0,
    "y": 120,
-   "w": 7666.0,
+   "w": 7314.0,
    "h": 60
   },
   "subepic.0.3722320697": {
@@ -5224,258 +5437,6 @@
    "w": 884,
    "h": 60
   },
-  "epic.f38c2cbace": {
-   "type": "shape",
-   "color": "purple",
-   "text": "Queue Prompts For Later",
-   "kind": "rounded",
-   "size": "body",
-   "x": 106220.0,
-   "y": 120,
-   "w": 4362.0,
-   "h": 60
-  },
-  "epic.f38c2cbace~2": {
-   "type": "shape",
-   "color": "purple",
-   "kind": "rounded",
-   "size": "body",
-   "x": 110582.0,
-   "y": 120,
-   "w": 4362.0,
-   "h": 60
-  },
-  "subepic.0.8083b325ed": {
-   "type": "shape",
-   "color": "green",
-   "text": "Build Prompt Queue",
-   "kind": "rounded",
-   "size": "body",
-   "x": 106220,
-   "y": 195,
-   "w": 1588,
-   "h": 60
-  },
-  "subepic.0.613d6b73d9": {
-   "type": "shape",
-   "color": "green",
-   "text": "Keep Queue Files Safe",
-   "kind": "rounded",
-   "size": "body",
-   "x": 107816,
-   "y": 195,
-   "w": 532,
-   "h": 60
-  },
-  "subepic.0.6acd4a5851": {
-   "type": "shape",
-   "color": "green",
-   "text": "Work Through Prompt Queue",
-   "kind": "rounded",
-   "size": "body",
-   "x": 108356,
-   "y": 195,
-   "w": 1588,
-   "h": 60
-  },
-  "subepic.0.e8160f6d15": {
-   "type": "shape",
-   "color": "green",
-   "text": "Nest Prompt Steps In Queue",
-   "kind": "rounded",
-   "size": "body",
-   "x": 109952,
-   "y": 195,
-   "w": 1060,
-   "h": 60
-  },
-  "subepic.0.40278b9790": {
-   "type": "shape",
-   "color": "green",
-   "text": "Track Working Prompt From Chat",
-   "kind": "rounded",
-   "size": "body",
-   "x": 111020,
-   "y": 195,
-   "w": 884,
-   "h": 60
-  },
-  "subepic.0.d4d0691137": {
-   "type": "shape",
-   "color": "green",
-   "text": "Share Queue Among Robots",
-   "kind": "rounded",
-   "size": "body",
-   "x": 111912,
-   "y": 195,
-   "w": 1060,
-   "h": 60
-  },
-  "subepic.0.d40e531da2": {
-   "type": "shape",
-   "color": "green",
-   "text": "Guide Robots Through Cards",
-   "kind": "rounded",
-   "size": "body",
-   "x": 112980,
-   "y": 195,
-   "w": 180,
-   "h": 60
-  },
-  "subepic.0.02e7a95ff3": {
-   "type": "shape",
-   "color": "green",
-   "text": "Build Queue In One Call",
-   "kind": "rounded",
-   "size": "body",
-   "x": 113168,
-   "y": 195,
-   "w": 884,
-   "h": 60
-  },
-  "subepic.0.deee932ac7": {
-   "type": "shape",
-   "color": "green",
-   "text": "Plan Queue With Strategy",
-   "kind": "rounded",
-   "size": "body",
-   "x": 114060,
-   "y": 195,
-   "w": 884,
-   "h": 60
-  },
-  "epic.d355eb6539": {
-   "type": "shape",
-   "color": "purple",
-   "text": "Draw Practice Models On Claude Whiteboard",
-   "kind": "rounded",
-   "size": "body",
-   "x": 114952,
-   "y": 120,
-   "w": 3220,
-   "h": 60
-  },
-  "subepic.0.392de6b09b": {
-   "type": "shape",
-   "color": "green",
-   "text": "Lay Out Shared Whiteboard Elements",
-   "kind": "rounded",
-   "size": "body",
-   "x": 114952,
-   "y": 195,
-   "w": 884,
-   "h": 60
-  },
-  "subepic.0.d4f26b415f": {
-   "type": "shape",
-   "color": "green",
-   "text": "Render Practice Models To Whiteboard",
-   "kind": "rounded",
-   "size": "body",
-   "x": 115844,
-   "y": 195,
-   "w": 708,
-   "h": 60
-  },
-  "subepic.0.65063f5ed9": {
-   "type": "shape",
-   "color": "green",
-   "text": "Publish Board To Claude",
-   "kind": "rounded",
-   "size": "body",
-   "x": 116560,
-   "y": 195,
-   "w": 708,
-   "h": 60
-  },
-  "subepic.0.84503265b9": {
-   "type": "shape",
-   "color": "green",
-   "text": "Load Whiteboard Into Practice Model",
-   "kind": "rounded",
-   "size": "body",
-   "x": 117276,
-   "y": 195,
-   "w": 532,
-   "h": 60
-  },
-  "subepic.0.fd32026871": {
-   "type": "shape",
-   "color": "green",
-   "text": "Choose Whiteboard Format In Channels",
-   "kind": "rounded",
-   "size": "body",
-   "x": 117816,
-   "y": 195,
-   "w": 356,
-   "h": 60
-  },
-  "epic.2ef74880fe": {
-   "type": "shape",
-   "color": "purple",
-   "text": "Review End-To-End Screens",
-   "kind": "rounded",
-   "size": "body",
-   "x": 118180,
-   "y": 120,
-   "w": 3572,
-   "h": 60
-  },
-  "subepic.0.6105d80b29": {
-   "type": "shape",
-   "color": "green",
-   "text": "Walk Scenarios By Hand",
-   "kind": "rounded",
-   "size": "body",
-   "x": 118180,
-   "y": 195,
-   "w": 708,
-   "h": 60
-  },
-  "subepic.0.c9ffbb0968": {
-   "type": "shape",
-   "color": "green",
-   "text": "Capture End-To-End Steps",
-   "kind": "rounded",
-   "size": "body",
-   "x": 118896,
-   "y": 195,
-   "w": 708,
-   "h": 60
-  },
-  "subepic.0.83d8df48cd": {
-   "type": "shape",
-   "color": "green",
-   "text": "Review E2E Runs For Regressions",
-   "kind": "rounded",
-   "size": "body",
-   "x": 119612,
-   "y": 195,
-   "w": 1060,
-   "h": 60
-  },
-  "subepic.0.9b70f46a10": {
-   "type": "shape",
-   "color": "green",
-   "text": "Run Test Tiers One At A Time",
-   "kind": "rounded",
-   "size": "body",
-   "x": 120680,
-   "y": 195,
-   "w": 356,
-   "h": 60
-  },
-  "subepic.0.59956c23b0": {
-   "type": "shape",
-   "color": "green",
-   "text": "Read E2E Reports",
-   "kind": "rounded",
-   "size": "body",
-   "x": 121044,
-   "y": 195,
-   "w": 708,
-   "h": 60
-  },
   "increment.0ad4827eda": {
    "type": "shape",
    "color": "white",
@@ -5960,29 +5921,7 @@
    "w": 152,
    "h": 152
   },
-  "story.user.ce26c8c84e": {
-   "type": "shape",
-   "color": "yellow",
-   "text": "*Board App*\nDisplay Board Server Health",
-   "kind": "rounded",
-   "size": "small",
-   "x": 12592,
-   "y": 439,
-   "w": 152,
-   "h": 152
-  },
-  "story.user.e63b3bd353": {
-   "type": "shape",
-   "color": "yellow",
-   "text": "*Person*\nUpdate Board And CDD",
-   "kind": "rounded",
-   "size": "small",
-   "x": 12768,
-   "y": 439,
-   "w": 152,
-   "h": 152
-  },
-  "story.user.e77359b450": {
+  "story.user.99f4aef5e0": {
    "type": "shape",
    "color": "yellow",
    "text": "*Person*\nOpen Board",
@@ -5993,7 +5932,7 @@
    "w": 152,
    "h": 152
   },
-  "story.user.6470ef7fe2": {
+  "story.user.7e31e0706a": {
    "type": "shape",
    "color": "yellow",
    "text": "*Board App*\nDisplay Board",
@@ -6004,7 +5943,7 @@
    "w": 152,
    "h": 152
   },
-  "story.user.9b6a0ee957": {
+  "story.user.9e892935a8": {
    "type": "shape",
    "color": "yellow",
    "text": "*Person*\nArrange Board And Details",
@@ -6015,10 +5954,10 @@
    "w": 152,
    "h": 152
   },
-  "story.user.92c405658a": {
+  "story.user.b94d20a7ef": {
    "type": "shape",
    "color": "yellow",
-   "text": "*Board App*\nDisplay Backlog Items As Tickets",
+   "text": "*Board App*\nDisplay Backlog Item",
    "kind": "rounded",
    "size": "small",
    "x": 13660,
@@ -6026,7 +5965,7 @@
    "w": 152,
    "h": 152
   },
-  "story.user.d1a34c228c": {
+  "story.user.f4b6e8269d": {
    "type": "shape",
    "color": "yellow",
    "text": "*Board App*\nDisplay Ticket Card",
@@ -6037,7 +5976,7 @@
    "w": 152,
    "h": 152
   },
-  "story.user.69192437bc": {
+  "story.user.0eccf70428": {
    "type": "shape",
    "color": "yellow",
    "text": "*Board App*\nDisplay Ticket Details",
@@ -6048,7 +5987,7 @@
    "w": 152,
    "h": 152
   },
-  "story.user.30a21f3cc2": {
+  "story.user.0ef46de021": {
    "type": "shape",
    "color": "yellow",
    "text": "*Person*\nSet Stage WIP Limit",
@@ -6059,7 +5998,7 @@
    "w": 152,
    "h": 152
   },
-  "story.user.f0d790689a": {
+  "story.user.a4fa00cdfa": {
    "type": "shape",
    "color": "yellow",
    "text": "*Person*\nArrange Side Panel",
@@ -6070,10 +6009,10 @@
    "w": 152,
    "h": 152
   },
-  "story.user.6620ed7c4b": {
+  "story.user.883a8606f9": {
    "type": "shape",
    "color": "yellow",
-   "text": "*Person*\nOpen Ticket Session",
+   "text": "*Person*\nStart Backlog Item",
    "kind": "rounded",
    "size": "small",
    "x": 15092,
@@ -6081,18 +6020,7 @@
    "w": 152,
    "h": 152
   },
-  "story.user.44622e605f": {
-   "type": "shape",
-   "color": "yellow",
-   "text": "*Person*\nActivate Ticket",
-   "kind": "rounded",
-   "size": "small",
-   "x": 15984,
-   "y": 439,
-   "w": 152,
-   "h": 152
-  },
-  "story.user.2cf47344ca": {
+  "story.user.640e7a1b81": {
    "type": "shape",
    "color": "yellow",
    "text": "*Person*\nClose Active Session",
@@ -6103,7 +6031,7 @@
    "w": 152,
    "h": 152
   },
-  "story.user.f21a51a0be": {
+  "story.user.58e4b06aa7": {
    "type": "shape",
    "color": "yellow",
    "text": "*Person*\nMove Ticket",
@@ -6114,7 +6042,7 @@
    "w": 152,
    "h": 152
   },
-  "story.user.8d6c5e93a8": {
+  "story.user.36e3771a17": {
    "type": "shape",
    "color": "yellow",
    "text": "*Board App*\nDisplay Latest Handoff",
@@ -6125,7 +6053,7 @@
    "w": 152,
    "h": 152
   },
-  "story.user.7f0cfdd74b": {
+  "story.user.a76bd304b8": {
    "type": "shape",
    "color": "yellow",
    "text": "*Person*\nAdd Backlog Item",
@@ -6136,7 +6064,7 @@
    "w": 152,
    "h": 152
   },
-  "story.user.81ed210e69": {
+  "story.user.cc879de69b": {
    "type": "shape",
    "color": "yellow",
    "text": "*Person*\nArchive Ticket",
@@ -6147,7 +6075,7 @@
    "w": 152,
    "h": 152
   },
-  "story.user.76f5166ffa": {
+  "story.user.fd5e70b684": {
    "type": "shape",
    "color": "yellow",
    "text": "*Person*\nSplit Ticket Into Child Tickets",
@@ -6158,7 +6086,7 @@
    "w": 152,
    "h": 152
   },
-  "story.user.f1c33e6e4d": {
+  "story.user.fcddd01c22": {
    "type": "shape",
    "color": "yellow",
    "text": "*Board App*\nDisplay Fidelity Progress",
@@ -6169,7 +6097,7 @@
    "w": 152,
    "h": 152
   },
-  "story.user.d20c151f4f": {
+  "story.user.90ee73969c": {
    "type": "shape",
    "color": "yellow",
    "text": "*Person*\nOpen Practice Tile",
@@ -6180,7 +6108,7 @@
    "w": 152,
    "h": 152
   },
-  "story.user.da138e7bfd": {
+  "story.user.5fcde31963": {
    "type": "shape",
    "color": "yellow",
    "text": "*Person*\nSend Next Fidelity Action",
@@ -6191,7 +6119,7 @@
    "w": 152,
    "h": 152
   },
-  "story.user.74598e0756": {
+  "story.user.635a8623a0": {
    "type": "shape",
    "color": "yellow",
    "text": "*Person*\nSend Action To Stage Practices",
@@ -6202,7 +6130,7 @@
    "w": 152,
    "h": 152
   },
-  "story.user.3c828320e5": {
+  "story.user.82b0887d4d": {
    "type": "shape",
    "color": "yellow",
    "text": "*Person*\nMark Ticket Done In Stage",
@@ -6213,7 +6141,7 @@
    "w": 152,
    "h": 152
   },
-  "story.user.57046d037c": {
+  "story.user.3952bbf436": {
    "type": "shape",
    "color": "yellow",
    "text": "*Person*\nOpen Help",
@@ -6224,7 +6152,7 @@
    "w": 152,
    "h": 152
   },
-  "story.user.9028e2197b": {
+  "story.user.25835f277f": {
    "type": "shape",
    "color": "yellow",
    "text": "*Claude Code*\nResolve Fidelity Output Paths",
@@ -6235,7 +6163,7 @@
    "w": 152,
    "h": 152
   },
-  "story.user.fbeaa61dd5": {
+  "story.user.2783339150": {
    "type": "shape",
    "color": "yellow",
    "text": "*Person*\nGenerate Fidelity Output",
@@ -6246,7 +6174,7 @@
    "w": 152,
    "h": 152
   },
-  "story.user.99b5817e49": {
+  "story.user.0093b37e79": {
    "type": "shape",
    "color": "yellow",
    "text": "*Person*\nRender Fidelity Format",
@@ -6257,7 +6185,7 @@
    "w": 152,
    "h": 152
   },
-  "story.user.3b83c05163": {
+  "story.user.27c86348af": {
    "type": "shape",
    "color": "yellow",
    "text": "*Person*\nValidate Fidelity",
@@ -6268,7 +6196,7 @@
    "w": 152,
    "h": 152
   },
-  "story.user.64345596b9": {
+  "story.user.705ac2f134": {
    "type": "shape",
    "color": "yellow",
    "text": "*Claude Code*\nSave Validation Report",
@@ -6301,7 +6229,7 @@
    "w": 152,
    "h": 152
   },
-  "story.user.2fd5a7e15b": {
+  "story.user.6fd9828bec": {
    "type": "shape",
    "color": "yellow",
    "text": "*Person*\nList Ticket Files",
@@ -6312,7 +6240,7 @@
    "w": 152,
    "h": 152
   },
-  "story.user.4a3b4cd542": {
+  "story.user.6c376d767f": {
    "type": "shape",
    "color": "yellow",
    "text": "*Person*\nView Fidelity Files",
@@ -6323,7 +6251,7 @@
    "w": 152,
    "h": 152
   },
-  "story.user.d1ecca4a04": {
+  "story.user.dd28673151": {
    "type": "shape",
    "color": "yellow",
    "text": "*Chat Bar*\nDisplay Server Health Mark",
@@ -6334,7 +6262,7 @@
    "w": 152,
    "h": 152
   },
-  "story.user.9fffbc316c": {
+  "story.user.391af28663": {
    "type": "shape",
    "color": "yellow",
    "text": "*Person*\nOpen Server Health Panel",
@@ -6345,7 +6273,7 @@
    "w": 152,
    "h": 152
   },
-  "story.user.37861c4ae1": {
+  "story.user.5949965bc1": {
    "type": "shape",
    "color": "yellow",
    "text": "*Person*\nReinstall CDD Tools",
@@ -6356,7 +6284,7 @@
    "w": 152,
    "h": 152
   },
-  "story.user.3b9bd4bd3f": {
+  "story.user.b6f3766107": {
    "type": "shape",
    "color": "yellow",
    "text": "*Chat Bar*\nDisplay Session Fidelity Dots",
@@ -6367,7 +6295,7 @@
    "w": 152,
    "h": 152
   },
-  "story.user.2deafafc0b": {
+  "story.user.02d835294c": {
    "type": "shape",
    "color": "yellow",
    "text": "*Chat Bar*\nShow Active Session On Status Line",
@@ -6378,7 +6306,7 @@
    "w": 152,
    "h": 152
   },
-  "story.user.2f2fb08662": {
+  "story.user.d92c52c1c1": {
    "type": "shape",
    "color": "yellow",
    "text": "*Claude Code*\nAdd Active Ticket To System Prompt",
@@ -6389,7 +6317,7 @@
    "w": 152,
    "h": 152
   },
-  "story.user.afc6c2b2df": {
+  "story.user.0b00bf32e1": {
    "type": "shape",
    "color": "yellow",
    "text": "*Person*\nClose Session From Chat Bar",
@@ -6400,7 +6328,7 @@
    "w": 152,
    "h": 152
   },
-  "story.user.d4afc2ec71": {
+  "story.user.4711c0836b": {
    "type": "shape",
    "color": "yellow",
    "text": "*Person*\nMove Session To Next Stage",
@@ -6411,7 +6339,7 @@
    "w": 152,
    "h": 152
   },
-  "story.user.2f34ba2c80": {
+  "story.user.0d742ea7f9": {
    "type": "shape",
    "color": "yellow",
    "text": "*Person*\nChoose Action",
@@ -6422,7 +6350,7 @@
    "w": 152,
    "h": 152
   },
-  "story.user.71f97808de": {
+  "story.user.49042434df": {
    "type": "shape",
    "color": "yellow",
    "text": "*Person*\nGenerate Session Fidelity Output",
@@ -6433,24 +6361,13 @@
    "w": 152,
    "h": 152
   },
-  "story.user.e66b556061": {
+  "story.user.311028416f": {
    "type": "shape",
    "color": "yellow",
    "text": "*Claude Code*\nResolve Session Fidelity Output Paths",
    "kind": "rounded",
    "size": "small",
    "x": 32252,
-   "y": 439,
-   "w": 152,
-   "h": 152
-  },
-  "story.user.329afd0c34": {
-   "type": "shape",
-   "color": "yellow",
-   "text": "*Person*\nList Session Files",
-   "kind": "rounded",
-   "size": "small",
-   "x": 45856,
    "y": 439,
    "w": 152,
    "h": 152
@@ -7115,17 +7032,6 @@
    "w": 152,
    "h": 152
   },
-  "story.user.b495850b65": {
-   "type": "shape",
-   "color": "yellow",
-   "text": "*Graph App*\nShow Load Steps While Loading",
-   "kind": "rounded",
-   "size": "small",
-   "x": 75456,
-   "y": 439,
-   "w": 152,
-   "h": 152
-  },
   "story.user.549a7cbdd1": {
    "type": "shape",
    "color": "yellow",
@@ -7390,7 +7296,7 @@
    "w": 152,
    "h": 152
   },
-  "story.user.be355756c1": {
+  "story.user.b3206d4a7a": {
    "type": "shape",
    "color": "yellow",
    "text": "*Board App*\nOpen Ticket Chat On Session Open",
@@ -7423,7 +7329,7 @@
    "w": 152,
    "h": 152
   },
-  "story.user.a52b91c339": {
+  "story.user.f4c56b7884": {
    "type": "shape",
    "color": "yellow",
    "text": "*Agent*\nRefactor Knowledge Graph App To Web Domain Access",
@@ -7445,18 +7351,7 @@
    "w": 152,
    "h": 152
   },
-  "story.user.98c77a0f3c": {
-   "type": "shape",
-   "color": "yellow",
-   "text": "*Person*\nChoose Where A Backlog Item Works",
-   "kind": "rounded",
-   "size": "small",
-   "x": 15444,
-   "y": 439,
-   "w": 152,
-   "h": 152
-  },
-  "story.user.c59ed4a08d": {
+  "story.user.8a4af0edc8": {
    "type": "shape",
    "color": "yellow",
    "text": "*Agent*\nWork Out Session Areas From Graph",
@@ -7467,7 +7362,7 @@
    "w": 152,
    "h": 152
   },
-  "story.user.5c496a020a": {
+  "story.user.2bb637ab34": {
    "type": "shape",
    "color": "yellow",
    "text": "*Person*\nList Ticket Context Files",
@@ -7478,7 +7373,7 @@
    "w": 152,
    "h": 152
   },
-  "story.user.cf6da0ac2c": {
+  "story.user.43aeb23e3f": {
    "type": "shape",
    "color": "yellow",
    "text": "*Person*\nOpen Session Files From Details",
@@ -7489,7 +7384,7 @@
    "w": 152,
    "h": 152
   },
-  "story.user.cad8ed04bf": {
+  "story.user.922230df30": {
    "type": "shape",
    "color": "yellow",
    "text": "*Person*\nBrowse Ticket Files By Practice",
@@ -7500,7 +7395,7 @@
    "w": 152,
    "h": 152
   },
-  "story.user.401ce7a4a8": {
+  "story.user.e8eabff725": {
    "type": "shape",
    "color": "yellow",
    "text": "*Person*\nEdit Ticket Text",
@@ -7511,7 +7406,7 @@
    "w": 152,
    "h": 152
   },
-  "story.user.0b1c468735": {
+  "story.user.b6aa076556": {
    "type": "shape",
    "color": "yellow",
    "text": "*Person*\nReorder Tickets In Column",
@@ -7522,7 +7417,7 @@
    "w": 152,
    "h": 152
   },
-  "story.user.d5776434fc": {
+  "story.user.79309fae1e": {
    "type": "shape",
    "color": "yellow",
    "text": "*Person*\nTag Ticket Session",
@@ -7533,7 +7428,7 @@
    "w": 152,
    "h": 152
   },
-  "story.user.fcebfa0766": {
+  "story.user.f7cedb46a8": {
    "type": "shape",
    "color": "yellow",
    "text": "*Person*\nDelete Ticket",
@@ -7544,7 +7439,7 @@
    "w": 152,
    "h": 152
   },
-  "story.user.055f570ad2": {
+  "story.user.bd02e75fd0": {
    "type": "shape",
    "color": "yellow",
    "text": "*Person*\nExpand Ticket From Empty Area",
@@ -7555,7 +7450,7 @@
    "w": 152,
    "h": 152
   },
-  "story.user.5c141368f9": {
+  "story.user.a03fee2cf6": {
    "type": "shape",
    "color": "yellow",
    "text": "*Person*\nAdd Child Ticket",
@@ -7566,7 +7461,7 @@
    "w": 152,
    "h": 152
   },
-  "story.user.7ceba3c694": {
+  "story.user.9015a781a2": {
    "type": "shape",
    "color": "yellow",
    "text": "*Board App*\nDisplay Child Tickets In Parent",
@@ -7577,7 +7472,7 @@
    "w": 152,
    "h": 152
   },
-  "story.user.fc359593da": {
+  "story.user.e6cff77d5b": {
    "type": "shape",
    "color": "yellow",
    "text": "*Person*\nExpand Parent Ticket",
@@ -7588,7 +7483,7 @@
    "w": 152,
    "h": 152
   },
-  "story.user.155477c1a9": {
+  "story.user.9108760642": {
    "type": "shape",
    "color": "yellow",
    "text": "*Person*\nDetach Child Ticket",
@@ -7599,7 +7494,7 @@
    "w": 152,
    "h": 152
   },
-  "story.user.c1b79f4012": {
+  "story.user.61981b1bfc": {
    "type": "shape",
    "color": "yellow",
    "text": "*Person*\nReassign Ticket Parent",
@@ -7610,7 +7505,7 @@
    "w": 152,
    "h": 152
   },
-  "story.user.982fe8812c": {
+  "story.user.e6d050c91b": {
    "type": "shape",
    "color": "yellow",
    "text": "*Board App*\nPlace Parent At Leftmost Child Stage",
@@ -7621,7 +7516,7 @@
    "w": 152,
    "h": 152
   },
-  "story.user.10ce3df53f": {
+  "story.user.984076d0d0": {
    "type": "shape",
    "color": "yellow",
    "text": "*Board App*\nShow Agent's Ticket Changes On Board",
@@ -7632,7 +7527,7 @@
    "w": 152,
    "h": 152
   },
-  "story.user.dcd01ff34b": {
+  "story.user.fa7c9c8bca": {
    "type": "shape",
    "color": "yellow",
    "text": "*Story UI App*\nSave Story Map Edit Through Domain",
@@ -7643,7 +7538,7 @@
    "w": 152,
    "h": 152
   },
-  "story.user.af40b29a7a": {
+  "story.user.040e01d003": {
    "type": "shape",
    "color": "yellow",
    "text": "*Person*\nEdit Descriptions And Increments On Story Map",
@@ -7654,7 +7549,7 @@
    "w": 152,
    "h": 152
   },
-  "story.user.a9294a7e06": {
+  "story.user.96f768bd21": {
    "type": "shape",
    "color": "yellow",
    "text": "*Story UI App*\nLink Story To Its Acceptance Tests",
@@ -7665,7 +7560,7 @@
    "w": 152,
    "h": 152
   },
-  "story.user.8855d376dc": {
+  "story.user.cedbf5d522": {
    "type": "shape",
    "color": "yellow",
    "text": "*Person*\nEdit Scenario Files Through Story Model",
@@ -7775,7 +7670,7 @@
    "w": 152,
    "h": 152
   },
-  "story.user.6287c0abae": {
+  "story.user.fb1b672543": {
    "type": "shape",
    "color": "yellow",
    "text": "*Person*\nOpen UX Design In Claude Design",
@@ -7786,7 +7681,7 @@
    "w": 152,
    "h": 152
   },
-  "story.technical.423e6109f7": {
+  "story.technical.de0e8afcce": {
    "type": "shape",
    "color": "yellow",
    "text": "*Board App*\nCheck Ticket Branches Once Per Board Build",
@@ -7797,7 +7692,7 @@
    "w": 152,
    "h": 152
   },
-  "story.technical.805d67e401": {
+  "story.technical.3bc345bdce": {
    "type": "shape",
    "color": "yellow",
    "text": "*Board App*\nCache Practice Guidance By File And Change Time",
@@ -7808,90 +7703,13 @@
    "w": 152,
    "h": 152
   },
-  "story.technical.d29f9ee70d": {
+  "story.technical.78ff9a4b8f": {
    "type": "shape",
    "color": "yellow",
    "text": "*Board App*\nRead Session File Once Per Board Build",
    "kind": "rounded",
    "size": "small",
    "x": 25596,
-   "y": 439,
-   "w": 152,
-   "h": 152
-  },
-  "story.user.efdccb29cd": {
-   "type": "shape",
-   "color": "yellow",
-   "text": "*Person*\nOpen Stage Files From Chat Bar",
-   "kind": "rounded",
-   "size": "small",
-   "x": 81184,
-   "y": 439,
-   "w": 152,
-   "h": 152
-  },
-  "story.user.b62d3b2d03": {
-   "type": "shape",
-   "color": "yellow",
-   "text": "*Person*\nOpen Session Folder From Chat Bar",
-   "kind": "rounded",
-   "size": "small",
-   "x": 81360,
-   "y": 439,
-   "w": 152,
-   "h": 152
-  },
-  "story.user.426c0539b9": {
-   "type": "shape",
-   "color": "yellow",
-   "text": "*Story UI*\nOpen File From Another Page",
-   "kind": "rounded",
-   "size": "small",
-   "x": 81536,
-   "y": 439,
-   "w": 152,
-   "h": 152
-  },
-  "story.user.871c73600d": {
-   "type": "shape",
-   "color": "yellow",
-   "text": "*File Explorer*\nList Files The Link Names",
-   "kind": "rounded",
-   "size": "small",
-   "x": 81712,
-   "y": 439,
-   "w": 152,
-   "h": 152
-  },
-  "story.user.355e36a093": {
-   "type": "shape",
-   "color": "yellow",
-   "text": "*Person*\nOpen Diagram In Files App",
-   "kind": "rounded",
-   "size": "small",
-   "x": 81888,
-   "y": 439,
-   "w": 152,
-   "h": 152
-  },
-  "story.user.89d3285e24": {
-   "type": "shape",
-   "color": "yellow",
-   "text": "*Person*\nOpen File In File Browser",
-   "kind": "rounded",
-   "size": "small",
-   "x": 82064,
-   "y": 439,
-   "w": 152,
-   "h": 152
-  },
-  "story.user.51a5e66769": {
-   "type": "shape",
-   "color": "yellow",
-   "text": "*Person*\nSwitch File Bar Between Folders And List",
-   "kind": "rounded",
-   "size": "small",
-   "x": 82240,
    "y": 439,
    "w": 152,
    "h": 152
@@ -7914,17 +7732,6 @@
    "kind": "rounded",
    "size": "small",
    "x": 82792,
-   "y": 439,
-   "w": 152,
-   "h": 152
-  },
-  "story.user.b9e89e7c61": {
-   "type": "shape",
-   "color": "yellow",
-   "text": "*Person*\nView File In Source View",
-   "kind": "rounded",
-   "size": "small",
-   "x": 86384,
    "y": 439,
    "w": 152,
    "h": 152
@@ -7958,17 +7765,6 @@
    "kind": "rounded",
    "size": "small",
    "x": 60316,
-   "y": 439,
-   "w": 152,
-   "h": 152
-  },
-  "story.user.aa5e3bbc24": {
-   "type": "shape",
-   "color": "yellow",
-   "text": "*Files App*\nFold Open Files To Selected Nodes",
-   "kind": "rounded",
-   "size": "small",
-   "x": 87276,
    "y": 439,
    "w": 152,
    "h": 152
@@ -8754,128 +8550,7 @@
    "w": 152,
    "h": 152
   },
-  "story.user.41c2959401": {
-   "type": "shape",
-   "color": "yellow",
-   "text": "*Person*\nAdd Swim Lane",
-   "kind": "rounded",
-   "size": "small",
-   "x": 23284,
-   "y": 439,
-   "w": 152,
-   "h": 152
-  },
-  "story.user.a54b9b3b1f": {
-   "type": "shape",
-   "color": "yellow",
-   "text": "*Person*\nRemove Swim Lane",
-   "kind": "rounded",
-   "size": "small",
-   "x": 23460,
-   "y": 439,
-   "w": 152,
-   "h": 152
-  },
-  "story.user.21febdd1f4": {
-   "type": "shape",
-   "color": "yellow",
-   "text": "*Board App*\nDisplay Swim Lanes",
-   "kind": "rounded",
-   "size": "small",
-   "x": 23636,
-   "y": 439,
-   "w": 152,
-   "h": 152
-  },
-  "story.user.85c267c18f": {
-   "type": "shape",
-   "color": "yellow",
-   "text": "*Agent*\nAdd And Remove Swim Lanes Through Board Tools",
-   "kind": "rounded",
-   "size": "small",
-   "x": 23812,
-   "y": 439,
-   "w": 152,
-   "h": 152
-  },
-  "story.user.0c2860e2a1": {
-   "type": "shape",
-   "color": "yellow",
-   "text": "*Person*\nMove Ticket Into Swim Lane",
-   "kind": "rounded",
-   "size": "small",
-   "x": 23988,
-   "y": 439,
-   "w": 152,
-   "h": 152
-  },
-  "story.user.57d1ee88d5": {
-   "type": "shape",
-   "color": "yellow",
-   "text": "*Board App*\nCreate Lane Branch With Lane",
-   "kind": "rounded",
-   "size": "small",
-   "x": 24176,
-   "y": 439,
-   "w": 152,
-   "h": 152
-  },
-  "story.user.a7be04eb57": {
-   "type": "shape",
-   "color": "yellow",
-   "text": "*Board App*\nOpen Ticket Session On Lane Branch",
-   "kind": "rounded",
-   "size": "small",
-   "x": 24352,
-   "y": 439,
-   "w": 152,
-   "h": 152
-  },
-  "story.user.ea1c8744da": {
-   "type": "shape",
-   "color": "yellow",
-   "text": "*Board App*\nMerge Ticket Into Lane Branch When It Leaves Lane",
-   "kind": "rounded",
-   "size": "small",
-   "x": 24528,
-   "y": 439,
-   "w": 152,
-   "h": 152
-  },
-  "story.user.394c53f8d9": {
-   "type": "shape",
-   "color": "yellow",
-   "text": "*Board App*\nRecord Lane Work In Lane File",
-   "kind": "rounded",
-   "size": "small",
-   "x": 24704,
-   "y": 439,
-   "w": 152,
-   "h": 152
-  },
-  "story.user.ed4acafc7f": {
-   "type": "shape",
-   "color": "yellow",
-   "text": "*Board App*\nCreate Ready For Hardening Child Ticket",
-   "kind": "rounded",
-   "size": "small",
-   "x": 24880,
-   "y": 439,
-   "w": 152,
-   "h": 152
-  },
-  "story.user.c0ab488f01": {
-   "type": "shape",
-   "color": "yellow",
-   "text": "*Person*\nHarden Lane By Moving Parent To Hardening",
-   "kind": "rounded",
-   "size": "small",
-   "x": 25056,
-   "y": 439,
-   "w": 152,
-   "h": 152
-  },
-  "story.user.096cb8d845": {
+  "story.user.a571ef26bd": {
    "type": "shape",
    "color": "yellow",
    "text": "*Person*\nCustomize Workflow Stages",
@@ -8886,7 +8561,7 @@
    "w": 152,
    "h": 152
   },
-  "story.user.169d59dcd8": {
+  "story.user.b355d89f86": {
    "type": "shape",
    "color": "yellow",
    "text": "*Person*\nWrite Column Policies",
@@ -8897,7 +8572,7 @@
    "w": 152,
    "h": 152
   },
-  "story.user.354f4bf06f": {
+  "story.user.5156d8d7e4": {
    "type": "shape",
    "color": "yellow",
    "text": "*Person*\nCollapse Column Policies",
@@ -8908,7 +8583,7 @@
    "w": 152,
    "h": 152
   },
-  "story.user.f5592e4efb": {
+  "story.user.db10eb1e1b": {
    "type": "shape",
    "color": "yellow",
    "text": "*Person*\nConfigure Todo List",
@@ -8919,7 +8594,7 @@
    "w": 152,
    "h": 152
   },
-  "story.user.d8d5f2bc4c": {
+  "story.user.15232afcb9": {
    "type": "shape",
    "color": "yellow",
    "text": "*Board App*\nDisplay Work Type Flows On Board",
@@ -8930,7 +8605,7 @@
    "w": 152,
    "h": 152
   },
-  "story.user.fa48b5c008": {
+  "story.user.9bfa4ff664": {
    "type": "shape",
    "color": "yellow",
    "text": "*Board App*\nDisplay Board From Customized Workflow",
@@ -8941,7 +8616,7 @@
    "w": 152,
    "h": 152
   },
-  "story.user.78c6da0ffb": {
+  "story.user.66f15a589d": {
    "type": "shape",
    "color": "yellow",
    "text": "*Person*\nMove Ticket Along Customized Workflow",
@@ -8952,7 +8627,7 @@
    "w": 152,
    "h": 152
   },
-  "story.user.0048b6b65e": {
+  "story.user.dd42485d08": {
    "type": "shape",
    "color": "yellow",
    "text": "*Person*\nApprove Ticket Out Of Human Review Column",
@@ -8963,7 +8638,7 @@
    "w": 152,
    "h": 152
   },
-  "story.user.e4e51cb200": {
+  "story.user.cb0ebea260": {
    "type": "shape",
    "color": "yellow",
    "text": "*Board App*\nTrack Ticket Status Through Workflow",
@@ -8974,7 +8649,7 @@
    "w": 152,
    "h": 152
   },
-  "story.user.053f992d6f": {
+  "story.user.41da618604": {
    "type": "shape",
    "color": "yellow",
    "text": "*Board App*\nShow Stage Practices From Customized Workflow",
@@ -8985,7 +8660,7 @@
    "w": 152,
    "h": 152
   },
-  "story.user.667b97d7b9": {
+  "story.user.28f0dd379c": {
    "type": "shape",
    "color": "yellow",
    "text": "*Person*\nChoose Testing Strategy",
@@ -8996,7 +8671,7 @@
    "w": 152,
    "h": 152
   },
-  "story.user.37a5ee7fc5": {
+  "story.user.7731600a33": {
    "type": "shape",
    "color": "yellow",
    "text": "*Person*\nToggle Sub Agents",
@@ -9348,7 +9023,7 @@
    "w": 152,
    "h": 152
   },
-  "story.user.be26bf785e": {
+  "story.user.499ce09f5c": {
    "type": "shape",
    "color": "yellow",
    "text": "*Board App*\nPlace Ticket In Column",
@@ -9359,7 +9034,7 @@
    "w": 152,
    "h": 152
   },
-  "story.user.11c62a9eff": {
+  "story.user.6a7fd7e5bf": {
    "type": "shape",
    "color": "yellow",
    "text": "*Person*\nChoose Ticket Workpath And Areas",
@@ -9370,7 +9045,7 @@
    "w": 152,
    "h": 152
   },
-  "story.user.5cd61513bd": {
+  "story.user.16456e3dad": {
    "type": "shape",
    "color": "yellow",
    "text": "*Board App*\nRefuse Unusable Ticket Title",
@@ -9381,7 +9056,7 @@
    "w": 152,
    "h": 152
   },
-  "story.user.a9fa36f057": {
+  "story.user.a6368aac6a": {
    "type": "shape",
    "color": "yellow",
    "text": "*Board App*\nFind Ticket Branch And Worktree",
@@ -9392,7 +9067,7 @@
    "w": 152,
    "h": 152
   },
-  "story.user.652fdaa71c": {
+  "story.user.e1fc7d4368": {
    "type": "shape",
    "color": "yellow",
    "text": "*Board App*\nProtect Work When Closing Session",
@@ -9403,7 +9078,7 @@
    "w": 152,
    "h": 152
   },
-  "story.user.835fceb3b7": {
+  "story.user.3140a8b4fd": {
    "type": "shape",
    "color": "yellow",
    "text": "*Person*\nDelete Ticket Branch",
@@ -9414,7 +9089,7 @@
    "w": 152,
    "h": 152
   },
-  "story.user.2fa33f014e": {
+  "story.user.e09239e618": {
    "type": "shape",
    "color": "yellow",
    "text": "*Person*\nClear Done Worktrees",
@@ -9425,18 +9100,7 @@
    "w": 152,
    "h": 152
   },
-  "story.user.72de7894ad": {
-   "type": "shape",
-   "color": "yellow",
-   "text": "*Person*\nStart Backlog Item",
-   "kind": "rounded",
-   "size": "small",
-   "x": 18472,
-   "y": 439,
-   "w": 152,
-   "h": 152
-  },
-  "story.user.1b92042909": {
+  "story.user.57282d761c": {
    "type": "shape",
    "color": "yellow",
    "text": "*Person*\nComment On Ticket",
@@ -9447,7 +9111,7 @@
    "w": 152,
    "h": 152
   },
-  "story.user.85227a7441": {
+  "story.user.155d9cc66f": {
    "type": "shape",
    "color": "yellow",
    "text": "*Claude Code*\nNest Child Branch And Session",
@@ -9458,7 +9122,7 @@
    "w": 152,
    "h": 152
   },
-  "story.user.73b4055f9c": {
+  "story.user.2d907f75a5": {
    "type": "shape",
    "color": "yellow",
    "text": "*Person*\nRun Chosen Formats",
@@ -9469,7 +9133,7 @@
    "w": 152,
    "h": 152
   },
-  "story.user.04faa1c2c1": {
+  "story.user.183d340f11": {
    "type": "shape",
    "color": "yellow",
    "text": "*Person*\nCreate Git Repository First",
@@ -9480,7 +9144,7 @@
    "w": 152,
    "h": 152
   },
-  "story.user.dfbf6b2238": {
+  "story.user.9818ee3e9d": {
    "type": "shape",
    "color": "yellow",
    "text": "*Chat Bar*\nSay Why App Did Not Open",
@@ -9491,7 +9155,7 @@
    "w": 152,
    "h": 152
   },
-  "story.user.fea5ae8bb9": {
+  "story.user.1eadaf8641": {
    "type": "shape",
    "color": "yellow",
    "text": "*Person*\nSet Next CDD Version",
@@ -9502,7 +9166,7 @@
    "w": 152,
    "h": 152
   },
-  "story.user.9ac13e6293": {
+  "story.user.48e6b381bf": {
    "type": "shape",
    "color": "yellow",
    "text": "*Person*\nShow Backlog Items In Session List",
@@ -9513,7 +9177,7 @@
    "w": 152,
    "h": 152
   },
-  "story.user.bb601dcb43": {
+  "story.user.64c3e949e6": {
    "type": "shape",
    "color": "yellow",
    "text": "*Person*\nInvoke Next Fidelity Action",
@@ -9524,7 +9188,7 @@
    "w": 152,
    "h": 152
   },
-  "story.user.8cd6965d43": {
+  "story.user.c66663a141": {
    "type": "shape",
    "color": "yellow",
    "text": "*Person*\nChoose Fidelity Action",
@@ -9535,7 +9199,7 @@
    "w": 152,
    "h": 152
   },
-  "story.user.5960167b71": {
+  "story.user.cd2d5c824d": {
    "type": "shape",
    "color": "yellow",
    "text": "*Person*\nOpen Fidelity Help",
@@ -9546,7 +9210,7 @@
    "w": 152,
    "h": 152
   },
-  "story.user.7ca45e280a": {
+  "story.user.a28db194f8": {
    "type": "shape",
    "color": "yellow",
    "text": "*Person*\nChoose Graph Overlays",
@@ -9557,7 +9221,7 @@
    "w": 152,
    "h": 152
   },
-  "story.user.daed4a06a0": {
+  "story.user.e189333dff": {
    "type": "shape",
    "color": "yellow",
    "text": "*Chat Bar*\nDisplay Overlay Icons",
@@ -9568,7 +9232,7 @@
    "w": 152,
    "h": 152
   },
-  "story.user.15d1d3abe7": {
+  "story.user.9bd4641e4c": {
    "type": "shape",
    "color": "yellow",
    "text": "*Person*\nApply Chosen Overlays To Fidelity Action",
@@ -9579,7 +9243,7 @@
    "w": 152,
    "h": 152
   },
-  "story.user.78e5abac8d": {
+  "story.user.f0394a8da7": {
    "type": "shape",
    "color": "yellow",
    "text": "*Person*\nList Session Files, View Session Files",
@@ -10118,17 +9782,6 @@
    "w": 152,
    "h": 152
   },
-  "story.user.2b4e7b0e2d": {
-   "type": "shape",
-   "color": "yellow",
-   "text": "*Person*\nRender File As A Page",
-   "kind": "rounded",
-   "size": "small",
-   "x": 86560,
-   "y": 439,
-   "w": 152,
-   "h": 152
-  },
   "story.user.f555f36c72": {
    "type": "shape",
    "color": "yellow",
@@ -10415,28 +10068,6 @@
    "w": 152,
    "h": 152
   },
-  "story.user.e2aaf8966c": {
-   "type": "shape",
-   "color": "yellow",
-   "text": "*Knowledge Graph*\nRead Story Files In Any Language",
-   "kind": "rounded",
-   "size": "small",
-   "x": 73132,
-   "y": 439,
-   "w": 152,
-   "h": 152
-  },
-  "story.user.4a5e4e660f": {
-   "type": "shape",
-   "color": "yellow",
-   "text": "*Knowledge Graph*\nFind The Class A Step Calls",
-   "kind": "rounded",
-   "size": "small",
-   "x": 73848,
-   "y": 439,
-   "w": 152,
-   "h": 152
-  },
   "story.user.da5a22e956": {
    "type": "shape",
    "color": "yellow",
@@ -10569,61 +10200,6 @@
    "w": 152,
    "h": 152
   },
-  "story.user.3e3927ec03": {
-   "type": "shape",
-   "color": "yellow",
-   "text": "*Chat*\nMark Comment Processed",
-   "kind": "rounded",
-   "size": "small",
-   "x": 50504,
-   "y": 439,
-   "w": 152,
-   "h": 152
-  },
-  "story.user.45b60c255f": {
-   "type": "shape",
-   "color": "yellow",
-   "text": "*Person*\nClear Processed Comments",
-   "kind": "rounded",
-   "size": "small",
-   "x": 50680,
-   "y": 439,
-   "w": 152,
-   "h": 152
-  },
-  "story.user.466f8dfc23": {
-   "type": "shape",
-   "color": "yellow",
-   "text": "*Files App*\nShow AI Changes As Diff",
-   "kind": "rounded",
-   "size": "small",
-   "x": 50856,
-   "y": 439,
-   "w": 152,
-   "h": 152
-  },
-  "story.user.39310a3400": {
-   "type": "shape",
-   "color": "yellow",
-   "text": "*Files App*\nShow Changed File After Comment",
-   "kind": "rounded",
-   "size": "small",
-   "x": 51032,
-   "y": 439,
-   "w": 152,
-   "h": 152
-  },
-  "story.system.689a494a5b": {
-   "type": "shape",
-   "color": "yellow",
-   "text": "*CDD Server*\nSend A Dev-Lane Chat's Calls To The Dev Lane",
-   "kind": "rounded",
-   "size": "small",
-   "x": 8472,
-   "y": 439,
-   "w": 152,
-   "h": 152
-  },
   "story.user.7f1e04f9cd": {
    "type": "shape",
    "color": "yellow",
@@ -10657,29 +10233,7 @@
    "w": 152,
    "h": 152
   },
-  "story.user.47593cd573": {
-   "type": "shape",
-   "color": "yellow",
-   "text": "*Person*\nOpen Board Server Health Panel",
-   "kind": "rounded",
-   "size": "small",
-   "x": 12944,
-   "y": 439,
-   "w": 152,
-   "h": 152
-  },
-  "story.user.cabe3ad3ae": {
-   "type": "shape",
-   "color": "yellow",
-   "text": "*Person*\nReinstall CDD Tools From Board",
-   "kind": "rounded",
-   "size": "small",
-   "x": 13120,
-   "y": 439,
-   "w": 152,
-   "h": 152
-  },
-  "story.user.d987aee4b7": {
+  "story.user.01c9182e41": {
    "type": "shape",
    "color": "yellow",
    "text": "*Person*\nStart Backlog Item From Session List",
@@ -10921,7 +10475,7 @@
    "w": 152,
    "h": 152
   },
-  "story.user.41b358b3b1": {
+  "story.user.f5ec02625f": {
    "type": "shape",
    "color": "yellow",
    "text": "*Person*\nFix Violations From Chat Bar",
@@ -11240,6 +10794,721 @@
    "w": 152,
    "h": 152
   },
+  "story.user.724aa41754": {
+   "type": "shape",
+   "color": "yellow",
+   "text": "*Person*\nAdd Comment To Node Or Edge In Any Window",
+   "kind": "rounded",
+   "size": "small",
+   "x": 62664,
+   "y": 663,
+   "w": 152,
+   "h": 152
+  },
+  "story.user.15baf49880": {
+   "type": "shape",
+   "color": "yellow",
+   "text": "*Person*\nEdit And Delete Comment On Node Or Edge",
+   "kind": "rounded",
+   "size": "small",
+   "x": 62840,
+   "y": 663,
+   "w": 152,
+   "h": 152
+  },
+  "story.user.47065764a9": {
+   "type": "shape",
+   "color": "yellow",
+   "text": "*Person*\nSend Comments To Chat As Draft",
+   "kind": "rounded",
+   "size": "small",
+   "x": 63016,
+   "y": 663,
+   "w": 152,
+   "h": 152
+  },
+  "story.user.bad919363f": {
+   "type": "shape",
+   "color": "yellow",
+   "text": "*Chat*\nMark Comment Processed",
+   "kind": "rounded",
+   "size": "small",
+   "x": 63192,
+   "y": 663,
+   "w": 152,
+   "h": 152
+  },
+  "story.user.6725340084": {
+   "type": "shape",
+   "color": "yellow",
+   "text": "*Files App*\nShow Changed File After Comment",
+   "kind": "rounded",
+   "size": "small",
+   "x": 63368,
+   "y": 663,
+   "w": 152,
+   "h": 152
+  },
+  "story.user.0226839c80": {
+   "type": "shape",
+   "color": "yellow",
+   "text": "*Person*\nClear Processed Comments",
+   "kind": "rounded",
+   "size": "small",
+   "x": 63544,
+   "y": 663,
+   "w": 152,
+   "h": 152
+  },
+  "story.user.12011a958e": {
+   "type": "shape",
+   "color": "yellow",
+   "text": "*Files App*\nShow AI Changes As Diff",
+   "kind": "rounded",
+   "size": "small",
+   "x": 63720,
+   "y": 663,
+   "w": 152,
+   "h": 152
+  },
+  "story.user.803df2c73f": {
+   "type": "shape",
+   "color": "yellow",
+   "text": "*Person*\nSelect Parent UI To Drive Synchronization",
+   "kind": "rounded",
+   "size": "small",
+   "x": 66408,
+   "y": 663,
+   "w": 152,
+   "h": 152
+  },
+  "story.user.052c5261a9": {
+   "type": "shape",
+   "color": "yellow",
+   "text": "*Person*\nEnable Or Disable Synchronization Across UIs",
+   "kind": "rounded",
+   "size": "small",
+   "x": 66584,
+   "y": 663,
+   "w": 152,
+   "h": 152
+  },
+  "story.user.1a3d5247d8": {
+   "type": "shape",
+   "color": "yellow",
+   "text": "*Person*\nCount Violations",
+   "kind": "rounded",
+   "size": "small",
+   "x": 62476,
+   "y": 663,
+   "w": 152,
+   "h": 152
+  },
+  "story.user.1492409627": {
+   "type": "shape",
+   "color": "yellow",
+   "text": "*Person*\nDisplay Error In Every UI",
+   "kind": "rounded",
+   "size": "small",
+   "x": 67840,
+   "y": 663,
+   "w": 152,
+   "h": 152
+  },
+  "story.user.7af864a620": {
+   "type": "shape",
+   "color": "yellow",
+   "text": "*Person*\nList Every Error From Error Icon",
+   "kind": "rounded",
+   "size": "small",
+   "x": 68016,
+   "y": 663,
+   "w": 152,
+   "h": 152
+  },
+  "story.user.02db9ec977": {
+   "type": "shape",
+   "color": "yellow",
+   "text": "*Person*\nSend Error To Chat To Fix",
+   "kind": "rounded",
+   "size": "small",
+   "x": 68192,
+   "y": 663,
+   "w": 152,
+   "h": 152
+  },
+  "story.user.c9b76566d2": {
+   "type": "shape",
+   "color": "yellow",
+   "text": "*Person*\nList Session Files",
+   "kind": "rounded",
+   "size": "small",
+   "x": 58896,
+   "y": 663,
+   "w": 152,
+   "h": 152
+  },
+  "story.technical.6098f0f3a1": {
+   "type": "shape",
+   "color": "yellow",
+   "text": "*Files App*\nRefactor Content Viewer To Use Practice Model Shaped UI Components",
+   "kind": "rounded",
+   "size": "small",
+   "x": 74648,
+   "y": 663,
+   "w": 152,
+   "h": 152
+  },
+  "story.technical.ff62e97e8e": {
+   "type": "shape",
+   "color": "yellow",
+   "text": "*Files App*\nRefactor File Explorer To Use Practice Model Shaped UI Components",
+   "kind": "rounded",
+   "size": "small",
+   "x": 74824,
+   "y": 663,
+   "w": 152,
+   "h": 152
+  },
+  "story.user.9767b7d8ae": {
+   "type": "shape",
+   "color": "yellow",
+   "text": "*Person*\nEdit Story Map In Practice Explorer",
+   "kind": "rounded",
+   "size": "small",
+   "x": 73932,
+   "y": 663,
+   "w": 152,
+   "h": 152
+  },
+  "story.user.b173dbed6d": {
+   "type": "shape",
+   "color": "yellow",
+   "text": "*Person*\nAdd An Allowed Child To A Node",
+   "kind": "rounded",
+   "size": "small",
+   "x": 74108,
+   "y": 663,
+   "w": 152,
+   "h": 152
+  },
+  "story.user.e5cad388eb": {
+   "type": "shape",
+   "color": "yellow",
+   "text": "*Person*\nEdit A Node's Allowed Properties",
+   "kind": "rounded",
+   "size": "small",
+   "x": 74284,
+   "y": 663,
+   "w": 152,
+   "h": 152
+  },
+  "story.user.6241e9a01a": {
+   "type": "shape",
+   "color": "yellow",
+   "text": "*Person*\nShow Node Editor As Pane",
+   "kind": "rounded",
+   "size": "small",
+   "x": 74460,
+   "y": 663,
+   "w": 152,
+   "h": 152
+  },
+  "story.user.db4657ed86": {
+   "type": "shape",
+   "color": "yellow",
+   "text": "*Knowledge Graph*\nFind The Class A Step Calls",
+   "kind": "rounded",
+   "size": "small",
+   "x": 82840,
+   "y": 663,
+   "w": 152,
+   "h": 152
+  },
+  "story.user.93ca2e7fc5": {
+   "type": "shape",
+   "color": "yellow",
+   "text": "*Knowledge Graph*\nRead Story Files In Any Language",
+   "kind": "rounded",
+   "size": "small",
+   "x": 82124,
+   "y": 663,
+   "w": 152,
+   "h": 152
+  },
+  "story.user.de348b4019": {
+   "type": "shape",
+   "color": "yellow",
+   "text": "*Guidance*\nAdd Edit Delete And Move Practice Graph Node",
+   "kind": "rounded",
+   "size": "small",
+   "x": 77312,
+   "y": 663,
+   "w": 152,
+   "h": 152
+  },
+  "story.system.6e7627475f": {
+   "type": "shape",
+   "color": "yellow",
+   "text": "*Knowledge Graph*\nKeep Node Edit In Change Log",
+   "kind": "rounded",
+   "size": "small",
+   "x": 79636,
+   "y": 663,
+   "w": 152,
+   "h": 152
+  },
+  "story.user.2a16e10ce8": {
+   "type": "shape",
+   "color": "yellow",
+   "text": "*Graph App*\nShow Load Steps While Loading",
+   "kind": "rounded",
+   "size": "small",
+   "x": 84272,
+   "y": 663,
+   "w": 152,
+   "h": 152
+  },
+  "story.user.9f1344606c": {
+   "type": "shape",
+   "color": "yellow",
+   "text": "*Practice Node*\nWrite Node Edit To Code",
+   "kind": "rounded",
+   "size": "small",
+   "x": 89624,
+   "y": 663,
+   "w": 152,
+   "h": 152
+  },
+  "story.system.ebc107b025": {
+   "type": "shape",
+   "color": "yellow",
+   "text": "*CDD Server*\nKeep Graph Of Each Main Commit In History",
+   "kind": "rounded",
+   "size": "small",
+   "x": 47828,
+   "y": 663,
+   "w": 152,
+   "h": 152
+  },
+  "story.system.069e3059bf": {
+   "type": "shape",
+   "color": "yellow",
+   "text": "*Prompt Queue*\nRecord Card Change As Queue Event",
+   "kind": "rounded",
+   "size": "small",
+   "x": 48004,
+   "y": 663,
+   "w": 152,
+   "h": 152
+  },
+  "story.system.9ed22a0523": {
+   "type": "shape",
+   "color": "yellow",
+   "text": "*Prompt Queue*\nRecord Lead Run Beside Queue Archive",
+   "kind": "rounded",
+   "size": "small",
+   "x": 48180,
+   "y": 663,
+   "w": 152,
+   "h": 152
+  },
+  "story.system.16f343e677": {
+   "type": "shape",
+   "color": "yellow",
+   "text": "*Prompt Queue*\nRecord Robot Run Beside Queue Archive",
+   "kind": "rounded",
+   "size": "small",
+   "x": 48356,
+   "y": 663,
+   "w": 152,
+   "h": 152
+  },
+  "story.user.125a444359": {
+   "type": "shape",
+   "color": "yellow",
+   "text": "*Files App*\nFold Open Files To Selected Nodes",
+   "kind": "rounded",
+   "size": "small",
+   "x": 96092,
+   "y": 663,
+   "w": 152,
+   "h": 152
+  },
+  "story.user.8b40cb2366": {
+   "type": "shape",
+   "color": "yellow",
+   "text": "*Person*\nView File In Source View",
+   "kind": "rounded",
+   "size": "small",
+   "x": 95552,
+   "y": 663,
+   "w": 152,
+   "h": 152
+  },
+  "story.user.ca12bb62ee": {
+   "type": "shape",
+   "color": "yellow",
+   "text": "*Person*\nRender File As A Page",
+   "kind": "rounded",
+   "size": "small",
+   "x": 95728,
+   "y": 663,
+   "w": 152,
+   "h": 152
+  },
+  "story.user.cee6a65601": {
+   "type": "shape",
+   "color": "yellow",
+   "text": "*Person*\nSave Edited File",
+   "kind": "rounded",
+   "size": "small",
+   "x": 95904,
+   "y": 663,
+   "w": 152,
+   "h": 152
+  },
+  "story.system.975e3685df": {
+   "type": "shape",
+   "color": "yellow",
+   "text": "*CDD Server*\nSend A Dev-Lane Chat's Calls To The Dev Lane",
+   "kind": "rounded",
+   "size": "small",
+   "x": 31208,
+   "y": 663,
+   "w": 152,
+   "h": 152
+  },
+  "story.user.4ebdffacf9": {
+   "type": "shape",
+   "color": "yellow",
+   "text": "*Person*\nOpen Stage Files From Chat Bar",
+   "kind": "rounded",
+   "size": "small",
+   "x": 90352,
+   "y": 663,
+   "w": 152,
+   "h": 152
+  },
+  "story.user.73b506117f": {
+   "type": "shape",
+   "color": "yellow",
+   "text": "*Person*\nOpen Session Folder From Chat Bar",
+   "kind": "rounded",
+   "size": "small",
+   "x": 90528,
+   "y": 663,
+   "w": 152,
+   "h": 152
+  },
+  "story.user.54afe75158": {
+   "type": "shape",
+   "color": "yellow",
+   "text": "*Story UI*\nOpen File From Another Page",
+   "kind": "rounded",
+   "size": "small",
+   "x": 90704,
+   "y": 663,
+   "w": 152,
+   "h": 152
+  },
+  "story.user.6820472f9c": {
+   "type": "shape",
+   "color": "yellow",
+   "text": "*File Explorer*\nList Files The Link Names",
+   "kind": "rounded",
+   "size": "small",
+   "x": 90880,
+   "y": 663,
+   "w": 152,
+   "h": 152
+  },
+  "story.user.273cd95649": {
+   "type": "shape",
+   "color": "yellow",
+   "text": "*Person*\nOpen Diagram In Files App",
+   "kind": "rounded",
+   "size": "small",
+   "x": 91056,
+   "y": 663,
+   "w": 152,
+   "h": 152
+  },
+  "story.user.88ca073ae2": {
+   "type": "shape",
+   "color": "yellow",
+   "text": "*Person*\nOpen File In File Browser",
+   "kind": "rounded",
+   "size": "small",
+   "x": 91232,
+   "y": 663,
+   "w": 152,
+   "h": 152
+  },
+  "story.user.1aefe6d5cd": {
+   "type": "shape",
+   "color": "yellow",
+   "text": "*Person*\nSwitch File Bar Between Folders And List",
+   "kind": "rounded",
+   "size": "small",
+   "x": 91408,
+   "y": 663,
+   "w": 152,
+   "h": 152
+  },
+  "story.user.9d870013cc": {
+   "type": "shape",
+   "color": "yellow",
+   "text": "*Practice Node*\nWrite Node Edit To Drawio",
+   "kind": "rounded",
+   "size": "small",
+   "x": 89800,
+   "y": 663,
+   "w": 152,
+   "h": 152
+  },
+  "story.user.4c6fa8860e": {
+   "type": "shape",
+   "color": "yellow",
+   "text": "*Person*\nOpen Failure From Its Icon",
+   "kind": "rounded",
+   "size": "small",
+   "x": 16148,
+   "y": 663,
+   "w": 152,
+   "h": 152
+  },
+  "story.user.f03defd756": {
+   "type": "shape",
+   "color": "yellow",
+   "text": "*Chat Bar*\nShow Failure Icon In Status Row",
+   "kind": "rounded",
+   "size": "small",
+   "x": 16324,
+   "y": 663,
+   "w": 152,
+   "h": 152
+  },
+  "story.user.119257ba10": {
+   "type": "shape",
+   "color": "yellow",
+   "text": "*Person*\nSync All Panes With Parent",
+   "kind": "rounded",
+   "size": "small",
+   "x": 66760,
+   "y": 663,
+   "w": 152,
+   "h": 152
+  },
+  "story.user.cf39dd71da": {
+   "type": "shape",
+   "color": "yellow",
+   "text": "*Person*\nSelect Session Branch And Worktree",
+   "kind": "rounded",
+   "size": "small",
+   "x": 59072,
+   "y": 663,
+   "w": 152,
+   "h": 152
+  },
+  "story.user.be9be428bb": {
+   "type": "shape",
+   "color": "yellow",
+   "text": "*Person*\nChoose Session Workpath And Areas",
+   "kind": "rounded",
+   "size": "small",
+   "x": 59248,
+   "y": 663,
+   "w": 152,
+   "h": 152
+  },
+  "story.user.60f01d68da": {
+   "type": "shape",
+   "color": "yellow",
+   "text": "*Person*\nToggle Fidelities",
+   "kind": "rounded",
+   "size": "small",
+   "x": 61032,
+   "y": 663,
+   "w": 152,
+   "h": 152
+  },
+  "story.user.aca22bffb3": {
+   "type": "shape",
+   "color": "yellow",
+   "text": "*Installer*\nGenerate Base UI Components For Stories Practice",
+   "kind": "rounded",
+   "size": "small",
+   "x": 26032,
+   "y": 663,
+   "w": 152,
+   "h": 152
+  },
+  "story.user.4265f710d7": {
+   "type": "shape",
+   "color": "yellow",
+   "text": "*Installer*\nGenerate Base UI Components For Knowledge Graph Nodes",
+   "kind": "rounded",
+   "size": "small",
+   "x": 26208,
+   "y": 663,
+   "w": 152,
+   "h": 152
+  },
+  "story.user.6f7f6ffaf1": {
+   "type": "shape",
+   "color": "yellow",
+   "text": "*Person*\nKeep A Node Comment When Its Lines Move",
+   "kind": "rounded",
+   "size": "small",
+   "x": 63896,
+   "y": 663,
+   "w": 152,
+   "h": 152
+  },
+  "story.user.0ec114558a": {
+   "type": "shape",
+   "color": "yellow",
+   "text": "*Person*\nComment On Lines Of A Plain File",
+   "kind": "rounded",
+   "size": "small",
+   "x": 64072,
+   "y": 663,
+   "w": 152,
+   "h": 152
+  },
+  "story.technical.be94567791": {
+   "type": "shape",
+   "color": "yellow",
+   "text": "*Files App*\nRefactor File Explorer To Be Independent And Synchronized",
+   "kind": "rounded",
+   "size": "small",
+   "x": 75000,
+   "y": 663,
+   "w": 152,
+   "h": 152
+  },
+  "story.technical.f632860e49": {
+   "type": "shape",
+   "color": "yellow",
+   "text": "*Files App*\nRefactor Content Viewer To Be Independent And Synchronized",
+   "kind": "rounded",
+   "size": "small",
+   "x": 75176,
+   "y": 663,
+   "w": 152,
+   "h": 152
+  },
+  "story.technical.606c56dfb9": {
+   "type": "shape",
+   "color": "yellow",
+   "text": "*Graph App*\nRefactor KG App To Be Independent And Synchronized",
+   "kind": "rounded",
+   "size": "small",
+   "x": 75352,
+   "y": 663,
+   "w": 152,
+   "h": 152
+  },
+  "story.technical.d528b34a32": {
+   "type": "shape",
+   "color": "yellow",
+   "text": "*Graph App*\nRefactor KG App To Use Practice Model Shaped UI Components",
+   "kind": "rounded",
+   "size": "small",
+   "x": 75528,
+   "y": 663,
+   "w": 152,
+   "h": 152
+  },
+  "story.user.5c5a8fb6a9": {
+   "type": "shape",
+   "color": "yellow",
+   "text": "*User*\nSee Stories And Classes Beside Content",
+   "kind": "rounded",
+   "size": "small",
+   "x": 97524,
+   "y": 663,
+   "w": 152,
+   "h": 152
+  },
+  "story.user.8437d12900": {
+   "type": "shape",
+   "color": "yellow",
+   "text": "*Person*\nWalk The Increment Tree",
+   "kind": "rounded",
+   "size": "small",
+   "x": 71244,
+   "y": 663,
+   "w": 152,
+   "h": 152
+  },
+  "story.user.a84ffe5fe9": {
+   "type": "shape",
+   "color": "yellow",
+   "text": "*Person*\nSend To Chat Directly Or To Prompt First",
+   "kind": "rounded",
+   "size": "small",
+   "x": 67476,
+   "y": 663,
+   "w": 152,
+   "h": 152
+  },
+  "story.system.c980b9ac19": {
+   "type": "shape",
+   "color": "yellow",
+   "text": "*Guidance Panel*\nNotify Panes Of Change",
+   "kind": "rounded",
+   "size": "small",
+   "x": 70704,
+   "y": 663,
+   "w": 152,
+   "h": 152
+  },
+  "story.user.6d2c06e964": {
+   "type": "shape",
+   "color": "yellow",
+   "text": "*Person*\nDisplay Node In Practice Explorer From Explorer Selection",
+   "kind": "rounded",
+   "size": "small",
+   "x": 71420,
+   "y": 663,
+   "w": 152,
+   "h": 152
+  },
+  "story.user.9f7357f230": {
+   "type": "shape",
+   "color": "yellow",
+   "text": "*Person*\nKeep Open Nodes On The Pane",
+   "kind": "rounded",
+   "size": "small",
+   "x": 71596,
+   "y": 663,
+   "w": 152,
+   "h": 152
+  },
+  "story.user.84151af142": {
+   "type": "shape",
+   "color": "yellow",
+   "text": "*Person*\nChoose Chat For Messages",
+   "kind": "rounded",
+   "size": "small",
+   "x": 67652,
+   "y": 663,
+   "w": 152,
+   "h": 152
+  },
+  "story.user.d46aea53df": {
+   "type": "shape",
+   "color": "yellow",
+   "text": "*Person*\nShow Story UI As Pane",
+   "kind": "rounded",
+   "size": "small",
+   "x": 69272,
+   "y": 663,
+   "w": 152,
+   "h": 152
+  },
   "increment.ec24b2e8cb": {
    "type": "shape",
    "color": "white",
@@ -11249,50 +11518,6 @@
    "x": 44,
    "y": 663,
    "w": 176,
-   "h": 152
-  },
-  "story.user.6910a83836": {
-   "type": "shape",
-   "color": "yellow",
-   "text": "*Person*\nEnable Or Disable Synchronization Across UIs",
-   "kind": "rounded",
-   "size": "small",
-   "x": 53544,
-   "y": 663,
-   "w": 152,
-   "h": 152
-  },
-  "story.user.4cf281b3e4": {
-   "type": "shape",
-   "color": "yellow",
-   "text": "*Person*\nSelect Parent UI To Drive Synchronization",
-   "kind": "rounded",
-   "size": "small",
-   "x": 53720,
-   "y": 663,
-   "w": 152,
-   "h": 152
-  },
-  "story.user.b954740373": {
-   "type": "shape",
-   "color": "yellow",
-   "text": "*Person*\nSync All Panes With Parent",
-   "kind": "rounded",
-   "size": "small",
-   "x": 53896,
-   "y": 663,
-   "w": 152,
-   "h": 152
-  },
-  "story.user.7a90e4d759": {
-   "type": "shape",
-   "color": "yellow",
-   "text": "*Person*\nSelect Session Branch And Worktree",
-   "kind": "rounded",
-   "size": "small",
-   "x": 45856,
-   "y": 663,
-   "w": 152,
    "h": 152
   },
   "story.user.8a6dfa6e91": {
@@ -11306,17 +11531,6 @@
    "w": 152,
    "h": 152
   },
-  "story.user.1107b5a323": {
-   "type": "shape",
-   "color": "yellow",
-   "text": "*Person*\nChoose Session Workpath And Areas",
-   "kind": "rounded",
-   "size": "small",
-   "x": 46384,
-   "y": 663,
-   "w": 152,
-   "h": 152
-  },
   "story.user.cb5e471a40": {
    "type": "shape",
    "color": "yellow",
@@ -11324,72 +11538,6 @@
    "kind": "rounded",
    "size": "small",
    "x": 46736,
-   "y": 663,
-   "w": 152,
-   "h": 152
-  },
-  "story.user.771226e931": {
-   "type": "shape",
-   "color": "yellow",
-   "text": "*Person*\nToggle Fidelities",
-   "kind": "rounded",
-   "size": "small",
-   "x": 48696,
-   "y": 663,
-   "w": 152,
-   "h": 152
-  },
-  "story.user.3a2706ae35": {
-   "type": "shape",
-   "color": "yellow",
-   "text": "*Person*\nCount Violations",
-   "kind": "rounded",
-   "size": "small",
-   "x": 50140,
-   "y": 663,
-   "w": 152,
-   "h": 152
-  },
-  "story.user.b0126bd2b5": {
-   "type": "shape",
-   "color": "yellow",
-   "text": "*Person*\nChoose Chat For Messages",
-   "kind": "rounded",
-   "size": "small",
-   "x": 54964,
-   "y": 663,
-   "w": 152,
-   "h": 152
-  },
-  "story.user.28c8c92dda": {
-   "type": "shape",
-   "color": "yellow",
-   "text": "*Person*\nSend To Chat Directly Or To Prompt First",
-   "kind": "rounded",
-   "size": "small",
-   "x": 55140,
-   "y": 663,
-   "w": 152,
-   "h": 152
-  },
-  "story.user.cf5d735e71": {
-   "type": "shape",
-   "color": "yellow",
-   "text": "*Person*\nDisplay Error In Every UI",
-   "kind": "rounded",
-   "size": "small",
-   "x": 55504,
-   "y": 663,
-   "w": 152,
-   "h": 152
-  },
-  "story.user.cb77905177": {
-   "type": "shape",
-   "color": "yellow",
-   "text": "*Person*\nSend Error To Chat To Fix",
-   "kind": "rounded",
-   "size": "small",
-   "x": 55680,
    "y": 663,
    "w": 152,
    "h": 152
@@ -11445,17 +11593,6 @@
    "kind": "rounded",
    "size": "small",
    "x": 57464,
-   "y": 663,
-   "w": 152,
-   "h": 152
-  },
-  "story.user.208f5b12f7": {
-   "type": "shape",
-   "color": "yellow",
-   "text": "*Person*\nShow Story UI As Pane",
-   "kind": "rounded",
-   "size": "small",
-   "x": 57640,
    "y": 663,
    "w": 152,
    "h": 152
@@ -11537,17 +11674,6 @@
    "w": 152,
    "h": 152
   },
-  "story.system.d893d82de1": {
-   "type": "shape",
-   "color": "yellow",
-   "text": "*Guidance Panel*\nNotify Panes Of Change",
-   "kind": "rounded",
-   "size": "small",
-   "x": 60128,
-   "y": 663,
-   "w": 152,
-   "h": 152
-  },
   "story.user.76a8f903bd": {
    "type": "shape",
    "color": "yellow",
@@ -11555,50 +11681,6 @@
    "kind": "rounded",
    "size": "small",
    "x": 54072,
-   "y": 663,
-   "w": 152,
-   "h": 152
-  },
-  "story.technical.a8ffd8205f": {
-   "type": "shape",
-   "color": "yellow",
-   "text": "*Files App*\nRefactor File Explorer To Be Independent And Synchronized",
-   "kind": "rounded",
-   "size": "small",
-   "x": 64600,
-   "y": 663,
-   "w": 152,
-   "h": 152
-  },
-  "story.technical.6ca288ee78": {
-   "type": "shape",
-   "color": "yellow",
-   "text": "*Files App*\nRefactor Content Viewer To Be Independent And Synchronized",
-   "kind": "rounded",
-   "size": "small",
-   "x": 64776,
-   "y": 663,
-   "w": 152,
-   "h": 152
-  },
-  "story.technical.4fb63eb824": {
-   "type": "shape",
-   "color": "yellow",
-   "text": "*Graph App*\nRefactor KG App To Be Independent And Synchronized",
-   "kind": "rounded",
-   "size": "small",
-   "x": 64952,
-   "y": 663,
-   "w": 152,
-   "h": 152
-  },
-  "story.user.dc99caa862": {
-   "type": "shape",
-   "color": "yellow",
-   "text": "*Person*\nDisplay Node In Practice Explorer From Explorer Selection",
-   "kind": "rounded",
-   "size": "small",
-   "x": 60492,
    "y": 663,
    "w": 152,
    "h": 152
@@ -11625,17 +11707,6 @@
    "w": 152,
    "h": 152
   },
-  "story.user.c51ef6c49f": {
-   "type": "shape",
-   "color": "yellow",
-   "text": "*Person*\nEdit Story Map In Practice Explorer",
-   "kind": "rounded",
-   "size": "small",
-   "x": 63356,
-   "y": 663,
-   "w": 152,
-   "h": 152
-  },
   "story.user.6a72a58a36": {
    "type": "shape",
    "color": "yellow",
@@ -11658,39 +11729,6 @@
    "w": 152,
    "h": 152
   },
-  "story.user.18de315fe4": {
-   "type": "shape",
-   "color": "yellow",
-   "text": "*Person*\nAdd Comment To Node Or Edge In Any Window",
-   "kind": "rounded",
-   "size": "small",
-   "x": 50504,
-   "y": 663,
-   "w": 152,
-   "h": 152
-  },
-  "story.user.518e6c6f5a": {
-   "type": "shape",
-   "color": "yellow",
-   "text": "*Person*\nEdit And Delete Comment On Node Or Edge",
-   "kind": "rounded",
-   "size": "small",
-   "x": 50680,
-   "y": 663,
-   "w": 152,
-   "h": 152
-  },
-  "story.user.967fe42f67": {
-   "type": "shape",
-   "color": "yellow",
-   "text": "*Person*\nSend Comments To Chat As Draft",
-   "kind": "rounded",
-   "size": "small",
-   "x": 50856,
-   "y": 663,
-   "w": 152,
-   "h": 152
-  },
   "story.user.b652b1c4cb": {
    "type": "shape",
    "color": "yellow",
@@ -11698,50 +11736,6 @@
    "kind": "rounded",
    "size": "small",
    "x": 88532,
-   "y": 663,
-   "w": 152,
-   "h": 152
-  },
-  "story.user.9e0a82b9f7": {
-   "type": "shape",
-   "color": "yellow",
-   "text": "*User*\nSee Stories And Classes Beside Content",
-   "kind": "rounded",
-   "size": "small",
-   "x": 88708,
-   "y": 663,
-   "w": 152,
-   "h": 152
-  },
-  "story.user.c454ac1bd5": {
-   "type": "shape",
-   "color": "yellow",
-   "text": "*Chat Bar*\nShow Failure Icon In Status Row",
-   "kind": "rounded",
-   "size": "small",
-   "x": 28660,
-   "y": 663,
-   "w": 152,
-   "h": 152
-  },
-  "story.user.803ebbd6a9": {
-   "type": "shape",
-   "color": "yellow",
-   "text": "*Person*\nOpen Failure From Its Icon",
-   "kind": "rounded",
-   "size": "small",
-   "x": 28836,
-   "y": 663,
-   "w": 152,
-   "h": 152
-  },
-  "story.user.1f28cc2917": {
-   "type": "shape",
-   "color": "yellow",
-   "text": "*Person*\nList Every Error From Error Icon",
-   "kind": "rounded",
-   "size": "small",
-   "x": 56032,
    "y": 663,
    "w": 152,
    "h": 152
@@ -11775,50 +11769,6 @@
    "kind": "rounded",
    "size": "small",
    "x": 56560,
-   "y": 663,
-   "w": 152,
-   "h": 152
-  },
-  "story.user.3eaf48034e": {
-   "type": "shape",
-   "color": "yellow",
-   "text": "*Installer*\nGenerate Base UI Components For Stories Practice",
-   "kind": "rounded",
-   "size": "small",
-   "x": 2944,
-   "y": 663,
-   "w": 152,
-   "h": 152
-  },
-  "story.technical.4e91f55f1c": {
-   "type": "shape",
-   "color": "yellow",
-   "text": "*Files App*\nRefactor File Explorer To Use Practice Model Shaped UI Components",
-   "kind": "rounded",
-   "size": "small",
-   "x": 65128,
-   "y": 663,
-   "w": 152,
-   "h": 152
-  },
-  "story.technical.d7e4043516": {
-   "type": "shape",
-   "color": "yellow",
-   "text": "*Files App*\nRefactor Content Viewer To Use Practice Model Shaped UI Components",
-   "kind": "rounded",
-   "size": "small",
-   "x": 65304,
-   "y": 663,
-   "w": 152,
-   "h": 152
-  },
-  "story.technical.907d1be34b": {
-   "type": "shape",
-   "color": "yellow",
-   "text": "*Graph App*\nRefactor KG App To Use Practice Model Shaped UI Components",
-   "kind": "rounded",
-   "size": "small",
-   "x": 65480,
    "y": 663,
    "w": 152,
    "h": 152
@@ -11867,39 +11817,6 @@
    "w": 152,
    "h": 152
   },
-  "story.user.cabfc3d761": {
-   "type": "shape",
-   "color": "yellow",
-   "text": "*Installer*\nGenerate Base UI Components For Knowledge Graph Nodes",
-   "kind": "rounded",
-   "size": "small",
-   "x": 3120,
-   "y": 663,
-   "w": 152,
-   "h": 152
-  },
-  "story.user.17d5be8bc9": {
-   "type": "shape",
-   "color": "yellow",
-   "text": "*Person*\nKeep Open Nodes On The Pane",
-   "kind": "rounded",
-   "size": "small",
-   "x": 60844,
-   "y": 663,
-   "w": 152,
-   "h": 152
-  },
-  "story.user.6b1af74425": {
-   "type": "shape",
-   "color": "yellow",
-   "text": "*Person*\nWalk The Increment Tree",
-   "kind": "rounded",
-   "size": "small",
-   "x": 61020,
-   "y": 663,
-   "w": 152,
-   "h": 152
-  },
   "story.user.be241935e4": {
    "type": "shape",
    "color": "yellow",
@@ -11918,50 +11835,6 @@
    "kind": "rounded",
    "size": "small",
    "x": 87816,
-   "y": 663,
-   "w": 152,
-   "h": 152
-  },
-  "story.user.9289822365": {
-   "type": "shape",
-   "color": "yellow",
-   "text": "*Person*\nKeep A Node Comment When Its Lines Move",
-   "kind": "rounded",
-   "size": "small",
-   "x": 51032,
-   "y": 663,
-   "w": 152,
-   "h": 152
-  },
-  "story.user.5c12008f6e": {
-   "type": "shape",
-   "color": "yellow",
-   "text": "*Person*\nComment On Lines Of A Plain File",
-   "kind": "rounded",
-   "size": "small",
-   "x": 51208,
-   "y": 663,
-   "w": 152,
-   "h": 152
-  },
-  "story.user.c4f8b3a0ed": {
-   "type": "shape",
-   "color": "yellow",
-   "text": "*Person*\nAdd An Allowed Child To A Node",
-   "kind": "rounded",
-   "size": "small",
-   "x": 64236,
-   "y": 663,
-   "w": 152,
-   "h": 152
-  },
-  "story.user.edcc9e26e6": {
-   "type": "shape",
-   "color": "yellow",
-   "text": "*Person*\nEdit A Node's Allowed Properties",
-   "kind": "rounded",
-   "size": "small",
-   "x": 64412,
    "y": 663,
    "w": 152,
    "h": 152
@@ -12087,7 +11960,7 @@
    "w": 152,
    "h": 152
   },
-  "story.user.3210ff599a": {
+  "story.user.c9a3be3ec1": {
    "type": "shape",
    "color": "yellow",
    "text": "*Person*\nMark Session Done In Stage",
@@ -12098,7 +11971,7 @@
    "w": 152,
    "h": 152
   },
-  "story.user.d7a0fc55b5": {
+  "story.user.a2c24e7cbc": {
    "type": "shape",
    "color": "yellow",
    "text": "*Person*\nChoose Session Folders From Chat Bar",
@@ -12120,7 +11993,7 @@
    "w": 152,
    "h": 152
   },
-  "story.user.2d000e0a2a": {
+  "story.user.3c9951ada4": {
    "type": "shape",
    "color": "yellow",
    "text": "*Claude Code*\nRefuse Forbidden Edits",
@@ -12131,7 +12004,7 @@
    "w": 152,
    "h": 152
   },
-  "story.user.20d1cf202f": {
+  "story.user.dba1fd55af": {
    "type": "shape",
    "color": "yellow",
    "text": "*Claude Code*\nWarn When Work Outruns Fidelity",
@@ -12142,7 +12015,7 @@
    "w": 152,
    "h": 152
   },
-  "story.user.f5996eb42c": {
+  "story.user.8607140611": {
    "type": "shape",
    "color": "yellow",
    "text": "*Claude Code*\nCatch Banned Words In Markdown",
@@ -12153,7 +12026,7 @@
    "w": 152,
    "h": 152
   },
-  "story.user.1a28f6e48b": {
+  "story.user.3d3e21fad8": {
    "type": "shape",
    "color": "yellow",
    "text": "*Claude Code*\nWarn On Branch Mismatch",
@@ -12391,17 +12264,6 @@
    "kind": "rounded",
    "size": "small",
    "x": 38180,
-   "y": 1111,
-   "w": 152,
-   "h": 152
-  },
-  "story.system.c6fc1e4ca3": {
-   "type": "shape",
-   "color": "yellow",
-   "text": "*Session*\nKeep Every Change To Session Record",
-   "kind": "rounded",
-   "size": "small",
-   "x": 17416,
    "y": 1111,
    "w": 152,
    "h": 152
@@ -12659,17 +12521,6 @@
    "w": 152,
    "h": 152
   },
-  "story.user.74c3110c04": {
-   "type": "shape",
-   "color": "yellow",
-   "text": "*Guidance*\nAdd Edit Delete And Move Practice Graph Node",
-   "kind": "rounded",
-   "size": "small",
-   "x": 67616,
-   "y": 1335,
-   "w": 152,
-   "h": 152
-  },
   "story.user.ded9df7a5d": {
    "type": "shape",
    "color": "yellow",
@@ -12923,7 +12774,7 @@
    "w": 176,
    "h": 152
   },
-  "story.user.7e9f7e5ebb": {
+  "story.user.f9230f368e": {
    "type": "shape",
    "color": "yellow",
    "text": "*Claude Code*\nAutocomplete CDD Commands",
@@ -12934,7 +12785,7 @@
    "w": 152,
    "h": 152
   },
-  "story.user.745981fbf4": {
+  "story.user.b09c58f361": {
    "type": "shape",
    "color": "yellow",
    "text": "*Claude Code*\nShow Command Argument Hints",
@@ -12945,7 +12796,7 @@
    "w": 152,
    "h": 152
   },
-  "story.user.df056c69c8": {
+  "story.user.74abd21103": {
    "type": "shape",
    "color": "yellow",
    "text": "*Chat Bar*\nDisplay Action Before Fidelity Dots",
@@ -12956,7 +12807,7 @@
    "w": 152,
    "h": 152
   },
-  "story.user.304496c3e1": {
+  "story.user.132e194546": {
    "type": "shape",
    "color": "yellow",
    "text": "*Person*\nAdd Comment To Sent Command",
@@ -12967,7 +12818,7 @@
    "w": 152,
    "h": 152
   },
-  "story.user.b3ef7aaee2": {
+  "story.user.d4a163f63f": {
    "type": "shape",
    "color": "yellow",
    "text": "*Claude Code*\nAnnounce CDD Tool Calls",
@@ -12978,7 +12829,7 @@
    "w": 152,
    "h": 152
   },
-  "story.user.237963220c": {
+  "story.user.7c157fad65": {
    "type": "shape",
    "color": "yellow",
    "text": "*Claude Code*\nSuggest Next Command",
@@ -12989,7 +12840,7 @@
    "w": 152,
    "h": 152
   },
-  "story.user.490e6fe94d": {
+  "story.user.0093ba6c3a": {
    "type": "shape",
    "color": "yellow",
    "text": "*Claude Code*\nWrite Handoff When Session Ends",
@@ -13000,7 +12851,7 @@
    "w": 152,
    "h": 152
   },
-  "story.user.c027884cca": {
+  "story.user.f40968a309": {
    "type": "shape",
    "color": "red",
    "text": "*Claude Code*\nOffer Correction Log Entry",
@@ -13011,7 +12862,7 @@
    "w": 152,
    "h": 152
   },
-  "story.user.a2149b42c1": {
+  "story.user.8b180dc9d1": {
    "type": "shape",
    "color": "yellow",
    "text": "*Claude Code*\nOffer Decision Record",
@@ -13154,17 +13005,6 @@
    "w": 176,
    "h": 152
   },
-  "story.user.7336abf8e5": {
-   "type": "shape",
-   "color": "yellow",
-   "text": "*Person*\nSave Edited File",
-   "kind": "rounded",
-   "size": "small",
-   "x": 86384,
-   "y": 2455,
-   "w": 152,
-   "h": 152
-  },
   "story.user.9af8997b6e": {
    "type": "shape",
    "color": "yellow",
@@ -13218,17 +13058,6 @@
    "x": 44,
    "y": 2903,
    "w": 176,
-   "h": 152
-  },
-  "story.system.56b7d4b416": {
-   "type": "shape",
-   "color": "yellow",
-   "text": "*Knowledge Graph*\nKeep Node Edit In Change Log",
-   "kind": "rounded",
-   "size": "small",
-   "x": 69940,
-   "y": 2903,
-   "w": 152,
    "h": 152
   },
   "story.system.cc18d62b01": {
@@ -13297,17 +13126,6 @@
    "w": 176,
    "h": 152
   },
-  "story.user.63e9dfdc6d": {
-   "type": "shape",
-   "color": "yellow",
-   "text": "*Practice Node*\nWrite Node Edit To Drawio",
-   "kind": "rounded",
-   "size": "small",
-   "x": 80456,
-   "y": 3127,
-   "w": 152,
-   "h": 152
-  },
   "story.user.4637489b1c": {
    "type": "shape",
    "color": "yellow",
@@ -13328,17 +13146,6 @@
    "x": 44,
    "y": 3351,
    "w": 176,
-   "h": 152
-  },
-  "story.user.0718a77e05": {
-   "type": "shape",
-   "color": "yellow",
-   "text": "*Practice Node*\nWrite Node Edit To Code",
-   "kind": "rounded",
-   "size": "small",
-   "x": 80456,
-   "y": 3351,
-   "w": 152,
    "h": 152
   },
   "story.system.1e84b100af": {

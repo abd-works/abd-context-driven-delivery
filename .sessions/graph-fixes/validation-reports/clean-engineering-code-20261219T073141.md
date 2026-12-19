@@ -1,11 +1,11 @@
 # Graph rule validation
 
-**Generated:** 2026-12-18 21:30:34 UTC
+**Generated:** 2026-12-19 07:31:41 UTC
 **Project:** abd-cdd-graph-fixes
 **Action:** validate (graph JSON + AI rules)
 
 **Graph sources:**
-- `C:\dev\abd-cdd-graph-fixes\.sessions\graph-fixes\.context\checked-graphs\clean-engineering-code-20261218T213034\graph.json`
+- `C:\dev\abd-cdd-graph-fixes\.sessions\graph-fixes\.context\checked-graphs\clean-engineering-code-20261219T073141\graph.json`
 
 **The session's graph also held, and practice-wide rules compared against:**
 - `.`
@@ -18,6 +18,7 @@
 - `cdd_guidance/practices`
 - `harness`
 - `harness/.context`
+- `harness/agent_tools`
 - `harness/apps`
 - `harness/chat`
 - `harness/chat-ui`
@@ -25,6 +26,7 @@
 - `harness/evals`
 - `harness/guidance`
 - `harness/guidance_actions`
+- `harness/installation`
 - `harness/mcp`
 - `harness/metrics`
 - `harness/panes`
@@ -37,6 +39,7 @@
 - `story_tests/author-story-maps`
 - `story_tests/connect-sessions-across-channels-and-apps`
 - `story_tests/deliver-work-with-context-guidance`
+- `story_tests/draw-practice-models-on-claude-whiteboard`
 - `story_tests/explore-stories-in-story-ui`
 - `story_tests/interact-with-generated-content-using-guidance-panel`
 - `story_tests/interact-with-knowledge-graph-using-ui-components`
@@ -45,6 +48,7 @@
 - `story_tests/queue-prompts-for-later`
 - `story_tests/read-files-in-content-viewer`
 - `story_tests/register-and-install-toolsets`
+- `story_tests/review-end-to-end-screens`
 - `story_tests/review-generated-work-in-file-windows`
 - `tools`
 - `tools/prompt_notify`
@@ -52,9 +56,9 @@
 
 ## Summary
 
-**Total graph violations:** 5
-**Rules with graph hits:** 1
-**Candidates for the judge to read:** 5. A rule that requires a judge listed each; none is a violation until the judge reads it and fails it.
+**No graph rule violations.** All scanned graph rules passed.
+**Schema violations:** none. Every node the graph checked has what its schema asks of it.
+**Rule violations:** 0, of 0 rules.
 **AI rules in scope:** 45
 
 ## Rules
@@ -209,14 +213,6 @@ Rule text: [clean_engineering/clean_engineering.md:434](C:\dev\abd-cdd-graph-fix
 
 Rule text: [tdd/tdd.md:232](C:\dev\abd-cdd-graph-fixes-live\cdd_guidance\practices\tdd\tdd.md#L232)
 
-**Candidates for the judge to read:** 5
-
-- [?] **CANDIDATE** **[graph rule]** - [cdd_guidance/patterns/cdd_architecture/practices/clean_engineering/rules/layer_rules.py](C:\dev\abd-cdd-graph-fixes\cdd_guidance\patterns\cdd_architecture\practices\clean_engineering\rules\layer_rules.py#L23): Operation `check`: No observation or step reaches the public operation 'check', directly or through an operation it invokes: add a test that invokes it.
-- [?] **CANDIDATE** **[graph rule]** - [cdd_guidance/patterns/cdd_architecture/practices/clean_engineering/rules/layer_rules.py](C:\dev\abd-cdd-graph-fixes\cdd_guidance\patterns\cdd_architecture\practices\clean_engineering\rules\layer_rules.py#L35): Operation `check`: No observation or step reaches the public operation 'check', directly or through an operation it invokes: add a test that invokes it.
-- [?] **CANDIDATE** **[graph rule]** - [cdd_guidance/patterns/cdd_architecture/practices/clean_engineering/rules/layer_rules.py](C:\dev\abd-cdd-graph-fixes\cdd_guidance\patterns\cdd_architecture\practices\clean_engineering\rules\layer_rules.py#L48): Operation `check`: No observation or step reaches the public operation 'check', directly or through an operation it invokes: add a test that invokes it.
-- [?] **CANDIDATE** **[graph rule]** - [cdd_guidance/patterns/cdd_architecture/practices/clean_engineering/rules/layer_rules.py](C:\dev\abd-cdd-graph-fixes\cdd_guidance\patterns\cdd_architecture\practices\clean_engineering\rules\layer_rules.py#L61): Operation `check`: No observation or step reaches the public operation 'check', directly or through an operation it invokes: add a test that invokes it.
-- [?] **CANDIDATE** **[graph rule]** - [cdd_guidance/patterns/cdd_architecture/practices/clean_engineering/rules/layer_rules.py](C:\dev\abd-cdd-graph-fixes\cdd_guidance\patterns\cdd_architecture\practices\clean_engineering\rules\layer_rules.py#L74): Operation `check`: No observation or step reaches the public operation 'check', directly or through an operation it invokes: add a test that invokes it.
-
 ### `class-demonstrated-by-a-test`
 
 Rule text: [tdd/tdd.md:233](C:\dev\abd-cdd-graph-fixes-live\cdd_guidance\practices\tdd\tdd.md#L233)
@@ -248,15 +244,3 @@ Rule text: [performance/performance.md:139](C:\dev\abd-cdd-graph-fixes-live\cdd_
 ### `measure-says-what-it-times`
 
 Rule text: [performance/performance.md:140](C:\dev\abd-cdd-graph-fixes-live\cdd_guidance\practices\performance\performance.md#L140)
-
-### `delete-unused-classes`
-
-Rule text: [clean_engineering/clean_engineering.md:310](C:\dev\abd-cdd-graph-fixes-live\cdd_guidance\practices\clean_engineering\clean_engineering.md#L310)
-
-**Graph violations:** 5
-
-- [X] **ERROR** **[graph rule]** - [cdd_guidance/patterns/cdd_architecture/practices/clean_engineering/rules/layer_rules.py](C:\dev\abd-cdd-graph-fixes\cdd_guidance\patterns\cdd_architecture\practices\clean_engineering\rules\layer_rules.py#L17): OoadClass `GeneratedIsNeverEdited`: Class 'GeneratedIsNeverEdited': no use — delete it with its specs. No class uses it or is used by it, nothing calls into it, and none of the `code_reach` ways its `.context/config.json` names reaches it.
-- [X] **ERROR** **[graph rule]** - [cdd_guidance/patterns/cdd_architecture/practices/clean_engineering/rules/layer_rules.py](C:\dev\abd-cdd-graph-fixes\cdd_guidance\patterns\cdd_architecture\practices\clean_engineering\rules\layer_rules.py#L29): OoadClass `BaseComponentsOwnNodeBehaviour`: Class 'BaseComponentsOwnNodeBehaviour': no use — delete it with its specs. No class uses it or is used by it, nothing calls into it, and none of the `code_reach` ways its `.context/config.json` names reaches it.
-- [X] **ERROR** **[graph rule]** - [cdd_guidance/patterns/cdd_architecture/practices/clean_engineering/rules/layer_rules.py](C:\dev\abd-cdd-graph-fixes\cdd_guidance\patterns\cdd_architecture\practices\clean_engineering\rules\layer_rules.py#L42): OoadClass `PresentationHoldsNoLogic`: Class 'PresentationHoldsNoLogic': no use — delete it with its specs. No class uses it or is used by it, nothing calls into it, and none of the `code_reach` ways its `.context/config.json` names reaches it.
-- [X] **ERROR** **[graph rule]** - [cdd_guidance/patterns/cdd_architecture/practices/clean_engineering/rules/layer_rules.py](C:\dev\abd-cdd-graph-fixes\cdd_guidance\patterns\cdd_architecture\practices\clean_engineering\rules\layer_rules.py#L55): OoadClass `AppHoldsPageAndLayoutOnly`: Class 'AppHoldsPageAndLayoutOnly': no use — delete it with its specs. No class uses it or is used by it, nothing calls into it, and none of the `code_reach` ways its `.context/config.json` names reaches it.
-- [X] **ERROR** **[graph rule]** - [cdd_guidance/patterns/cdd_architecture/practices/clean_engineering/rules/layer_rules.py](C:\dev\abd-cdd-graph-fixes\cdd_guidance\patterns\cdd_architecture\practices\clean_engineering\rules\layer_rules.py#L68): OoadClass `AppImportsThePresentation`: Class 'AppImportsThePresentation': no use — delete it with its specs. No class uses it or is used by it, nothing calls into it, and none of the `code_reach` ways its `.context/config.json` names reaches it.

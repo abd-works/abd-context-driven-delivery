@@ -1267,7 +1267,7 @@
           "effect": "",
           "destination": null,
           "pair": {
-            "when": "[Toggle Formats \u203a Keep two format presses made at the same moment \u203a the Person presses the markdown chip on the chat bar while another chat presses the diagram chip on the same session](#interact-with-generated-content-using-guidance-panel/filter-all-uis-by-format/toggle-formats/keep-two-format-presses-made-at-the-same-moment/step-2)",
+            "when": "[Toggle Formats \u203a Keep two format presses made at the same moment \u203a the Person presses the markdown chip on the guidance panel while another chat presses the diagram chip on the same session](#interact-with-generated-content-using-guidance-panel/filter-all-uis-by-format/toggle-formats/keep-two-format-presses-made-at-the-same-moment/step-2)",
             "thens": [
               "[Toggle Formats \u203a Keep two format presses made at the same moment \u203a checkout-flow's format chips show diagram chosen and markdown not](#interact-with-generated-content-using-guidance-panel/filter-all-uis-by-format/toggle-formats/keep-two-format-presses-made-at-the-same-moment/step-3)",
               "[Toggle Formats \u203a Keep two format presses made at the same moment \u203a the guidance selection's version is raised once for each press](#interact-with-generated-content-using-guidance-panel/filter-all-uis-by-format/toggle-formats/keep-two-format-presses-made-at-the-same-moment/step-3/step-1)"

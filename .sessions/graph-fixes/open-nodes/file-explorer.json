@@ -1,4 +1,53 @@
 {
-  "open_nodes": [],
-  "position": 3513
+  "open_nodes": [
+    {
+      "practice": "stories",
+      "path": "interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/toggle-pane-on-or-off"
+    }
+  ],
+  "closed_nodes": [
+    {
+      "practice": "stories",
+      "path": "interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show"
+    },
+    {
+      "practice": "stories",
+      "path": "interact-with-generated-content-using-guidance-panel/arrange-panes"
+    },
+    {
+      "practice": "stories",
+      "path": "interact-with-generated-content-using-guidance-panel"
+    },
+    {
+      "practice": "stories",
+      "path": "interact-with-knowledge-graph-using-ui-components"
+    },
+    {
+      "practice": "stories",
+      "path": "deliver-work-with-context-guidance"
+    },
+    {
+      "practice": "stories",
+      "path": "queue-prompts-for-later"
+    },
+    {
+      "practice": "stories",
+      "path": "/@story-map"
+    },
+    {
+      "practice": "stories",
+      "path": ""
+    },
+    {
+      "practice": "ux",
+      "path": "guidance-page"
+    },
+    {
+      "practice": "ux",
+      "path": ""
+    }
+  ],
+  "open_entries": [],
+  "closed_entries": [],
+  "position": 3750
 }

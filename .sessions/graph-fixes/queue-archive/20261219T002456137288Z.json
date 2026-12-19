@@ -1,0 +1,25 @@
+{
+  "chat": "5d0a76f1-d9f9-4def-abf0-a94850db0fdb",
+  "taken_off": "2026-12-19T00:24:56.137288+00:00",
+  "prompts": [
+    {
+      "id": "f77adff0d9d7",
+      "text": "Deferred by the person to the CDD practice guidance pattern (card c7542a53935f); nothing is built here. The person, 2026-12-18: \"object model - simple oo typed model (do we need one ? ASSES and TELL ME); test show me stroies in the example OOAAD in the model; compare it to the yaml\".\nAfter the person has accepted the CDD tool schema. Assess whether the CDD tool overlay needs a typed object model beside its schema yaml (what would read it that cannot read the yaml: the graph overlay code, the rules, the Knowledge Graph's node kinds, the builder), and say yes or no with the reason. Show Stories in the Clean Engineering model form (OOAD classes) under the overlay, and compare it line by line with the yaml's Stories example: what each holds that the other does not.\nDone: the assessment and the comparison in .sessions/graph-fixes/cdd-tool-overlay-draft.md for the person; the model written only if the answer is yes.\nCode area: cdd_guidance/patterns/cdd_tool.",
+      "steps": [
+        {
+          "text": "[interruption] The person, 2026-12-18: \"lets asses objet model need\" and \"what is the value in tellikng refactor to validate its work aginst thisde schema - no real code or KG backs it but could it be a good contrasint for the judege and gernator\". Lead's assessment: no new object model. CDD already has one for schemas (harness/guidance/schema.py: Schema, SchemaType, SchemaRelationship) and one for overlays (harness/graph/pattern_overlays.py GraphOverlay, one subclass per pattern, as cdd_architecture/graph_overlay.py). Schema.load reads all three cdd_tool schemas (28 + 10 + 5 = 43 types) but misreads them: the comment after an attribute is read as type names (belongsTo's targets come back as cddDomainModule, module, package, from, the, base, type, ...), the cardinality [1..*] is not read (every relationship reads as leads to one), and `is: class    # ...` keeps its comment as the supertype. Needed: Schema strips the comment and keeps it as the attribute's meaning, reads the cardinality, reads owns/link; then a CddToolOverlay(GraphOverlay) that types nodes by annotation (@agent_toolset, @language_adapter, @identity, @data_field) and isGenerated. Until then the schema is a constraint only for a judge and the generate instructions, not for validate.",
+          "state": "pending",
+          "title": "Object model assessed: no new model, extend the schema reader CDD already has"
+        },
+        {
+          "text": "Deferred by the person, 2026-12-18: \"we need to defer object model, qujestin for cdd practice guidliens!\". Whether the overlays need an object model is decided with the CDD practice guidance pattern (card c7542a53935f), not for the CDD tool pattern. Nothing is built here until then.",
+          "state": "pending",
+          "title": "Object model deferred to the CDD practice guidance pattern"
+        }
+      ],
+      "is_done": false,
+      "robot": "Overlay",
+      "title": "CDD tool overlay: is an object model needed, with Stories shown in it"
+    }
+  ]
+}

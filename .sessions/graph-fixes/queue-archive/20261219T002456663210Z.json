@@ -1,0 +1,12 @@
+{
+  "chat": "5d0a76f1-d9f9-4def-abf0-a94850db0fdb",
+  "taken_off": "2026-12-19T00:24:56.663210+00:00",
+  "prompts": [
+    {
+      "id": "4b30b07f07d0",
+      "text": "Work, not a decision. Largely done or moved: the 11 rules kept are in cdd_tool.md and on the schemas (f1ffa77e8); their checks and the test on today's code are cards 264895ac17ed and 70268cfcb72f. The person, 2026-12-18: \"rules --> code rules just like the base patterns rules have in do n ot ude that are out of date, what judge rulles and code rules do we need - Test; take any of the current work does it show problems, take the unrefactored prasctices - what do we see as errors?\".\nLeft here: for each rule kept, a failing and a repaired example (rules/rule_examples.py form), failing examples first; then validate with the overlay on the work refactored this increment (the Stories practice, panel/apps) and on practices not yet refactored (DDD, UX, BDD, Clean Engineering, space/kanban): list what each rule reports, and say for each report whether it is a real fault or a rule that is wrong.\nDone: rules and their examples passing; the two validate results grouped by rule, shown to the person.\nCode area: cdd_guidance/patterns/cdd_tool.",
+      "robot": "Overlay",
+      "title": "CDD tool overlay: its checked and judged rules, tested on today's code"
+    }
+  ]
+}

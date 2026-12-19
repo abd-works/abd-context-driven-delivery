@@ -92,6 +92,11 @@ def persisted(edit: Callable[..., Answer]) -> Callable[..., Answer]:
         log = read.persisted_on.changes
         if log.is_making:
             return edit(read, *arguments, **named)
+        if not WRITES_PUT_OFF.is_holding():
+            # The files earlier edits write after their answers, one of which may be this edit's own, are written first,
+            # so this edit is made on top of them rather than wait behind them (card c03d9fe96bb4). Not while a rename's
+            # relinks are made, whose files name a path no node is at until the last is.
+            WRITES_AFTER_ANSWER.of(log).files_written_now()
         with read.persisted_on.reads.unchanging([read.practice_key]):
             try:
                 node, handed, said = _checked_before_logging(read, edit, arguments, named)
@@ -1978,7 +1983,7 @@ class PersistentNode(ModelNode):
                 path = edited.change_path
                 edited._path_answered = logged.path_after(path) or path if path == logged.node_path else path
                 edited._change_answered = logged.position
-                WRITES_PUT_OFF.made(lambda: self._written_before_the_answer(logged, call))
+                WRITES_AFTER_ANSWER.of(log).add_files(lambda: self._written_after_answer(logged, call))
                 WRITES_AFTER_ANSWER.of(log).add(lambda: self._drawn_unchanging(logged, call))
             elif replaying:
                 self._written_in_other_formats(logged)
@@ -2086,7 +2091,22 @@ class PersistentNode(ModelNode):
         held = [each for each in nodes if isinstance(each, PersistentNode) and each.type == self.type]
         return {"node_id": held[0].node_id, "file_named_by_tools": held[0].file_named_by_tools} if len(held) == 1 else {}
 
-    def _written_before_the_answer(self, change: NodeChange, call: ToolCall) -> None:
+    def _written_after_answer(self, change: NodeChange, call: ToolCall) -> None:
+        """Write change in each other format but the drawings (``_written_in_other_files``) after the call that made it
+        is answered, or before the next edit is made, whichever comes first (*WritesAfterAnswer* ``add_files``), while no
+        other edit is made and no read of files changes the graph, its files kept in the change log as written for that
+        change (``ChangeLog.writing``), so a server killed meanwhile takes them back and the format, still behind on the
+        change, is caught up from the log as it opens. A change withdrawn since is written in none."""
+        graph = self.persisted_on
+        if graph.changes.is_withdrawn(change):
+            return
+        reads = graph.reads
+        # The thread writing after answers waits for the reads with the Change Log's turn let go, so edits go on.
+        unchanging = reads.unchanging_after_answer if WritesAfterAnswer.draws_after_answers() else reads.unchanging
+        with unchanging([self.practice_key]), graph.changes.making(), edit_whole(graph), graph.changes.writing(change.position):
+            self._written_in_other_files(change, call)
+
+    def _written_in_other_files(self, change: NodeChange, call: ToolCall) -> None:
         """Write change in each other format but the drawings (``_written_where_held``). A write that raises an error no
         write names leaves the edit as made in its own format, as every failed write does: it is told and logged, its
         change waiting in the log for ``graph.synch`` (card 875265a2c6b8)."""

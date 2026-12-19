@@ -76,7 +76,9 @@ class WritesAfterAnswer:
 
     def __init__(self, log: ChangeLog) -> None:
         self._log = log
-        # Each with the chat whose call asked for it (``_asking``).
+        # Each with the chat whose call asked for it (``_asking``): the writes of every format but the drawings first, then
+        # the drawings.
+        self._files: deque[tuple[str, Callable[[], None]]] = deque()
         self._drawings: deque[tuple[str, Callable[[], None]]] = deque()
         self._drawings_behind: deque[tuple[str, Callable[[], bool]]] = deque()
         # Held by the one thread drawing the drawings waiting, taken before the change log's turn.
@@ -89,6 +91,26 @@ class WritesAfterAnswer:
         halfway through the move (card d8a4494eed73)."""
         self._drawings.append((self._asking(), drawn))
         CALLS_BEING_ANSWERED.once_answered(threading.Thread(target=self._drawn_after_answers, name="drawings written after an edit's answer", daemon=True).start)
+
+    def add_files(self, written: Callable[[], None]) -> None:
+        """Write an edit's files in every format but its own and the drawings (written) once the call that made the edit
+        is answered, before any drawing and with no quiet moment awaited, in the order the edits were made: the answer
+        waits only for the change log and the node's own file, every pane showing the edit from the graph at once, and
+        the other files land just after (card c03d9fe96bb4). The next edit writes those still waiting first
+        (``files_written_now``), so it is made on top of them."""
+        self._files.append((self._asking(), written))
+        CALLS_BEING_ANSWERED.once_answered(threading.Thread(target=self._drawn_after_answers, name="files written after an edit's answer", daemon=True).start)
+
+    def files_written_now(self) -> None:
+        """Make every write of files still waiting after an edit's answer (``add_files``) on this thread, in order, each
+        while holding the change log's turn, as the thread writing after answers does: an edit about to be made calls
+        this, since one of those files may be its own, which would otherwise be behind the earlier edit and keep it
+        waiting."""
+        while self._files:
+            with self._log.taking_turns:
+                if not self._files:
+                    return
+                self._made(*self._files.popleft())
 
     def add_drawings_behind(self, drawn: list[Callable[[], bool]]) -> None:
         """Make each of drawn after the call being answered, again for as long as it says another drawing waits: the
@@ -167,7 +189,8 @@ class WritesAfterAnswer:
         token = _DRAWING_AFTER_ANSWERS.set(True)
         try:
             while self._is_waiting:
-                self._quiet_awaited()
+                if not self._files:
+                    self._quiet_awaited()
                 if not self._drew_next():
                     return
         finally:
@@ -180,13 +203,15 @@ class WritesAfterAnswer:
 
     @property
     def _is_waiting(self) -> bool:
-        return bool(self._drawings or self._drawings_behind)
+        return bool(self._files or self._drawings or self._drawings_behind)
 
     def _drew_next(self) -> bool:
         """Make the next drawing's write, the drawings of edits before those behind, while holding the change log's turn,
         once no other thread draws one; whether one waited. A drawing another thread is drawing is waited for."""
         with self._drawing, self._log.taking_turns:
-            if self._drawings:
+            if self._files:
+                self._made(*self._files.popleft())
+            elif self._drawings:
                 self._made(*self._drawings.popleft())
             elif self._drawings_behind:
                 self._made(self._drawings_behind[0][0], self._next_drawn_behind)

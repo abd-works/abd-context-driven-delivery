@@ -43,3 +43,7 @@ What every robot in session graph-fixes follows, beside the global and project i
 - **Overlay:** `cdd_guidance/patterns/cdd_tool` and the two patterns built on it, and what the Clean Engineering reading must keep for them.
 - **Judge:** reads only. It changes no file.
 - **Lead:** the briefs, the queue, the installs and deploys, and its own bug-fix cards.
+
+## Rules stay off
+
+Keep the guidance panel's Rules switch off on the live app and in this session, for every walk and every test (the person, 2026-12-19). Turn it on only inside the scenarios of Toggle Rules And Violations, Count Violations and Open Violations Window, on a throwaway project of the spec's own, never on this repository's session, and turn it off again before the step ends: Rules on in this session reads every file of the repository into the checkout's one shared graph, and every later press of every pane then waits for it.

@@ -6,19 +6,156 @@
     },
     {
       "practice": "stories",
-      "path": "/@story-map"
-    },
-    {
-      "practice": "stories",
       "path": "move-work-forward"
     },
     {
       "practice": "stories",
-      "path": "move-work-forward/move-work-forward-on-board"
+      "path": "/@story-map"
+    },
+    {
+      "practice": "stories",
+      "path": "interact-with-generated-content-using-guidance-panel/arrange-panes"
+    },
+    {
+      "practice": "stories",
+      "path": "interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show"
+    },
+    {
+      "practice": "stories",
+      "path": "interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/toggle-pane-on-or-off"
+    },
+    {
+      "practice": "stories",
+      "path": "interact-with-generated-content-using-guidance-panel/filter-all-uis-by-format"
+    },
+    {
+      "practice": "stories",
+      "path": "interact-with-generated-content-using-guidance-panel/track-and-sync-changes-in-git"
+    },
+    {
+      "practice": "ux",
+      "path": ""
+    },
+    {
+      "practice": "ux",
+      "path": "guidance-page"
+    },
+    {
+      "practice": "clean_engineering",
+      "path": ""
+    },
+    {
+      "practice": "clean_engineering",
+      "path": "space"
+    },
+    {
+      "practice": "clean_engineering",
+      "path": "space/session"
+    },
+    {
+      "practice": "stories",
+      "path": "interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/turn-on-practice-with-its-pane"
+    },
+    {
+      "practice": "stories",
+      "path": "interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/notify-panes-of-change"
+    },
+    {
+      "practice": "stories",
+      "path": "move-work-forward/move-work-forward-on-board/steer-ticket-sessions"
+    },
+    {
+      "practice": "stories",
+      "path": "move-work-forward/move-work-forward-on-board/steer-ticket-sessions/display-ticket-board"
+    },
+    {
+      "practice": "stories",
+      "path": "move-work-forward/move-work-forward-on-board/steer-ticket-sessions/display-ticket-board/open-board"
+    },
+    {
+      "practice": "stories",
+      "path": "move-work-forward/move-work-forward-on-board/steer-ticket-sessions/display-ticket-board/open-board/open-the-board-on-a-project/step-1"
+    },
+    {
+      "practice": "stories",
+      "path": "move-work-forward/move-work-forward-on-board/steer-ticket-sessions/invoke-practice-tools-from-a-ticket"
+    },
+    {
+      "practice": "stories",
+      "path": "work-in-session"
+    },
+    {
+      "practice": "stories",
+      "path": "build-guideline"
+    },
+    {
+      "practice": "stories",
+      "path": "work-in-session/select-repo"
+    },
+    {
+      "practice": "stories",
+      "path": "author-story-maps"
+    },
+    {
+      "practice": "stories",
+      "path": "author-story-maps/view-story-map"
     }
   ],
-  "closed_nodes": [],
+  "closed_nodes": [
+    {
+      "practice": "stories",
+      "path": "interact-with-generated-content-using-guidance-panel/filter-all-uis-by-stage-and-fidelity/show-only-chosen-stages-and-fidelities-in-every-open-ui"
+    },
+    {
+      "practice": "stories",
+      "path": "interact-with-generated-content-using-guidance-panel/filter-all-uis-by-stage-and-fidelity"
+    },
+    {
+      "practice": "clean_engineering",
+      "path": "space/session/space-session/session/show"
+    },
+    {
+      "practice": "clean_engineering",
+      "path": "space/session/space-session/session/session"
+    },
+    {
+      "practice": "clean_engineering",
+      "path": "space/session/space-session/session"
+    },
+    {
+      "practice": "clean_engineering",
+      "path": "space/session/space-session"
+    },
+    {
+      "practice": "stories",
+      "path": "move-work-forward/move-work-forward-on-board/steer-ticket-sessions/display-ticket-board/open-board/open-the-board-on-a-project"
+    },
+    {
+      "practice": "stories",
+      "path": "move-work-forward/move-work-forward-on-board"
+    },
+    {
+      "practice": "stories",
+      "path": "build-guideline/define-guideline-content"
+    },
+    {
+      "practice": "stories",
+      "path": "build-guideline/write-guideline-code"
+    },
+    {
+      "practice": "stories",
+      "path": "work-in-session/work-in-session"
+    },
+    {
+      "practice": "stories",
+      "path": "interact-with-generated-content-using-guidance-panel/track-and-sync-changes-in-git/push-work"
+    },
+    {
+      "practice": "stories",
+      "path": "interact-with-generated-content-using-guidance-panel"
+    }
+  ],
   "open_entries": [],
   "closed_entries": [],
-  "position": 3632
+  "position": 3830
 }

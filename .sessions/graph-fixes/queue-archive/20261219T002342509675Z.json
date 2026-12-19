@@ -1,0 +1,20 @@
+{
+  "chat": "5d0a76f1-d9f9-4def-abf0-a94850db0fdb",
+  "taken_off": "2026-12-19T00:23:42.509675+00:00",
+  "prompts": [
+    {
+      "id": "8c9cd9d3f56b",
+      "text": "Work, not a decision; done on card c966afbaeaa2, which holds the person's later words for the same view. The person, 2026-12-18: \"KG --> we load an overlay on top of a stroeis, we shopuld see the refined node typea dn theri relationships; we might need kg wrappers to see this; but we should see the structrure and violaitons visually\".\nWith the CDD tool overlay chosen, the Knowledge Graph shows a tool's code under the overlay's refined node types (domain class, agentic operation, MCP tool, generated class) with their relationships, and each violation of the overlay's schema and rules on its node. Follow the CDD architecture: what Python can answer is answered in Python and reaches the app through the generated code; order and icons a node needs in the Knowledge Graph go in the practice's or pattern's web/knowledge_graph presentation; nothing of a node in the app. Example first; speed and memory targets kept (one read per practice for the tree, nothing read before a node is opened).\nDone: seen on the live Graph app in a tab of the robot's own, with screenshots in .sessions/graph-fixes/cdd-tool-overlay/ for the person; its tests passing.\nCode area: cdd_guidance/patterns/cdd_tool, harness/graph overlay reading, the pattern's web/knowledge_graph.",
+      "steps": [
+        {
+          "text": "[interruption] heoreticaly if we add this overlay in KG explorer and class model; then we hit a module that houses a python tool ; and instead of a flat list of classes we wee what you justy showed here -- obv some code changes rewuried but thats the goal",
+          "state": "pending",
+          "title": "Goal of the Knowledge Graph view: a module holding a Python tool opens as the overlay's hierarchy"
+        }
+      ],
+      "is_done": false,
+      "robot": "Overlay",
+      "title": "CDD tool overlay: its node types, relationships and violations seen in the Knowledge Graph"
+    }
+  ]
+}

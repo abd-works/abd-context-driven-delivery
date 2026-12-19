@@ -14,7 +14,6 @@ from harness.agent_tools.agent_tools import ToolsetReference
 from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall, ToolRequest
 from harness.graph.change_log import CHANGE_LOG_FILE_NAME, NodeChange
 from harness.graph.removal_places import RemovalPlaces
-from harness.graph.persistent_node import PersistentNode
 from harness.graph.writes_after_answer import WRITES_AFTER_ANSWER, WritesAfterAnswer
 from harness.installation.data_class import data_of
 from harness.mcp.mcp_server import McpHost, ProjectToolsets
@@ -114,7 +113,7 @@ class BoardsProject:
         Change Log as another server left them, each of edits, a tool and its arguments, written in its own format and
         waiting for every other, as a format that could not be written leaves it, and as by_hand, given the project's
         folder, then changed them."""
-        unwritten = patch.object(PersistentNode, "_written_before_the_answer", lambda self, change, call: None)
+        unwritten = patch.object(WritesAfterAnswer, "add_files", lambda self, written: None)
         undrawn = patch.object(WritesAfterAnswer, "add", lambda self, drawn: None)
         with unwritten, undrawn:
             for tool, arguments in edits:
