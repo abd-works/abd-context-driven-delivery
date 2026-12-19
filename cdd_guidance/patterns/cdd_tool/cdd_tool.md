@@ -41,6 +41,7 @@ Three more participants publish and generate the ones above:
   - hooks: `@hook` (`harness/hooks/hooks.py`)
   - what is not published: `@noDeploy`, `@hosted_only` (`harness/annotations/annotation.py`)
   - TypeScript: `@language_adapter`, `@data_field`, `@identity`, `@edits` (`harness/installation/data_class.py`)
+  In the knowledge graph each definition is one node: Clean Engineering reads an annotation node for each definition a decorator names, joined by the declaring module's dotted path and its name (`harness.mcp.mcp_annotations.mcp`), and links each class, operation and property to it by `annotatedWith`; the overlay types CDD's as `cddAnnotation`, refining that node, and each agentic operation, agentic instructions and data field links to its CDD annotations by `annotations`.
 - **Installer**: the classes that read the annotations and publish the MCP tools, install the skills, commands, rules files and hooks, and generate the language adapters. `Installer` (`harness/installation/installer.py`) drives them. They are `SkillInstallation`, `CommandInstallation` and `RulesInstallation` (`harness/installation/files.py`), `McpInstallation` (`harness/mcp/mcp_server.py`), and `LanguageAdapters`, `TypeScriptToolset`, `TypeScriptViews` and `GeneratedPlaces` (`harness/installation/language_adapter.py`).
 - **Skill, command, rules file and hook**: an operation or its instructions installed into the install folder (`.claude/`, `.cursor/`): a skill as `<ide>/skills/<name>/SKILL.md`, a slash command as `<ide>/commands/<name>.md` (such as `/current-session` from `Sessions.current`), an always-on rules file under `<ide>/rules/`, and a hook Claude Code or Cursor runs on an event.
 
@@ -225,7 +226,7 @@ SessionLogTools <<Shared base>>
 
 ### Annotations
 
-Written by hand on the class, its operations and its properties, and read by the installer. The Participants list above names each kind and its file.
+Written by hand on the class, its operations and its properties, and read by the installer. The Participants list above names each kind and its file. A few are read at each call instead: the cdd server reads `@idempotent`, `@long_call` and `@waits_for_news` (`ProjectToolsets` in `harness/mcp/mcp_server.py`), and the agent tool reads `@noSessionLog` (`AgentTool.should_log_session_invocation`).
 
 ```
 Annotations <<Fixed>>
