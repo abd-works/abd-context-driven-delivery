@@ -203,7 +203,11 @@ class _RunningCall:
 
     def cut_off(self) -> None:
         """The run is over for its callers, since the server is about to be stopped with it still running: every
-        caller waiting for it hears that it was cut off, now, while the server can still answer them."""
+        caller waiting for it hears that it was cut off, now, while the server can still answer them. A run whose work
+        has already returned or raised on its thread is not cut off: the event loop hears it end on one of its next turns
+        and its caller hears what it answered, as cdd.restart's chat must hear the restart it asked for succeeded."""
+        if self._worked.is_set():
+            return
         self._is_cut_off = True
         self._ended.set()
 

@@ -377,6 +377,30 @@ with description("tool calls on worker threads") as self:
         with it("should tell its caller to call it again once the server is back"):
             expect(str(self.heard)).to(contain("call it again"))
 
+    # cdd.restart was told to its chat as cut off in 11 restarts of the dev lane on 2026-12-19 (~/.cdd/dev/server.log
+    # line 434646): the server it retires asks itself to stop once the restart's work has returned, before the event
+    # loop has heard the run end, so the restart that succeeded was answered "call it again".
+    with context("with a call whose work has returned, not yet heard by the event loop, when the server is about to be stopped"):
+        with before.each:
+            async def cut_off_once_worked():
+                async with anyio.create_task_group() as callers:
+                    async def call() -> None:
+                        self.heard = await self.calls.run(_call(), LONG_SECONDS, None)
+
+                    callers.start_soon(call)
+                    await anyio.sleep(STARTED_SECONDS)
+                    self.work.released.set()
+                    # Held on the loop, so the run's end is not yet heard when the server cuts its calls off.
+                    self.work.finished.wait(LONG_SECONDS)
+                    time.sleep(STARTED_SECONDS)
+                    self.calls.cut_off()
+
+            self.heard = None
+            anyio.run(cut_off_once_worked)
+
+        with it("should answer its caller with what the work returned"):
+            expect(self.heard).to(equal("written"))
+
     with context("with a call whose caller stopped waiting before it failed"):
         with before.each:
             self.logged = LoggedFailures()
