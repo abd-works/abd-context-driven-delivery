@@ -91,7 +91,7 @@
     }
   },
   "guidance": {
-    "version": 297,
+    "version": 298,
     "stages": [
       "discovery",
       "implementation"
@@ -107,7 +107,7 @@
       "stories/scenarios",
       "stories"
     ],
-    "master_format": "code",
+    "master_format": "diagram",
     "cross_file": false,
     "rules_counted": false
   },
