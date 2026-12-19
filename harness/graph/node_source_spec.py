@@ -99,12 +99,14 @@ with description("a node's source"):
                 expect(lambda: self.graph.source_at("ddd", "move-work-on-board")).to(raise_error(PracticeNotOpenError, "the graph has not opened the practice 'ddd', so it cannot say what is at move-work-on-board"))
 
         # The judge of card 17d7688e8ff0, F4: two siblings of one name share one path, which duplicate_paths reports; none
-        # there let a page take a node it shows for removed.
+        # there let a page take a node it shows for removed. The two are named apart only by case, as node_path_spec's
+        # twins are: a sub-epic is recorded under the path of the epics above it, so two of one exact name are one node
+        # (card e7d17b341253), and an empty one was another only while it was recorded at a folder of its own.
         with context("read at a path two siblings of one name share"):
             with before.all:
                 self.twice_root = Path(SPEC_FOLDERS.made())
                 (self.twice_root / STORY_MAP).parent.mkdir(parents=True)
-                (self.twice_root / STORY_MAP).write_text(STORY_MAP_TEXT + "\n## (E) Display Board\n", encoding="utf-8")
+                (self.twice_root / STORY_MAP).write_text(STORY_MAP_TEXT + "\n## (E) display board\n", encoding="utf-8")
                 self.twice = Graph()
                 self.twice.load_files(str(self.twice_root), ["stories"], [STORY_MAP])
 
