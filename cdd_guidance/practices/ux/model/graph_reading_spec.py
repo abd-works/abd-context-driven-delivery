@@ -683,3 +683,25 @@ with description("a UX map read into the graph") as self:
 
         with it("should read each link once for each part that writes it, the screen and its Open control the scenario"):
             expect(self.parsed).to(equal(Counter({tool_shop.SCENARIO_LINK: 2, f"[Browse Book List](#{tool_shop.BROWSE})": 1, tool_shop.OPENS: 1, tool_shop.LISTED: 1, tool_shop.SORTED: 1, tool_shop.PICKS: 1, tool_shop.SHOWN: 1})))
+
+    # Issue 297: an epic rename relinks the Guidance page's screen once for each of its 79 moved stories, and each relink
+    # gave the screen its 260 links one by one, following every link it holds after each, so the rename held the graph
+    # 95 s of its 120 s while every pane waited (profile prof-epic-rename, lock-c03d).
+    with context("from a project whose screen is given its whole list of scenario links again, as a relink gives it"):
+        with before.all:
+            graph = tool_shop.graph_read_from(tool_shop.FILES)
+            self.screen = graph.practices.named("ux").reading.in_graph.nodes_at_path(tool_shop.LIST)[0]
+            self.followed, follow = [], _ServedStoryLinks.link_served
+
+            def counted(links, node):
+                self.followed.append(node.name)
+                follow(links, node)
+
+            with patch.object(_ServedStoryLinks, "link_served", counted):
+                self.screen.shows_scenarios = [tool_shop.SCENARIO_LINK, tool_shop.SORT_LINK]
+
+        with it("should follow the screen's links once for the whole list, not once for each link"):
+            expect(self.followed).to(equal([self.screen.name]))
+
+        with it("should hold each link given"):
+            expect(self.screen.shows_scenarios).to(equal([tool_shop.SCENARIO_LINK, tool_shop.SORT_LINK]))

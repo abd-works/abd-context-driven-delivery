@@ -356,11 +356,14 @@ class ServesStories(UxNode):
         self._serve_only("Scenario", written)
 
     def _serve_only(self, kind: str, written: Iterable[str]) -> None:
-        """Serve each link of written, as a file holds it, in place of the links of kind this node served."""
+        """Serve each link of written, as a file holds it, in place of the links of kind this node served, then follow
+        the node's links once for the whole list: following them after each link, as a relink gave the Guidance page's
+        260 links, held an epic rename 95 s (issue 297)."""
         self._story_links = [link for link in self._story_links if link.kind != kind]
         self.links_without_path.pop(kind, None)
         for link in written:
-            self.serve_as_read(kind, link)
+            self._kept_as_read(kind, link)
+        self._sync_schema_edges()
 
     def show_what(self, other: "ServesStories") -> None:
         """Serve the stories and scenarios other serves: each Stories node other finds on its own graph, else
@@ -386,10 +389,17 @@ class ServesStories(UxNode):
     def serve_as_read(self, kind: str, written: str) -> None:
         """Serve written, a story or scenario link a file holds, as ``serve`` does; a link that names no path is kept as
         written (``links_without_path``) rather than stopping the read of the whole map."""
+        if self._kept_as_read(kind, written):
+            self._sync_schema_edges()
+
+    def _kept_as_read(self, kind: str, written: str) -> bool:
+        """Keep written as ``serve_as_read`` does, following none of the node's links; whether it was a link the node
+        did not serve yet."""
         try:
-            self.serve(kind, written)
+            return self._kept(kind, written)
         except StoryLinkWithoutTarget:
             self.keep_without_path(kind, written)
+            return False
 
     def keep_without_path(self, kind: str, written: str) -> None:
         held = self.links_without_path.setdefault(kind, [])
@@ -399,13 +409,19 @@ class ServesStories(UxNode):
     def serve(self, kind: str, shown: Node | str) -> None:
         """Serve shown, a story or a scenario (kind): the Stories node, or the link a format writes to it. A step is
         refused: it reaches the UX only in the When→Then pair an interaction carries out."""
+        if self._kept(kind, shown):
+            self._sync_schema_edges()
+
+    def _kept(self, kind: str, shown: Node | str) -> bool:
+        """Keep shown among the links of kind, as ``serve`` does, following none of the node's links; whether the node
+        did not serve it yet."""
         if kind not in SERVED_KINDS:
             raise StepServedAlone(kind, shown)
         link = StoryLink.from_shown(kind, shown)
         if not link.key or any(held.key == link.key and held.path == link.path for held in self.links_of(kind)):
-            return
+            return False
         self._story_links.append(link)
-        self._sync_schema_edges()
+        return True
 
     def interaction_put_in(self, name: str, when: str, thens: List[str], state: Optional[Mapping[str, Any]]) -> "ServesStories":
         """Put a new interaction called name, carrying out the When→Then pair of when and thens, each a link to its step's
