@@ -193,6 +193,41 @@ SchemaNodeTools <<Fixed>>
 	// and new_<child> for each owns: end; each typed from the schema, each run by PatternNode or the node type's subclass
 ```
 
+### Overlay editing tools
+
+Making or changing an overlay is itself done with node tools, so nobody writes an overlay's `schema.yaml`, patterns or
+templates by hand. These tools are a CDD tool like any other: a Python domain class whose operations are published as
+MCP tools, checked by the `cdd_tool` overlay's rules. The domain is the overlay and its node types:
+
+```
+Overlay <<Domain class>>
+// one overlay: its folder under cdd_guidance/patterns, its schema.yaml, templates/ and rules
++ new_node_type(name: str, refines: str, before: str = ""): NodeType
+	// refines names the practice node type it stands on, such as operation or class; none for a node no practice reads
++ remove_node_type(node_type: str): None
++ add_shared_rule(slug: str, text: str): Rule
+
+NodeType <<Domain class>>
+// one entry of the overlay's schema.yaml, with the pattern and template that go with it
++ rename(name: str): NodeType
++ set_refines(practice_type: str): NodeType
++ new_field(name: str, type: str): NodeType
++ new_link(relation: str, far_end: str, cardinality: str): NodeType
++ new_constraint(where: str): NodeType
+	// one line of the entry's where:
++ set_pattern(found: str): NodeType
+	// where a new node of this type is written; existing nodes are still found by their path
++ set_template(text: str): NodeType
++ add_rule(slug: str, text: str): Rule
+```
+
+One edit changes one place: the schema entry, the template file, or the rules. The overlay's own node tools, those of
+`SchemaNodeTools`, follow from the schema at the next install, so adding a node type gives it its tools without a line
+of Python.
+
+The loop is real and harmless: the `cdd_tool` overlay checks these tools' code, and these tools edit the `cdd_tool`
+overlay's files. They only ever change files, never the code that is running, so nothing edits itself while it works.
+
 ### Realizations
 
 The first flow shows how a node type written in a schema becomes tools. The second shows a chat adding the guidance
@@ -264,10 +299,12 @@ Agreed with the person on 2026-12-19, for CDD tools and the Clean Engineering ov
    ProjectToolsets.
 5. **The worked example built:** `space/session/web/guidance_panel/session-view.tsx`, made through the overlay's own
    tools, the first node the design is proven on.
-6. **Shared rules written:** each overlay node type has a schema entry, refines exactly one practice node where a
+6. **Overlay editing tools:** `Overlay` and `NodeType` above, as a CDD tool, so overlays are made and changed with
+   node tools; the practice builder (card b4c984de86e1) uses them for the overlay a new practice needs.
+7. **Shared rules written:** each overlay node type has a schema entry, refines exactly one practice node where a
    practice reads it, declares its pattern and template, is found by its path identity, and is changed only through
    its tools.
 
 ## Shared rules
 
-Written in step 6 of the build plan.
+Written in step 7 of the build plan.
