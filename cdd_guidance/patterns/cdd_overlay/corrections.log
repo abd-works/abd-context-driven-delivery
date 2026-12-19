@@ -1,0 +1,13 @@
+2026-12-19  Agentic rebuild of cdd_tool (card 698ed55ecc93, commit 0f21ff278)
+Mistake: the rebuild reported "no node type for specs" and wrote cdd_tool's spec files by hand, as if the overlay had
+to invent a node type for its tests. The Stories practice already owns them: a story's scenarios file
+({story_snake}_story.test.md) with its Examples, and each tier's story test file in story_tests/<epic>/<sub-epic>/
+({story_snake}_story.test.py for the Python domain tier, *.story.ui.test.tsx for the page tier, *.story.ui.spec.ts for
+the browser tier), made through Stories' node tools (story-map.new_epic, epic.new_story, story.new_scenario,
+scenario.new_example, story.make_story_test), never by hand.
+Correction: cdd_overlay names exactly which of those tier files an overlay needs, in its Stories practice overlay
+(practices/stories/model/schema.yaml) and in cdd_overlay.md, and the rebuild makes them through the Stories node tools.
+Also corrected in the same pass, on the person's word: section text, the "recognised by" comments and a schema's header
+are fields of their node types, not hand edits; a Python domain helper module and a TypeScript helper module are two
+node types, never one generic helper; members and bodies of the rule, reading and pattern classes are edited through
+Clean Engineering's own node tools after the template writes the class.

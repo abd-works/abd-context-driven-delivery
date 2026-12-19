@@ -36,6 +36,8 @@ cddOverlay:
   - practiceOverlays: cddPracticeOverlay [1..*]    # owns: one for each practice it lays node types over
   - sharedRules: cddOverlayRule [0..*]    # owns: the rules it shares across practices, in its rules/; a practice's own rules are under its practice overlay
   - buildsOn: cddOverlay [0..*]    # link: the overlays it builds on, such as cdd_guidance_tool on cdd_tool
+  - pythonHelpers: cddOverlayPythonHelperModule [0..*]    # owns: the Python domain code its reading, rules and story tests share
+  - typescriptHelpers: cddOverlayTypescriptHelperModule [0..*]    # owns: the TypeScript its presentations and TypeScript tier tests share
   where:
     - name is the folder's name, the name a graph applies it by
 
@@ -45,23 +47,26 @@ cddOverlayDocument:
   # by heading (harness/guidance). Its section tools are proposed, made by the overlay's own code
   - path: "cdd_guidance/patterns/{overlay}/{overlay}.md"    # the file it is: a constraint, not a node
   - belongsTo: cddOverlay [1]
-  - overview: cddOverlaySection [1]    # owns: ## Overview, written from the template
-  - participants: cddOverlaySection [1]    # owns: ### Participants under Overview, one #### per node type
-  - guidance: cddOverlaySection [1]    # owns: ## Guidance
-  - sharedRules: cddOverlaySection [1]    # owns: ## Shared rules, one bullet per cddOverlayRule
+  - sections: cddOverlaySection [1..*]    # owns: its ## sections, in the order written, each named by its heading
   where:
-    - a new overlay's document is written whole from the template, each section with its heading and a line saying what goes there
-    - its sections are edited one at a time by their own node tools (proposed), never by rewriting the file
+    - a new overlay's document is written from its template with nothing under its title; its sections are added one
+      at a time, each with its text, by new_cdd_overlay_section, and every document has Overview, Guidance and Shared rules
+    - its sections are changed one at a time by their own node tools (edit_text), never by rewriting the file
 
 cddOverlaySection:
-  # recognised by: a heading of an overlay's document; a PatternNode, each kind of section with its own template
+  # recognised by: a heading of an overlay's document, ## under the document, one # more under each section above it
   - heading: string
-  - belongsTo: cddOverlayDocument [1]
+  - text?: string    # its body: the lines under its heading before its first subsection, such as the bullets of Shared rules
+  - belongsTo: cddOverlayDocument | cddOverlaySection [1]
+  - sections: cddOverlaySection [0..*]    # owns: its subsections, in the order written, each named by its heading
   - describes: cddOverlayNodeType | cddOverlayRule [0..1]    # link: the node type a Participants entry describes, or the rule a Shared rules bullet states
   where:
-    - a new node type adds its entry under Participants, written from templates/cdd_overlay/participant.md; a new
-      rule adds its bullet under Shared rules, written from templates/cdd_overlay/rule.md
-    - an entry is removed or renamed with the node type or rule it describes
+    - it is named by its heading under what holds it, so two sections of one heading under two parents are two nodes,
+      and a second section of a heading its parent already holds is refused
+    - a new section goes after everything its parent holds, at one heading level below it
+    - text is set when the section is made and changed by edit_text, which rewrites its body and leaves its heading and
+      its subsections as they are
+    - Shared rules' text holds one bullet per cddOverlayRule, its slug first
 
 cddOverlayPatternClass:
   # recognised by: the class in {overlay}/{overlay}.py whose base class is Pattern
@@ -95,6 +100,7 @@ cddPracticeOverlay:
   - path: "cdd_guidance/patterns/{overlay}/practices/{practice}/"    # the folder that holds it: a constraint, not a node
   - practice: string
   - schema: string
+  - header?: [string]    # the comment lines its schema starts with, each without its #: what the overlay lays over the practice, its conventions
   - belongsTo: cddOverlay [1]
   - nodeTypes: cddOverlayNodeType [1..*]    # owns: its schema's entries, in the order written
   - rules: cddOverlayRule [0..*]    # owns: the rules in its rules/
@@ -111,6 +117,7 @@ cddOverlayNodeType:
   - links?: [string]
   - constraints?: [string]
   - found?: string
+  - comments?: [string]    # the comment lines under its key, each without its #, such as how a reading recognises a node of it
   - belongsTo: cddPracticeOverlay [1]
   - template: cddOverlayTemplate [0..1]    # owns: what a new node of this type is written as, found by its name; none for a type the practice node's tools write alone
   - rules: cddOverlayRule [0..*]    # link: the rules its rules: block names
@@ -125,6 +132,39 @@ cddOverlayNodeType:
     - a refining type with no template is written by the practice node's own tools alone
     - it refines its practice node, never wraps it: it holds no copy of the node and answers no call in its place; its
       verbs go through the practice node's own tools where one stands behind it
+
+cddOverlayPythonHelperModule:
+  # recognised by: a .py file of the overlay's folder that is not its pattern class, reading, rules, spec or story test
+  - is: module
+  - refines: module [1]    # link: the Clean Engineering module it types, joined by identity
+  - path: "cdd_guidance/patterns/{overlay}/{helper}.py"    # the file it is: a constraint, not a node
+  - helper: string
+  - belongsTo: cddOverlay [1]
+  - usedBy: cddOverlayReading | cddOverlayRule | cddOverlayPythonHelperModule [1..*]    # link: what imports it
+  where:
+    - it is needed when the reading and more than one rule, or several story tests, need the same Python domain code,
+      such as how a class is typed as a domain class (cdd_tool's story_typing.py) or the named examples story tests
+      seed ({concept}_examples.py, as the Stories acceptance tests fidelity places them); code one class alone uses stays
+      in that class
+    - it holds Python domain code only: no drawing, nothing a browser runs, and no import of a TypeScript helper
+    - it is written empty from its template, then its classes and members through Clean Engineering's node tools
+      (module.new_class, ooad-class.new_member); only the bodies are written by hand
+
+cddOverlayTypescriptHelperModule:
+  # recognised by: a .ts file of the overlay's web/ folder that no generator writes and no app holds
+  - is: module
+  - refines: module [1]    # link: the Clean Engineering module it types, joined by identity
+  - path: "cdd_guidance/patterns/{overlay}/web/{helper}.ts"    # the file it is: a constraint, not a node
+  - helper: string
+  - belongsTo: cddOverlay [1]
+  - usedBy: class [1..*]    # link: the hand-written presentation, sub-type or TypeScript tier test that imports it
+  where:
+    - it is needed only when an app draws or edits the overlay's node types with more than the generic node view and
+      the generated {Type}Edits give, or when the overlay's page or browser tier tests share examples
+      (story_tests/{epic}/examples/{concept}.examples.ts places those)
+    - it holds no rule and no decision: those are the Python domain's (domain-lives-in-python), so the agent's tools
+      and the app judge alike; it imports no Python helper and no Python imports it
+    - it is written empty from its template, then its classes and members through Clean Engineering's node tools
 
 cddOverlayTemplate:
   # recognised by: convention, the file templates/<practice>/<nodeType>.<ext> of the overlay's folder; no schema entry names it

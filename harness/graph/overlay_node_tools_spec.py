@@ -54,11 +54,20 @@ with description("the CDD overlay's node tools") as self:
             _tool(self.toolsets, "cdd-overlay.new", self.project, name="demo_tool")
             expect((self.project / "cdd_guidance/patterns/demo_tool").is_dir()).to(be_true)
 
-        with it("should write a practice overlay's schema from its template"):
+        with it("should write a practice overlay's schema with its header lines as comments"):
+            _tool(self.toolsets, "cdd-overlay.new", self.project, name="demo_tool")
+            _tool(self.toolsets, "cdd-overlay.new_cdd_practice_overlay", self.project, node="demo_tool", practice="clean_engineering", schema="model/schema.yaml",
+                  header=["demo_tool overlay on clean_engineering.", "", "  owns: written under this node"])
+            written = (self.project / "cdd_guidance/patterns/demo_tool/practices/clean_engineering/model/schema.yaml").read_text(encoding="utf-8")
+            expect(written).to(equal("# demo_tool overlay on clean_engineering.\n#\n#   owns: written under this node\n"))
+
+        with it("should write a node type's comments under its key"):
             _tool(self.toolsets, "cdd-overlay.new", self.project, name="demo_tool")
             _tool(self.toolsets, "cdd-overlay.new_cdd_practice_overlay", self.project, node="demo_tool", practice="clean_engineering", schema="model/schema.yaml")
+            _tool(self.toolsets, "cdd-practice-overlay.new_cdd_overlay_node_type", self.project, node="demo_tool/clean_engineering", name="demoView", refinesType="class",
+                  comments=["recognised by: a file named {object}-view.tsx"])
             written = (self.project / "cdd_guidance/patterns/demo_tool/practices/clean_engineering/model/schema.yaml").read_text(encoding="utf-8")
-            expect(written).to(contain("# demo_tool overlay on clean_engineering"))
+            expect(written).to(contain("demoView:\n  # recognised by: a file named {object}-view.tsx\n  - is: class"))
 
         with it("should add a node type at the end of its practice overlay's schema"):
             _tool(self.toolsets, "cdd-overlay.new", self.project, name="demo_tool")
@@ -90,3 +99,57 @@ with description("the CDD overlay's node tools") as self:
             _tool(self.toolsets, "cdd-overlay.new_cdd_practice_overlay", self.project, node="demo_tool", practice="clean_engineering", schema="model/schema.yaml")
             shown = _tool(self.toolsets, "cdd-practice-overlay.show", self.project, node="demo_tool/clean_engineering")
             expect(shown["type"]).to(equal("cddPracticeOverlay"))
+
+        with it("should write a rule file that imports what its classes stand on, once for every rule in it"):
+            _tool(self.toolsets, "cdd-overlay.new", self.project, name="demo_tool")
+            _tool(self.toolsets, "cdd-overlay.new_cdd_practice_overlay", self.project, node="demo_tool", practice="clean_engineering", schema="model/schema.yaml")
+            for name, slug in (("ViewsHeld", "views-held"), ("ViewsThin", "views-thin")):
+                _tool(self.toolsets, "cdd-practice-overlay.new_cdd_overlay_rule", self.project, node="demo_tool/clean_engineering", name=name, slug=slug, judges=["demoView"], file="views_held")
+            written = (self.project / "cdd_guidance/patterns/demo_tool/practices/clean_engineering/rules/views_held.py").read_text(encoding="utf-8")
+            held: dict = {}
+            exec(compile(written, "views_held.py", "exec"), held)
+            expect([held["ViewsHeld"].slug, held["ViewsThin"].slug, written.count("import PracticeGraphRule")]).to(equal(["views-held", "views-thin", 1]))
+
+        with it("should write a Python helper module in the overlay's folder and a TypeScript one in its web folder"):
+            _tool(self.toolsets, "cdd-overlay.new", self.project, name="demo_tool")
+            _tool(self.toolsets, "cdd-overlay.new_cdd_overlay_python_helper_module", self.project, node="demo_tool", helper="view_typing")
+            _tool(self.toolsets, "cdd-overlay.new_cdd_overlay_typescript_helper_module", self.project, node="demo_tool", helper="view-examples")
+            folder = self.project / "cdd_guidance/patterns/demo_tool"
+            expect([(folder / "view_typing.py").is_file(), (folder / "web/view-examples.ts").is_file()]).to(equal([True, True]))
+
+    with description("an overlay's document, called on a project"):
+        with before.each:
+            self.project = Path(SPEC_FOLDERS.made(prefix="overlay-sections-"))
+            _tool(self.toolsets, "cdd-overlay.new", self.project, name="demo_tool")
+            _tool(self.toolsets, "cdd-overlay.new_cdd_overlay_document", self.project, node="demo_tool")
+            self.document = self.project / "cdd_guidance/patterns/demo_tool/demo_tool.md"
+
+        with after.each:
+            shutil.rmtree(self.project, ignore_errors=True)
+
+        with it("should name each section by its heading, so a document holds several"):
+            _tool(self.toolsets, "cdd-overlay-document.new_cdd_overlay_section", self.project, node="demo_tool/cddOverlayDocument", heading="Overview", text="What it lays over.")
+            _tool(self.toolsets, "cdd-overlay-document.new_cdd_overlay_section", self.project, node="demo_tool/cddOverlayDocument", heading="Guidance", text="How to build.")
+            expect(self.document.read_text(encoding="utf-8")).to(equal("## Overview\n\nWhat it lays over.\n\n## Guidance\n\nHow to build.\n"))
+
+        with it("should put a subsection at the end of its section, one heading level below"):
+            _tool(self.toolsets, "cdd-overlay-document.new_cdd_overlay_section", self.project, node="demo_tool/cddOverlayDocument", heading="Overview", text="What it lays over.")
+            _tool(self.toolsets, "cdd-overlay-document.new_cdd_overlay_section", self.project, node="demo_tool/cddOverlayDocument", heading="Guidance")
+            _tool(self.toolsets, "cdd-overlay-section.new_cdd_overlay_section", self.project, node="demo_tool/cddOverlayDocument/Overview", heading="Participants", text="One entry each.")
+            expect(self.document.read_text(encoding="utf-8")).to(equal("## Overview\n\nWhat it lays over.\n\n### Participants\n\nOne entry each.\n\n## Guidance\n"))
+
+        with it("should refuse a second section of a heading its parent holds"):
+            _tool(self.toolsets, "cdd-overlay-document.new_cdd_overlay_section", self.project, node="demo_tool/cddOverlayDocument", heading="Overview")
+            again = lambda: _tool(self.toolsets, "cdd-overlay-document.new_cdd_overlay_section", self.project, node="demo_tool/cddOverlayDocument", heading="Overview")
+            expect(again).to(raise_error(NodeAlreadyHeld))
+
+        with it("should change a section's text, keeping its heading and its subsections"):
+            _tool(self.toolsets, "cdd-overlay-document.new_cdd_overlay_section", self.project, node="demo_tool/cddOverlayDocument", heading="Overview", text="Old.")
+            _tool(self.toolsets, "cdd-overlay-section.new_cdd_overlay_section", self.project, node="demo_tool/cddOverlayDocument/Overview", heading="Participants", text="One entry each.")
+            _tool(self.toolsets, "cdd-overlay-section.edit_text", self.project, node="demo_tool/cddOverlayDocument/Overview", text="New,\nin two lines.")
+            expect(self.document.read_text(encoding="utf-8")).to(equal("## Overview\n\nNew,\nin two lines.\n\n### Participants\n\nOne entry each.\n"))
+
+        with it("should show a section with its text"):
+            _tool(self.toolsets, "cdd-overlay-document.new_cdd_overlay_section", self.project, node="demo_tool/cddOverlayDocument", heading="Overview", text="What it lays over.")
+            shown = _tool(self.toolsets, "cdd-overlay-section.show", self.project, node="demo_tool/cddOverlayDocument/Overview")
+            expect([shown["type"], shown["text"]]).to(equal(["cddOverlaySection", "What it lays over."]))

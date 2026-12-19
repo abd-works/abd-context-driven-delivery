@@ -84,6 +84,25 @@ class SchemaNodeTools:
         written in the file of what owns it."""
         return self.schema.types[key].field("path").strip('"')
 
+    def chain_of_length(self, key: str, length: int) -> list[str] | None:
+        """The line of owners from a root down to key that is length nodes long, key last; a type that owns its own
+        type, such as a section its subsections, stands in it once for each level. None when no line is that long."""
+        if length == 1:
+            return [key] if self.is_root(key) else None
+        for owner in self.owners_of(key):
+            above = self.chain_of_length(owner, length - 1) if length > 1 else None
+            if above:
+                return [*above, key]
+        return None
+
+    def naming_field(self, key: str) -> str:
+        """The field a node of key's type is named by under its owner: name, else the placeholder of its path its own
+        field fills, else its first text field, such as a section's heading; empty for a type named by its type."""
+        fields = [name for name, held in self.value_fields(key) if held is str]
+        if "name" in fields:
+            return "name"
+        return self.identity_placeholder(key) or (fields[0] if fields else "")
+
     def placeholders(self, key: str) -> list[str]:
         return _PLACEHOLDER.findall(self.path_of(key))
 
@@ -128,7 +147,7 @@ class SchemaNodeTools:
             elif value.startswith("[") and value.strip("[]") in VALUE_TYPES:
                 tools.append(NodeTool(key, f"add_to_{Name(name).snake}", name))
             elif value in VALUE_TYPES:
-                tools.append(NodeTool(key, f"edit_{Name(name).snake}", name))
+                tools.append(NodeTool(key, f"edit_{Name(name).snake}", name, ((name, _TAKEN_AS.get(value, str)),)))
         return tools
 
     def link_fields(self, key: str) -> list[str]:

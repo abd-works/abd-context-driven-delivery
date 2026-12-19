@@ -44,6 +44,10 @@ chat or app  →  overlay node tool (published from the schema)  →  PatternNod
 | **Overlay reading** | `CddToolOverlay.read` (`cdd_tool/graph_overlay.py`) | Written by hand | Types the practice's nodes as the overlay's, linked by `refines`. |
 | **Pattern class** | `CddTool` (`cdd_tool/cdd_tool.py`), registered by its folder's name | Written by hand, only for extras (build plan step 2) | The overlay as a graph applies it, by name, with its reading and its rules. |
 | **Practice** | Clean Engineering | Written by hand | The practice the overlay refines. Its node tools (`folder.new_class`, `ooad-class.rename`, …) are what a refining overlay node's verbs go through. |
+| **Overlay document and its sections** | `cdd_tool.md`, its `## Overview`, `### Participants`, `## Shared rules` | Written by the overlay's node tools: `cdd-overlay.new_cdd_overlay_document`, then `new_cdd_overlay_section` and `edit_text` | A section is named by its heading under what holds it, holds its text (the lines under its heading before its first subsection), and owns its subsections, each one heading level deeper. |
+| **Python domain helper module** | `cdd_tool/story_typing.py`, `cdd_tool/tool_files.py` | Written empty from its template (`cdd-overlay.new_cdd_overlay_python_helper_module`), then its classes and members through Clean Engineering's node tools | Python the reading, several rules or several story tests share. See Guidance for when one is needed. |
+| **TypeScript helper module** | none in `cdd_tool` today | Written empty from its template (`cdd-overlay.new_cdd_overlay_typescript_helper_module`), then through Clean Engineering's node tools | TypeScript the overlay's own presentations or its page and browser story tests share. Never mixed with the Python helper. |
+| **The overlay's story and its tier tests** | the story of `cdd_tool` and its `{story_snake}_story.test.md` and `{story_snake}_story.test.py` | Written by Stories' node tools (`epic.new_story`, `story.new_scenario`, `scenario.new_example`, `story.make_story_test`) | The overlay's tests, typed by its Stories practice overlay (`practices/stories/model/schema.yaml`); see Testing below. |
 
 Four more participants publish the ones above, at install and when the cdd server starts:
 
@@ -276,6 +280,22 @@ graph.batch([
 
 ## Guidance
 
+- **Refine through Clean Engineering.** A rule class, the reading, the pattern class and a helper module are written
+  from their templates, then their members are added and changed through Clean Engineering's own node tools
+  (`module.new_class`, `ooad-class.new_member`, `ooad-class.edit_member`), which the cdd server serves beside the
+  overlay's. Only a member's body is written by hand, because no node tool writes a body.
+- **Write every part of the document through its section's tools.** Pass each section's text when it is made and
+  change it with `edit_text`; the bullets of Shared rules are that section's text. A schema's header lines are its
+  practice overlay's `header`, and the comment lines under a node type's key, such as how a reading recognises it,
+  are its `comments`, so no line of a schema or a document is written by hand.
+- **A Python domain helper module only when two pieces share Python.** Write one when the reading and more than one
+  rule, or several story tests, need the same domain code, such as how a class is typed as a domain class, or the
+  named examples the story tests seed (`{concept}_examples.py`, where the Stories acceptance tests fidelity places
+  them). Code one class alone uses stays in that class, because a helper nobody shares is one more file to read.
+- **A TypeScript helper module only for the overlay's own TypeScript.** Write one only when the overlay ships a
+  hand-written presentation of its node types, or its page and browser story tests share examples. It holds no rule
+  and no decision, which are the Python domain's, and it is never imported by Python nor imports a Python helper, so
+  each language's helper can change without breaking the other.
 - **Declare, don't write.** A node type is its schema entry, its pattern and its template. Write a `PatternNode`
   subclass only when a verb needs more than the generic one, and say why in it.
 - **Refine before templating.** Where the practice already has a node for it, the overlay node goes through that node's
@@ -285,6 +305,22 @@ graph.batch([
   generated from.
 - **One interface.** Every overlay node type has the same verbs as a practice node, called the same way, alone or in
   `graph.batch`.
+
+## Testing
+
+An overlay's tests are its story's, laid out as the Stories practice's acceptance tests fidelity lays them, in
+`story_tests/<epic>/<sub-epic>/`, and typed by the overlay's Stories practice overlay
+(`practices/stories/model/schema.yaml`). They are made through Stories' node tools, never written by hand as plain
+`*_spec.py` files. Tier by tier, an overlay has:
+
+| Tier | File | When |
+|---|---|---|
+| Scenarios and examples | `{story_snake}_story.test.md` in the story's folder, its `### Examples` or an outline's Examples | Always: one scenario for each node type the reading types and each violation a rule reports, each on a small project named by its examples. |
+| Domain | `{story_snake}_story.test.py` in the story's folder | Always: the reading and the rules run in Python on the small project, with no server, browser or agent. Made by `story.make_story_test` with `language: python`. |
+| Server | none | The overlay's node tools are `SchemaNodeTools`', proven once in `harness/graph`; a story test that starts the cdd server to reach Python it could call directly pays the server's start-up on every run. |
+| Page | `{story}.story.ui.test.tsx` in the story's folder | Only when the overlay ships a hand-written TypeScript presentation of its node types; the api is faked. |
+| Browser | `{story}.story.ui.spec.ts` in the story's folder | Only when an app draws the overlay's node types otherwise than the generic node view. |
+| Shared TypeScript scenarios | `{story}.story.shared.ts` in the story's folder | Only with a page or browser tier, which execute it. |
 
 ## Build plan
 

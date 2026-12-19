@@ -1,0 +1,95 @@
+# CDD overlay overlay on stories: the tests every practice overlay has, which are the Stories practice's own files,
+# laid out as its acceptance tests fidelity lays them (cdd_guidance/practices/stories/stories.md, acceptance_tests).
+# An overlay's tests are never a node type of the overlay's clean_engineering schema and never a plain *_spec.py
+# written by hand: they are its story's scenarios file and tier story tests, made through Stories' node tools
+# (story-map.new_epic, epic.new_story, story.new_scenario, scenario.new_step, scenario.make_outline,
+# scenario.new_example, story.new_example, story.make_story_test). Extend only.
+#
+# Which tiers an overlay has, tier by tier:
+#   scenarios file   {story_snake}_story.test.md     always: the story's scenarios and their Examples, in markdown
+#   domain tier      {story_snake}_story.test.py     always: the reading and the rules, run in Python on a small project
+#   server tier      none                            its node tools are SchemaNodeTools', proven once in harness/graph
+#   page tier        {story}.story.ui.test.tsx       only with a hand-written TypeScript presentation of its node types
+#   browser tier     {story}.story.ui.spec.ts        only when an app draws its node types otherwise than the generic node view
+#   shared TS story  {story}.story.shared.ts         only with a page or browser tier, which execute it
+#
+# Written as the clean_engineering overlay is: owns: and link: say what a relationship is, a comment after an
+# attribute says what it means, [1] [0..1] [1..*] [0..*] count the far end. Every key starts cddOverlay.
+
+cddOverlayStory:
+  # recognised by: the story on the map whose scenarios say what the overlay types and what its rules report; the
+  # story itself, never a test of it
+  - fidelity: acceptance_tests
+  - is: stories.story    # the base story, with one named place for each test of it
+  - path: "story_tests/{epic}/{sub-epic}/{story}/"    # the folder that holds its tier tests: a constraint, not a node
+  - scenariosFile: cddOverlayScenariosFile [1]    # owns: always
+  - domainStory: cddOverlayDomainStory [1]    # owns: always
+  - sharedStory: cddOverlaySharedStory [0..1]    # owns: only with a page or browser story
+  - pageStory: cddOverlayPageStory [0..1]    # owns: only with a hand-written TypeScript presentation
+  - browserStory: cddOverlayBrowserStory [0..1]    # owns: only when an app draws its node types its own way
+  - checks: cddOverlay [1]    # link: the overlay its scenarios are about (clean_engineering overlay)
+  where:
+    - every overlay has one story at least, with its scenarios file and its domain story
+    - it has no server story of its own: a story test that starts the cdd server to reach Python it could call
+      directly pays the server's start-up on every run, and the served tools are proven once with SchemaNodeTools
+    - sharedStory is there exactly when pageStory or browserStory is
+
+cddOverlayScenariosFile:
+  # recognised by: a file named {story_snake}_story.test.md in the story's folder, where story.new_scenario writes it
+  - fidelity: scenarios
+  - is: stories.story    # the base story's scenarios as markdown
+  - path: "story_tests/{epic}/{sub-epic}/{story}/{story_snake}_story.test.md"
+  - scenarios: stories.scenario [1..*]    # one for each node type the reading types and each rule it reports
+  - examples: stories.example [1..*]    # the story's ### Examples, or an outline's Examples, one example per case
+  where:
+    - a scenario says, for one small project, which practice nodes the overlay types as which node types, or which
+      violation a rule reports and on which node
+    - its examples are the small projects' parts by name (a class, a file, a folder), never a whole repository
+    - written through story.new_scenario, scenario.new_step, scenario.make_outline and scenario.new_example
+
+cddOverlayDomainStory:
+  # recognised by: a file named {story_snake}_story.test.py in the story's folder
+  - fidelity: acceptance_tests
+  - is: stories.story
+  - language: "python"
+  - tier: "unit"    # the tier scripts/test.ps1 runs it in
+  - path: "story_tests/{epic}/{sub-epic}/{story}/{story_snake}_story.test.py"
+  - states: stories.story [1]    # the story whose scenarios it runs
+  - tests: cddOverlayReading | cddOverlayRule [1..*]    # link: what its steps call
+  - seeds: cddOverlayPythonHelperModule [0..*]    # link: the {concept}_examples.py it builds its small projects from
+  where:
+    - made by story.make_story_test(language python), each scenario's steps failing until their bodies are written
+    - a Given writes the small project, a When reads it with the overlay applied, a Then asserts the typed nodes or
+      the violations, all in Python, in microseconds to milliseconds
+    - it starts no cdd server, no browser and no agent
+
+cddOverlaySharedStory:
+  # recognised by: a file named {story}.story.shared.ts in the story's folder
+  - fidelity: acceptance_tests
+  - is: stories.story
+  - language: "typescript"
+  - states: stories.story [1]
+  - executedBy: cddOverlayPageStory | cddOverlayBrowserStory [1..*]
+  where:
+    - it writes each scenario once, against a driver the page and browser tiers supply; no Python story executes it
+
+cddOverlayPageStory:
+  # recognised by: a file named {story}.story.ui.test.tsx in the story's folder
+  - fidelity: acceptance_tests
+  - is: stories.story
+  - tier: "unit"    # run by the vitest of the app that draws the presentation
+  - executes: cddOverlaySharedStory [1]
+  - tests: class [1..*]    # link: the hand-written presentation it runs
+  - seeds: cddOverlayTypescriptHelperModule [0..*]    # link: the examples it shares with the browser tier
+  where:
+    - written only when the overlay ships a hand-written TypeScript presentation of its node types; the api is faked
+
+cddOverlayBrowserStory:
+  # recognised by: a file named {story}.story.ui.spec.ts in the story's folder
+  - fidelity: acceptance_tests
+  - is: stories.story
+  - tier: "e2e"    # Playwright
+  - executes: cddOverlaySharedStory [1]
+  where:
+    - written only when an app draws the overlay's node types otherwise than the generic node view; it opens that app
+      on a real cdd server and a throwaway project, nothing faked

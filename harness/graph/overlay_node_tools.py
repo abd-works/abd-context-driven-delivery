@@ -1,7 +1,7 @@
 """OverlayNodeTools: the node tools of every overlay that writes its node types from templates, served by the cdd server
 as every annotated toolset's are. Each node type of such an overlay's schema that is not generated is one toolset, named
 by the type in kebab case (``cdd-practice-overlay``), with the verbs SchemaNodeTools makes from the schema and
-PatternNode runs (``is_built``), so a chat or ``graph.batch`` calls ``cdd-overlay.new_cdd_practice_overlay`` as it calls
+PatternNode runs (``TemplatedOverlay.builds``), so a chat or ``graph.batch`` calls ``cdd-overlay.new_cdd_practice_overlay`` as it calls
 ``epic.new_story``. No Python is written for a node type: its schema entry and its template make its tools."""
 
 from __future__ import annotations
@@ -46,6 +46,10 @@ class TemplatedOverlay:
     def nodes_on(self, project: Path) -> PatternNode:
         return PatternNode(project, self.schema, self.files, self.practice)
 
+    def builds(self, tool: NodeTool) -> bool:
+        """Whether PatternNode runs tool's verb on this overlay's node types."""
+        return is_built(tool, SchemaNodeTools(self.schema), self.files.template(self.practice, tool.node_type))
+
     @classmethod
     def found(cls) -> list[TemplatedOverlay]:
         """Each overlay of the checkout whose templates folder holds a template named after a node type of its schema
@@ -81,6 +85,8 @@ class NodeToolOperation:
             node = arguments.pop("node")
             if tool.verb == "show":
                 return nodes.show(tool, node)
+            if tool.verb.startswith("edit_"):
+                return nodes.edit(tool, node, arguments[tool.target])
             given = {name: value for name, value in arguments.items() if value not in ("", None, [])}
             return nodes.new_child(tool, node, given)
 
@@ -92,7 +98,7 @@ class NodeToolOperation:
             parameters.append(inspect.Parameter("node", _KEYWORD, annotation=str))
             annotations["node"] = str
         for name, held in tool.arguments:
-            required = name == "name"
+            required = name == "name" or tool.verb.startswith("edit_")
             default = inspect.Parameter.empty if required else (_EMPTY.get(held) if held in _EMPTY else None)
             hint = held if required or held in _EMPTY else held | None
             parameters.append(inspect.Parameter(name, _KEYWORD, default=default, annotation=hint))
@@ -107,7 +113,10 @@ class NodeToolOperation:
         if tool.verb == "new":
             return f"Make a new {kind} named name in the project, written from its template where its schema's path: puts it, and answer where it is."
         if tool.verb == "show":
-            return f"Answer the {kind} at node, its path identity, as the project's files hold it: its type, folder and file."
+            return f"Answer the {kind} at node, its path identity, as the project's files hold it: its type, folder and file, and for one written as a block of its owner's file, its line and its text."
+        if tool.verb.startswith("edit_"):
+            return (f"Write the {tool.target} of the {kind} at node, its path identity, again as given, under the same heading, every block under it "
+                    f"left as it is, and answer it. A {kind} the project does not hold is refused before any line is written.")
         child = Name(tool.target).kebab.replace("-", " ")
         return (f"Add a {child} under the {kind} at node, its path identity, written from the {child}'s template with the values given, "
                 f"and answer where it is. A {child} it already holds, or a {kind} the project does not hold, is refused before any line is written.")
@@ -124,7 +133,7 @@ def _node_type_toolset(overlay: TemplatedOverlay, key: str, tools: list[NodeTool
 def _toolset_classes() -> tuple[type, ...]:
     classes = []
     for overlay in TemplatedOverlay.found():
-        made = [tool for tool in SchemaNodeTools(overlay.schema).of() if is_built(tool)]
+        made = [tool for tool in SchemaNodeTools(overlay.schema).of() if overlay.builds(tool)]
         for key in SchemaNodeTools(overlay.schema).node_types():
             classes.append(_node_type_toolset(overlay, key, [tool for tool in made if tool.node_type == key]))
     return tuple(classes)
@@ -142,7 +151,7 @@ class OverlayNodeTools:
         answered: dict[str, list[str]] = {}
         for overlay in TemplatedOverlay.found():
             for tool in SchemaNodeTools(overlay.schema).of():
-                answered.setdefault(tool.node_type, []).append(tool.name if is_built(tool) else f"{tool.name} (not built)")
+                answered.setdefault(tool.node_type, []).append(tool.name if overlay.builds(tool) else f"{tool.name} (not built)")
         return answered
 
     def child_toolsets(self) -> Iterator[Any]:
