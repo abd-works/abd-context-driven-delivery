@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 from typing import NamedTuple
 
+from harness.graph.file_lines import kept_listing
 from harness.graph.skipped_folders import skips_folder
 from cdd_guidance.practices.stories.model.story_map_files import STORY_TESTS_FOLDER, StoryMapFiles
 
@@ -22,12 +23,16 @@ class StoryFolders:
     """The folders ``story_tests/<epic>/<sub-epic>`` that mirror each story's place on the map, and each story's own folder
     below: every file a story is written in sits in one of the two, so its files are found by its path, before any of
     them is read. Stories of one sub-epic share its folder, and one file may write several of them. Each folder is listed
-    once, the first time a story of it is asked for, so one is made for each look at the stories and kept no longer."""
+    once, the first time a story of it is asked for, so one is made for each look at the stories and kept no longer; a
+    listing is taken from the process's kept listings (``kept_listing``), listed again only once the folder's time
+    changed, and a folder its parent's listing does not hold is not looked for at all. Each read of the story map makes
+    one, and listing every story's folders afresh took 0.23 s of its 0.26 s on this repository, most of it looking for
+    folders no story has, under the graph's turn, so 13 Story UI reads at once each waited 43 s (card d0a4d2f67de2)."""
 
     def __init__(self, root: Path) -> None:
         """The folders of the stories on the map the folder root holds."""
         folders = [folder.resolve() for folder in StoryMapFiles(root).story_folders()]
-        self._tests = [str(folder if folder.name == STORY_TESTS_FOLDER else folder / STORY_TESTS_FOLDER) for folder in folders]
+        self._tests = [os.path.normpath(folder if folder.name == STORY_TESTS_FOLDER else folder / STORY_TESTS_FOLDER) for folder in folders]
         self._listed: dict[str, _Listed] = {}
 
     def files_of(self, story_path: str) -> list[Path]:
@@ -59,16 +64,19 @@ class StoryFolders:
         return [*listed.files, *(file for below in listed.folders for file in self._files_below(below))]
 
     def _listing(self, folder: str) -> _Listed:
-        """What folder holds; nothing for one that is not there."""
+        """What folder holds; nothing for one that is not there, which is known from its parent's listing below a
+        story tests folder, so it is never looked for."""
         if folder not in self._listed:
-            listed = self._listed[folder] = _Listed([], [])
-            try:
-                with os.scandir(folder) as entries:
-                    for entry in entries:
-                        if entry.is_file():
-                            listed.files.append(entry.path)
-                        elif entry.is_dir(follow_symlinks=False) and not skips_folder(entry.name):
-                            listed.folders.append(entry.path)
-            except OSError:
-                pass
+            self._listed[folder] = self._listed_now(folder)
         return self._listed[folder]
+
+    def _listed_now(self, folder: str) -> _Listed:
+        parent = os.path.dirname(folder)
+        if folder not in self._tests and any(parent == tests or parent.startswith(tests + os.sep) for tests in self._tests):
+            if folder not in self._listing(parent).folders:
+                return _Listed([], [])
+        listed = kept_listing(folder)
+        if listed is None:
+            return _Listed([], [])
+        folders, names, _linked = listed
+        return _Listed([os.path.join(folder, name) for name in names], [os.path.join(folder, name) for name in folders if not skips_folder(name)])

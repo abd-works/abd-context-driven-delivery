@@ -212,6 +212,12 @@ class KeptListings:
 _LISTINGS = KeptListings()
 
 
+def kept_listing(folder: str) -> tuple[tuple[str, ...], tuple[str, ...], frozenset[str]] | None:
+    """The sub-folders, the files and the sub-folders that are links of folder, by their names, as the walk keeps them
+    (*KeptListings*): listed again only once the folder's modification time changed; none for a folder that is gone."""
+    return _LISTINGS.listing(folder)
+
+
 def bytes_at(path: Path) -> bytes:
     """The bytes of the file at path as the knowledge graph goes by them: those it waits to be written with, else those
     on disk. Every reader of a file a node is written in reads it here or through ``text_at``, or one screen shows
