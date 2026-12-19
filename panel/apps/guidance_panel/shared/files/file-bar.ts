@@ -46,11 +46,11 @@ export function publishedOf(entry: FileEntryData): PublishedFile | null {
   return { kind: 'design canvas', name: entry.published_name || nameOf(entry.path), folder: folderOf(entry.path), link: claudeLinkOf(entry) }
 }
 
-// The classes of a file's entry in the file bar: a whiteboard marked as one, open, not on disk, and changed on the
-// session's branch. A file not on disk is marked missing whatever it is, so the bar never shows it as one to open.
+// The classes of a file's entry in the file bar: a whiteboard marked as one, open, not on disk, and changed since the
+// last commit, as the panel's Changes counts it (is_in_changes). A file not on disk is marked missing whatever it is, so the bar never shows it as one to open.
 export function entryClassesOf(entry: FileEntryData, isOpen: boolean): string {
   const isWhiteboard = publishedOf(entry)?.kind === 'whiteboard'
-  return ['file-entry', isWhiteboard ? 'is-whiteboard' : '', isOpen ? 'is-open' : '', entry.exists ? '' : 'is-missing', entry.is_changed ? 'is-changed' : ''].filter(Boolean).join(' ')
+  return ['file-entry', isWhiteboard ? 'is-whiteboard' : '', isOpen ? 'is-open' : '', entry.exists ? '' : 'is-missing', entry.is_in_changes ? 'is-changed' : ''].filter(Boolean).join(' ')
 }
 
 // The folder the tree lists a file in: a design canvas in its design-canvas folder, where its versions' links are kept.
@@ -174,10 +174,10 @@ export class FileBar {
     if (Number.isFinite(stored)) this.resize(stored)
   }
 
-  // Whether the folder holds a file this session's branch changed, at any depth, which the tree shows in orange as it
+  // Whether the folder holds a file changed since the last commit, at any depth, which the tree shows in orange as it
   // shows the changed file itself.
   holdsChange(folder: FileFolder): boolean {
-    return folder.files.some(entry => entry.is_changed) || folder.folders.some(inner => this.holdsChange(inner))
+    return folder.files.some(entry => entry.is_in_changes) || folder.folders.some(inner => this.holdsChange(inner))
   }
 
   // Opening a folder shows what it holds, one level: each folder inside keeps its own state, closed until opened.

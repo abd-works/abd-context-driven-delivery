@@ -348,6 +348,15 @@ describe('Keep Folders Open In Files App', () => {
       expect(['design', 'design/.context'].map(path => shown.fileBar.holdsChange(folderShown(shown, path)!))).toEqual([true, false])
     })
 
+    // View Changes In Every UI, "The File Explorer shows changed files in orange": changed means changed since the last
+    // commit, as the panel's Changes counts and lists them, not changed by the branch against main (card 693e8979e4f3,
+    // walked: every folder the branch touched showed orange while Changes listed one file).
+    it('should mark a file changed since the last commit, and not one the branch changed and committed', () => {
+      const shown = pageListing([NOTE, CANVAS])
+      shown.store.change(state => ({ entries: [...state.entries.filter(each => each.path !== CANVAS && each.path !== NOTE), { ...entry(CANVAS), is_in_changes: true }, { ...entry(NOTE), is_changed: true }] }))
+      expect(['design', 'design/.context'].map(path => shown.fileBar.holdsChange(folderShown(shown, path)!))).toEqual([true, false])
+    })
+
     describe('that has a top folder opened and closed again', () => {
       it('should keep it closed once a filter changes the files listed', () => {
         const shown = page()
