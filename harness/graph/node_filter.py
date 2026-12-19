@@ -511,6 +511,8 @@ class _FilterWalk:
         self._wanted = wanted
         self.found: list[FilteredNode] = []
         self._seen: set[int] = set()
+        # The slugs of the rules whose text a node found before has sent, so each text is sent once.
+        self._texts_sent: set[str] = set()
 
     def visit(self, node: Node, ancestors: list[Node]) -> None:
         """Collect node, when the filter matches it, and then each node under it, depth first in the order the tree
@@ -536,4 +538,11 @@ class _FilterWalk:
         """Keep node, with the nodes above it, when the filter matches it."""
         wanted = self._wanted
         if wanted.matches(node):
-            self.found.append(FilteredNode(node, ancestors, answered_rules(node).chosen(wanted.violations, list(wanted.rules)), node.practice.reading.metrics_of(node)))
+            rules = answered_rules(node).chosen(wanted.violations, list(wanted.rules))
+            self.found.append(FilteredNode(node, ancestors, rules, node.practice.reading.metrics_of(node), rule_texts=self._texts_first_sent(rules)))
+
+    def _texts_first_sent(self, rules: list[GraphRule]) -> dict[str, str]:
+        """The text of each of rules no node found before has sent, by its slug."""
+        texts = {rule.slug: rule.body for rule in rules if rule.slug not in self._texts_sent}
+        self._texts_sent.update(texts)
+        return texts
