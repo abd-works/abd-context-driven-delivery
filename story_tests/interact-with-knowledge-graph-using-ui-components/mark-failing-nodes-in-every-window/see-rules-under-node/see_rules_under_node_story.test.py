@@ -84,7 +84,7 @@ with story("See Rules Under Node"):
             self.violating = names_of(self, "Story", LISTED, VIOLATIONS)
         with when("the Person chooses the rule story-name-captures-system-mechanic"):
             chosen = {**VIOLATIONS, "rules": [STORY_NAME_CAPTURES_SYSTEM_MECHANIC]}
-            self.trees = self.data_of(session_of(self).graph_trees(paths=LISTED, node_filter=chosen))
+            self.trees = self.data_of(session_of(self).graph_trees())
             self.breaking = names_of(self, "Story", LISTED, chosen)
         with then("the Knowledge Graph app holds only Process Ticket Archive name and Handle Ticket Deletion name"):
             expect((self.breaking, "Delete Ticket" in self.violating)).to(equal(({"Process Ticket Archive", "Handle Ticket Deletion"}, False)))

@@ -58,12 +58,11 @@ export class ExplorerFilter {
     return this.state.tree;
   }
 
-  // What the trees are wanted read with: what the guidance panel has chosen, for the files the page lists, holding the
-  // practices it has on, with the patterns it lays over the graph; none until the panel has read its practices and
-  // patterns, so nothing is read before it answers, and none while no file is listed.
+  // What the trees are wanted read for: the practices the panel has on, with the patterns it lays over the graph; none
+  // until the panel has read its practices and patterns, so nothing is read before it answers. What it chose of stages,
+  // formats and files is kept to in the page (shownTrees), so pressing one reads nothing (card 9b39e3b56078).
   get wanted(): TreeReadWith | null {
-    const { paths } = this.state.source.current;
-    return treesWantedWith({ filter: this.#panelFilter.chosen, paths, patterns: this.state.patternsOn.current, practices: this.state.kept.practices }, this.state.tree.shown);
+    return treesWantedWith({ patterns: this.state.patternsOn.current, practices: this.state.kept.practices });
   }
 
   // The trees held: those last read, with the widest node types read since, and every edit sent since drawn on them.
@@ -71,11 +70,10 @@ export class ExplorerFilter {
     return this.state.tree.trees;
   }
 
-  // The trees as the tree draws them: those held, kept to the node types the guidance panel shows and the practices it
-  // has on, in the base, with no read (TreesKept); none while nothing is chosen.
+  // The trees as the tree draws them: those held, kept to what the guidance panel chose and the practices it has on, in
+  // the base, with no read (TreesKept); none while nothing is chosen.
   get shownTrees(): ExplorerTrees {
-    const panel = this.#panelFilter;
-    return this.state.kept.of(this.trees, panel.types, panel.isNothingChosen);
+    return this.state.kept.of(this.trees, this.#panelFilter.chosen);
   }
 
   get #panelFilter(): PanelFilter {
@@ -158,7 +156,7 @@ export function useExplorerFilter(status: LoadStatus, panelFilter: string | null
   const reads = useRef<TreeReadsShown | null>(null);
   const kept = useRef<TreesKept | null>(null);
   (kept.current ??= new TreesKept()).practicesShown(practicesOn);
-  reads.current ??= new TreeReadsShown(readStatusOf(() => statusNow.current), () => ({ paths: sourceNow.current.paths, isChosen: latest.current !== 'null' }));
+  reads.current ??= new TreeReadsShown(readStatusOf(() => statusNow.current), () => ({ isChosen: latest.current !== 'null' }));
   pane.current ??= {
     wanted: () => filterNow.current.wanted,
     counted: () => counted.current,

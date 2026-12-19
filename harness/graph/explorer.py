@@ -6,6 +6,7 @@ status and violations there, and the answer sends each rule's text once, however
 
 from __future__ import annotations
 
+import os
 from collections import defaultdict
 from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING, Callable, Iterable, Iterator
@@ -54,26 +55,17 @@ class GraphLoaded:
 
 class ExplorerTrees:
     """The explorer trees a view of a graph made current answers: each practice's tree, kept by the view's filter, and,
-    when making the graph current read it whole again, why, so a rebuild is never silent; and the files listed that it
-    has not read yet, so a tree with some of their nodes is never taken for one with all."""
+    when making the graph current read it whole again, why, so a rebuild is never silent."""
 
-    def __init__(self, trees: list[ExplorerEntry], rebuilt: GraphRebuilt | None = None, files_waiting: list[str] | None = None) -> None:
+    def __init__(self, trees: list[ExplorerEntry], rebuilt: GraphRebuilt | None = None) -> None:
         self._trees = trees
         self._rebuilt = rebuilt
-        self._files_waiting = list(files_waiting or [])
         self._open_node_ids: list[str] = []
 
     @property
     @data_field
     def trees(self) -> list[ExplorerEntry]:
         return list(self._trees)
-
-    @property
-    @data_field
-    def files_waiting(self) -> list[str]:
-        """The files listed whose nodes the trees do not show yet, as the graph has not read them, each named from the
-        project: a call reads the first few of them, so the same call again shows more."""
-        return list(self._files_waiting)
 
     @property
     @data_field
@@ -341,6 +333,22 @@ class ExplorerEntry(NodeAnswer):
 
     @property
     @data_field
+    def files(self) -> list[str]:
+        """Each file its node is read from or written in, as a guidance selection names the files a node must be written in
+        (``written_in``, *Filter*): as the node names its file, from the graph's folder, and each other place it is written
+        in; none for a practice's root, an area or a group. A page keeps a tree read whole to the files the selection
+        names by these alone, never reading the tree again for a stage or a files choice."""
+        return _NodeFiles(self._node).named
+
+    @property
+    @data_field
+    def format_groups(self) -> list[str]:
+        """The format group of each of ``files``, such as markdown, code or diagram, each once, as a guidance selection
+        names the formats shown (``formats``, *Filter*)."""
+        return _NodeFiles(self._node).format_groups
+
+    @property
+    @data_field
     def is_unread(self) -> bool:
         """Whether a file that holds what its node holds is one the graph has not read yet (``PracticeReading.is_unread``):
         no metric, warning or child here then says only that none is known. ``graph.explorer_branch`` and
@@ -451,6 +459,40 @@ class ExplorerEntry(NodeAnswer):
         """The rules of its ``rules`` that found something on its node, each with what it found: what a chat is sent of
         them, since the rest of a node's rules are the same on every node of its kind and say nothing about this one."""
         return [RuleOnNode(rule) for rule in self._rules if rule.violations]
+
+
+class _NodeFiles:
+    """The files one node is read from and written in, named as a node filter compares them with the files it is told a
+    node must be written in (*Filter* ``_is_written_in_named``): its own file as the node names it and from the graph's
+    folder, and the file of each other place it is written in; with the format group of each (*Filter*
+    ``_in_chosen_format``)."""
+
+    def __init__(self, node: Node) -> None:
+        self._node = node
+
+    @property
+    def named(self) -> list[str]:
+        node = self._node
+        source = node.source
+        if node.type == "Practice" or node.is_group or source is None or not source.file:
+            return []
+        files = [_posix(source.file)]
+        folder = node.practice.reading.graph.folder if node.practice is not None else ""
+        if folder and source.root:
+            files.append(_posix(os.path.relpath(os.path.normpath(Path(source.root, source.file)), folder)))
+        files.extend(_posix(place.file) for place in node.other_places)
+        return [file for file in dict.fromkeys(files) if file]
+
+    @property
+    def format_groups(self) -> list[str]:
+        from harness.markdown.format import Format
+
+        return list(dict.fromkeys(Format.from_extension(PurePosixPath(file).suffix).group for file in self.named if PurePosixPath(file).suffix))
+
+
+def _posix(path: str | None) -> str:
+    """path with forward slashes and no slash at either end, as a node names its file."""
+    return str(path or "").replace("\\", "/").strip("/")
 
 
 def answered_rules(node: Node) -> GraphRulesCollection:

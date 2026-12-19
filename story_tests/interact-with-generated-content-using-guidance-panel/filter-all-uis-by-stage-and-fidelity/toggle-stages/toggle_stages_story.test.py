@@ -158,7 +158,6 @@ with story("Toggle Stages"):
             self.page.write(STORY_MAP, STORY_MAP_TEXT)
             self.page.write(SCENARIOS, SCENARIOS_ENDING_AT_WHEN)
             # Each file read with its own rules, as the File Explorer and the Content Viewer read an open file, with no validate run.
-            self.page.ask(self.page.repository, "session.graph_trees", {"session": "checkout-flow", "paths": [STORY_MAP, SCENARIOS]})
             for path in (STORY_MAP, SCENARIOS):
                 self.page.ask(self.page.repository, "session.file", {"session": "checkout-flow", "path": path, "rules": True})
         with and_("the Stories chip in the guidance panel counts 3 violations"):

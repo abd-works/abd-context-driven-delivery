@@ -30,7 +30,7 @@ with story("Filter Step Callouts By Practice"):
         with given("the Knowledge Graph app shows checkout-flow's graph of Delete Ticket's Python shared story test, whose Then observes CHECKOUT_TICKET in ticket_story_examples.py, the examples file Stories declares"):
             open_board_project(self)
             seed_checkout_flow_with_graph_files(self)
-            session_of(self).graph_trees(paths=STEP_LISTED)
+            session_of(self).graph_trees()
         with when("the Person views the shared story test with Clean Engineering turned off"):
             session_of(self).toggle_guidance(part="practice", name="clean_engineering")
             steps = self.data_of(session_of(self).file(path=STEP_STORY, rules=True, follows_selection=True))["steps"]

@@ -87,27 +87,62 @@ describe('the explorer trees kept to what the guidance panel shows', () => {
   }
 
   it('should keep every entry when no node type is chosen and every practice shows', () => {
-    expect(names(trees.keptTo([], null))).toEqual(['stories', 'sell-books', 'add-book', 'add-one', 'ship-books', 'clean_engineering', 'shop', 'Cart']);
+    expect(names(trees.keptTo({}, null))).toEqual(['stories', 'sell-books', 'add-book', 'add-one', 'ship-books', 'clean_engineering', 'shop', 'Cart']);
   });
 
   it('should hide the entries of a node type not chosen, keeping those above them', () => {
-    expect(names(trees.keptTo(['Epic', 'Story', 'ooad-class'], null))).toEqual(['stories', 'sell-books', 'add-book', 'ship-books', 'clean_engineering', 'shop', 'Cart']);
+    expect(names(trees.keptTo({ types: ['Epic', 'Story', 'ooad-class'] }, null))).toEqual(['stories', 'sell-books', 'add-book', 'ship-books', 'clean_engineering', 'shop', 'Cart']);
   });
 
   it('should read a node type in any case, as the server does', () => {
-    expect(names(trees.keptTo(['epic', 'STORY', 'scenario', 'OoadClass'], null))).toEqual(names(trees.keptTo([], null)));
+    expect(names(trees.keptTo({ types: ['epic', 'STORY', 'scenario', 'OoadClass'] }, null))).toEqual(names(trees.keptTo({}, null)));
   });
 
   it('should hide an area that leads to no entry shown, keeping the practice', () => {
-    expect(names(trees.keptTo(['Epic'], null))).toEqual(['stories', 'sell-books', 'ship-books', 'clean_engineering']);
+    expect(names(trees.keptTo({ types: ['Epic'] }, null))).toEqual(['stories', 'sell-books', 'ship-books', 'clean_engineering']);
   });
 
   it('should hide the trees of a practice not on', () => {
-    expect(names(trees.keptTo([], ['stories']))).toEqual(['stories', 'sell-books', 'add-book', 'add-one', 'ship-books']);
+    expect(names(trees.keptTo({}, ['stories']))).toEqual(['stories', 'sell-books', 'add-book', 'add-one', 'ship-books']);
+  });
+
+  // Card 9b39e3b56078: the trees are read whole, and what the guidance panel chose of files and formats is kept to in
+  // the page by the files and format groups each entry names, as the server answers them (ExplorerEntry.files).
+  describe('with the files and formats each entry is written in', () => {
+    const written = (nodeId: string, type: string, files: string[], groups: string[], children: ExplorerEntryData[] = [], leftOut = 0): ExplorerEntryData =>
+      ({ ...node(nodeId, type, 'stories', children, leftOut), files, format_groups: groups }) as unknown as ExplorerEntryData;
+    const map = '.context/story-map.md';
+    const scenarios = 'story_tests/sell-books/add-book-scenarios.md';
+    const drawing = '.context/story-map.drawio';
+    const filed = new ExplorerTrees([
+      node('stories', 'Practice', 'stories', [
+        written('sell-books', 'Epic', [map, drawing], ['markdown', 'diagram'], [
+          written('add-book', 'Story', [map, drawing], ['markdown', 'diagram'], [written('add-one', 'Scenario', [scenarios], ['markdown'])]),
+        ]),
+        written('ship-books', 'Epic', [map], ['markdown'], [], 2),
+        written('pay', 'Epic', [map], ['markdown'], [written('pay-card', 'Story', [map], ['markdown'])]),
+      ]),
+    ]);
+
+    it('should keep the entries written in a file chosen, with those above them as the way to them', () => {
+      expect(names(filed.keptTo({ types: ['Scenario'], written_in: [scenarios] }, null))).toEqual(['stories', 'sell-books', 'add-book', 'add-one', 'ship-books']);
+    });
+
+    it('should keep an entry not chosen while it holds entries not read yet, which may be', () => {
+      expect(names(filed.keptTo({ written_in: [scenarios] }, null))).toContain('ship-books');
+    });
+
+    it('should keep the entries written in a format chosen', () => {
+      expect(names(filed.keptTo({ formats: ['diagram'] }, null))).toEqual(['stories', 'sell-books', 'add-book', 'ship-books']);
+    });
+
+    it('should keep every entry of a format group chosen when it names no file', () => {
+      expect(names(filed.keptTo({ formats: ['markdown'] }, null))).toEqual(names(filed));
+    });
   });
 
   it('should keep the trees held as they are, so a stage shown again finds its entries', () => {
-    trees.keptTo(['Epic'], ['stories']);
+    trees.keptTo({ types: ['Epic'] }, ['stories']);
     expect(names(trees)).toEqual(['stories', 'sell-books', 'add-book', 'add-one', 'ship-books', 'clean_engineering', 'shop', 'Cart']);
   });
 
@@ -170,24 +205,24 @@ describe('the trees kept to what the guidance panel shows', () => {
 
   it('should hand back the same trees while nothing changed', () => {
     const kept = new TreesKept();
-    expect(kept.of(held, ['OoadClass'])).toBe(kept.of(held, ['OoadClass']));
+    expect(kept.of(held, { types: ['OoadClass'] })).toBe(kept.of(held, { types: ['OoadClass'] }));
   });
 
   it('should keep them again once the node types change', () => {
     const kept = new TreesKept();
-    const before = kept.of(held, ['OoadClass']);
-    expect(kept.of(held, ['Epic'])).not.toBe(before);
+    const before = kept.of(held, { types: ['OoadClass'] });
+    expect(kept.of(held, { types: ['Epic'] })).not.toBe(before);
   });
 
   it('should keep them again once other trees are held', () => {
     const kept = new TreesKept();
-    const before = kept.of(held, []);
-    expect(kept.of(new ExplorerTrees([entry('Order')]), [])).not.toBe(before);
+    const before = kept.of(held, {});
+    expect(kept.of(new ExplorerTrees([entry('Order')]), {})).not.toBe(before);
   });
 
   describe('with the practices the guidance panel has on', () => {
     it('should show every practice until the panel has read them', () => {
-      expect([keptTo(null).practices, keptTo(null).of(held, []).entries.length]).toEqual([null, 1]);
+      expect([keptTo(null).practices, keptTo(null).of(held, {}).entries.length]).toEqual([null, 1]);
     });
 
     it('should read them by key from the one text the panel keeps them as', () => {
@@ -195,14 +230,14 @@ describe('the trees kept to what the guidance panel shows', () => {
     });
 
     it('should show no tree of a practice the panel turned off', () => {
-      expect(keptTo('stories').of(held, []).entries).toEqual([]);
+      expect(keptTo('stories').of(held, {}).entries).toEqual([]);
     });
 
     it('should show the practice again once the panel turns it back on', () => {
       const kept = keptTo('stories');
-      kept.of(held, []);
+      kept.of(held, {});
       kept.practicesShown('stories,clean_engineering');
-      expect(kept.of(held, []).entries.map((root) => root.node.node_id)).toEqual(['Cart']);
+      expect(kept.of(held, {}).entries.map((root) => root.node.node_id)).toEqual(['Cart']);
     });
 
     it('should answer whether they changed, so a pane draws its trees again only then', () => {
@@ -211,7 +246,7 @@ describe('the trees kept to what the guidance panel shows', () => {
     });
 
     it('should show no practice while nothing is chosen, so the trees read before are kept but never drawn', () => {
-      expect(keptTo('clean_engineering').of(held, [], true).entries).toEqual([]);
+      expect(keptTo('clean_engineering').of(held, null).entries).toEqual([]);
     });
   });
 });

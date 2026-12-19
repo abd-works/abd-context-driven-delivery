@@ -14,12 +14,9 @@ export interface TreeReadStatus {
   end(): void;
 }
 
-// What the reads are of: the files the page lists, and whether the guidance panel has chosen any node, so a read that
-// answers none says the choice holds nothing.
-export type TreeReadsOf = { paths: string[]; isChosen: boolean };
-
-// How many files, in words.
-const filesNamed = (count: number): string => `${count} ${count === 1 ? 'file' : 'files'}`;
+// What the reads are of: whether the guidance panel has chosen any node, so a read that answers none says the choice
+// holds nothing.
+export type TreeReadsOf = { isChosen: boolean };
 
 // The whole reads of a pane's trees as it shows them.
 export class TreeReadsShown {
@@ -31,18 +28,16 @@ export class TreeReadsShown {
     private readonly of: () => TreeReadsOf,
   ) {}
 
-  // What the pane shows while a read is out: the session's graph, for the files the page lists.
+  // What the pane shows while a read is out.
   get label(): string {
-    return `Reading the session's graph for ${filesNamed(this.of().paths.length)}…`;
+    return "Reading the session's graph…";
   }
 
-  // What a read said of the session's graph: why it was read whole again, how many of the files listed it has not read
-  // yet, or that it holds no node of what is chosen in them; empty when none of these.
+  // What a read said of the session's graph: why it was read whole again, or that it holds no node of the practices on;
+  // empty when neither.
   saidOf(said: TreeReadSaid): string {
     if (said.rebuiltBecause) return `The session's graph was read whole again: ${said.rebuiltBecause}`;
-    if (said.filesWaiting) return `${said.filesWaiting} files are not read yet`;
-    const { paths, isChosen } = this.of();
-    return isChosen && !said.trees.length ? `The session's graph holds no node of the chosen stages, practices and formats in the ${filesNamed(paths.length)} the page lists.` : '';
+    return this.of().isChosen && !said.trees.length ? "The session's graph holds no node of the practices on." : '';
   }
 
   // A whole read, the base's or the person's (reading), shown as the pane reading until it lands (the person, 2026-12-16:
@@ -62,10 +57,10 @@ export class TreeReadsShown {
   }
 }
 
-// What the guidance panel and the page have chosen for a pane's trees: the panel's node filter, null when no node is in
-// it; the files the page lists; the patterns laid over the graph and the practices on, each null until the panel has read
-// them, the practices left out by a pane that holds every practice.
-export type TreesChosen = { filter: Record<string, unknown> | null; paths: string[]; patterns: string | null; practices?: string[] | null };
+// What the guidance panel has chosen for a pane's trees that a read depends on: the patterns laid over the graph and the
+// practices on, each null until the panel has read them, the practices left out by a pane that holds every practice.
+// What it chose of stages, formats and files is kept to in the page (TreesKept), never read for.
+export type TreesChosen = { patterns: string | null; practices?: string[] | null };
 
 // What the guidance panel has chosen, from the one text it keeps it as (SelectionFollowed.graphFilter), so a pane
 // compares the text to tell a change and never reads the filter out of it itself: the filter, null when no node is in
@@ -90,12 +85,10 @@ export class PanelFilter {
   }
 }
 
-// What the trees are wanted read with: the filter chosen, for the files listed, with the patterns the session's answer
-// depends on and the practices on, so a change of any reads them again; none before the panel has answered its practices
-// and patterns, so nothing is read before it does, and none while no file is listed. Nothing chosen keeps the trees as
-// they were read (held), reading none.
-export function treesWantedWith({ filter, paths, patterns, practices }: TreesChosen, held: TreeReadWith | null): TreeReadWith | null {
-  if (!paths.length || patterns === null || practices === null) return null;
-  if (!filter) return held;
-  return practices ? { filter, paths, answeredFor: patterns, practices } : { filter, paths, answeredFor: patterns };
+// What the trees are wanted read for: the patterns the session's answer depends on and the practices on, so a change of
+// either reads them again; none before the panel has answered its practices and patterns, so nothing is read before it
+// does.
+export function treesWantedWith({ patterns, practices }: TreesChosen): TreeReadWith | null {
+  if (patterns === null || practices === null) return null;
+  return practices ? { answeredFor: patterns, practices } : { answeredFor: patterns };
 }

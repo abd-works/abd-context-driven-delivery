@@ -73,7 +73,7 @@ def branch_named(world, entries: list[dict], name: str) -> dict:
     """The entry called name among entries, opened as the page opens it (session.graph_branch)."""
     entry = next((each for each in entries if "node" in each and node_sent(each)["name"] == name), None)
     assert entry is not None, f"no {name} among {[node_sent(each)['name'] if 'node' in each else each for each in entries]}"
-    return world.data_of(session_of(world).graph_branch(node_id=node_sent(entry)["node_id"], paths=LISTED_WITH_SCENARIOS))
+    return world.data_of(session_of(world).graph_branch(node_id=node_sent(entry)["node_id"]))
 
 
 def child_names(entry: dict) -> list[str]:
@@ -176,7 +176,7 @@ with story("Render Practice Graph In Practice Explorer"):
             open_board_project(self)
             seed_checkout_flow_with_graph_files(self)
         with when("the Person opens Ticket"):
-            self.ticket = self.data_of(session_of(self).graph_branch(node_id=node_id_of(self, "Ticket", LISTED), paths=LISTED))
+            self.ticket = self.data_of(session_of(self).graph_branch(node_id=node_id_of(self, "Ticket", LISTED)))
         with then("Ticket shows its operations, such as Ticket.activate and Ticket.close, and its dependsOn group, for the Board it depends on"):
             shown = self.ticket["children"]
             parts = [node_sent(child)["name"] for child in shown if not child["edge"]]
@@ -201,7 +201,7 @@ with story("Render Practice Graph In Practice Explorer"):
             open_board_project(self)
             seed_checkout_flow_with_graph_files(self)
         with when("the Person opens Ticket.delete"):
-            self.delete = self.data_of(session_of(self).graph_branch(node_id=node_id_of(self, "delete", LISTED), paths=LISTED))
+            self.delete = self.data_of(session_of(self).graph_branch(node_id=node_id_of(self, "delete", LISTED)))
         with then("Ticket.delete shows an invokes group holding Board.reread"):
             invoked = [node_sent(child)["name"] for child in self.delete["children"] if (child["edge"] or {}).get("kind") == "invokes"]
             expect(invoked).to(equal(["reread"]))
@@ -219,7 +219,7 @@ with story("Render Practice Graph In Practice Explorer"):
         with given("Ticket.delete is selected and ticket.py is open"):
             open_board_project(self)
             seed_checkout_flow_with_graph_files(self)
-            delete = self.data_of(session_of(self).graph_branch(node_id=node_id_of(self, "delete", LISTED), paths=LISTED))
+            delete = self.data_of(session_of(self).graph_branch(node_id=node_id_of(self, "delete", LISTED)))
             self.invoked = next(child for child in delete["children"] if (child["edge"] or {}).get("kind") == "invokes")
         with when("the Person selects Board.reread under Ticket.delete's invokes"):
             ranges = self.data_of(session_of(self).graph_node_ranges(node_id=node_sent(self.invoked)["node_id"], paths=LISTED))
@@ -499,7 +499,7 @@ with story("Render Practice Graph In Practice Explorer"):
             seed_checkout_flow_with_graph_files(self)
             self.project.seed_file(KANBAN_CARD, KANBAN_CARD_TEXT)
         with when("the Person opens the ++Knowledge Graph app++"):
-            self.trees = self.data_of(session_of(self).graph_trees(paths=LISTED_WITH_SCENARIOS))["trees"]
+            self.trees = self.data_of(session_of(self).graph_trees())["trees"]
             # Every When runs before any Then (story_test), so what each later Then reads of the graph is taken here,
             # before the next When opens Delete Ticket and reads its scenarios.
             self.unread_with_trees = unread_of(self, [SCENARIOS, TICKET_CODE, BOARD_CODE])
@@ -511,7 +511,7 @@ with story("Render Practice Graph In Practice Explorer"):
             expect((len(engineering), [file for file in self.unread_with_trees if file != SCENARIOS])).to(equal((1, [TICKET_CODE, BOARD_CODE])))
         with when("the Person opens the epic Manage Tickets, then its sub-epic Remove Tickets"):
             stories = next(tree for tree in self.trees if node_sent(tree)["node_id"].startswith("stories:"))
-            opened = self.data_of(session_of(self).graph_branch(node_id=node_sent(stories)["node_id"], paths=LISTED_WITH_SCENARIOS))
+            opened = self.data_of(session_of(self).graph_branch(node_id=node_sent(stories)["node_id"]))
             story_map = branch_named(self, opened["children"], "Story Map")
             self.remove_tickets = branch_named(self, branch_named(self, story_map["children"], "Manage Tickets")["children"], "Remove Tickets")
             self.unread_with_remove_tickets = unread_of(self, [SCENARIOS])
@@ -528,13 +528,13 @@ with story("Render Practice Graph In Practice Explorer"):
             open_board_project(self)
             seed_checkout_flow_with_graph_files(self)
             self.ticket_id = node_id_of(self, "Ticket", LISTED)
-            session_of(self).graph_branch(node_id=self.ticket_id, paths=LISTED_MANY)
+            session_of(self).graph_branch(node_id=self.ticket_id)
         with and_("it has opened Ticket again with only Ticket's code listed, noting each file it looked up on the disk"):
-            looked_up_on_disk(self, lambda: session_of(self).graph_branch(node_id=self.ticket_id, paths=[TICKET_CODE]))
+            looked_up_on_disk(self, lambda: session_of(self).graph_branch(node_id=self.ticket_id))
             self.looked_up_with_ticket_code = listed_among(self.looked_up)
         with when("the Knowledge Graph app opens Ticket again"):
             started = time.perf_counter()
-            self.ticket = self.data_of(looked_up_on_disk(self, lambda: session_of(self).graph_branch(node_id=self.ticket_id, paths=LISTED_MANY)))
+            self.ticket = self.data_of(looked_up_on_disk(self, lambda: session_of(self).graph_branch(node_id=self.ticket_id)))
             self.seconds = time.perf_counter() - started
         with then("Ticket shows its operations within 1 second on dataset checkout-flow-and-3000-listed-notes-not-on-disk"):
             operations = [node_sent(child)["name"] for child in self.ticket["children"] if not child["edge"]]
@@ -561,7 +561,7 @@ with story("Render Practice Graph In Practice Explorer"):
                 self.project.seed_file(note, "A note no practice reads.\n")
             self.listed = [*NOTES, TICKET_CODE]
         with when("the Knowledge Graph pane reads its trees"):
-            self.answered = self.data_of(session_of(self).graph_trees(paths=self.listed))
+            self.answered = self.data_of(session_of(self).graph_trees())
         with then("the read reads ticket.py, and the Clean Engineering tree shows Ticket"):
             expect((unread_of(self, [TICKET_CODE]), node_sent(opened_entry_named(self, "Ticket", self.listed)[0])["name"])).to(equal(([], "Ticket")))
         with and_("the pane says no file is left not read yet, since the notes are files no practice reads"):
@@ -572,7 +572,7 @@ with story("Render Practice Graph In Practice Explorer"):
             seed_checkout_flow_with_graph_files(self, CHECKOUT_FLOW_READING_NO_CODE)
             self.listed = [STORY_MAP, *CODE_LISTED]
         with when("the Person opens the Knowledge Graph app"):
-            self.answered = self.data_of(session_of(self).graph_trees(paths=self.listed))
+            self.answered = self.data_of(session_of(self).graph_trees())
         with then("the Stories tree shows, and neither the ticket code nor the board code is read, since only practices switched off read them"):
             expect((practices_of(self.answered), unread_of(self, CODE_LISTED))).to(equal((["stories"], CODE_LISTED)))
         with and_("the pane says no file is left not read yet"):
@@ -592,12 +592,12 @@ with story("Render Practice Graph In Practice Explorer"):
             seed_checkout_flow_with_graph_files(self, CHECKOUT_FLOW_READING_NO_CODE)
             self.listed = [STORY_MAP, *CODE_LISTED]
             session = session_of(self)
-            session.graph_trees(paths=self.listed)
+            session.graph_trees()
             session.graph.save_json()
             # What a restart leaves: the saved graph, and no graph in memory.
             session.session_graph.forget()
         with when("the Person opens the Knowledge Graph app with the story map, the ticket code and the board code listed"):
-            self.answered = self.data_of(session_of(self).graph_trees(paths=self.listed))
+            self.answered = self.data_of(session_of(self).graph_trees())
         with then("the Stories tree shows from the saved graph, without the graph being read whole again"):
             expect((practices_of(self.answered), self.answered["rebuilt_because"])).to(equal((["stories"], "")))
         with and_("neither the ticket code nor the board code is read"):

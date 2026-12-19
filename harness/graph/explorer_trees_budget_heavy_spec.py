@@ -184,7 +184,7 @@ class _TreesAnswered:
             # with them: 2.6 s for 9,052 files, a first read the person leaves out of a call's time (mcp-fail-loud).
             paths.named_from(self.graph.folder, paths.in_project(self.listed))
             started = time.perf_counter()
-            answered = self.call.graph_trees(self.listed)
+            answered = self.call.graph_trees()
             self.seconds["every file listed"] = time.perf_counter() - started
             self.answers["every file listed"], self.waiting = data_of(answered.trees), answered.files_waiting
             self.read_for_trees = self.graph.reads.read_for_trees(paths.listed(self.listed))
@@ -201,7 +201,7 @@ class _TreesAnswered:
         while self.waiting and len(seconds) < _MOST_CALLS_WHILE_FILES_WAIT:
             before = len(self.waiting)
             started = time.perf_counter()
-            self.waiting = self.call.graph_trees(self.listed).files_waiting
+            self.waiting = self.call.graph_trees().files_waiting
             seconds.append(time.perf_counter() - started)
             if len(self.waiting) >= before:
                 break

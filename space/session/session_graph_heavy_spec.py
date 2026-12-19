@@ -162,7 +162,7 @@ with description("the graph view of a large project's files, read for a chat's p
             # A page's call is served in an answer of its own, which holds what the session reads from its files.
             self.session.sessions.answers.begin()
             started = time.perf_counter()
-            self.trees = self.session.graph_trees(self.listed).trees
+            self.trees = self.session.graph_trees().trees
             self.seconds = time.perf_counter() - started
 
         with it("should answer Clean Engineering's tree"):
@@ -174,9 +174,9 @@ with description("the graph view of a large project's files, read for a chat's p
         with context("that a page opened a node once, listing every file of the project"):
             with before.all:
                 node_id = self.trees[0].node.node_id
-                self.session.graph_branch(node_id, self.listed)
+                self.session.graph_branch(node_id)
                 started = time.perf_counter()
-                self.session.graph_branch(node_id, self.listed)
+                self.session.graph_branch(node_id)
                 self.branch_seconds = time.perf_counter() - started
 
             with it("should open it again within the time a person waits"):

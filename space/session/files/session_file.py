@@ -347,11 +347,13 @@ class SessionFile:
     def steps(self) -> list[FileStep]:
         """Each step of a story test in this file that invokes or observes something the file view's filters show, in
         line order, as the session's graph links it; none while the viewer reads no rules, which never reads a graph,
-        or while the graph holds no practice that reads steps."""
+        or while the graph holds no practice that reads steps. The session's graph is made current with this file read
+        into it first, and with the files its steps reach, such as the code a story test imports, since a tree read
+        opens a story's files only once it is opened and names no files (card 9b39e3b56078), so a step file the trees
+        have not opened would answer no step and a step no call."""
         if not (self._reads_rules or self._cross_file):
             return []
-        if self._cross_file:
-            self._graph_current_with_this_file
+        self._graph_current_with_what_steps_reach
         graph = self._session.graph
         steps = (node for practice in graph.practices.opened.values() for node in practice.reading.steps())
         nodes = [node for node in steps if node.source is not None and self._holds(node.source)]
@@ -600,6 +602,15 @@ class SessionFile:
         graph opens by names, epics down to stories and modules, and reads a file only when something opens it
         (``SessionGraph.current``, card ff6d88a35590)."""
         return self._session.session_graph.current(files=[self._located])
+
+    @cached_property
+    def _graph_current_with_what_steps_reach(self) -> GraphRebuilt | None:
+        """The session's graph made current once for this view of the file, with this file and the files its links lead
+        to read into it (``PracticeReading.files_linked_in``), such as the code a story test imports, which its steps
+        invoke and observe."""
+        practices = self._session.graph.practices.opened.values()
+        linked = [path for practice in practices for path in practice.reading.files_linked_in([self._located])]
+        return self._session.session_graph.current(files=[self._located, *dict.fromkeys(linked)])
 
     @cached_property
     def _broken_over_all(self) -> BrokenInFile:

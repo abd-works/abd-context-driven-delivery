@@ -36,6 +36,7 @@ from cdd_guidance.practices.stories.model.map_read_alone import MapReadAlone, Ma
 from cdd_guidance.practices.stories.model.maps_as_read import MapsAsRead
 from cdd_guidance.practices.stories.model.moved_in_graph import FileAsItReads, StoryPartsAsRead
 from cdd_guidance.practices.stories.model.markdown.thin_slice import ThinSlice
+from cdd_guidance.practices.stories.model.story_recording import StorySource
 from cdd_guidance.practices.stories.model.example_links import ExampleReferences
 from cdd_guidance.practices.stories.model.modelled_areas import ExampleObservations, ModelledAreas
 from cdd_guidance.practices.stories.model.script_story_map import ScriptStoryMap
@@ -470,11 +471,6 @@ class StoriesReading(PracticeReading):
 
     types_held_by_name = ("Epic", "SubEpic", "Story", "Increment")
 
-    def read_when_opened(self, file: Path) -> bool:
-        """A scenarios file or a story test, read once its story opens; never a story map or a thin slice, in any format,
-        which give the tree its epics, sub-epics, stories and increments."""
-        return not is_story_map_file(file) and Name(Path(file).stem).title_slug not in _THIN_SLICE_STEMS
-
     # The story map's epics and the thin slice's increments, each under an area of the root of its own (the person,
     # 2026-12-16: "increments ... and story map are separate 2nd level nodes with stories").
     explorer_areas = (("Story Map", "decomposedInto"), ("Increments", "increments"))
@@ -502,8 +498,37 @@ class StoriesReading(PracticeReading):
     types_viewed_whole = ("Story",)
 
     def files_linked_in(self, files: Iterable[Path]) -> list[Path]:
-        """The model documents the terms of each scenarios file among files link (``documents_linked_in``)."""
-        return list(dict.fromkeys(document for file in files if file.suffix == ".md" for document in documents_linked_in(file)))
+        """The model documents the terms of each scenarios file among files link (``documents_linked_in``), and the code
+        each story test in code among files imports, where what its steps invoke and observe is declared, each that is
+        there: a file read with its steps reads these after it, so a step links what it reaches without a tree read
+        naming them (card 9b39e3b56078)."""
+        linked: list[Path] = []
+        for file in files:
+            if file.suffix == ".md":
+                linked.extend(documents_linked_in(file))
+            elif self._story_files().reader_of(file) is not None:
+                linked.extend(self._imported_by(file))
+        return list(dict.fromkeys(linked))
+
+    def _imported_by(self, story_test: Path) -> list[Path]:
+        """The files the story test at story_test imports names from that are there (*StorySource*), and the files those
+        import: a step reaches the classes of its examples module through what the module's seeds answer, such as a
+        When calling Ticket.delete on the ticket its Given's seed made."""
+        root = whole_path(self.root)
+        found: list[Path] = []
+        importers = [whole_path(story_test)]
+        for _depth in range(2):
+            imported = [path for importer in importers for path in self._imports_there(root, importer) if path not in found]
+            found.extend(dict.fromkeys(imported))
+            importers = imported
+        return found
+
+    @staticmethod
+    def _imports_there(root: Path, importer: Path) -> list[Path]:
+        """The files the code file at importer imports names from that are there, each a whole path."""
+        named = os.path.relpath(importer, root).replace("\\", "/")
+        source = StorySource(named, text_at(importer))
+        return [path for file in source.imported_example_files() if (path := root / file).is_file()]
 
     def files_behind(self, node: Node) -> list[Path]:
         """A story's scenarios files and story tests, which sit in the folder of the epics above it (*StoryFilesBehind*), or

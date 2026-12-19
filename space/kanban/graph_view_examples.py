@@ -264,14 +264,17 @@ def session_of(world):
 
 
 def opened_entries(world, paths: list[str], node_filter: dict | None = None) -> Iterator[tuple[dict, list[str]]]:
-    """Each entry of the trees answered for paths and node_filter, in tree order, as its branch answers it once the
-    page opens it, with the names of the entries above it from its tree's root down."""
+    """Each entry of the trees the session answers, in tree order, as its branch answers it once the page opens it, with
+    the names of the entries above it from its tree's root down: of the practices node_filter names, every practice
+    when it names none. The session answers its trees whole, so paths, the files the example lists, narrow nothing."""
     session = session_of(world)
-    pending = [(entry, []) for entry in reversed(list(world.data_of(session.graph_trees(paths=paths, node_filter=node_filter))["trees"]))]
+    practices = (node_filter or {}).get("practices")
+    roots = [entry for entry in world.data_of(session.graph_trees())["trees"] if not practices or node_sent(entry)["practice"] in practices]
+    pending = [(entry, []) for entry in reversed(roots)]
     while pending:
         entry, above = pending.pop()
         if entry["children_left_out"]:
-            entry = world.data_of(session.graph_branch(node_id=node_sent(entry)["node_id"], paths=paths, node_filter=node_filter)) or entry
+            entry = world.data_of(session.graph_branch(node_id=node_sent(entry)["node_id"])) or entry
         yield entry, above
         below = list(entry["children"])
         pending.extend((child, [*above, node_sent(entry)["name"]]) for child in reversed(below))

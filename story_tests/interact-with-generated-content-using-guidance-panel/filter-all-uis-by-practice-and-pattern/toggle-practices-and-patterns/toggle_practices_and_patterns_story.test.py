@@ -61,8 +61,7 @@ def is_on(chips: list[dict], pattern: str) -> bool:
 def rules_on_ticket(page: GuidancePageProject, path: str) -> set[str]:
     """The rules every pane shows on Ticket read from the file at path, by slug: the trees the session answers for
     both tickets, each entry opened as a pane opens it."""
-    paths = [TICKET_CODE, TICKET_DOMAIN_TIER]
-    arguments = {"session": SESSION, "paths": paths, "node_filter": {}}
+    arguments = {"session": SESSION}
     pending = list(page.ask(page.repository, "session.graph_trees", arguments)["trees"])
     slugs: set[str] = set()
     while pending:

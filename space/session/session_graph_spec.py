@@ -135,36 +135,36 @@ def _session_of_its_own(example) -> None:
     example.session = _session_with_code()
 
 
-def _opened_down_to(session, entries: list, paths: list[str]) -> list:
+def _opened_down_to(session, entries: list) -> list:
     """entries with every entry below them read, each branch opened through the session as a person opens it."""
     opened = []
     for entry in entries:
-        branch = session.graph_branch(entry.node.node_id, paths) if entry.children_left_out or not entry.children else entry
+        branch = session.graph_branch(entry.node.node_id) if entry.children_left_out or not entry.children else entry
         children = [child for child in (branch.children if branch else []) if isinstance(child, ExplorerEntry)]
-        opened.append((entry.node.name, _opened_down_to(session, children, paths)))
+        opened.append((entry.node.name, _opened_down_to(session, children)))
     return opened
 
 
-def _entry_named(session, entries: list, paths: list[str], name: str):
+def _entry_named(session, entries: list, name: str):
     """The first entry called name in entries or below them, each branch opened through the session as a person opens it."""
     for entry in entries:
         if entry.node.name == name:
             return entry
-        branch = session.graph_branch(entry.node.node_id, paths) if entry.children_left_out or not entry.children else entry
-        found = _entry_named(session, [child for child in (branch.children if branch else []) if isinstance(child, ExplorerEntry)], paths, name)
+        branch = session.graph_branch(entry.node.node_id) if entry.children_left_out or not entry.children else entry
+        found = _entry_named(session, [child for child in (branch.children if branch else []) if isinstance(child, ExplorerEntry)], name)
         if found is not None:
             return found
     return None
 
 
-def _entry_opened_on(session, entries: list, paths: list[str], name: str, page: str):
+def _entry_opened_on(session, entries: list, name: str, page: str):
     """The first entry called name in entries or below them, each entry above it opened on page as a person opens it,
     and no other."""
     for entry in entries:
         if entry.node.name == name:
             return entry
-        branch = session.graph_branch(entry.node.node_id, paths, opened_on=page)
-        found = _entry_opened_on(session, [child for child in (branch.children if branch else []) if isinstance(child, ExplorerEntry)], paths, name, page)
+        branch = session.graph_branch(entry.node.node_id, opened_on=page)
+        found = _entry_opened_on(session, [child for child in (branch.children if branch else []) if isinstance(child, ExplorerEntry)], name, page)
         if found is not None:
             return found
         session.graph_nodes_shown(page, [], [entry.node.node_id])
@@ -202,7 +202,7 @@ def _folds_of_many_classes(trees_first: bool) -> tuple:
     def read(session):
         (Path(session.checkout.root) / BOARD_FILE).write_text(MANY_CLASSES_TEXT, encoding="utf-8")
         if trees_first:
-            session.graph_trees([TICKET_FILE, BOARD_FILE])
+            _opened_down_to(session, session.graph_trees().trees)
         else:
             session.file(BOARD_FILE, folds=True).folds
         started = time.perf_counter()
@@ -226,7 +226,7 @@ def _builds_after(change):
     both code files were read, and answers what the example reads, beside the builds."""
 
     def read(session):
-        session.graph_trees([TICKET_FILE, BOARD_FILE])
+        session.graph_trees()
         builds = _counting_builds(session)
         answered = change(session)
         return builds, answered
@@ -239,8 +239,8 @@ def _ranges_once_gone(node_id_of, gone: str):
     session's root, is removed after the graph read it."""
 
     def read(session):
-        trees = session.graph_trees([TICKET_FILE, BOARD_FILE]).trees
-        _opened_down_to(session, trees, [TICKET_FILE, BOARD_FILE])
+        trees = session.graph_trees().trees
+        _opened_down_to(session, trees)
         node_id = node_id_of(session)
         target = Path(session.checkout.root) / gone
         shutil.rmtree(target) if target.is_dir() else target.unlink()
@@ -256,7 +256,7 @@ with description("a session's graph"):
         # Most contexts read a project of their own, made once for their examples; each is removed once they all ran.
         self.made = SPEC_FOLDERS.since()
         warmed_home = ExampleHome()
-        _session_with_code().graph_trees([TICKET_FILE, BOARD_FILE])
+        _session_with_code().graph_trees()
         # The first graph made current in a process loads what every later one uses.
         _session_with_code().session_graph.current()
         warmed_home.close()
@@ -266,7 +266,7 @@ with description("a session's graph"):
 
     with context("asked for the trees of both code files"):
         with before.all:
-            self.names = _read_once(lambda session: _flattened(_opened_down_to(session, session.graph_trees([TICKET_FILE, BOARD_FILE]).trees, [TICKET_FILE, BOARD_FILE])))
+            self.names = _read_once(lambda session: _flattened(_opened_down_to(session, session.graph_trees().trees)))
 
         with it("should answer the Clean Engineering tree holding both classes"):
             expect(self.names).to(contain("Ticket", "Board"))
@@ -276,9 +276,9 @@ with description("a session's graph"):
     with context("asked for a branch opened on the Knowledge Graph, then for the trees again"):
         with before.all:
             def opened_then_read(session) -> tuple:
-                ticket = _entry_named(session, session.graph_trees([TICKET_FILE]).trees, [TICKET_FILE], "Ticket")
-                session.graph_branch(ticket.node.node_id, [TICKET_FILE], opened_on="knowledge-graph")
-                return (ticket.node.node_id, session.graph_trees([TICKET_FILE], page="knowledge-graph").open_node_ids, session.graph_trees([TICKET_FILE], page="file-explorer").open_node_ids, session.graph_trees([TICKET_FILE]).open_node_ids)
+                ticket = _entry_named(session, session.graph_trees().trees, "Ticket")
+                session.graph_branch(ticket.node.node_id, opened_on="knowledge-graph")
+                return (ticket.node.node_id, session.graph_trees(page="knowledge-graph").open_node_ids, session.graph_trees(page="file-explorer").open_node_ids, session.graph_trees().open_node_ids)
 
             self.opened, self.on_its_page, self.on_another_page, self.on_no_page = _read_once(opened_then_read)
 
@@ -296,9 +296,9 @@ with description("a session's graph"):
     with context("asked for the trees again for a page that opened each node down to a class"):
         with before.all:
             def opened_down_then_read(session) -> tuple:
-                ticket = _entry_opened_on(session, session.graph_trees([TICKET_FILE]).trees, [TICKET_FILE], "Ticket", "knowledge-graph")
-                session.graph_branch(ticket.node.node_id, [TICKET_FILE], opened_on="knowledge-graph")
-                return (_held_below_open(session.graph_trees([TICKET_FILE], page="knowledge-graph").trees, set()), _held_below_open(session.graph_trees([TICKET_FILE], page="file-explorer").trees, set()))
+                ticket = _entry_opened_on(session, session.graph_trees().trees, "Ticket", "knowledge-graph")
+                session.graph_branch(ticket.node.node_id, opened_on="knowledge-graph")
+                return (_held_below_open(session.graph_trees(page="knowledge-graph").trees, set()), _held_below_open(session.graph_trees(page="file-explorer").trees, set()))
 
             self.on_its_page, self.on_another_page = _read_once(opened_down_then_read)
 
@@ -311,11 +311,11 @@ with description("a session's graph"):
     with context("told that a node whose branch was held was opened on the File Explorer, then closed"):
         with before.all:
             def opened_then_closed(session) -> tuple:
-                node_id = _entry_named(session, session.graph_trees([TICKET_FILE]).trees, [TICKET_FILE], "Ticket").node.node_id
+                node_id = _entry_named(session, session.graph_trees().trees, "Ticket").node.node_id
                 session.graph_nodes_shown("file-explorer", [node_id], [])
-                opened = session.graph_trees([TICKET_FILE], page="file-explorer").open_node_ids
+                opened = session.graph_trees(page="file-explorer").open_node_ids
                 closed = session.graph_nodes_shown("file-explorer", [], [node_id])
-                return node_id, opened, session.graph_trees([TICKET_FILE], page="file-explorer").open_node_ids, closed.closed_node_ids
+                return node_id, opened, session.graph_trees(page="file-explorer").open_node_ids, closed.closed_node_ids
 
             self.node_id, self.open_while_opened, self.open_after, self.closed_after = _read_once(opened_then_closed)
 
@@ -342,17 +342,17 @@ with description("a session's graph"):
             session.own_practices["stories"].enable(True)
             session.own_practices["clean_engineering"].enable(False)
             paths = [f"work/{STORY_MAP}"]
-            sub_epic = _entry_opened_on(session, session.graph_trees(paths).trees, paths, "Remove Tickets", "knowledge-graph")
-            session.graph_branch(sub_epic.node.node_id, paths, opened_on="knowledge-graph")
-            stories = next(entry for entry in session.graph_trees(paths).trees if entry.node.name == "stories")
-            self.area_id = session.graph_branch(stories.node.node_id, paths).children[0].node.node_id
+            sub_epic = _entry_opened_on(session, session.graph_trees().trees, "Remove Tickets", "knowledge-graph")
+            session.graph_branch(sub_epic.node.node_id, opened_on="knowledge-graph")
+            stories = next(entry for entry in session.graph_trees().trees if entry.node.name == "stories")
+            self.area_id = session.graph_branch(stories.node.node_id).children[0].node.node_id
             self.root_id = stories.node.node_id
-            reloaded = session.graph_trees(paths, page="knowledge-graph")
+            reloaded = session.graph_trees(page="knowledge-graph")
             self.open_on_reload, self.shown_on_reload = reloaded.open_node_ids, _held_below_open(reloaded.trees, set())
             session.graph_nodes_shown("file-explorer", [self.area_id], [])
             self.file_explorer_ids = session.graph_nodes_shown("file-explorer", [], []).open_node_ids
             session.graph_nodes_shown("knowledge-graph", [], [self.area_id])
-            self.open_once_closed = session.graph_trees(paths, page="knowledge-graph").open_node_ids
+            self.open_once_closed = session.graph_trees(page="knowledge-graph").open_node_ids
 
         with after.all:
             self.home.close()
@@ -386,8 +386,8 @@ with description("a session's graph"):
                     return lambda graph, *arguments, **named: held.append(graph.reads.changing.is_held_here) or read(graph, *arguments, **named)
 
                 with patch.object(Graph, "explorer_trees", noted(trees)), patch.object(Graph, "explorer_branch", noted(branch)):
-                    entries = session.graph_trees([TICKET_FILE]).trees
-                    session.graph_branch(entries[0].node.node_id, [TICKET_FILE])
+                    entries = session.graph_trees().trees
+                    session.graph_branch(entries[0].node.node_id)
                 return held
 
             self.held = _read_once(held_when_read)
@@ -404,7 +404,7 @@ with description("a session's graph"):
                 def noted(read, graph_of):
                     return lambda reader, *arguments, **named: held.append(graph_of(reader).reads.changing.is_held_here) or read(reader, *arguments, **named)
 
-                entries = session.graph_trees([TICKET_FILE]).trees
+                entries = session.graph_trees().trees
                 with patch.object(NodeSpans, "collect", noted(spans, lambda nodes: session.graph)), patch.object(Graph, "fix_prompt", noted(prompt, lambda graph: graph)):
                     session.graph_node_ranges(entries[0].node.node_id, [TICKET_FILE])
                     session.graph_fix_prompt([TICKET_FILE])
@@ -422,11 +422,11 @@ with description("a session's graph"):
                 from harness.graph.violation import FoundBy, FoundOn, Violation
 
                 paths = [TICKET_FILE, BOARD_FILE]
-                ticket = _entry_named(session, session.graph_trees(paths).trees, paths, "Ticket")
+                ticket = _entry_named(session, session.graph_trees().trees, "Ticket")
                 held = [Violation(FoundBy("keep-operations-small-focused", "clean_engineering", FoundOn(ticket.node.node_id)), "too long")]
                 with patch.object(type(session.session_graph), "violations_held", lambda graph, practice: held if practice == "clean_engineering" else []):
-                    trees = session.graph_trees(paths).trees
-                    branch = session.graph_branch(ticket.node.node_id, paths)
+                    trees = session.graph_trees().trees
+                    branch = session.graph_branch(ticket.node.node_id)
                     root = next(tree for tree in trees if tree.node.practice_key == "clean_engineering")
                     counted = session.graph_violation_totals([ticket.node.node_id, root.node.node_id, "no-such-node"])
                 from harness.installation.data_class import data_of
@@ -453,7 +453,7 @@ with description("a session's graph"):
     with context("asked for the violation counts of its trees while Rules is off"):
         with before.all:
             def counts(session):
-                ticket = _entry_named(session, session.graph_trees([TICKET_FILE, BOARD_FILE]).trees, [TICKET_FILE, BOARD_FILE], "Ticket")
+                ticket = _entry_named(session, session.graph_trees().trees, "Ticket")
                 session.rules_chosen.count(False)
                 made_current = []
                 carried_out = type(session.session_graph).current
@@ -477,27 +477,33 @@ with description("a session's graph"):
                 from harness.graph.violation import FoundBy, FoundOn, Violation
 
                 paths = [TICKET_FILE, BOARD_FILE]
-                ticket = _entry_named(session, session.graph_trees(paths).trees, paths, "Ticket")
+                ticket = _entry_named(session, session.graph_trees().trees, "Ticket")
                 found = FoundBy("keep-operations-small-focused", "clean_engineering", FoundOn(ticket.node.node_id))
                 held = {"clean_engineering": [Violation(found, "too long")], "bdd": [Violation(found, "too long")]}
                 with patch.object(type(session.session_graph), "violations_held", lambda graph, practice: held.get(practice, [])):
-                    return session.graph_branch(ticket.node.node_id, paths).violation_total
+                    return session.graph_branch(ticket.node.node_id).violation_total
 
             self.ticket_total = _read_once(totals)
 
         with it("should count it once on the class Ticket"):
             expect(self.ticket_total).to(equal(1))
 
+    # Card 9b39e3b56078: the trees are read wide, and the guidance panel's filter keeps them in the page, so a press of a
+    # stage reads nothing; what Discovery shows is the graph filter's node types, which the session answers.
     with context("asked for the trees of both code files while only Discovery is chosen"):
         with before.all:
             def trees(session):
                 session.guidance.select(["discovery"], None, None)
-                return _flattened(_opened_down_to(session, session.graph_trees([TICKET_FILE, BOARD_FILE]).trees, [TICKET_FILE, BOARD_FILE]))
+                names = _flattened(_opened_down_to(session, session.graph_trees().trees))
+                return names, _entry_named(session, session.graph_trees().trees, "Ticket").node.type, session.guidance.node_types_shown
 
-            self.names = _read_once(trees)
+            self.names, self.class_type, self.types = _read_once(trees)
 
-        with it("should hold no class, since Discovery writes modules"):
-            expect([name for name in self.names if name in ("Ticket", "Board")]).to(equal([]))
+        with it("should hold the classes, read whole"):
+            expect(sorted(name for name in self.names if name in ("Ticket", "Board"))).to(equal(["Board", "Ticket"]))
+
+        with it("should leave the class out of the node types the page keeps the trees to, since Discovery writes modules"):
+            expect((self.class_type in self.types, "Module" in self.types)).to(equal((False, True)))
 
     with context("that draws a drawing, in a checkout of two sessions"):
         with before.all:
@@ -566,10 +572,10 @@ with description("a session's graph"):
             desk.choose_overlays(["cdd_architecture"])
             sessions.switch("bench", root, create=True)
             bench = sessions.current()
-            bench.graph_trees([TICKET_FILE])
+            bench.graph_trees()
             bench.graph.save_json()
             restarted = Sessions(root).named("bench")
-            self.answer = restarted.graph_trees([TICKET_FILE])
+            self.answer = restarted.graph_trees()
             self.overlays = [Path(overlay).name for overlay in restarted.graph.overlays]
             restarted.choose_overlays([])
             self.after_press = [Path(overlay).name for overlay in restarted.graph.overlays]
@@ -965,98 +971,31 @@ with description("a session's graph"):
     with context("asked for the trees again once the graph is current"):
         with context("with another practice switched on"):
             with before.all:
-                switched_on = lambda session: session.own_practices["stories"].enable(True) and session.graph_trees([TICKET_FILE, BOARD_FILE])
+                switched_on = lambda session: session.own_practices["stories"].enable(True) and session.graph_trees()
                 self.builds, _ = _builds_after(switched_on)
 
             with it("should build nothing"):
                 expect(self.builds).to(equal([]))
 
-        with context("with only the ticket code listed"):
+        with context("with a stage left out of the guidance selection"):
             with before.all:
-                ticket_only = lambda session: _flattened(_opened_down_to(session, session.graph_trees([TICKET_FILE]).trees, [TICKET_FILE]))
-                self.builds, self.names = _builds_after(ticket_only)
+                self.builds, _ = _builds_after(lambda session: session.guidance.select(["discovery"], None, None) or session.graph_trees())
 
             with it("should build nothing"):
                 expect(self.builds).to(equal([]))
 
-            with it("should hold only the ticket code's class"):
-                expect((self.names.count("Ticket"), self.names.count("Board"))).to(equal((1, 0)))
-
-        with context("with a node filter"):
-            with before.all:
-                self.builds, _ = _builds_after(lambda session: session.graph_trees([TICKET_FILE, BOARD_FILE], {"violations": True}))
-
-            with it("should build nothing"):
-                expect(self.builds).to(equal([]))
-
-    # The person, 2026-12-17: opening a sub-epic showed "opening..." for seconds before its sub-epics: "we should already
-    # have the json open ... you are loading file by file -- DONT; open the file when you get to the lowest node". Each
-    # branch the page opened read the next ten files the page lists that the graph had not read, whatever the branch.
-    with context("asked for the trees of more files than a call reads at once, then asked for a branch"):
+    # Card 9b39e3b56078: the trees were read again, narrowed, on every press of a stage, a format or a files choice,
+    # 8-25 s each on this repository. They are read once wide, and each entry names its files and their format groups,
+    # by which the page keeps them to the guidance selection's graph filter.
+    with context("asked for the trees, then for the branch of the ticket code's class"):
         with before.all:
-            _session_of_its_own(self)
-            desks = [f"work/desks/desk_{number}.py" for number in range(FILES_OPENED_AT_ONCE + 2)]
-            for number, desk in enumerate(desks):
-                (Path(self.session.checkout.root) / desk).parent.mkdir(parents=True, exist_ok=True)
-                (Path(self.session.checkout.root) / desk).write_text(f"class Desk{number}:\n    def open(self) -> None:\n        return None\n", encoding="utf-8")
-            paths = [TICKET_FILE, *desks]
-            ticket = _entry_named(self.session, self.session.graph_trees(paths).trees, [TICKET_FILE], "Ticket")
-            self.unread_before = [desk for desk in desks if not self.session.graph.reads.has_read(Path(self.session.checkout.root) / desk)]
-            self.session.graph_branch(ticket.node.node_id, paths)
-            self.unread_after = [desk for desk in desks if not self.session.graph.reads.has_read(Path(self.session.checkout.root) / desk)]
+            self.ticket = _read_once(lambda session: _entry_named(session, session.graph_trees().trees, "Ticket"))
 
-        with after.all:
-            self.home.close()
+        with it("should name the file the class is read from, from the folder the session works in"):
+            expect(self.ticket.files).to(contain(TICKET_FILE.removeprefix("work/")))
 
-        with it("should read none of the files listed that the branch's node does not need"):
-            expect((len(self.unread_before) > 0, self.unread_after)).to(equal((True, self.unread_before)))
-
-    # From the review of card e82520a21492: the trees leave a story's scenarios to be read when the story opens, and
-    # named the files still waiting by pairing what the page listed with what was left once the scenarios were taken
-    # out, so every file after the scenarios was named by the path listed before it.
-    with context("asked for the trees of a story's scenarios listed before more code files than a call reads at once"):
-        with before.all:
-            from space.kanban.graph_view_examples import SCENARIOS, SCENARIOS_TEXT, STORY_MAP, STORY_MAP_TEXT
-
-            _session_of_its_own(self)
-            root = Path(self.session.checkout.root)
-            scenarios = f"work/{SCENARIOS}"
-            for path, text in ((f"work/{STORY_MAP}", STORY_MAP_TEXT), (scenarios, SCENARIOS_TEXT)):
-                (root / path).parent.mkdir(parents=True, exist_ok=True)
-                (root / path).write_text(text, encoding="utf-8")
-            self.desks = [f"work/desks/desk_{number}.py" for number in range(FILES_OPENED_AT_ONCE + 2)]
-            for number, desk in enumerate(self.desks):
-                (root / desk).parent.mkdir(parents=True, exist_ok=True)
-                (root / desk).write_text(f"class Desk{number}:\n    def open(self) -> None:\n        return None\n", encoding="utf-8")
-            self.session.own_practices["stories"].enable(True)
-            self.session.guidance.select(["specification", "implementation"], None, None)
-            self.waiting = self.session.graph_trees([scenarios, *self.desks]).files_waiting
-            self.unread = [desk for desk in self.desks if not self.session.graph.reads.has_read(root / desk)]
-
-        with after.all:
-            self.home.close()
-
-        with it("should name each file still waiting by its own path"):
-            expect((len(self.unread) > 0, self.waiting)).to(equal((True, self.unread)))
-
-    # From the review of card 99925a1a339f: the waiting files were tested only with some of the listed files left to be
-    # read when their story opens; none and all of them left so are the edges (card 7c6ffce8fefd).
-    with context("asked for the trees of more code files than a call reads at once, with no story's scenarios among them"):
-        with before.all:
-            _session_of_its_own(self)
-            root = Path(self.session.checkout.root)
-            desks = [f"work/desks/desk_{number}.py" for number in range(FILES_OPENED_AT_ONCE + 2)]
-            for number, desk in enumerate(desks):
-                (root / desk).parent.mkdir(parents=True, exist_ok=True)
-                (root / desk).write_text(f"class Desk{number}:\n    def open(self) -> None:\n        return None\n", encoding="utf-8")
-            self.waiting = self.session.graph_trees(desks).files_waiting
-            self.unread = [desk for desk in desks if not self.session.graph.reads.has_read(root / desk)]
-
-        with after.all:
-            self.home.close()
-
-        with it("should name each file still waiting by its own path"):
-            expect((len(self.unread) > 0, self.waiting)).to(equal((True, self.unread)))
+        with it("should name its format group"):
+            expect(self.ticket.format_groups).to(equal(["code"]))
 
     # The person, 2026-12-18, of the Knowledge Graph saying "1971 files are not read yet" with only Stories switched on
     # (card e7d15976627e): a practice switched off, held by the session's graph all the same, read the code listed for
@@ -1071,7 +1010,7 @@ with description("a session's graph"):
             (root / f"work/{STORY_MAP}").write_text(STORY_MAP_TEXT, encoding="utf-8")
             self.session.own_practices["stories"].enable(True)
             self.session.own_practices["clean_engineering"].enable(False)
-            self.answer = self.session.graph_trees([f"work/{STORY_MAP}", TICKET_FILE, BOARD_FILE])
+            self.answer = self.session.graph_trees()
             self.read = [path for path in (TICKET_FILE, BOARD_FILE) if self.session.graph.reads.has_read(root / path)]
 
         with after.all:
@@ -1079,9 +1018,6 @@ with description("a session's graph"):
 
         with it("should read none of the code, which only practices switched off read"):
             expect(self.read).to(equal([]))
-
-        with it("should name no file waiting"):
-            expect(self.answer.files_waiting).to(equal([]))
 
     # The person, 2026-12-18 (card e7d15976627e): after a restart the trees come from the saved graph, the files that
     # give each practice its names read again only when they changed, and no file listed read ahead of the node it holds.
@@ -1096,10 +1032,10 @@ with description("a session's graph"):
             self.session.own_practices["stories"].enable(True)
             self.session.own_practices["clean_engineering"].enable(False)
             paths = [f"work/{STORY_MAP}", TICKET_FILE, BOARD_FILE]
-            self.session.graph_trees(paths)
+            self.session.graph_trees()
             self.session.graph.save_json()
             self.session.session_graph.forget()
-            self.answer = self.session.graph_trees(paths)
+            self.answer = self.session.graph_trees()
             self.read = [path for path in (TICKET_FILE, BOARD_FILE) if self.session.graph.reads.has_read(root / path)]
             self.names = [entry.node.name for entry in self.answer.trees]
 
@@ -1132,7 +1068,7 @@ with description("a session's graph"):
             self.session.own_practices["clean_engineering"].enable(False)
             self.session.guidance.select(["discovery", "specification"], None, None)
             paths = [path for path, _ in texts]
-            story = _entry_named(self.session, self.session.graph_trees(paths).trees, [f"work/{STORY_MAP}"], "Delete Ticket")
+            story = _entry_named(self.session, self.session.graph_trees().trees, "Delete Ticket")
             self.ranges = [each.path for each in self.session.graph_node_ranges(story.node.node_id, paths)]
             self.others_read = [other for other in self.others if self.session.graph.reads.has_read(root / other)]
 
@@ -1161,7 +1097,7 @@ with description("a session's graph"):
             self.session.own_practices["stories"].enable(True)
             self.session.own_practices["clean_engineering"].enable(False)
             self.session.guidance.select(["discovery", "specification"], None, None)
-            story = _entry_named(self.session, self.session.graph_trees(paths).trees, paths, "Delete Ticket")
+            story = _entry_named(self.session, self.session.graph_trees().trees, "Delete Ticket")
             self.source = self.session.graph_source(story.node.node_id)
             self.unknown = self.session.graph_source("no-such-node")
             self.story_map = paths[0]
@@ -1178,7 +1114,7 @@ with description("a session's graph"):
         with it("should answer none for a node the graph does not hold"):
             expect(self.unknown).to(equal(None))
 
-    with context("asked for the trees of a story's scenarios alone"):
+    with context("asked for the trees of a story map whose story has scenarios"):
         with before.all:
             from space.kanban.graph_view_examples import SCENARIOS, SCENARIOS_TEXT, STORY_MAP, STORY_MAP_TEXT
 
@@ -1190,26 +1126,16 @@ with description("a session's graph"):
                 (root / path).write_text(text, encoding="utf-8")
             self.session.own_practices["stories"].enable(True)
             self.session.guidance.select(["specification", "implementation"], None, None)
-            self.waiting = self.session.graph_trees([scenarios]).files_waiting
+            self.session.graph_trees()
             self.scenarios_read = self.session.graph.reads.has_read(root / scenarios)
 
         with after.all:
             self.home.close()
 
-        with it("should name no file waiting"):
-            expect((self.scenarios_read, self.waiting)).to(equal((False, [])))
+        with it("should leave the scenarios to be read when their story opens"):
+            expect(self.scenarios_read).to(equal(False))
 
-    with context("asked for the trees of no file"):
-        with before.all:
-            _session_of_its_own(self)
-
-        with after.all:
-            self.home.close()
-
-        with it("should answer no tree"):
-            expect(self.session.graph_trees([]).trees).to(equal([]))
-
-    with context("asked for the trees of both code files with every practice turned off"):
+    with context("asked for the trees with every practice turned off"):
         with before.all:
             _session_of_its_own(self)
             self.session.own_practices["clean_engineering"].enable(False)
@@ -1218,7 +1144,7 @@ with description("a session's graph"):
             self.home.close()
 
         with it("should answer no tree, since no practice reads the files"):
-            expect(self.session.graph_trees([TICKET_FILE, BOARD_FILE]).trees).to(equal([]))
+            expect(self.session.graph_trees().trees).to(equal([]))
 
     with context("asked for the lines of a node it no longer holds"):
         with before.all:
@@ -1233,7 +1159,7 @@ with description("a session's graph"):
         with before.all:
             self.folder_home = ExampleHome()
             folder_session = _session_with_code()
-            folder_session.graph_trees([TICKET_FILE, BOARD_FILE])
+            folder_session.graph_trees()
             ranges = folder_session.graph_node_ranges(KANBAN_PACKAGE, [TICKET_FILE, BOARD_FILE])
             self.lines = {each.path: (each.start_line, each.end_line) for each in ranges}
 
@@ -1255,7 +1181,7 @@ with description("a session's graph"):
         with before.all:
             self.moved_home = ExampleHome()
             moved_session = _session_with_code()
-            moved_session.graph_trees([TICKET_FILE, BOARD_FILE])
+            _opened_down_to(moved_session, moved_session.graph_trees().trees)
             close = next(member.node.node_id for member in moved_session.graph_members() if member.node.name == "close")
             ticket = Path(moved_session.checkout.root) / TICKET_FILE
             ticket.write_text("# one\n# two\n" + TICKET_TEXT, encoding="utf-8")

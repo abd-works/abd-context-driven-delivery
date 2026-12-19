@@ -32,13 +32,13 @@ def story_entry_unopened(world, name: str, paths: list[str]) -> dict:
     """The entry of the story called name, found by opening only the practice, its areas, epics and sub-epics above it,
     as a person reaches a story to press it without opening it."""
     session = session_of(world)
-    to_look_at = list(world.data_of(session.graph_trees(paths=paths))["trees"])
+    to_look_at = list(world.data_of(session.graph_trees())["trees"])
     while to_look_at:
         entry = to_look_at.pop(0)
         if node_sent(entry)["name"] == name:
             return entry
         if node_sent(entry)["type"] in ("Practice", "Area", "Epic", "SubEpic"):
-            branch = world.data_of(session.graph_branch(node_id=node_sent(entry)["node_id"], paths=paths)) or entry
+            branch = world.data_of(session.graph_branch(node_id=node_sent(entry)["node_id"])) or entry
             to_look_at = [*branch["children"], *to_look_at]
     raise AssertionError(f"no story named {name} in the trees of {paths}")
 
