@@ -1,6 +1,6 @@
 // The Files app's acceptance tests for what only the page shows, story by story as
 // story_tests/interact-with-generated-content-using-guidance-panel/work-in-a-session/list-session-files/list_session_files_story.test.md writes them; what the
-// session answers is proved by story_tests/interact-with-generated-content-using-guidance-panel/filter-all-uis-by-stage-and-fidelity/show-only-chosen-stages-and-fidelities-in-every-open-ui/show-only-chosen-stages-and-fidelities.story.domain.spec.py.
+// session answers is proved by story_tests/interact-with-generated-content-using-guidance-panel/filter-all-uis-by-stage-and-fidelity/show-only-chosen-stages-and-fidelities-in-every-open-ui/show_only_chosen_stages_and_fidelities_in_every_open_ui_story.test.py.
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 
 import type { CddApi } from '@cdd/cdd-shared'

@@ -54,7 +54,7 @@ Map: [story-map.md](../../../../.context/story-map.md#e-filter-all-uis-by-stage-
 
 > The example ++another project++ is the Files app opened on a project other than the CDD checkout, its server started for the CDD checkout, as [review_files_in_files_app_story.test.md](../../work-in-a-session/list-session-files/list_session_files_story.test.md#example-another-project) names it.
 
-Map: [story-map.md](../../../../.context/story-map.md#e-filter-all-uis-by-stage-and-fidelity). Acceptance tests: `story_tests/interact-with-generated-content-using-guidance-panel/filter-all-uis-by-stage-and-fidelity/show-only-chosen-stages-and-fidelities-in-every-open-ui/show-only-chosen-stages-and-fidelities.story.shared.py`, replayed by `.story.domain.spec.py` and `.story.server.spec.py` beside it, for what the session answers; `panel/apps/guidance_panel/shared/files/*.spec.ts` for what only the page shows; `review-files-in-files-app.story.ui_e2e_spec.py` beside it runs the examples named ++another project++ in a real browser.
+Map: [story-map.md](../../../../.context/story-map.md#e-filter-all-uis-by-stage-and-fidelity). Acceptance tests: `story_tests/interact-with-generated-content-using-guidance-panel/filter-all-uis-by-stage-and-fidelity/show-only-chosen-stages-and-fidelities-in-every-open-ui/show_only_chosen_stages_and_fidelities_in_every_open_ui_story.test.py` for what the session answers, and the `*.story.ui_e2e_spec.py` files beside it in a real browser; `panel/apps/guidance_panel/shared/files/*.spec.ts` for what only the page shows.
 
 Consolidated on 2026-11-14 from the board's Review Files In Viewer scenarios (this file, moved from `story_tests/move-work-forward-on-session-board/work-fidelity-outputs-on-board/review-files-in-viewer/`), the chat bar's View Fidelity Files scenarios (`story_tests/move-work-forward-from-chat-bar/guide-work-through-practices/guide_work_through_practices_story.test.md`), the Story UI's acceptance-test link (`.../integrate_practice_content_editor_apps_in_chat_bar_story.test.md`), and the graph's source view stories (`harness/graph/.context/story-map.md`, Open Node Source, Unfold Calls And Classes In Source, Open Violation In Source). Scenario names kept from those sources are unchanged, so the shared steps still find them.
 
@@ -307,7 +307,7 @@ Round 3 of exploratory testing (r3-lens-06): with no practice on, the graph was 
 
 #### Scenario: Show no node of a code file while markdown alone is chosen
 
-*Given* Discovery, Specification and Implementation are chosen, with the markdown and code formats on  
+*Given* Discovery, Specification and Implementation are chosen, with the markdown and code formats on, which the File Explorer as the parent allows  
 *When* the Person turns the code format off in the guidance panel, leaving markdown alone  
 *Then* the Knowledge Graph app shows Add one book and not Remove the only book
 
@@ -323,3 +323,24 @@ Round 3 of exploratory testing (r3-lens-06): with no practice on, the graph was 
 *Given* every file shows, and the Person turned Specification off after opening the story Add Book with it on  
 *When* the Person turns Specification on again in the guidance panel  
 *Then* the Knowledge Graph app shows Add one book under Add Book again, without reading its practice trees
+
+#### Scenario: Show the scenarios of a stage chosen beside it
+
+*Given* the Knowledge Graph app shows Add Book without its scenario, with only Discovery chosen  
+*When* the Person turns Specification on in the guidance panel  
+*Then* the Knowledge Graph app shows the scenario Add one book under Add Book  
+  *And* the File Explorer lists its scenarios file
+
+#### Scenario: Show everything the stages cover though a fidelity was selected earlier
+
+*Given* checkout-flow's session.json holds the fidelity story map selected, as the guidance panel once saved it  
+*When* the Person opens the guidance page with Discovery and Specification chosen  
+*Then* the Knowledge Graph app shows the story Add Book and its scenario  
+  *And* the File Explorer lists the story map and the scenarios file
+
+#### Scenario: Turn a practice off to take it out of both panes
+
+*Given* checkout-flow works on Stories and DDD, with only Discovery chosen  
+*When* the Person turns Stories off in the guidance panel  
+*Then* the Knowledge Graph app shows no story  
+  *And* the File Explorer no longer lists the story map

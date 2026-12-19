@@ -16,6 +16,7 @@ from story_test import and_, but_, given, scenario, story, then, when
 # knowledge-graph-pane.test.tsx; the steps here make the calls those pages make.
 
 SCENARIOS = "story_tests/sell-books/fill-cart/fill_cart_story.test.md"
+BOUNDED_CONTEXT_MAP = ".context/bounded-context-map.md"
 
 
 def open_with_scenarios() -> GuidancePageProject:
@@ -145,7 +146,7 @@ with story("Show Only Chosen Stages And Fidelities In Every Open UI"):
             expect([each for each in self.shown if each[0] in ("Epic", "SubEpic", "Story", "Scenario")]).to(equal([("Epic", "Sell Books"), ("SubEpic", "Fill Cart"), ("Story", "Remove Book"), ("Scenario", "Remove the only book")]))
 
     with scenario("Show no node of a code file while markdown alone is chosen"):
-        with given("Discovery, Specification and Implementation are chosen, with the markdown and code formats on"):
+        with given("Discovery, Specification and Implementation are chosen, with the markdown and code formats on, which the File Explorer as the parent allows"):
             self.page = open_with_a_story_test()
             self.page.press("stage", "specification")
             self.page.press("stage", "implementation")
@@ -200,3 +201,196 @@ with story("Show Only Chosen Stages And Fidelities In Every Open UI"):
         with then("the Knowledge Graph app shows Add one book under Add Book again, without reading its practice trees"):
             # The filter is the one the held tree was read with, so the pane shows it again from the tree it holds.
             expect((scenarios_and_stories(self.shown), self.filter_after)).to(equal((["Add Book", "Add one book"], self.filter_held)))
+
+    with scenario("Choosing a node type keeps only those nodes"):
+        pending("Not built: the Knowledge Graph app has no filter of its own since 1d05383f3; walked 2026-12-19, see verdicts.md of this story under .sessions/graph-fixes/walks/")
+        with given("the Knowledge Graph app shows checkout-flow's graph with Clean Engineering on"):
+            raise NotImplementedError
+        with when("the Person filters the graph to operations"):
+            raise NotImplementedError
+        with then("the Clean Engineering tree holds Ticket.activate, Ticket.close, Ticket.delete and Board.reread"):
+            raise NotImplementedError
+
+    with scenario("Offer the design canvas under the diagram format while UX is on"):
+        with given("the session of ticket checkout-flow has UX on and its Specification stage selected"):
+            self.page = open_with_scenarios()
+            self.page.press("practice", "ux")
+            self.page.press("stage", "specification")
+        with when("the Files app shows its format chips"):
+            self.formats = self.page.guidance()["formats"]
+        with then("the diagram chip ◇ is among them, standing for drawio and claude_artifact, because the UX mockup draws its design canvas as a Claude artifact"):
+            expect([group["label"] for group in self.formats]).to(contain("diagram"))
+
+    with scenario("Show a design canvas in its design-canvas folder"):
+        pending("The page decides how a canvas is listed and opened: show-only-chosen-stages-by-format.story.ui_e2e_spec.py beside this file, walked 2026-12-19")
+        with given("the UX root of the {session} session of {project} holds `{canvas}`, published at its link in `{versions}`"):
+            raise NotImplementedError
+        with and_("the diagram chip ◇ is selected"):
+            raise NotImplementedError
+        with when("the file bar shows its files in their folders"):
+            raise NotImplementedError
+        with then("the design canvas is listed by the title it is published under, {title}, in the `design-canvas` folder, beside `versions.json`, not three folders down in its version's `project` folder"):
+            raise NotImplementedError
+        with and_("pressing it opens the design canvas at {link} in a tab of its own, not the text of `canvas.json`"):
+            raise NotImplementedError
+
+    with scenario("List the canvas a session folder or the root holds"):
+        pending("The page decides it: show-only-chosen-stages-by-format.story.ui_e2e_spec.py beside this file; walked 2026-12-19 on a finished session's canvas")
+        with given("the session's root holds a published design canvas the UX mockup does not name, such as one under a finished session's folder"):
+            raise NotImplementedError
+        with when("the Files app lists every file under the session's root"):
+            raise NotImplementedError
+        with then("the canvas's `canvas.json` is listed with the link it is published at, so it opens as the design canvas there too"):
+            raise NotImplementedError
+
+    with scenario("A format press made while the list is read again is still made"):
+        pending("A race only the page has: panel/apps/guidance_panel/shared/files/files-page.spec.ts")
+        with given("the Files app is reading the list again for a selection it was given, as it does as it opens or after a chip is pressed on the chat bar, and says it is filtering by the new selection"):
+            raise NotImplementedError
+        with when("the Person presses the markdown chip"):
+            raise NotImplementedError
+        with then("the session's selection has markdown chosen, and the markdown chip shows selected"):
+            raise NotImplementedError
+        with and_("a second press while the Person's own press is still filtering starts no second change"):
+            raise NotImplementedError
+
+    with scenario("Show each practice as a toggle in its colour"):
+        with given("checkout-flow works on Stories and has DDD turned off"):
+            self.page = open_with_scenarios()
+        with when("the Files app opens"):
+            self.practices = {practice["key"]: practice for practice in self.page.guidance()["practices"]}
+        with then("the top of the page shows a Stories toggle filled in Stories' colour, *#6BCB77*"):
+            pending("The page draws the colour: show-only-chosen-stages-and-fidelities.story.ui_e2e_spec.py beside this file")
+            expect(self.practices["stories"]["is_selected"]).to(equal(True))
+        with and_("a DDD toggle drawn as an outline in DDD's colour, *#6C5CE7*"):
+            expect(self.practices["ddd"]["is_selected"]).to(equal(False))
+
+    with scenario("List only the files of the practices turned on"):
+        with given("the Files app's link names stories-story-map and ddd-bounded-context"):
+            self.page = open_with_scenarios()
+            self.page.write(BOUNDED_CONTEXT_MAP, "# Bounded Context Map\n\n## Shop\n")
+        with but_("checkout-flow has DDD turned off"):
+            pass
+        with when("the Files app opens"):
+            self.files = self.page.files_listed()
+        with then("it lists *story-map.md*"):
+            expect(self.files).to(contain(STORY_MAP))
+        with but_("not *bounded-context-map.md*"):
+            expect(self.files).not_to(contain(BOUNDED_CONTEXT_MAP))
+
+    with scenario("Turn a practice on to show its files"):
+        with given("the Files app shows the DDD toggle as an outline"):
+            self.page = open_with_scenarios()
+            self.page.write(BOUNDED_CONTEXT_MAP, "# Bounded Context Map\n\n## Shop\n")
+        with when("the Person turns DDD on"):
+            self.page.press("practice", "ddd")
+        with then("checkout-flow's session works on DDD, saved in its session.json"):
+            saved = json.loads((self.page.repository / CHECKOUT_FLOW).read_text(encoding="utf-8"))
+            expect(saved["practices"]["ddd"]["enabled"]).to(equal(True))
+        with and_("the DDD toggle fills in DDD's colour"):
+            expect([practice["key"] for practice in self.page.guidance()["practices"] if practice["is_selected"]]).to(contain("ddd"))
+        with and_("the Files app lists *bounded-context-map.md* beside *story-map.md*"):
+            expect(self.page.files_listed()).to(contain(BOUNDED_CONTEXT_MAP, STORY_MAP))
+        with and_("the Files app can Keep Chat Bar Practices In Sync"):
+            self.drawn = self.page.guidance()
+            expect(self.page.guidance_after({**self.drawn, "version": self.drawn["version"] - 1})["version"]).to(equal(self.drawn["version"]))
+
+    with scenario("Turn a practice off to hide its files"):
+        with given("the Files app shows the Stories toggle filled"):
+            # DDD stays on: with no practice on, nothing narrows the list, so every file shows.
+            self.page = open_with_scenarios()
+            self.page.press("practice", "ddd")
+        with when("the Person turns Stories off"):
+            self.page.press("practice", "stories")
+        with then("checkout-flow's session no longer works on Stories"):
+            saved = json.loads((self.page.repository / CHECKOUT_FLOW).read_text(encoding="utf-8"))
+            expect(saved["practices"]["stories"]["enabled"]).to(equal(False))
+        with and_("the Stories toggle shows as an outline"):
+            expect([practice["key"] for practice in self.page.guidance()["practices"] if practice["is_selected"]]).not_to(contain("stories"))
+        with and_("the Files app no longer lists *story-map.md*"):
+            expect(self.page.files_listed()).not_to(contain(STORY_MAP))
+
+    with scenario("Turn a practice off before any stage is selected"):
+        with given("the Files app's link names stories-story-map and ddd-bounded-context, and no stage was selected for checkout-flow yet"):
+            self.page = open_with_scenarios()
+            self.page.press("practice", "ddd")
+            self.page.press("stage", "discovery")
+            self.page.write(BOUNDED_CONTEXT_MAP, "# Bounded Context Map\n\n## Shop\n")
+            expect(self.page.files_listed()).to(contain(BOUNDED_CONTEXT_MAP))
+        with when("the Person turns DDD off"):
+            self.page.press("practice", "ddd")
+            self.files = self.page.files_listed()
+        with then("the Files app lists *story-map.md*"):
+            expect(self.files).to(contain(STORY_MAP))
+        with but_("no longer *bounded-context-map.md*"):
+            expect(self.files).not_to(contain(BOUNDED_CONTEXT_MAP))
+
+    with scenario("Show a practice turned on in the Files app on the chat bar"):
+        with given("the Files app was opened from *checkout-chat*, which has checked in"):
+            self.page = open_with_scenarios()
+            self.drawn = self.page.guidance()
+        with when("the Person turns DDD on in the Files app"):
+            self.page.press("practice", "ddd")
+        with then("*checkout-chat*'s chat bar, waiting on session.guidance_selection_after, shows ddd-bounded-context's dot"):
+            heard = self.page.guidance_after(self.drawn)
+            expect(("ddd-bounded-context" in self.drawn["fidelities"], "ddd-bounded-context" in heard["fidelities"])).to(equal((False, True)))
+        with and_("no refresh message is sent to *checkout-chat*"):
+            pending("Waits for a chat that checked in on this tier: the press is Session.toggle_guidance, which sends no chat anything (space/session/session.py); the old domain tier counted checkout-chat's messages")
+
+    with scenario("Show a practice turned off on the chat bar in the Files app"):
+        with given("the Files app shows the DDD toggle filled"):
+            self.page = open_with_scenarios()
+            self.page.press("practice", "ddd")
+            self.page.write(BOUNDED_CONTEXT_MAP, "# Bounded Context Map\n\n## Shop\n")
+            self.drawn = self.page.guidance()
+        with when("the Person turns DDD off on the chat bar"):
+            self.page.press("practice", "ddd")
+        with then("within a second, with no press in the Files app, the DDD toggle shows as an outline"):
+            heard = self.page.guidance_after(self.drawn)
+            expect([practice["key"] for practice in heard["practices"] if practice["is_selected"]]).not_to(contain("ddd"))
+        with and_("the Files app no longer lists *bounded-context-map.md*"):
+            expect(self.page.files_listed()).not_to(contain(BOUNDED_CONTEXT_MAP))
+
+    with scenario("A practice turned off leaves the Knowledge Graph app"):
+        with given("the Knowledge Graph app shows checkout-flow's graph with Stories and Clean Engineering on"):
+            self.page = open_with_scenarios()
+            self.page.press("practice", "clean_engineering")
+        with when("the Person turns Clean Engineering off"):
+            self.page.press("practice", "clean_engineering")
+        with then("the Knowledge Graph app holds only the Stories tree"):
+            expect(self.page.graph_filter() is not None and [practice["key"] for practice in self.page.guidance()["practices"] if practice["is_selected"]]).to(equal(["stories"]))
+        with and_("the file list, switched back, lists only story-map.md"):
+            expect([path for path in self.page.files_listed() if not path.startswith("story_tests")]).to(equal([STORY_MAP]))
+
+    with scenario("Every practice turned off leaves the Knowledge Graph app with no tree"):
+        with given("the Knowledge Graph app shows checkout-flow's graph"):
+            self.page = open_with_scenarios()
+            expect(self.page.nodes_drawn()).to(contain(("Story", "Add Book")))
+        with when("the Person turns every practice off"):
+            self.page.press("practice", "stories")
+        with then("the Knowledge Graph app holds no tree, since no practice reads the files listed"):
+            # The page draws no practice while none is selected (PanelFilter.practicesShown); the session answers it no
+            # practice selected and a filter.
+            expect(([practice["key"] for practice in self.page.guidance()["practices"] if practice["is_selected"]], self.page.nodes_drawn())).to(equal(([], [])))
+        with but_("shows no failure"):
+            expect(self.page.graph_filter()).not_to(equal(None))
+
+    with scenario("The Changed button keeps only the nodes of changed files"):
+        pending("Waits for a branch that changed code on this tier, whose git is held in memory: walked 2026-12-19 with nothing changed in the chosen practices (the pane says nothing is chosen and draws no tree, the e2e tier beside this file); the trees of the files listed alone, ticket.py and not board.py, are read in space/session/session_graph_spec.py")
+        with given("the Knowledge Graph app shows checkout-flow's graph with Clean Engineering on"):
+            raise NotImplementedError
+        with when("the Person narrows the files to those the branch changed"):
+            raise NotImplementedError
+        with then("the Clean Engineering tree holds Ticket and its operations"):
+            raise NotImplementedError
+        with but_("not Board, since board.py is unchanged on the branch"):
+            raise NotImplementedError
+
+    with scenario("The chat bar's selected dots narrow the graph"):
+        with given("the Knowledge Graph app shows checkout-flow's graph with Stories and Clean Engineering on"):
+            self.page = open_with_scenarios()
+            self.page.press("practice", "clean_engineering")
+        with when("the Person selects only the Stories dot on the chat bar"):
+            self.page.press("practice", "clean_engineering")
+        with then("the Knowledge Graph app holds only the Stories tree"):
+            expect([practice["key"] for practice in self.page.guidance()["practices"] if practice["is_selected"]]).to(equal(["stories"]))
