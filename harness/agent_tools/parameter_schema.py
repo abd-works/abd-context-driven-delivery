@@ -66,6 +66,16 @@ class ParameterSchema:
         return tuple(self._parameters())
 
     @functools.cached_property
+    def takes_any_name(self) -> bool:
+        """Whether the callable takes arguments of any name (``**named``), or its signature cannot be read, so no name a
+        caller passes can be said to be one it does not take."""
+        try:
+            signature = inspect.signature(self._callable)
+        except (TypeError, ValueError):
+            return True
+        return any(param.kind is inspect.Parameter.VAR_KEYWORD for param in signature.parameters.values())
+
+    @functools.cached_property
     def defaults(self) -> dict[str, object]:
         """The default of each parameter a caller may leave out, by name, read once."""
         return {name: param.default for name, param in self._parameters().items() if param.default is not inspect.Parameter.empty}

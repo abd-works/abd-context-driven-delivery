@@ -48,6 +48,19 @@ SERVED_CALL = "call"
 FROM_THE_CALL = (CALLED_PROJECT, SERVED_CALL)
 
 
+class ArgumentNotTakenRefused(TypeError):
+    """A call passed an argument its tool does not take, such as ``session`` to ``story-map.show``: refused before the
+    tool runs, naming the argument and the tool, since handed on it failed inside the operation as a bare TypeError, a
+    fault of the server's. Its kind ends in Refused, so a page's server answers it as a refusal the page shows."""
+
+    def __init__(self, tool: str, arguments: list[str], taken: tuple[str, ...]) -> None:
+        listed = ", ".join(repr(name) for name in arguments)
+        takes = ", ".join(taken) or "no arguments"
+        super().__init__(f"{tool} does not take {listed}: it takes {takes}")
+        self.tool = tool
+        self.arguments = arguments
+
+
 class CallNamesNoProject(Exception):
     """A tool that acts on a project's objects was called without naming the project, so it cannot tell which project's
     board, tickets, or files to load."""
@@ -1101,9 +1114,14 @@ class AgentTool(AgentToolDestination):
         return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
 
     def _tool_arguments(self, call: ToolCall) -> dict[str, Any]:
-        """The arguments of call the tool itself takes: each but the toolset's call parameters it does not declare."""
+        """The arguments of call the tool itself takes: each but the toolset's call parameters it does not declare. An
+        argument that is neither is refused (*ArgumentNotTakenRefused*), naming it and the tool, before the tool runs."""
         taken = self.parameter_schema.names
-        return {name: value for name, value in call.arguments.items() if name not in self.toolset.call_parameters or name in taken}
+        passed = {name: value for name, value in call.arguments.items() if name not in self.toolset.call_parameters or name in taken}
+        not_taken = [name for name in passed if name not in taken]
+        if not_taken and not self.parameter_schema.takes_any_name:
+            raise ArgumentNotTakenRefused(self.mcp_name, not_taken, taken)
+        return passed
 
     def _on(self, toolset: AgentToolSet) -> AgentTool:
         """This tool on toolset, a toolset of the same class made for one call; the tool as it is when toolset is its

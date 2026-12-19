@@ -24,6 +24,7 @@ from harness.agent_tools.agent_tools import (
     tools,
     instructions,
     AgentToolValidationError,
+    ArgumentNotTakenRefused,
     CallNamesNoProject,
     AgentToolSet,
     ToolSetCollection,
@@ -1518,6 +1519,15 @@ with description("a domain class whose constructor takes collaborators"):
             with it("should refuse to load the object"):
                 ship = ToolsetReference.of(Crate).made().tools["ship"]
                 expect(lambda: ship.invoke({"crate": "crate-1"})).to(raise_error(CallNamesNoProject))
+
+        # A chat called story-map.show with session=, which StoryMap.show does not take, and the call failed inside the
+        # operation as a TypeError, a server fault, 9 times in a day.
+        with context("with a call that passes an argument the tool does not take"):
+            with it("should refuse it, naming the argument and the tool"):
+                ship = ToolsetReference.of(Crate).made().tools["ship"]
+                expect(lambda: ship.invoke({"crate": "crate-1", "session": "main"}, project=self.project)).to(
+                    raise_error(ArgumentNotTakenRefused, contain("session", "crate.ship"))
+                )
 
         with context("with a classmethod tool that takes the project too"):
             with it("should leave the project out of its arguments"):
