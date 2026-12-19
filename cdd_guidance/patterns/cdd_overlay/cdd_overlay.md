@@ -284,6 +284,12 @@ graph.batch([
   from their templates, then their members are added and changed through Clean Engineering's own node tools
   (`module.new_class`, `ooad-class.new_member`, `ooad-class.edit_member`), which the cdd server serves beside the
   overlay's. Only a member's body is written by hand, because no node tool writes a body.
+- **The node tools hold the agent to the architecture; the agent writes the bodies.** Classes, members and their
+  signatures, files, sections, rules and tests are made through node tools, so the agent cannot leave the design.
+  A method body, a module-level function or constant and a story test's step bodies are code nobody can declare in
+  advance, and the agent writes them: that is the design, not a gap. When a rebuild is measured, count as written by
+  hand only architecture a tool should have written and did not (a missing node type, a template that writes
+  otherwise, a refusal), and list bodies apart as written by the agent.
 - **Start every model empty and build it only through node tools.** A new overlay is `cdd-overlay.new`; its document
   starts with nothing under its title, each schema with no entry, and its story map with only its title. Every section,
   node type, class, member, epic, story and scenario after that is one node tool call, alone or in `graph.batch`, the

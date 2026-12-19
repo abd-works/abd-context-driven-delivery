@@ -11,3 +11,13 @@ Also corrected in the same pass, on the person's word: section text, the "recogn
 are fields of their node types, not hand edits; a Python domain helper module and a TypeScript helper module are two
 node types, never one generic helper; members and bodies of the rule, reading and pattern classes are edited through
 Clean Engineering's own node tools after the template writes the class.
+
+2026-12-19  Agentic rebuild reports (card 698ed55ecc93, commits 0f21ff278 and a1a1f2a91)
+Mistake: both rebuild reports counted method bodies, module-level code and story test step bodies as "written by hand"
+items, as if they were a gap the node tools should close (graph_overlay.py's 265 lines, story_typing.py's 161).
+Correction (the person: "It's by intent - the whole point is to constrain AI to the architecture - AI is terrible at
+this; not replace the AI"): the node tools hold the agent to the architecture (classes, members, signatures, files,
+sections, rules, tests), and the agent writes the bodies; that is the design. A rebuild counts as hand-written only
+architecture a tool should have written and did not: a missing node type, a template that writes otherwise, a refusal.
+Bodies are listed apart, as written by the agent. Said in cdd_overlay.md's Guidance; agentic-rebuild-2-result.json
+and agentic-rebuild-3-result.json are measured this way.

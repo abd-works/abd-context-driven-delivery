@@ -4329,60 +4329,6 @@
    "why": "the node-type template writes is:, refines: and isGenerated: with its own comment text"
   },
   {
-   "kind": "python bodies and module-level code",
-   "where": "cdd_tool.py",
-   "lines": 21,
-   "why": "no node tool writes a body, a module-level function or constant, a decorator other than a kind, or a docstring of a member; the classes and member declarations were written by the template and Clean Engineering's package.new_class and ooad-class.new_member"
-  },
-  {
-   "kind": "python bodies and module-level code",
-   "where": "graph_overlay.py",
-   "lines": 265,
-   "why": "no node tool writes a body, a module-level function or constant, a decorator other than a kind, or a docstring of a member; the classes and member declarations were written by the template and Clean Engineering's package.new_class and ooad-class.new_member"
-  },
-  {
-   "kind": "python bodies and module-level code",
-   "where": "practices/clean_engineering/rules/tool_rules.py",
-   "lines": 155,
-   "why": "no node tool writes a body, a module-level function or constant, a decorator other than a kind, or a docstring of a member; the classes and member declarations were written by the template and Clean Engineering's package.new_class and ooad-class.new_member"
-  },
-  {
-   "kind": "python bodies and module-level code",
-   "where": "practices/stories/rules/__init__.py",
-   "lines": 20,
-   "why": "no node tool writes a body, a module-level function or constant, a decorator other than a kind, or a docstring of a member; the classes and member declarations were written by the template and Clean Engineering's package.new_class and ooad-class.new_member"
-  },
-  {
-   "kind": "python bodies and module-level code",
-   "where": "app_typing.py",
-   "lines": 123,
-   "why": "no node tool writes a body, a module-level function or constant, a decorator other than a kind, or a docstring of a member; the classes and member declarations were written by the template and Clean Engineering's package.new_class and ooad-class.new_member"
-  },
-  {
-   "kind": "python bodies and module-level code",
-   "where": "generated_typing.py",
-   "lines": 90,
-   "why": "no node tool writes a body, a module-level function or constant, a decorator other than a kind, or a docstring of a member; the classes and member declarations were written by the template and Clean Engineering's package.new_class and ooad-class.new_member"
-  },
-  {
-   "kind": "python bodies and module-level code",
-   "where": "installer_typing.py",
-   "lines": 62,
-   "why": "no node tool writes a body, a module-level function or constant, a decorator other than a kind, or a docstring of a member; the classes and member declarations were written by the template and Clean Engineering's package.new_class and ooad-class.new_member"
-  },
-  {
-   "kind": "python bodies and module-level code",
-   "where": "story_typing.py",
-   "lines": 161,
-   "why": "no node tool writes a body, a module-level function or constant, a decorator other than a kind, or a docstring of a member; the classes and member declarations were written by the template and Clean Engineering's package.new_class and ooad-class.new_member"
-  },
-  {
-   "kind": "python bodies and module-level code",
-   "where": "tool_files.py",
-   "lines": 60,
-   "why": "no node tool writes a body, a module-level function or constant, a decorator other than a kind, or a docstring of a member; the classes and member declarations were written by the template and Clean Engineering's package.new_class and ooad-class.new_member"
-  },
-  {
    "kind": "file no node type covers",
    "where": "__init__.py",
    "lines": 0,
@@ -4435,18 +4381,74 @@
    "where": "_examples/tool-areas-validated.md",
    "lines": 142,
    "why": "the cdd_overlay schema has no node type for an overlay's package __init__, a rules package __init__ that lists its rules, or a worked example file"
+  }
+ ],
+ "written_by_agent_as_designed": [
+  {
+   "kind": "python bodies and module-level code",
+   "where": "cdd_tool.py",
+   "lines": 21,
+   "why": "written by the agent, as the design intends: no node tool writes a body (the person, 2026-12-19)"
+  },
+  {
+   "kind": "python bodies and module-level code",
+   "where": "graph_overlay.py",
+   "lines": 265,
+   "why": "written by the agent, as the design intends: no node tool writes a body (the person, 2026-12-19)"
+  },
+  {
+   "kind": "python bodies and module-level code",
+   "where": "practices/clean_engineering/rules/tool_rules.py",
+   "lines": 155,
+   "why": "written by the agent, as the design intends: no node tool writes a body (the person, 2026-12-19)"
+  },
+  {
+   "kind": "python bodies and module-level code",
+   "where": "practices/stories/rules/__init__.py",
+   "lines": 20,
+   "why": "written by the agent, as the design intends: no node tool writes a body (the person, 2026-12-19)"
+  },
+  {
+   "kind": "python bodies and module-level code",
+   "where": "app_typing.py",
+   "lines": 123,
+   "why": "written by the agent, as the design intends: no node tool writes a body (the person, 2026-12-19)"
+  },
+  {
+   "kind": "python bodies and module-level code",
+   "where": "generated_typing.py",
+   "lines": 90,
+   "why": "written by the agent, as the design intends: no node tool writes a body (the person, 2026-12-19)"
+  },
+  {
+   "kind": "python bodies and module-level code",
+   "where": "installer_typing.py",
+   "lines": 62,
+   "why": "written by the agent, as the design intends: no node tool writes a body (the person, 2026-12-19)"
+  },
+  {
+   "kind": "python bodies and module-level code",
+   "where": "story_typing.py",
+   "lines": 161,
+   "why": "written by the agent, as the design intends: no node tool writes a body (the person, 2026-12-19)"
+  },
+  {
+   "kind": "python bodies and module-level code",
+   "where": "tool_files.py",
+   "lines": 60,
+   "why": "written by the agent, as the design intends: no node tool writes a body (the person, 2026-12-19)"
   },
   {
    "kind": "story test step bodies",
    "where": "story_tests/lay-patterns-over-practices/type-cdd-tools/type-a-cdd-tool-s-code/type_a_cdd_tool_s_code_story.test.py",
    "lines": 0,
-   "why": "story.make_story_test and scenario.new_step write each step failing (raise NotImplementedError); the calls a step makes are written by hand, as the Stories acceptance tests fidelity says"
+   "why": "written by the agent, as the design intends: no node tool writes a body (the person, 2026-12-19)"
   },
   {
    "kind": "story test step bodies",
    "where": "story_tests/lay-patterns-over-practices/type-cdd-tools/check-a-cdd-tool-against-its-rules/check_a_cdd_tool_against_its_rules_story.test.py",
    "lines": 0,
-   "why": "story.make_story_test and scenario.new_step write each step failing (raise NotImplementedError); the calls a step makes are written by hand, as the Stories acceptance tests fidelity says"
+   "why": "written by the agent, as the design intends: no node tool writes a body (the person, 2026-12-19)"
   }
  ]
 }
