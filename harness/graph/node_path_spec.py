@@ -140,6 +140,29 @@ with description("a node's path"):
         with it("should be found no longer at its old path"):
             expect(self.renamed.node_at_path(self.old_path)).to(be_none)
 
+    # Card bb1570d6fada: a refresh drops the edge from a module to each class of the file it reads again, and each class
+    # after it among the module's classes had its path, and every member's under it, forgotten and worked out again,
+    # though a class is named by its name: 6,076 nodes, 0.2 s of the first body changed after a start.
+    with context("of a story after the story before it under its sub-epic was let go of, its path read"):
+        with before.all:
+            self.dropped = RuleFixture(Stories, _FILES).practice.reading.in_graph
+            self.story = _named(self.dropped, "Story", "Cancel Order")
+            self.story.path
+            self.dropped.edge_index.drop_touching([_named(self.dropped, "Story", "Place Order")])
+
+        with it("should keep the path it had, since a story is named by its name"):
+            expect(self.story.path_kept).to(equal("sell-books/take-orders/cancel-order"))
+
+    with context("of a step after the step before it was let go of, its path read"):
+        with before.all:
+            self.dropped = RuleFixture(Stories, _FILES).practice.reading.in_graph
+            first, self.step = _steps(self.dropped)[:2]
+            self.step.path
+            self.dropped.edge_index.drop_touching([first])
+
+        with it("should take the place it moved to, since a step is named by its place"):
+            expect(self.step.path.rsplit("/", 1)[1]).to(equal("step-1"))
+
     with context("of a story moved under another sub-epic after its path was read"):
         with before.all:
             self.moved = RuleFixture(Stories, _FILES).practice.reading.in_graph

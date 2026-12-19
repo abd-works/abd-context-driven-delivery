@@ -36,7 +36,7 @@ class DocumentFiles:
         self._graph = graph
         self._own: dict[Path, Node] = {}
         self._read = DocumentsRead()
-        self._edges = EdgeIndex(lambda: None, lambda node: None)
+        self._edges = EdgeIndex(lambda: None, lambda node: None, lambda node: None)
         self._linked: set[int] = set()
         # Calls on several server threads ask for files at once; one at a time reads or forgets what is held.
         self._holding = threading.RLock()
