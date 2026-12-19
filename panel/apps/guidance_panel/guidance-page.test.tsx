@@ -1185,6 +1185,13 @@ describe("each pane's header", () => {
       expect(declared('.pane-actions')).toMatch(/min-width:\s*min-content/);
     });
 
+    // Card 48669ed1404d: the page's one column took the guidance panel's widest line, 766 px in a 390 px window, so the
+    // row of panes was wider than the window and the Content Viewer a link opened a file in lay outside it, where the
+    // person saw nothing happen. The panes share the window's width, as Show Panes Left To Right says.
+    it("should hold the page's column to the width of the window", () => {
+      expect(declared('.guidance-page')).toMatch(/grid-template-columns:\s*minmax\(0,\s*1fr\)/);
+    });
+
     // Card 2fefc9db19a7: the pane's column took the header's widest line, so the close button lay outside the pane.
     it("should hold the pane's column to the width of the pane", () => {
       expect(declared('.pane')).toMatch(/grid-template-columns:\s*minmax\(0,\s*1fr\)/);

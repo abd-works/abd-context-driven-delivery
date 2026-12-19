@@ -17,6 +17,8 @@ from guidance_page_browser import GuidancePageStack, pressed
 from mamba import after, before, context, description, it
 
 NARROW_PAGE = {"width": 520, "height": 900}
+# A phone-wide window, where the guidance panel's line is far wider than the window (card 48669ed1404d).
+PHONE_PAGE = {"width": 390, "height": 800}
 KNOWLEDGE_GRAPH = "Knowledge Graph"
 # The panes the master app has a UI for (harness/panes/panes.py), the ones turned on here.
 PANES_ON = (KNOWLEDGE_GRAPH, "File Explorer", "Content Viewer", "Node Editor")
@@ -100,3 +102,17 @@ with description("each pane's header") as self:
 
         with it("should have Tab reach the Knowledge Graph's actions, then its sync toggle, then its close button"):
             expect(_tab_order(self.page)).to(equal(["pane-actions", "pane-sync", "pane-off"]))
+
+    with context("with the four panes turned on in a window 390 px wide"):
+        with before.all:
+            self.page = self.stack.open()
+            _turn_on_only(self.page, PANES_ON)
+            self.page.set_viewport_size(PHONE_PAGE)
+            self.page.wait_for_timeout(300)
+            self.boxes = self.page.evaluate(BOXES)
+
+        # Card 48669ed1404d: the row of panes took the guidance panel's width, 766 px, so the Content Viewer a link opened
+        # a file in lay outside the window and the person saw nothing happen.
+        with it("should draw every pane inside the window"):
+            inside = {name: boxes["pane"][1] <= PHONE_PAGE["width"] + 0.5 for name, boxes in self.boxes.items()}
+            expect(inside).to(equal({name: True for name in self.boxes}))

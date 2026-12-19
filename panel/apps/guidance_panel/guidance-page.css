@@ -1,5 +1,8 @@
 /* The guidance page: the panel across the top, the panes filling the rest. The tokens are the ones explorer.css names. */
-.guidance-page { display: grid; grid-template-rows: auto minmax(0, 1fr); height: 100%; }
+/* Its one column is as wide as the window, whatever the panel's widest line: a column sized to that line made the row of
+   panes wider than a narrow window, so a pane past its edge, such as the Content Viewer a link opened a file in, was
+   never seen (card 48669ed1404d). */
+.guidance-page { display: grid; grid-template-rows: auto minmax(0, 1fr); grid-template-columns: minmax(0, 1fr); height: 100%; }
 .guidance-page-body { display: flex; min-height: 0; }
 .guidance-page-body > :first-child { flex: 1 1 auto; min-width: 0; }
 .right-panel { flex: 0 0 min(28rem, 35%); overflow: auto; border-left: 1px solid var(--border); background: var(--surface); padding: var(--space-xs) var(--space-md); font-size: var(--text-sm); }
