@@ -127,6 +127,22 @@ def _far_ends(fixture: RuleFixture, kind: str, node) -> list[str]:
     return [edge.child.name for edge in fixture.practice.reading.graph.edges.from_parent(kind, node)]
 
 
+def _package(fixture: RuleFixture, folder: str):
+    """The package Clean Engineering read for folder, named from the fixture's root."""
+    return next(node for node in _typed(fixture, "Package") if node.source_file == folder)
+
+
+def _class(fixture: RuleFixture, name: str):
+    return next(node for node in _typed(fixture, "OoadClass") if node.name == name)
+
+
+def _branch(fixture: RuleFixture, node) -> list[tuple[str, str]]:
+    """The label and type of each entry the explorer tree shows straight under node, at its home, as a person opening it
+    is answered (graph.explorer_branch)."""
+    entry = fixture.practice.reading.graph.explorer_branch(node.node_id)
+    return [(child.label, child.node.type) for child in entry.children if child.edge is None]
+
+
 with description("the CDD tool overlay reading a package of annotated classes") as self:
     with before.all:
         self.fixture = RuleFixture(CleanEngineering, {"store/__init__.py": "", "store/shop/__init__.py": "", "store/shop/shelf.py": _SHELF})
@@ -154,8 +170,8 @@ with description("the CDD tool overlay reading a package of annotated classes") 
             refined = [edge.child for edge in self.fixture.practice.reading.graph.edges.from_parent("refines", shelf)]
             expect([(node.type, node.name) for node in refined]).to(equal([("OoadClass", "Shelf")]))
 
-        with it("should give the domain class a path of its own, apart from the class it refines"):
-            expect(_named(self.fixture, "CddDomainClass", "Shelf").path).to(equal("store-shop/shelf"))
+        with it("should give the domain class a path of its own, under its domain module, apart from the class it refines"):
+            expect(_named(self.fixture, "CddDomainClass", "Shelf").path).to(equal("store/shop/store-shop/shelf"))
 
         with it("should leave no two nodes of one file at one path"):
             expect(self.fixture.practice.reading.in_graph.duplicate_paths()).to(equal({}))
@@ -420,10 +436,6 @@ with description("the CDD tool overlay reading a package of annotated classes") 
         with it("should say the hand-written client is not generated"):
             expect(_named(self.apps, "CddHandWrittenClient", "ShelfClient").get_fact("isGenerated")).to(equal(False))
 
-        with it("should type the folder of panel/apps as an app, a root of its own"):
-            app = _named(self.apps, "CddApp", "panel.apps.shop_app")
-            expect(self.apps.practice.reading.graph.edges.direct_parent(app)).to(be_none)
-
         with it("should place under the app the root that makes the generated client"):
             expect(_far_ends(self.apps, "root", _named(self.apps, "CddApp", "panel.apps.shop_app"))).to(equal(["ShopRoot"]))
 
@@ -446,6 +458,36 @@ with description("the CDD tool overlay reading a package of annotated classes") 
 
         with it("should leave no two nodes at one path"):
             expect(self.apps.practice.reading.in_graph.duplicate_paths()).to(equal({}))
+
+    with context("shown in the explorer tree, with the installer's classes and an app beside it"):
+        with before.all:
+            self.tree = RuleFixture(CleanEngineering, {**_HARNESS, **_HAND_WRITTEN})
+            self.tree.practice.reading.graph.set_overlays(["cdd_tool"])
+
+        with it("should show the domain module under the package it refines, beside the package's own classes"):
+            expect(_branch(self.tree, _package(self.tree, "store/shop"))).to(contain(("store.shop", "CddDomainModule")))
+
+        with it("should show the domain class under the domain module"):
+            expect(_branch(self.tree, _named(self.tree, "CddDomainModule", "store.shop"))).to(equal([("Shelf", "CddDomainClass"), ("Counter", "CddDomainClass")]))
+
+        with it("should show under the domain class its operations and the generated model"):
+            expect(_branch(self.tree, _named(self.tree, "CddDomainClass", "Shelf"))).to(contain(("show", "CddAgenticOperation"), ("Shelf", "CddGeneratedModel")))
+
+        with it("should show each installer under the class it refines"):
+            expect(_branch(self.tree, _class(self.tree, "McpInstallation"))).to(contain(("McpInstallation", "CddInstaller")))
+
+        with it("should show the app under the package of its folder"):
+            expect(_branch(self.tree, _package(self.tree, "panel/apps/shop_app"))).to(contain(("panel.apps.shop_app", "CddApp")))
+
+        with it("should keep the app a root of its own, owned by no node of the tool"):
+            parent = self.tree.practice.reading.graph.edges.direct_parent(_named(self.tree, "CddApp", "panel.apps.shop_app"))
+            expect((parent.type, parent.source_file)).to(equal(("Package", "panel/apps/shop_app")))
+
+        with it("should show a package that holds no CDD tool as before"):
+            expect(_branch(self.tree, _package(self.tree, "harness/annotations"))).to(equal([("Annotation", "OoadClass"), ("Destination", "OoadClass"), ("HostedOnly", "OoadClass")]))
+
+        with it("should leave no two nodes at one path"):
+            expect(self.tree.practice.reading.in_graph.duplicate_paths()).to(equal({}))
 
     with context("that holds no class annotated @agent_toolset"):
         with before.all:

@@ -123,7 +123,7 @@ class AppTyping:
             return None
         folder = "/".join(parts[:3])
         package = self._typing.nodes.node(f"clean_engineering:Package:{folder}")
-        return self._typing.typed("CddApp", package, {}, name=folder.replace("/", ".")) if package is not None else None
+        return self._typing.root("CddApp", package, {}, name=folder.replace("/", ".")) if package is not None else None
 
     def _is_function(self, read: Node) -> bool:
         """Whether read is a function of its file, not an operation of a class in it."""

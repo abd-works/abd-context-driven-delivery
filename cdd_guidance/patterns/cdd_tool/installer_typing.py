@@ -67,7 +67,7 @@ class InstallerTyping:
         return any(self._derives(base, seen) for base in self._typing.edges_to("baseClass", cls) if id(base) not in seen)
 
     def _installer(self, read: Node) -> None:
-        installer = self._typing.typed("CddInstaller", read, {})
+        installer = self._typing.root("CddInstaller", read, {})
         for edge in self._typing.graph.edges.from_parent("dependsOn", read):
             annotations = self._annotations_of_class(edge.child)
             for annotation in annotations:

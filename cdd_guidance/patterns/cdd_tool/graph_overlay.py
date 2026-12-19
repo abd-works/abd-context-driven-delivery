@@ -31,6 +31,11 @@ from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngi
 _TOOLSET = "Agent Toolset"
 _HOSTED_ONLY = "Hosted Only"
 _REFINES = "refines"
+# The way back of refines, from the Clean Engineering node to the node of this overlay that types it, kept only for a
+# node no node of the overlay owns (a domain module, an app, an installer): the explorer tree shows it under the node it
+# types, where a person opening that package or class finds it, since the walk from the practice's root reaches nothing
+# else of the overlay.
+_REFINED_BY = "refinedBy"
 # The language a @language_adapter names for which the installer generates the TypeScript the overlay types.
 _TYPESCRIPT = "typescript"
 # The class every CDD annotation derives from, by its identity, and the package CDD's annotations are declared in: an
@@ -42,7 +47,7 @@ _CDD_PACKAGE = "harness"
 
 class CddToolOverlay(GraphOverlay):
     # The schema's owns: ends, which place a node under its owner in the explorer tree.
-    direct_kinds = frozenset({"domainClasses", "baseClass", "operations", "dataFields", "publishes"})
+    direct_kinds = frozenset({"domainClasses", "baseClass", "operations", "dataFields", "publishes", _REFINED_BY})
 
     def read(self, graph: Graph) -> None:
         """Type the Python side of each CDD tool among the classes Clean Engineering read: each class read now, and each
@@ -116,7 +121,7 @@ class ToolTyping:
         relative = holder.source_file
         context = f"{relative}/.context/module-context.md"
         folder = self.graph.folder
-        return self.typed("CddDomainModule", holder, {
+        return self.root("CddDomainModule", holder, {
             "moduleContext": context if folder and (Path(folder) / context).is_file() else "",
         }, name=relative.replace("/", "."))
 
@@ -208,6 +213,13 @@ class ToolTyping:
         for fact, value in facts.items():
             typed.set_fact(fact, value)
         self.link(_REFINES, typed, read)
+        return typed
+
+    def root(self, node_type: str, read: Node, facts: dict, name: str = "") -> Node:
+        """The node of node_type refining read, as ``typed`` makes it, that no node of the overlay owns: the root of a
+        hierarchy of its own, shown in the explorer tree under read, the node it types."""
+        typed = self.typed(node_type, read, facts, name)
+        self.link(_REFINED_BY, read, typed)
         return typed
 
     def held(self, node_type: str, node_id: str, name: str, read: Node) -> Node:

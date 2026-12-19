@@ -2,6 +2,8 @@
 
 `session.yaml` drawn as a single tree. The root is the domain module; it holds the domain class, the Python class every other node comes from. Under the class sit what it has and what is generated from it, and under each generated node what extends, runs or shows it. The app is a second root in its own area, joined to the tool only by links, each written at both ends. A node appears once, where it is owned; `→ Name` is a reference to a node drawn elsewhere in the tree. Each node of a type that refines a Clean Engineering type ends with `refines →` the one Clean Engineering node it types, of the same name and place; that node keeps the id, path, parameters and return type, and the overlay's node reads them through refines. The CDD annotations are a third root: each is drawn once, refining its Clean Engineering annotation, and the operations and data fields link to them (`annotations →`), in the order their decorators are written.
 
+In the Knowledge Graph's Clean Engineering tree, with the overlay chosen, the domain module stands under the package it refines (`space/session`) and the app under its folder's package (`panel/apps/guidance_panel`), each joined to it by `refinedBy`, the way back of `refines`; every other package and class shows as it does without the overlay.
+
 ```
 space.session  (cddDomainModule)  refines → package space.session
 └─ Session  (cddDomainClass)  toolset "session"  refines → class Session
