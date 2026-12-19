@@ -1809,12 +1809,14 @@ class PracticeNodes:
         """Every node the practice holds, or only those of type, but for those held by their names only (``named_only``)."""
         if type is not None:
             return list(self._by_type.get(type, []))
-        return [node for group in self._by_type.values() for node in group]
+        # Each taken whole first, so a view reading without the graph's reads while an edit holds a node of a new type
+        # never meets the nodes changing size under it (graph_nodes_shown, card c03d9fe96bb4).
+        return [node for group in tuple(self._by_type.values()) for node in tuple(group)]
 
     def named_only(self, type: str | None = None) -> list[Node]:
         """The nodes held by the names the text of their files gives, or only those of type: each of a file not read yet,
         whose read puts the node it makes in its place, under the same id."""
-        return [node for node in self._named_only.values() if type is None or node.type == type]
+        return [node for node in tuple(self._named_only.values()) if type is None or node.type == type]
 
     def add_named(self, type: str, name: str, node_id: str, location: Location) -> Node:
         """The node of type called name the practice calls node_id, held by its name only at location, its file not read
@@ -3641,7 +3643,7 @@ class Graph(GraphExplorer):
 
     def node(self, node_id: str) -> Node | None:
         """The node called node_id, in whichever practice holds it; none when no practice does."""
-        found = (practice.reading.in_graph.node(node_id) for practice in self.practices.held.values())
+        found = (practice.reading.in_graph.node(node_id) for practice in tuple(self.practices.held.values()))
         return next((node for node in found if node is not None), None)
 
     ## loading and refreshing: each is one of the graph's reads (``reads``)

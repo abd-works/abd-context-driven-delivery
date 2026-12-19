@@ -38,7 +38,9 @@ from harness.graph.graph_build import answers_a_chat
 from harness.graph.graph_rebuilt import GraphRebuilt
 from harness.graph.graph_reads import FILES_OPENED_AT_ONCE, GraphLetGo, GraphReads
 from harness.graph.location import Location
+from harness.mcp.mcp_annotations import GraphFree
 from space.session.files.node_spans import NodeSpans
+from space.session.files.session_explorer import SessionExplorer
 from harness.graph.practice_rule import SCOPE_ALL
 from harness.graph.settled_heap import SETTLED_HEAP
 from harness.graph.violation import FoundBy, FoundOn, Violation
@@ -327,6 +329,36 @@ with description("a session's graph"):
 
         with it("should answer the node closed on that page, by the id the graph holds it at, once it was closed"):
             expect(self.closed_after).to(equal([self.node_id]))
+
+    # Card c03d9fe96bb4: the panes tell the session what the person opened and closed on every press, and that call
+    # waited 12 s for the graph's reads while an after-edit check held them, though it only keeps view state.
+    with context("told that a node was opened on the File Explorer while another call holds the graph's reads"):
+        with before.all:
+            def opened_while_held(session) -> tuple:
+                node_id = _entry_named(session, session.graph_trees().trees, "Ticket").node.node_id
+                reads, taken, let_go, answered = session.graph.reads.changing, threading.Event(), threading.Event(), []
+                holder = threading.Thread(target=lambda: (reads.take(), taken.set(), let_go.wait(10), reads.release()))
+                holder.start()
+                taken.wait(10)
+                telling = threading.Thread(target=lambda: answered.append(session.graph_nodes_shown("file-explorer", [node_id], [])))
+                telling.start()
+                telling.join(2)
+                told_while_held = bool(answered)
+                let_go.set()
+                holder.join()
+                telling.join()
+                return node_id, told_while_held, answered[0].open_node_ids
+
+            self.node_id, self.told_while_held, self.open_ids = _read_once(opened_while_held)
+
+        with it("should answer while the other call still holds the graph's reads"):
+            expect(self.told_while_held).to(be(True))
+
+        with it("should answer the node open on that page, by the id the graph holds it at"):
+            expect(self.open_ids).to(equal([self.node_id]))
+
+        with it("should be answered on the cdd server's threads for calls that need no graph's hold"):
+            expect(GraphFree.annotates(SessionExplorer.graph_nodes_shown)).to(be(True))
 
     # The person found it live (card 17d7688e8ff0): the Story Map area, at its root's path, was kept open as the stories
     # root, so a reload showed it closed with every epic under it hidden, and closing it closed the root.

@@ -12,7 +12,7 @@ from harness.agent_tools.tool_call import ToolCall
 from harness.annotations.annotation import hosted_only
 from harness.graph.explorer import ExplorerEntry, ExplorerTrees, NodeSource, ViolationTotals
 from harness.graph.node_filter import FilterChoices, FilterRequest
-from harness.mcp.mcp_annotations import idempotent, long_call, mcp, waits_for_news
+from harness.mcp.mcp_annotations import graph_free, idempotent, long_call, mcp, waits_for_news
 from space.session.files.graph_changes import FilesShownWhole, GraphChanges
 from harness.graph.open_nodes import OpenNode, OpenNodes, OpenNodesHeld, PagesOpenNodes
 from space.session.files.file_range import Range
@@ -93,20 +93,22 @@ class SessionExplorer:
                 self.open_nodes_of(opened_on).opened([OpenNode.of(branch.node)])
             return branch.totalled(self._violation_totals())
 
+    @graph_free
     @mcp
     @agent_tool
     @noSessionLog
     def graph_nodes_shown(self, page: str, opened: list[str], closed: list[str], opened_entries: list[str] | None = None, closed_entries: list[str] | None = None) -> OpenNodesHeld:
         """Keep the nodes the person opened and closed on page, such as knowledge-graph, by their ids, since the page last told it: a node opened whose branch was read already, so no graph_branch named it, and each node closed. A page sends them together once the person pauses, never one call for each, and an id the graph no longer holds is left out. A node closed is kept closed, so a page whose nodes show open until closed, as the Story UI's lanes do, shows it folded again. opened_entries and closed_entries are the entries the page shows that are no node, by the key the page names each with, such as the Story UI's Unassigned band, kept open or closed as sent. Answers the page's open nodes and its closed nodes, each by its practice and path, with the id of each node the graph holds at those places now, by which a page drawn on another page's trees finds them, an area of a practice's root among them, and its open and closed entries."""
-        with self.graph.reads.taken():
-            opened_nodes, closed_nodes = self._open_nodes_named(opened), self._open_nodes_named(closed)
+        # Read without the graph's reads, as a map already shown is read for the pages it is shown on (pages_kept_nodes):
+        # the call keeps only view state, and waited 12 s for them behind an after-edit check (card c03d9fe96bb4). Each
+        # node is found by its id and its place, which the graph keeps for a view asking while another thread edits
+        # (NodesByPath); a node an edit under way moves is followed to its place through the change log.
+        opened_nodes, closed_nodes = self._open_nodes_named(opened), self._open_nodes_named(closed)
         self.open_nodes_of(page).opened(opened_nodes).closed(closed_nodes).entries_opened(opened_entries or []).entries_closed(closed_entries or [])
-        with self.graph.reads.taken():
-            return self.open_nodes_held(page)
+        return self.open_nodes_held(page)
 
     def open_nodes_held(self, page: str) -> OpenNodesHeld:
-        """The open and closed nodes page keeps, each with the id of the node the graph holds at its place now; read
-        while the graph's reads are held."""
+        """The open and closed nodes page keeps, each with the id of the node the graph holds at its place now."""
         return OpenNodesHeld.of(self.open_nodes_of(page), self._node_id_held_at)
 
     def pages_kept_nodes(self, pages: list[str]) -> list[OpenNodes]:
