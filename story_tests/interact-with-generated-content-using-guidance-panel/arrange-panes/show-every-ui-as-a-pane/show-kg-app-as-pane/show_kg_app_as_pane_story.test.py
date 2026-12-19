@@ -15,8 +15,8 @@ from story_test import and_, but_, given, pending, scenario, story, then, when
 
 # Story: Show KG App As Pane
 # Actor: Person
-# "Show the Knowledge Graph app under the panel with the panel's practices" is written once the pane shows only the panel's
-# practices and draws no practice filter, rules list or sync bar of its own.
+# "Show the Knowledge Graph app under the panel with the panel's practices" is what the page draws, so its story test is
+# show-kg-app-as-pane-under-the-panel.story.ui.test.tsx beside this file, written from its walk on 2026-12-19.
 with story("Show KG App As Pane"):
     with scenario("Load the graph of the session the panel switches to"):
         with given("the [guidance panel](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) is open on the [repo](../../../../space/repo/.context/repo-model.md#repo) abd-cdd"):
