@@ -21,7 +21,7 @@ The same tree as [session-tree.md](session-tree.md), node for node and in the sa
 x     │        │  └─ publishedBy  → the installer            no installer class is read
 =     │        └─ publishes  /mark-loop  (cddCommand)
 x     │           └─ publishedBy  → the installer            no installer class is read
-+     │     └─ six more operations on this base, three publishing a skill (cddSkill), one of those agentic instructions
++     │     └─ six more operations on this base, three publishing a skill (cddSkill), two of those agentic instructions
       │
       ├─ dataFields
 =     │  └─ title  (cddDataField)  @property @data_field
