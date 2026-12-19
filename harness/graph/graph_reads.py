@@ -502,7 +502,11 @@ class GraphReads:
 
     def open_viewed(self, node: Node) -> None:
         """Read what a view showing node shows of it (``PracticeReading.files_viewed``), unless the graph has read it. A
-        node no practice holds, or a group of a node's links, has nothing of its own to read."""
+        node no practice holds, or a group of a node's links, has nothing of its own to read. An area of a practice's
+        root reads only what the overlays hang in it (``GraphOverlay.files_viewed``), such as the CDD annotations."""
+        if self.opened_by_names and node.practice is not None and node.is_area:
+            self._open_overlays_viewed(node)
+            return
         if self.opened_by_names and node.practice is not None and not node.is_group:
             reading = node.practice.reading
             if reading.names_listed.add(reading.folders_listed_by(node)):

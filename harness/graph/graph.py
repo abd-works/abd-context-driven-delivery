@@ -1808,6 +1808,12 @@ class PracticeNodes:
         added = (area for overlay in self.graph.applied_patterns.overlays_for(self.practice) for area in overlay.explorer_areas_of(self.practice))
         return (*self.practice.reading.explorer_areas, *added)
 
+    def types_read_on_opening(self, area: str) -> tuple[str, ...]:
+        """The node types the overlays applied to the practice hang in the area called area when a view opens it on a
+        graph opened by names (``GraphOverlay.types_read_on_opening``); none for an area filled only by what is read."""
+        overlays = self.graph.applied_patterns.overlays_for(self.practice)
+        return tuple(dict.fromkeys(node_type for overlay in overlays for node_type in overlay.types_read_on_opening(self.practice, area)))
+
     @property
     def is_open(self) -> bool:
         """Whether the practice is open in the graph, holding its root node."""

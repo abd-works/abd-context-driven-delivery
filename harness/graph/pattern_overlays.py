@@ -74,6 +74,13 @@ class GraphOverlay:
         under the root by; none for an overlay that hangs nothing there."""
         return ()
 
+    def types_read_on_opening(self, practice: PracticeGuidance, area: str) -> tuple[str, ...]:
+        """The node types this overlay hangs in the area of practice's root called area once a view opens the area on a
+        graph opened by names, which reads the files ``files_viewed`` names for it; none for an area it fills only from
+        what other views read. The explorer tree shows such an area closed while it holds nothing yet, so a person can
+        open it (``_RootAreas.holding``)."""
+        return ()
+
     def let_go_of(self, graph: Graph) -> None:
         """Keep nothing of graph once its holder lets go of it while the overlay lives on, as a supplement's does with
         the practices that hold it (``GraphPractices.let_go``); nothing for an overlay that keeps nothing from one read

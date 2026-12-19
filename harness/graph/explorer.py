@@ -503,6 +503,16 @@ class EntriesBelow:
                 below.joined(EntriesBelow.of_entries([child]) or cls())
         return below
 
+    @classmethod
+    def not_read_yet(cls, practice: str, types: Iterable[str]) -> EntriesBelow:
+        """What an entry holding nothing yet, which the files read on opening it fill, may hold: nodes of types in
+        practice, from files not read yet, in no known format group (``GraphOverlay.types_read_on_opening``)."""
+        below = cls()
+        below._is_whole = False
+        below._practices[practice] = None
+        below._types.update(dict.fromkeys(types))
+        return below
+
     def holding(self, node: Node) -> None:
         """Counts node as below."""
         if node.is_group:
@@ -902,7 +912,9 @@ class _RootAreas:
     """The areas a practice's root shows its entries in (``PracticeNodes.explorer_areas``), such as the Story Map
     holding the epics and the Increments holding the thin slice's increments: each area an entry of its own, in the
     order the reading names them, holding the root's entries its edge kind hangs under the root, in their order. An area
-    holding none is left out, and an entry no area names stays straight under the root, after the areas. Entries keep
+    holding none is left out, unless an overlay fills it when it is opened on a graph opened by names, as the CDD
+    annotations are read only then: it is shown closed, its entries left out to read. An entry no area names stays
+    straight under the root, after the areas. Entries keep
     their node, so each is the same node at the same path, joined by its identity, never by its name."""
 
     def __init__(self, node: Node) -> None:
@@ -913,6 +925,7 @@ class _RootAreas:
         areas = node.practice.reading.in_graph.explorer_areas if node.type == "Practice" and node.practice is not None else ()
         if not areas:
             return entries
+        in_graph = node.practice.reading.in_graph
         placed: set[str] = set()
         held: list[ExplorerEntry] = []
         for name, kind in areas:
@@ -920,7 +933,9 @@ class _RootAreas:
             inside = [entry for entry in entries if entry.node.node_id in ids and entry.node.node_id not in placed]
             if inside:
                 placed.update(entry.node.node_id for entry in inside)
-                held.append(ExplorerEntry(node.practice.reading.in_graph.area(name), inside, label=name))
+                held.append(ExplorerEntry(in_graph.area(name), inside, label=name))
+            elif node.graph.reads.opened_by_names and (types := in_graph.types_read_on_opening(name)):
+                held.append(ExplorerEntry(in_graph.area(name), children_left_out=1, label=name, below=EntriesBelow.not_read_yet(node.practice.key, types)))
         return [*held, *(entry for entry in entries if entry.node.node_id not in placed)]
 
     def holding_node(self, child: Node) -> tuple[Node, list[Node]]:

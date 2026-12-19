@@ -579,6 +579,40 @@ with description("the CDD tool overlay reading a package of annotated classes") 
         with it("should read only the files declaring a tool and those declaring its shared bases"):
             expect([self.graph.reads.has_read(self.root / f"store/stock/{name}.py") for name in ("stock", "stock_log", "plain")]).to(equal([True, True, False]))
 
+    with context("opened by names, as a session's graph is opened, before any file is read, and the CDD annotations area then opened"):
+        with before.all:
+            self.made = tempfile.TemporaryDirectory()
+            self.root = root = Path(self.made.name).resolve()
+            for path, text in _HARNESS.items():
+                (root / path).parent.mkdir(parents=True, exist_ok=True)
+                (root / path).write_text(text, encoding="utf-8")
+            self.graph = Graph([CleanEngineering()])
+            self.graph.use_patterns_of(root)
+            self.graph.overlays = ["cdd_tool"]
+            self.graph.reads.open_names(root)
+            self.area = next(child for child in self.graph.explorer_trees()[0].children if child.label == "CDD annotations")
+            self.read_before = [path for path in _HARNESS if self.graph.reads.has_read(root / path)]
+            self.opened = self.graph.explorer_branch(self.area.node.node_id)
+
+        with after.all:
+            self.graph = None
+            self.made.cleanup()
+
+        with it("should show the area at the top of the tree, closed, with entries left out to read on opening"):
+            expect((self.area.node.type, self.area.children, self.area.children_left_out > 0)).to(equal(("Area", [], True)))
+
+        with it("should say a CDD annotation may lie below the closed area, in Clean Engineering, not read yet"):
+            expect((self.area.below.types, self.area.below.practices, self.area.below.is_whole)).to(equal((["CddAnnotation"], ["clean_engineering"], False)))
+
+        with it("should read no file before the area is opened"):
+            expect(self.read_before).to(equal([]))
+
+        with it("should list every CDD annotation once the area is opened"):
+            expect(sorted(child.label for child in self.opened.children)).to(equal(["@agent_tool", "@agent_toolset", "@command", "@hosted_only", "@language_adapter", "@mcp", "@skill"]))
+
+        with it("should read only the files that declare an annotation, the file declaring Annotation among them"):
+            expect([path for path in _HARNESS if self.graph.reads.has_read(self.root / path)]).to(equal(["harness/annotations/annotation.py", "harness/agent_tools/agent_tools.py", "harness/mcp/mcp_annotations.py", "harness/installation/files.py", "harness/installation/data_class.py"]))
+
     with context("that holds no class annotated @agent_toolset"):
         with before.all:
             self.plain = RuleFixture(CleanEngineering, {"shop/plain.py": "class Plain:\n    def count(self) -> int:\n        return 1\n"})

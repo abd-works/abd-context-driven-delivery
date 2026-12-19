@@ -28,7 +28,7 @@ from cdd_guidance.patterns.cdd_tool.app_typing import AppTyping
 from cdd_guidance.patterns.cdd_tool.generated_typing import GeneratedTyping
 from cdd_guidance.patterns.cdd_tool.installer_typing import InstallerTyping
 from cdd_guidance.patterns.cdd_tool.story_typing import PLACES, StoryTyping
-from cdd_guidance.patterns.cdd_tool.tool_files import ToolFiles
+from cdd_guidance.patterns.cdd_tool.tool_files import AnnotationFiles, ToolFiles
 from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngineering
 from cdd_guidance.practices.clean_engineering.reading.annotation_links import AnnotationLinks
 from cdd_guidance.practices.stories.stories import Stories
@@ -49,6 +49,8 @@ _REFINED_BY = "refinedBy"
 # declaring it is read.
 _CDD_ANNOTATIONS = "cddAnnotations"
 _ANNOTATIONS_AREA = "CDD annotations"
+# The node type the overlay types each CDD annotation as.
+_CDD_ANNOTATION = "CddAnnotation"
 # The language a @language_adapter names for which the installer generates the TypeScript the overlay types.
 _TYPESCRIPT = "typescript"
 # The class every CDD annotation derives from, by its identity, and the package CDD's annotations are declared in: an
@@ -64,12 +66,22 @@ class CddToolOverlay(GraphOverlay):
 
     def files_viewed(self, node: Node) -> list[Path]:
         """Of a Clean Engineering folder opened on a graph opened by names, the files its tools are declared in, then
-        those of their shared bases (*ToolFiles*), so the domain module shows under it as it opens."""
-        return ToolFiles(node).unread() if isinstance(node.practice, CleanEngineering) else []
+        those of their shared bases (*ToolFiles*), so the domain module shows under it as it opens; of the CDD
+        annotations area, the files declaring CDD's annotations (*AnnotationFiles*), so it lists every one as it opens."""
+        if not isinstance(node.practice, CleanEngineering):
+            return []
+        if node.is_area:
+            return AnnotationFiles(node).unread() if node.name == _ANNOTATIONS_AREA else []
+        return ToolFiles(node).unread()
 
     def explorer_areas_of(self, practice: PracticeGuidance) -> tuple[tuple[str, str], ...]:
         """The CDD annotations, a root of their own, in an area at the top of Clean Engineering's tree."""
         return ((_ANNOTATIONS_AREA, _CDD_ANNOTATIONS),) if isinstance(practice, CleanEngineering) else ()
+
+    def types_read_on_opening(self, practice: PracticeGuidance, area: str) -> tuple[str, ...]:
+        """The CDD annotations, which the CDD annotations area reads when it is opened (``files_viewed``), so it shows at
+        the top of Clean Engineering's tree before any file is read."""
+        return (_CDD_ANNOTATION,) if isinstance(practice, CleanEngineering) and area == _ANNOTATIONS_AREA else ()
 
     def read(self, graph: Graph) -> None:
         """Type the Python side of each CDD tool among the classes Clean Engineering read, then the tests of each story
@@ -198,7 +210,7 @@ class ToolTyping:
     def cdd_annotation(self, annotation: Node) -> Node:
         """The CDD annotation refining annotation, a Clean Engineering annotation of CDD's."""
         spelled = _spelled(annotation)
-        typed = self.typed("CddAnnotation", annotation, {"spelled": spelled}, name=spelled)
+        typed = self.typed(_CDD_ANNOTATION, annotation, {"spelled": spelled}, name=spelled)
         self.link(_CDD_ANNOTATIONS, self.nodes.root, typed)
         return typed
 
