@@ -9,6 +9,10 @@ owns it (``  - entityRoot:``). Every other ``name: value`` line under it is a fi
 written plain (``  uses?: [module]``) or listed (``  - root: entityRoot``). The ``rules:`` and
 ``where:`` blocks under a type hold its rule slugs and its constraints, not fields; its ``written:``
 block says how the type's files write a relationship as links (``SchemaType.written``).
+
+A field that names another type may end with its cardinality, the count of nodes at the far end for one node of the
+type (``  - operations: cddAgenticOperation [1..*]``), and any field may end with a comment that says what it means
+(``    # owns: the operations written on it``). Neither is part of the field's value.
 """
 
 from __future__ import annotations
@@ -35,6 +39,10 @@ _DESCRIBING = frozenset({"is", "fidelity", "path", "name", "named_by"})
 _BACK_EDGE = "belongsTo"
 # Field values that name a value type rather than another schema type.
 VALUE_TYPES = frozenset({"string", "number", "boolean", "dotPath"})
+# The comment a field's line ends with, after its value: ``#`` with a space before it, outside a quoted value.
+_MEANING = re.compile(r'^((?:[^"#]|"[^"]*")*?)\s+#\s*(.*)$')
+# The cardinality a field's value ends with: ``[1]``, ``[0..1]``, ``[1..*]``, ``[0..*]``.
+_CARDINALITY = re.compile(r"^(.*?)\s*\[(\d+(?:\.\.(?:\d+|\*))?)\]$")
 # One of the words a fact is a choice of, as the schema quotes it.
 _QUOTED = re.compile(r'^"[^"]*"$')
 # A word of a field's value, which names a type unless it is a value type.
@@ -44,12 +52,26 @@ _WORD = re.compile(r"[A-Za-z]\w*")
 @dataclass(frozen=True)
 class SchemaRelationship:
     """One field of a schema type that relates a node of the type to others: its name, its value as written, and
-    whether it is written optional (``name?:``). The graph's edges, its required relationships, how
+    whether it is written optional (``name?:``), with the cardinality and the meaning its line ends with when it
+    writes them. The graph's edges, its required relationships, how
     many nodes each may lead to, and a pattern's added edge kinds all read the fields of a type through these."""
 
     name: str
     written: str
     optional: bool
+    cardinality: str = ""
+    meaning: str = ""
+
+    @property
+    def at_least(self) -> int:
+        """The fewest nodes its cardinality allows; none needed when it writes no cardinality."""
+        return int(self.cardinality.split("..")[0]) if self.cardinality else 0
+
+    @property
+    def at_most(self) -> int | None:
+        """The most nodes its cardinality allows; unbounded (none) for a star, and when it writes no cardinality."""
+        last = self.cardinality.split("..")[-1]
+        return int(last) if last.isdigit() else None
 
     @property
     def targets(self) -> tuple[str, ...]:
@@ -78,13 +100,19 @@ class SchemaRelationship:
     def leads_to_one(self) -> bool:
         """Whether a node of the type has at most one node of it: written alone (``root: entityRoot``), or as the types
         one node may have (``judges: entity | valueObject``). One written as a list (``consumers: [aggregate]``) leads to
-        any number; so does one that names no type, which leads to no node."""
+        any number; so does one that names no type, which leads to no node. One that writes a cardinality leads to one
+        when that allows one at most, however its value is written."""
+        if self.cardinality:
+            return bool(self.targets) and self.at_most == 1
         return bool(self.targets) and not self.written.strip().startswith("[")
 
     @property
     def is_required(self) -> bool:
         """Whether a node of the type must have it: written not optional, naming only other schema types, and not the
-        back-edge of a child list. A field a value such as a string satisfies is no relationship to require."""
+        back-edge of a child list. A field a value such as a string satisfies is no relationship to require, and one
+        whose cardinality allows no node (``[0..*]``) is none either."""
+        if self.cardinality and self.at_least == 0:
+            return False
         return not self.optional and self.name != _BACK_EDGE and bool(self.references)
 
 
@@ -99,6 +127,8 @@ class SchemaType:
         self.optional: set[str] = set()
         self.relationships: list[SchemaRelationship] = []
         self.rules: list[str] = []
+        # What each field means, for the fields whose line ends with a comment saying so.
+        self.meanings: dict[str, str] = {}
         # How the type's files write each relationship its ``written:`` block names: the field that holds its links
         # (``domain_terms``), or the writer a practice's reading names for links no field alone holds, with that field
         # (``DomainTermLinks(domain_terms)``). The graph's link edits and removals write the relationship through it.
@@ -110,12 +140,19 @@ class SchemaType:
 
     def add_field(self, name: str, value: str, optional: bool) -> None:
         """Add the field written ``name: value`` (``name?:`` when optional), and the relationship it is when it has a
-        value that does not describe the type itself."""
+        value that does not describe the type itself. The comment and the cardinality the line ends with are kept apart
+        from the value, as the field's meaning and the relationship's cardinality."""
+        commented = _MEANING.match(value)
+        value, meaning = (commented.group(1).strip(), commented.group(2).strip()) if commented else (value, "")
+        counted = _CARDINALITY.match(value)
+        value, cardinality = (counted.group(1), counted.group(2)) if counted else (value, "")
         self.fields.append((name, value))
+        if meaning:
+            self.meanings.setdefault(name, meaning)
         if optional:
             self.optional.add(name)
         if value and name not in _DESCRIBING:
-            self.relationships.append(SchemaRelationship(name, value, optional))
+            self.relationships.append(SchemaRelationship(name, value, optional, cardinality, meaning))
 
     @property
     def required_relationships(self) -> dict[str, tuple[str, ...]]:
