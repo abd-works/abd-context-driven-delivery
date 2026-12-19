@@ -15,8 +15,10 @@ FILE_EXPLORER = "file-explorer-1"
 CONTENT_VIEWER = "content-viewer-1"
 TOGGLE_STAGES = json.dumps({"path": ["stories", "Filter All UIs By Stage And Fidelity", "Toggle Stages"]})
 PAGE_MARKS_PARENT = (
-    "The page's: WindowSyncBar marks its pane the parent of the layout (pane.make_parent) from the hub's answer, proven by "
-    "harness/installation/templates/typescript/harness/windows/window-sync-bar.test.tsx ('should mark its pane a parent no longer from the hub's answer')."
+    "The page's: a press on WindowSyncBar's toggle makes its pane the parent of the layout or a parent no longer "
+    "(pane.make_parent) once the hub answered the press, proven by "
+    "harness/installation/templates/typescript/harness/windows/window-sync-bar.test.tsx ('should make its pane a parent no longer in the layout'); "
+    "the hub follows the layout (Windows.lead), proven by harness/panes/panes_spec.py."
 )
 PAGE_SHOWS = (
     "The page's: what each child draws of the parent's selection; the board, the Story UI and the mockup are no windows of "
@@ -127,3 +129,20 @@ with story("Select Parent UI To Drive Synchronization"):
             pending(INTENDED_CHILD_MOVES)
         with and_("the sync row still marks the Knowledge Graph app as the parent"):
             pending(INTENDED_CHILD_MOVES)
+    with scenario("The pane made the parent stays the parent after the cdd server starts again"):
+        with given("the Person made the Knowledge Graph app pane the parent, and the Content Viewer follows it"):
+            # The layout the hub reads (PaneLayout.parent, registered with OPEN_WINDOWS.lead_by), as the person left it.
+            self.layout_parent = "knowledge-graph"
+        with when("the cdd server starts again, and the Content Viewer's window joins the windows before the Knowledge Graph app's"):
+            # A server started again holds a new hub, with no window in it.
+            self.windows = Windows(clock=Clock(), leading_kind=lambda: self.layout_parent)
+            self.windows.join(CONTENT_VIEWER, "content-viewer", "Content Viewer")
+            self.windows.join(GRAPH, "knowledge-graph", "Knowledge Graph")
+        with then("the Knowledge Graph app's toggle shows Parent and the Content Viewer's Child, and the pane layout still marks the Knowledge Graph app the parent"):
+            expect([(each.window, each.sync) for each in self.windows.windows]).to(equal([(CONTENT_VIEWER, CHILD), (GRAPH, PARENT)]))
+            expect(self.layout_parent).to(equal("knowledge-graph"))
+        with and_("a node the Person presses in the Knowledge Graph app shows in the Content Viewer"):
+            # The hub's part: the Content Viewer follows the Knowledge Graph app's selection; the page shows it while
+            # the Knowledge Graph app drives (ChosenInPanes.chooseIn).
+            self.windows.publish(GRAPH, SELECTION, TOGGLE_STAGES)
+            expect(selections(self.windows, CONTENT_VIEWER)).to(equal([TOGGLE_STAGES]))

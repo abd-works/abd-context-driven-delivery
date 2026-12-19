@@ -2,9 +2,9 @@ import { createContext, useContext, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 
 // What a pane's header offers the UI it shows: the place beside the title its actions go, the place after them its sync
-// toggle goes, whether the page's layout marks the pane the parent, and how it makes the pane the parent the other panes
-// follow, or a parent no longer.
-export type PaneHead = { actions: HTMLElement | null; sync: HTMLElement | null; isParent: boolean; makeParent: (isParent: boolean) => void }
+// toggle goes, and how a press on that toggle makes the pane the parent of the layout the other panes follow, or a parent
+// no longer.
+export type PaneHead = { actions: HTMLElement | null; sync: HTMLElement | null; makeParent: (isParent: boolean) => void }
 
 export const PaneHeadContext = createContext<PaneHead | null>(null)
 
@@ -26,12 +26,12 @@ export function PaneSync({ children }: { children: ReactNode }) {
   return head.sync ? createPortal(children, head.sync) : null
 }
 
-// The pane's place as the parent of the layout: whether it is marked the parent, and how the UI makes it the parent
-// the others follow, or a parent no longer; a UI in no pane is no parent and makes nothing.
-export type PaneParent = Pick<PaneHead, 'isParent' | 'makeParent'>
+// How the UI makes its pane the parent of the layout the others follow, or a parent no longer; a UI in no pane makes
+// nothing.
+export type PaneParent = Pick<PaneHead, 'makeParent'>
 
 export function usePaneParent(): PaneParent {
   return useContext(PaneHeadContext) ?? NO_PANE
 }
 
-const NO_PANE: PaneParent = { isParent: false, makeParent: (_isParent: boolean) => undefined }
+const NO_PANE: PaneParent = { makeParent: (_isParent: boolean) => undefined }

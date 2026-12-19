@@ -77,7 +77,7 @@ One UI as a pane of the page: its kind, its title, whether the master app has it
 + is_parent: bool
 + is_synced: bool
 + make_parent(is_parent: bool): Pane
-	// an MCP tool, pane.make_parent; the pane that was the parent becomes a child, and false leaves no parent; a pane turned off is no parent until it is on again
+	// an MCP tool, pane.make_parent; the pane that was the parent becomes a child, and false leaves no parent; a pane turned off is no parent until it is on again; the windows hub of every checkout of the repository follows it (Windows.lead), so a window of this pane's kind drives the others, after a cdd server restart too
 + sync(is_synced: bool): Pane
 	// an MCP tool, pane.sync
 + filters_to_parent: bool

@@ -9,6 +9,7 @@ from harness.installation.data_class import data_field, identity, language_adapt
 from harness.installation.json_file import JsonFile
 from harness.mcp.cdd_home import CddHome
 from harness.mcp.mcp_annotations import idempotent, mcp
+from harness.windows.windows import OPEN_WINDOWS
 from space.repo.repo import Repo
 
 # The file under ``~/.cdd`` that keeps each repository's layout, by the folder of its main clone.
@@ -97,10 +98,15 @@ class PaneLayout:
         return kind if kind and self.is_on(self.pane(kind)) else ""
 
     def lead_with(self, pane: Pane, is_parent: bool) -> None:
-        """Make pane the parent in place of the one before, or leave no parent when it is it no longer."""
+        """Make pane the parent in place of the one before, or leave no parent when it is it no longer; the windows of
+        every checkout of the repository then follow a window of it (Windows.lead), so the layout and the windows hub
+        are one choice."""
         with self._file.held():
             if is_parent or self.parent == pane.kind:
                 self._write(_PARENT, pane.kind if is_parent else "")
+        for project, windows in OPEN_WINDOWS.opened().items():
+            if Repo.of_project(project).main_clone.root == self._repository:
+                windows.lead()
 
     def _kept(self) -> dict:
         return self._file.read().get(str(self._repository)) or {}
@@ -207,3 +213,8 @@ class Pane:
             raise PaneNotInAppError(self)
         self._layout.keep(self, is_on)
         return self
+
+
+# Each project's windows hub gives the parent, when no person pressed for it there, to a window of the pane this layout
+# makes the parent, so the parent the person chose stays the parent after a cdd server restart (card 6ca69e300aec).
+OPEN_WINDOWS.lead_by(lambda project: PaneLayout.load(project=project).parent)

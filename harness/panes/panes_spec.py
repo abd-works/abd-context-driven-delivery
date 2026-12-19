@@ -10,6 +10,7 @@ from harness.installation.data_class import data_of
 from harness.installation.json_file import JsonFile
 from harness.mcp.cdd_home import CddHome
 from harness.panes.panes import PANE_LAYOUTS_FILE, Pane, PaneLayout, PaneNotFoundError, PaneNotInAppError
+from harness.windows.windows import CHILD, OPEN_WINDOWS, PARENT
 from space.repo.mock_repo import MockGit
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 from space.session.spec_support.throwaway_project import ExampleHome
@@ -147,6 +148,25 @@ with description("the panes of a guidance page") as self:
                 Pane.load(KNOWLEDGE_GRAPH, project=self.repo).turn_on(is_on)
                 parents.append(PaneLayout.load(project=self.repo).parent)
             expect(parents).to(equal(["", KNOWLEDGE_GRAPH]))
+
+    # The layout and the windows hub are one choice: the parent the person chose leads the hub, after a cdd server
+    # restart as before it, and a pane made the parent moves the hub too (card 6ca69e300aec).
+    with context("with windows of the repository's checkout open"):
+        with before.each:
+            self.windows = OPEN_WINDOWS.of(self.repo)
+            self.windows.join("viewer-1", "content-viewer", "Content Viewer")
+            self.windows.join("graph-1", KNOWLEDGE_GRAPH, "Knowledge Graph")
+
+        with it("should make a window of the pane made the parent the parent of the windows"):
+            Pane.load(KNOWLEDGE_GRAPH, project=self.repo).make_parent(True)
+            expect([(window.window, window.sync) for window in self.windows.windows]).to(equal([("viewer-1", CHILD), ("graph-1", PARENT)]))
+
+        with it("should have a window of the parent pane take the parent from one that joined first, as after a restart"):
+            Pane.load(KNOWLEDGE_GRAPH, project=self.repo).make_parent(True)
+            restarted = OPEN_WINDOWS.of(self.repo / "restarted")
+            restarted.join("viewer-1", "content-viewer", "Content Viewer")
+            restarted.join("graph-1", KNOWLEDGE_GRAPH, "Knowledge Graph")
+            expect([(window.window, window.sync) for window in restarted.windows]).to(equal([("viewer-1", CHILD), ("graph-1", PARENT)]))
 
     with context("with a pane whose UI is not in the master app yet"):
         with before.each:

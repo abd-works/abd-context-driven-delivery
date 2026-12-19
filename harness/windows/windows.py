@@ -14,6 +14,7 @@ import secrets
 import threading
 import time
 from pathlib import Path
+from typing import Callable
 
 from harness.agent_tools import agent_toolset
 from harness.agent_tools.agent_tools import agent_tool, noSessionLog, tool_subject
@@ -97,6 +98,9 @@ class OpenWindow:
         # parent by a hand-over, only by a person's choice. A window a person made the parent, or one made a child
         # because another was made the parent, may take it again.
         self._is_chosen = False
+        # Whether a person made this window the parent, rather than its joining first or a hand-over: such a parent
+        # keeps the parent when a window of the kind the layout leads with joins.
+        self.is_parent_by_choice = False
         # The version of the windows as this window last read them, by joining: it is told when they change past it.
         self.read_at = 0
 
@@ -143,6 +147,7 @@ class OpenWindow:
         it; one made the parent may take it again by a hand-over once another is made the parent."""
         self.sync = sync
         self._is_chosen = sync != PARENT
+        self.is_parent_by_choice = sync == PARENT
 
     def can_inherit(self) -> bool:
         """Whether a hand-over may make this window the parent: a child that joined as one, never a window a person
@@ -154,11 +159,13 @@ class OpenWindow:
         may take the parent again by a hand-over."""
         self.sync = CHILD
         self._is_chosen = False
+        self.is_parent_by_choice = False
 
     def copied(self) -> OpenWindow:
         """The window as it is now, apart from the hub, so a caller reading the windows cannot change them."""
         copy = OpenWindow(self._window, self._kind, self._title, self._sync, self.seen)
         copy._is_chosen = self._is_chosen
+        copy.is_parent_by_choice = self.is_parent_by_choice
         copy.read_at = self.read_at
         return copy
 
@@ -213,8 +220,12 @@ class Windows:
     """The open windows of one project, each the parent that drives the others, a child that follows it, or off, and
     what each said a person did, numbered, for the windows that follow it."""
 
-    def __init__(self, clock=time.monotonic) -> None:
+    def __init__(self, clock=time.monotonic, leading_kind: Callable[[], str] = lambda: "") -> None:
         self._clock = clock
+        # The kind of the pane the guidance page's layout makes the parent, read as the hub gives the parent without a
+        # person's press here: a window of that kind joining takes it, and a hand-over gives it to one first, so the
+        # parent the person chose stays the parent after a cdd server restart, whichever window joins first.
+        self._leading_kind = leading_kind
         self._lock = threading.Lock()
         self._windows: dict[str, OpenWindow] = {}
         self._messages: list[WindowMessage] = []
@@ -275,16 +286,18 @@ class Windows:
         titled title,
         among the project's windows, or say it is still open, keeping its sync. A window that opens while no window is
         the parent opens as the parent, so one window drives the others from the start; the parent that left joins as
-        the parent again, as a page reloaded does, while the window it handed the parent to still holds it; any other
-        opens as a child. A kind no UI is is refused (*UnknownWindowKindError*). Answers the windows as they are now."""
+        the parent again, as a page reloaded does, while the window it handed the parent to still holds it; a window of
+        the kind the layout makes the parent takes the parent from one of another kind that no person made the parent,
+        as from the window that joined first after a restart; any other opens as a child. A kind no UI is is refused (*UnknownWindowKindError*). Answers the windows as they are now."""
         _known(kind)
+        leading = self._leading_kind()
         with self._lock:
             opened = self._open()
             kept = opened.get(window)
             if kept is not None:
                 kept.joined_again(kind, title, self._clock())
             else:
-                kept = opened[window] = OpenWindow(window, kind, title, self._sync_on_joining(window), self._clock())
+                kept = opened[window] = OpenWindow(window, kind, title, self._sync_on_joining(window, kind, leading), self._clock())
                 self._changed()
             kept.read_at = self._windows_changed_at
             return self
@@ -370,15 +383,35 @@ class Windows:
             return True
         return message.sync == PARENT and asking.sync == CHILD
 
-    def _sync_on_joining(self, window: str) -> str:
+    def _sync_on_joining(self, window: str, kind: str, leading: str) -> str:
         parent = self._parent_window()
         if parent is None:
             return PARENT
-        if window != self._left_parent or parent.window != self._handed_to:
+        is_reload = window == self._left_parent and parent.window == self._handed_to
+        takes_lead = kind == leading and parent.kind != leading and not parent.is_parent_by_choice
+        if not is_reload and not takes_lead:
             return CHILD
         parent.made_child()
         self._left_parent = self._handed_to = ""
         return PARENT
+
+    def lead(self) -> None:
+        """The layout made another pane the parent (pane.make_parent): the window of that kind open longest becomes the
+        parent, as a person's press makes it, unless the parent is of that kind already; with no window of it open, or
+        no pane the parent, the parent stays as it is."""
+        leading = self._leading_kind()
+        with self._lock:
+            parent = self._parent_window()
+            if not leading or (parent is not None and parent.kind == leading):
+                return
+            heir = next((each for each in self._open().values() if each.kind == leading), None)
+            if heir is None:
+                return
+            if parent is not None:
+                parent.made_child()
+            self._left_parent = self._handed_to = ""
+            heir.chosen_as(PARENT)
+            self._changed()
 
     def _forget(self, window: str) -> None:
         """Drop window from the windows open; a parent among them hands the parent on."""
@@ -392,12 +425,14 @@ class Windows:
         self._hand_parent_on()
 
     def _hand_parent_on(self) -> None:
-        """Make the child open longest that may inherit the parent, when no window is: the windows keep the order they
-        joined in. Called only when the parent leaves, goes quiet or is made a child or off, never on a read, so a
+        """Make the child open longest that may inherit the parent, when no window is, one of the kind the layout makes the
+        parent first: the windows keep the order they joined in. Called only when the parent leaves, goes quiet or is made a child or off, never on a read, so a
         window a person made a child stays one while no window may take the parent."""
         if any(each.sync == PARENT for each in self._windows.values()):
             return
-        heir = next((each for each in self._windows.values() if each.can_inherit()), None)
+        leading = self._leading_kind()
+        heirs = [each for each in self._windows.values() if each.can_inherit()]
+        heir = next((each for each in heirs if each.kind == leading), None) or next(iter(heirs), None)
         if heir is not None:
             heir.sync = PARENT
             self._handed_to = heir.window
@@ -436,11 +471,25 @@ class OpenProjects:
     def __init__(self) -> None:
         self._lock = threading.Lock()
         self._hubs: dict[Path, Windows] = {}
+        self._leading_kind_of: Callable[[Path], str] = lambda project: ""
+
+    def lead_by(self, leading_kind_of: Callable[[Path], str]) -> None:
+        """Read the kind of pane that leads each project's windows with leading_kind_of, as the guidance page's layout
+        (harness/panes) gives it: the layout registers it, so the hub imports nothing of the panes."""
+        self._leading_kind_of = leading_kind_of
 
     def of(self, project: Path | str) -> Windows:
         folder = Path(project).resolve()
         with self._lock:
-            return self._hubs.setdefault(folder, Windows())
+            hub = self._hubs.get(folder)
+            if hub is None:
+                hub = self._hubs[folder] = Windows(leading_kind=lambda: self._leading_kind_of(folder))
+            return hub
+
+    def opened(self) -> dict[Path, Windows]:
+        """The hub of each project a window asked for, by its folder."""
+        with self._lock:
+            return dict(self._hubs)
 
 
 OPEN_WINDOWS = OpenProjects()

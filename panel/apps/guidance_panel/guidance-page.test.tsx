@@ -902,8 +902,6 @@ describe('the guidance panel choosing formats', () => {
   const formatPresses = () => server.calls.filter(({ path }) => path.endsWith('/toggle-guidance')).map(({ body }) => body);
   const pressCode = async () => {
     await openPage();
-    // The layout marks the pane the hub lists the parent, once the page's windows have joined it.
-    await waitFor(() => expect(server.panes.filter((pane) => pane.is_parent).map((pane) => pane.kind)).toEqual(server.parentKind ? [server.parentKind] : []));
     await waitFor(() => expect(server.calls.filter(({ path }) => path === '/windows/join').length).toBeGreaterThan(1));
     await userEvent.click(await within(panel()).findByTitle(/^code:/));
     await waitFor(() => expect(formatPresses()).toHaveLength(1));
@@ -1130,20 +1128,29 @@ describe("each pane's header", () => {
     await waitFor(() => expect(server.calls.filter(({ path }) => path.endsWith('/make-parent')).map(({ path, body }) => [path, body]).at(-1)).toEqual(['/pane/knowledge-graph/make-parent', { is_parent: false }]));
   });
 
-  // From the review of card 36356da691fc: the hub hands the parent on when a parent window closes, and the pane marked
-  // Parent must be the window the others follow, so the hub's answer alone sets the layout's parent.
-  it('should mark the pane the hub handed the parent to as the parent', async () => {
+  it('should make the File Explorer the parent of the layout once its toggle is turned to Parent', async () => {
+    await openPage();
+    for (const title of PANE_TITLES) await syncToggle(title);
+    await turnSync('File Explorer', 'Parent');
+    await waitFor(() => expect(server.calls.filter(({ path }) => path.endsWith('/make-parent')).map(({ path, body }) => [path, body]).at(-1)).toEqual(['/pane/file-explorer/make-parent', { is_parent: true }]));
+  });
+
+  // Card 6ca69e300aec: the layout keeps the parent the person chose and the hub follows it (Windows.lead), so a window
+  // the hub made the parent by itself, as the first to join after a cdd server restart or by a hand-over, never takes
+  // the person's choice from the layout.
+  it('should keep the pane the person made the parent when the hub hands the parent to another window', async () => {
+    server.panes = server.panes.map((pane) => ({ ...pane, is_parent: pane.kind === 'knowledge-graph' }));
     await openPage();
     for (const title of PANE_TITLES) await syncToggle(title);
     server.windows = server.windows.map((each) => ({ ...each, sync: each.kind === 'file-explorer' ? 'parent' : 'child' }));
     server.windowsChanged();
-    await waitFor(() => expect(server.panes.filter((pane) => pane.is_parent).map((pane) => pane.kind)).toEqual(['file-explorer']), { timeout: 3_000 });
+    await waitFor(async () => expect((await syncToggle('File Explorer')).textContent).toBe('Parent'), { timeout: 3_000 });
+    expect([server.panes.filter((pane) => pane.is_parent).map((pane) => pane.kind), server.calls.filter(({ path }) => path.endsWith('/make-parent'))]).toEqual([['knowledge-graph'], []]);
   });
 
-  it('should leave the layout to the hub when a toggle is pressed, asking only the hub', async () => {
+  it('should leave the layout as it is when a toggle that was not the parent is pressed to Off', async () => {
     await openPage();
     for (const title of PANE_TITLES) await syncToggle(title);
-    await waitFor(() => expect(server.panes.find((pane) => pane.kind === 'knowledge-graph')?.is_parent).toBe(true));
     const before = server.calls.filter(({ path }) => path.endsWith('/make-parent')).length;
     await userEvent.click(await syncToggle('Node Editor'));
     await waitFor(async () => expect((await syncToggle('Node Editor')).textContent).toBe('Off'));

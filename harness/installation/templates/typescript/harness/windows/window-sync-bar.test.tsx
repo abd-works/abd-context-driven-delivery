@@ -1,5 +1,4 @@
 import { act, cleanup, render, screen } from '@testing-library/react';
-import { useState } from 'react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { CddApi } from '@cdd/cdd-shared';
@@ -36,15 +35,10 @@ class FakeHub implements CddApi {
   }
 }
 
-// The bar in the pane it sits in, as a page hands it: whether the page's layout marks the pane the parent, and each time
-// the bar made it the parent or a parent no longer (pane.make_parent).
+// The bar in the pane it sits in, as a page hands it: each time the bar made it the parent of the page's layout or a
+// parent no longer (pane.make_parent).
 function InPane({ made, sync }: { made: boolean[]; sync: WindowSync }) {
-  const [isParent, setIsParent] = useState(false);
-  const makeParent = (parent: boolean) => {
-    made.push(parent);
-    setIsParent(parent);
-  };
-  return <WindowSyncBar sync={sync} pane={{ isParent, makeParent }} />;
+  return <WindowSyncBar sync={sync} pane={{ makeParent: (parent: boolean) => void made.push(parent) }} />;
 }
 
 describe('the window sync bar', () => {
@@ -119,10 +113,10 @@ describe('the window sync bar', () => {
     });
   });
 
-  // From the review of card 36356da691fc: the hub's answer alone says which pane is the parent, so the pane marked
-  // Parent is always the window the others follow, a hand-over the hub made included.
-  it("should mark its pane the parent once the hub lists this window the parent", () => {
-    expect(made).toEqual([true]);
+  // Card 6ca69e300aec: the layout keeps the parent the person chose, and the hub follows it (Windows.lead), so the
+  // window that joined the hub first after a cdd server restart never takes the person's choice from the layout.
+  it("should leave its pane's place in the layout as it was when the hub lists this window the parent", () => {
+    expect(made).toEqual([]);
   });
 
   describe('with the parent handed to another window by the hub', () => {
@@ -132,8 +126,8 @@ describe('the window sync bar', () => {
       await act(() => sync.followNow());
     });
 
-    it('should mark its pane a parent no longer', () => {
-      expect(made).toEqual([true, false]);
+    it("should leave its pane's place in the layout as the person chose it", () => {
+      expect(made).toEqual([]);
     });
 
     it('should show this window following the parent', () => {
@@ -179,8 +173,8 @@ describe('the window sync bar', () => {
       expect(sync.drives(THIS_WINDOW)).toBe(false);
     });
 
-    it("should mark its pane a parent no longer from the hub's answer", () => {
-      expect(made).toEqual([true, false]);
+    it('should make its pane a parent no longer in the layout', () => {
+      expect(made).toEqual([false]);
     });
   });
 
@@ -202,6 +196,11 @@ describe('the window sync bar', () => {
     it('should show this window the parent again once pressed a third time', async () => {
       await userEvent.setup().click(toggle());
       expect(toggle().textContent).toBe('Parent');
+    });
+
+    it('should make its pane the parent of the layout once pressed a third time', async () => {
+      await userEvent.setup().click(toggle());
+      expect(made).toEqual([false, true]);
     });
   });
 });

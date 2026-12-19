@@ -115,6 +115,13 @@ Intended: today a selection made in a child is followed by no other window; only
 *And* the Story UI, synchronized with the parent, shows Toggle Stages
 *And* the sync row still marks the Knowledge Graph app as the parent
 
+#### Scenario: The pane made the parent stays the parent after the cdd server starts again
+
+*Given* the Person made the Knowledge Graph app pane the parent, and the Content Viewer follows it  
+*When* the cdd server starts again, and the Content Viewer's window joins the windows before the Knowledge Graph app's  
+*Then* the Knowledge Graph app's toggle shows Parent and the Content Viewer's Child, and the pane layout still marks the Knowledge Graph app the parent  
+  *And* a node the Person presses in the Knowledge Graph app shows in the Content Viewer
+
 
 ## Story: Enable Or Disable Synchronization Across UIs
 

@@ -420,3 +420,64 @@ with describe(Windows):
         with it("should offer Child next to the parent, Off next to a child and Parent next to a window that is off"):
             self.windows.choose_sync("graph-1", OFF)
             expect([window.next_sync for window in self.windows.windows]).to(equal([CHILD, OFF, PARENT]))
+
+
+# The pane the person made the parent of the guidance page's layout leads the hub, so the parent they chose stays the
+# parent after a cdd server restart, whichever window joins first (card 6ca69e300aec: after a restart the Content
+# Viewer joined first, took the parent, and a press in the Knowledge Graph, a child, showed nothing).
+with describe("windows of a project whose layout makes a pane the parent"):
+    with before.each:
+        self.clock = Clock()
+        self.leading = "knowledge-graph"
+        self.windows = Windows(self.clock, leading_kind=lambda: self.leading)
+        self.windows.join("viewer-1", "content-viewer", "Content Viewer")
+
+    with describe("a window of the leading kind joining after another took the parent by joining first"):
+        with before.each:
+            self.windows.join("graph-1", "knowledge-graph", "Knowledge Graph")
+
+        with it("should take the parent"):
+            expect(syncs(self.windows)).to(equal([("viewer-1", CHILD), ("graph-1", PARENT)]))
+
+        with it("should be the parent the others follow"):
+            self.windows.publish("graph-1", "selection", "{}")
+            expect(topics(self.windows.since_each({"viewer-1": 0})["viewer-1"])).to(equal([("graph-1", "selection")]))
+
+    with describe("a second window of the leading kind joining, as from another tab"):
+        with it("should leave the parent with the first"):
+            self.windows.join("graph-1", "knowledge-graph", "Knowledge Graph")
+            self.windows.join("graph-2", "knowledge-graph", "Knowledge Graph")
+            expect(syncs(self.windows)).to(equal([("viewer-1", CHILD), ("graph-1", PARENT), ("graph-2", CHILD)]))
+
+    with describe("a window of the leading kind joining while a person chose another window the parent"):
+        with it("should join as a child"):
+            self.windows.join("explorer-1", "file-explorer", "File Explorer")
+            self.windows.choose_sync("explorer-1", PARENT)
+            self.windows.join("graph-1", "knowledge-graph", "Knowledge Graph")
+            expect(dict(syncs(self.windows))["explorer-1"]).to(equal(PARENT))
+
+    with describe("the parent leaving"):
+        with it("should hand the parent to a window of the leading kind before the child open longest"):
+            self.windows.join("explorer-1", "file-explorer", "File Explorer")
+            self.windows.join("graph-1", "knowledge-graph", "Knowledge Graph")
+            self.windows.join("graph-2", "knowledge-graph", "Knowledge Graph")
+            self.windows.leave("graph-1")
+            expect(dict(syncs(self.windows))["graph-2"]).to(equal(PARENT))
+
+    with describe("the layout making another pane the parent"):
+        with before.each:
+            self.windows.join("graph-1", "knowledge-graph", "Knowledge Graph")
+            self.leading = "content-viewer"
+            self.windows.lead()
+
+        with it("should make a window of that kind the parent"):
+            expect(syncs(self.windows)).to(equal([("viewer-1", PARENT), ("graph-1", CHILD)]))
+
+        with it("should tell the windows they changed"):
+            expect(told(self.windows.since_each({"graph-1": self.windows.version - 1})["graph-1"])).to(equal([("", WINDOWS_CHANGED)]))
+
+    with describe("the layout making a pane the parent that no window shows"):
+        with it("should leave the parent as it is"):
+            self.leading = "node-editor"
+            self.windows.lead()
+            expect(syncs(self.windows)).to(equal([("viewer-1", PARENT)]))
