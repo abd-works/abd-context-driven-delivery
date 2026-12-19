@@ -1,0 +1,211 @@
+# CDD overlay overlay on clean_engineering: the pieces every practice overlay is made of, and the fixed machinery that
+# turns an overlay's schema into node tools. It follows cdd_overlay.md, a draft the person is reviewing (2026-12-19).
+# Nothing here is built yet: no pattern class, no reading, no rules. Extend only.
+#
+# The node types make TWO hierarchies, written from their roots down:
+#   - an overlay: its folder owns its pattern class, its reading, one schema per practice it refines, and its rules;
+#     a schema owns its node types; a node type owns its template and the node tools published from it.
+#   - the machinery: harness code written once, which every overlay's node tools run through. The two are joined by
+#     links only (a node tool is made by SchemaNodeTools and run by PatternNode).
+# The overlay editing tools (Overlay, NodeType) are a CDD tool, typed by the cdd_tool overlay, not here; this schema
+# names what they edit.
+#
+# The conventions are cdd_tool's (cdd_tool/practices/clean_engineering/model/schema.yaml, its header):
+#   owns: the far end is written under this node, once, and nowhere else
+#   link: the far end is owned elsewhere and only named here
+#   is: the Clean Engineering type it refines, and refines: the one Clean Engineering node it types, by identity;
+#   a type with no is: refines nothing Clean Engineering keeps (a YAML entry, a template file, a published tool).
+#   name?: is optional; [1] [0..1] [1..*] [0..*] count the far end for one node of this type.
+# Every key starts cddOverlay or names a piece of the machinery, so no node type clashes with cdd_tool's.
+# "recognised by" comments say how a reading would find each node; the reader skips comment lines.
+# No written: block on purpose: harness/guidance/written_blocks.py reads every pattern folder's schema.
+
+# ---- an overlay: written by hand, or by the overlay editing tools
+
+cddOverlay:
+  # recognised by: a folder of cdd_guidance/patterns holding a class that subclasses Pattern and at least one
+  # practices/<practice>/model/schema.yaml
+  - is: package    # the Clean Engineering type this refines; it carries that type's rules too
+  - refines: package [1]    # link: the Clean Engineering node it types, joined by identity
+  - refinedBy: package [1]    # the way back, from the package; the explorer shows the overlay under it
+  - path: "cdd_guidance/patterns/{overlay}/"    # the folder that holds it: a constraint, not a node
+  - name: string
+  - document: string
+  - patternClass: cddOverlayPatternClass [1]    # owns: the class a graph applies the overlay by
+  - reading: cddOverlayReading [0..1]    # owns: the class that types the practice's nodes as the overlay's; none for an overlay that only adds rules
+  - schemas: cddOverlaySchema [1..*]    # owns: one schema for each practice the overlay refines
+  - sharedRules: cddOverlayRule [0..*]    # owns: the rules it shares across practices, in its rules/
+  - buildsOn: cddOverlay [0..*]    # link: the overlays it builds on, such as cdd_guidance_tool on cdd_tool
+  where:
+    - name is the folder's name, the name a graph applies it by
+    - document is {overlay}/{overlay}.md, with Overview, Guidance and Shared rules
+
+cddOverlayPatternClass:
+  # recognised by: the class in {overlay}/{overlay}.py whose base class is Pattern
+  - is: class
+  - refines: class [1]    # link: the Clean Engineering node it types, joined by identity
+  - path: "cdd_guidance/patterns/{overlay}/{overlay}.py"    # the file that holds it: a constraint, not a node
+  - name: string
+  - baseClass: class [1]    # from class: narrowed to Pattern (cdd_guidance/patterns/pattern.py), which subclasses PracticeGuidance
+  - belongsTo: cddOverlay [1]    # from the base type: narrowed, what holds it must be this type
+  - gives: cddOverlayReading [0..1]    # link: the reading it gives the graph (graph_overlay)
+  where:
+    - it is registered by its folder's name, with no name of its own
+    - it holds no instructions of its own; its document holds them
+
+cddOverlayReading:
+  # recognised by: the class in {overlay}/graph_overlay.py whose base class is GraphOverlay
+  - is: class
+  - refines: class [1]    # link: the Clean Engineering node it types, joined by identity
+  - path: "cdd_guidance/patterns/{overlay}/graph_overlay.py"    # the file that holds it: a constraint, not a node
+  - name: string
+  - baseClass: class [1]    # from class: narrowed to GraphOverlay (harness/graph/pattern_overlays.py)
+  - belongsTo: cddOverlay [1]    # from the base type: narrowed
+  - types: cddOverlayNodeType [1..*]    # link: the node types it makes nodes of
+  where:
+    - it types practice nodes as the overlay's, each linked to the practice node it stands on by refines, joined by identity
+    - it reads no file the practice has not read, and parses no code again
+
+cddOverlaySchema:
+  # recognised by: a practices/<practice>/model/schema.yaml file of an overlay's folder
+  - path: "cdd_guidance/patterns/{overlay}/practices/{practice}/model/schema.yaml"    # the file it is: a constraint, not a node
+  - practice: string
+  - belongsTo: cddOverlay [1]
+  - nodeTypes: cddOverlayNodeType [1..*]    # owns: its entries, in the order written
+  where:
+    - practice is the key of the practice it refines, such as clean_engineering
+    - it declares every node type and link the overlay's reading adds, and nothing it does not
+
+cddOverlayNodeType:
+  # recognised by: one top-level entry of an overlay schema
+  - name: string
+  - refinesType?: string
+  - isGenerated: boolean
+  - fields?: [string]
+  - links?: [string]
+  - constraints?: [string]
+  - found?: string
+  - belongsTo: cddOverlaySchema [1]
+  - template: cddOverlayTemplate [0..1]    # owns: what a new node of this type is written as
+  - rules: cddOverlayRule [0..*]    # link: the rules its rules: block names
+  - tools: cddOverlayNodeTool [0..*]    # owns: the node tools published from it
+  - runBy: cddPatternNode | cddPatternNodeSubclass [1]    # link: what runs its verbs
+  where:
+    - refinesType is its is:, the practice type it refines, such as operation or class; none for a node no practice reads,
+      which then needs a found: and a template
+    - fields, links and constraints are its value fields, its relationships with their cardinality, and its where: lines
+    - found is the pattern of where a new node of the type goes; a node already written is found by its path identity
+    - an isGenerated type has no tools: the installer writes it
+    - a refining type with no template is written by the practice node's own tools alone
+
+cddOverlayTemplate:
+  # recognised by: a file of {overlay}/templates/ that a node type's template: names
+  - path: "cdd_guidance/patterns/{overlay}/templates/{node_type}.{ext}"    # the file it is: a constraint, not a node
+  - name: string
+  - writes: cddOverlayNodeType [1]    # the node type it writes a new node of
+  where:
+    - it is small, one per node type, filled from the new node's name and links
+
+cddOverlayRule:
+  # recognised by: a class of an overlay's practices/<practice>/rules or rules/ whose base class is PracticeGraphRule
+  - is: class
+  - refines: class [1]    # link: the Clean Engineering node it types, joined by identity
+  - path: "cdd_guidance/patterns/{overlay}/practices/{practice}/rules/{file}.py"    # the file that holds it: a constraint, not a node
+  - name: string
+  - slug: string
+  - baseClass: class [1]    # from class: narrowed to PracticeGraphRule
+  - judges: cddOverlayNodeType [1..*]    # link: the node types it checks (node_types)
+  where:
+    - slug names it in the overlay's document, under Shared rules or a fidelity's Rules
+
+cddOverlayNodeTool:
+  # recognised by: derived, one for each verb SchemaNodeTools makes from a node type that is not generated; the cdd
+  # server's tool list says which are served
+  - name: string
+  - verb: string
+  - publishedFrom: cddOverlayNodeType [1]    # publishing: the schema entry it is made from
+  - madeBy: cddSchemaNodeTools [1]    # link
+  - publishedBy: cddTemplatedMcpInstallation | cddProjectToolsets [1..*]    # link: the install records it, the server enrolls it
+  - editedThrough: cddOverlayGeneratedEdits [0..1]    # link: its graph.batch entry, where an app edits the node type
+  where:
+    - name is the node type's name in kebab case, a dot, then the verb, such as cdd-hand-written-view.rename
+    - verb is show, rename, move_to, remove, link, an edit of one field or link, or new_<child> for each owns: end
+    - it is callable alone or in graph.batch, the same for a chat and an app
+
+cddOverlayGeneratedEdits:
+  # recognised by: the {Type}Edits the installer writes for a node type an app edits
+  - name: string
+  - isGenerated: true
+  - generatedFrom: cddOverlayNodeType [1]
+  - entries: cddOverlayNodeTool [1..*]    # link: the tools it gives one graph.batch entry each
+  where:
+    - name is the node type's name in Pascal case followed by Edits, such as CddHandWrittenViewEdits
+
+# ---- the machinery: harness code, written once, the same for every overlay
+
+cddPatternNode:
+  # recognised by: the class PatternNode in harness/graph/pattern_node.py
+  - is: class
+  - refines: class [1]
+  - path: "harness/graph/pattern_node.py"
+  - name: string
+  - goesThrough: cddPatternedFiles [1]    # link: what it writes with where no practice node stands behind a node
+  - subclassedBy: cddPatternNodeSubclass [0..*]    # owns: the subclasses of node types whose verbs need more
+  where:
+    - it is the node CRUD interface of every overlay node type: show, new_child, link, rename, move_to, remove, edit
+    - every verb checks the schema first and is refused before any line is written; each is one change in the log
+    - a verb on a refining node goes through the refined practice node's own tool, which writes the scaffold, never a body
+
+cddPatternNodeSubclass:
+  # recognised by: a class whose base class is PatternNode
+  - is: class
+  - refines: class [1]
+  - path: "{module}/{file}.py"
+  - name: string
+  - baseClass: cddPatternNode [1]    # from class: narrowed
+  - runs: cddOverlayNodeType [1]    # link: the one node type whose verbs it extends
+  where:
+    - it says in its docstring which verb needs more than the generic one, and why
+
+cddPatternedFiles:
+  # recognised by: the class PatternedFiles in harness/graph/patterned_files.py
+  - is: class
+  - refines: class [1]
+  - path: "harness/graph/patterned_files.py"
+  - name: string
+  - fills: cddOverlayTemplate [0..*]    # link: the templates it writes new nodes from
+  where:
+    - it finds a node by its path identity, writes a new one from its template where the type's found: puts it, moves its
+      file on a rename, and removes it
+
+cddSchemaNodeTools:
+  # recognised by: the class SchemaNodeTools in harness/graph/schema_node_tools.py
+  - is: class
+  - refines: class [1]
+  - path: "harness/graph/schema_node_tools.py"
+  - name: string
+  - reads: cddOverlaySchema [0..*]    # link: the schemas it makes tools from
+  where:
+    - it makes one node type's AgentTools from its schema entry, as DeclaredTools makes a practice kind's from child_kinds
+    - the install and the server both use it, so what is published and what is served never differ
+
+cddTemplatedMcpInstallation:
+  # recognised by: the class TemplatedMcpInstallation in harness/mcp, whose base class is McpInstallation
+  - is: class
+  - refines: class [1]
+  - path: "harness/mcp/{file}.py"
+  - name: string
+  - baseClass: class [1]    # from class: narrowed to McpInstallation
+  - uses: cddSchemaNodeTools [1]    # link
+  where:
+    - it records each overlay node type's tools beside the annotated toolsets' tools, so the install lists and diagnoses them
+
+cddProjectToolsets:
+  # recognised by: the class ProjectToolsets in harness/mcp/mcp_server.py
+  - is: class
+  - refines: class [1]
+  - path: "harness/mcp/mcp_server.py"
+  - name: string
+  - uses: cddSchemaNodeTools [1]    # link
+  where:
+    - it enrolls each overlay node tool when the cdd server starts, so a chat calls it and graph.batch finds it by name
