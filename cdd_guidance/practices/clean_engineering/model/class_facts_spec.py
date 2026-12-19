@@ -633,6 +633,7 @@ _EXTENDED = {
     "desk/runner.py": "from shop.counter import Counter\n\n\nclass Runner(Counter):\n    pass\n",
     "desk/crate.py": "from shop.counter import Counter as Kept\n\n\nclass Crate(Kept):\n    pass\n",
     "desk/notes.py": "# A Counter counts.\nSAID = 'Counter'\n\n\nclass Note:\n    pass\n",
+    "desk/till.py": "from shop.counter import Counter\n\n\nclass Till:\n    def __init__(self, counter: Counter) -> None:\n        self.counter = Counter()\n",
 }
 
 with description("the classes extending a class, in a graph opened by names that has read only its file"):
@@ -649,6 +650,7 @@ with description("the classes extending a class, in a graph opened by names that
         counter = next(node for node in practice.reading.in_graph.nodes("OoadClass") if node.name == "Counter")
         self.extending = sorted(each.name for each in OoadClass.from_graph_node(counter, practice, "shop/counter.py").references.classes_extending(counter))
         self.notes_read = graph.reads.has_read(root / "desk/notes.py")
+        self.till_read = graph.reads.has_read(root / "desk/till.py")
 
     with after.all:
         self.made.cleanup()
@@ -658,6 +660,11 @@ with description("the classes extending a class, in a graph opened by names that
 
     with it("should not read a file that names it only in a comment or a string"):
         expect(self.notes_read).to(equal(False))
+
+    # Card 6016e7e26b03: every file importing the class was read, every story test importing it among them, and a story
+    # test read makes Stories read it and the story map beside it: 9 s of an ooad-class.new_member of 10 s.
+    with it("should not read a file that imports it but declares no class extending it"):
+        expect(self.till_read).to(equal(False))
 
 
 _STOCK = "shop/stock.py"

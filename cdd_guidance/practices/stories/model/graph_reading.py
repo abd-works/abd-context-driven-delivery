@@ -149,6 +149,8 @@ class StoriesReading(PracticeReading):
     # The scope of the refresh under way, with the examples its files' scenarios use that sit in a file it keeps, such
     # as an examples module (``StoriesReadAgain.examples_placed_apart``).
     _placed_apart: tuple[LoadScope, list[Node]] | None = None
+    # The scope of a refresh whose files Stories takes nothing from, which only links again (``refresh_begins``).
+    _links_alone: LoadScope | None = None
     # The kinds of edge from a node of the story map to a node of a story file: a refresh of the map alone leads each
     # from the node read again under the same identity (``carries_edges``), so no story file is read or linked again.
     linked_from_child_kinds = frozenset({"scenarios", "examples", "background", "invokes", "shownOn", "uses", "decomposedInto", "delivers", "retires"})
@@ -178,7 +180,12 @@ class StoriesReading(PracticeReading):
         self._counted_again = [(epic.path, epic) for epic in again.epics_counted_again(files)]
         # A file Stories takes nothing from, such as code no story file was read from, leaves the map read alone: read
         # with every story file for it, a map refreshed with one code file took 15 s against 1.2 s (card f872a04f3ef5).
-        taken = self._taken_from(files, self._files_held())
+        held = self._files_held()
+        taken = self._taken_from(files, held)
+        # Files Stories takes nothing from, such as code no story file was read from, change only what its steps and
+        # examples reach: an ooad-class.new_member that opened code read every story file again to link them, 9 s of
+        # its 10 s on this repository (card 6016e7e26b03).
+        self._links_alone = self.graph.scope if held and not taken else None
         if again.reads_map_first(taken):
             self._map_alone = (self.graph.scope, MapReadAlone(self, again, taken))
 
@@ -190,6 +197,7 @@ class StoriesReading(PracticeReading):
     def refresh_ends(self) -> None:
         """Let go of the maps the refresh parsed and the nodes it noted as it began."""
         self._map_alone = None
+        self._links_alone = None
         self._counted_again = []
         self.maps_parsed.forget()
 
@@ -594,12 +602,25 @@ class StoriesReading(PracticeReading):
     def read_working_copy(self) -> None:
         """Read the story tests, or the story maps when there are none, write the story map onto its graph, and link
         each step to the operations it calls and each example to the classes and properties it shows. A refresh of thin
-        slices alone, beside a story map the graph holds, reads only their increments (``_increments_alone``)."""
+        slices alone, beside a story map the graph holds, reads only their increments (``_increments_alone``); a refresh
+        of files Stories takes nothing from, such as code, reads no story file and only links (``links_alone``)."""
         edited = self.scope.edited_files
         if edited and self._increments_alone(edited, self._files_held()):
             self._read_increments([path for path in edited if path.name in THIN_SLICING_FILES])
             return
         self._scenario_realizations = None
+        if not self.links_alone:
+            self._recorded(edited)
+        self._linked()
+
+    @property
+    def links_alone(self) -> bool:
+        """Whether the refresh under way reads files Stories takes nothing from, so it keeps every node it holds and only
+        links them again (``refresh_begins``)."""
+        return self._links_alone is not None and self.graph is not None and self._links_alone is self.graph.scope
+
+    def _recorded(self, edited: list[Path] | None) -> None:
+        """Read the story files the read takes and write the story map they give onto the graph."""
         alone = StoriesReadAgain(self).reads_stories_alone([path for path in self.scope.named or [] if not self._draws_the_map_held(path)])
         story_map = None if self.carries_edges else self._story_map(alone)
         report_progress("stories · record")
@@ -618,6 +639,10 @@ class StoriesReading(PracticeReading):
             again = StoriesReadAgain(self)
             again.drop_epics_left_empty()
             again.drop_examples_left_unused(self._examples_placed_apart())
+
+    def _linked(self) -> None:
+        """Link each step to the operations it calls and each example to the classes and properties it shows, those a
+        refresh's change can reach (*RelinkedSteps*), and each to the models that define its terms."""
         self._link_background_givens()
         clean = self.object_model
         # A refresh links again only the steps and examples its change can reach (*RelinkedSteps*).

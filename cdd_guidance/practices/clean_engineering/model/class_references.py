@@ -679,7 +679,7 @@ class ClassReferences:
         found = [declared]
         for each in found:
             if self.is_opened_by_names:
-                self.read(self.files_bringing_in(each))
+                self.read(self.files_may_extend(each))
             found += [edge.parent for edge in self.edges_to(each) if edge.kind == "baseClass" and edge.parent not in found]
         return found[1:]
 
@@ -689,6 +689,15 @@ class ClassReferences:
         code = [place.file for format, place in declared.places.items() if Format(format).is_code]
         if written and code:
             self.read(path for file in code for path in self.files_followed(self.root / file, written))
+
+    def files_may_extend(self, declared: Node) -> list[Path]:
+        """The files that bring in the class declared is (``files_bringing_in``) and may declare a class extending it:
+        each declaring it, each writing a class heading that names it among its bases, and each bringing it in under
+        another name. A file that only uses the class, as every story test of it does, is left unread: a story test read
+        makes Stories read it and the story map beside it, 9 s of an ooad-class.new_member of 10 s (card 6016e7e26b03)."""
+        declaring = {self._root / place.file for format, place in declared.places.items() if Format(format).is_code}
+        may_extend = _may_extend(declared.name)
+        return [path for path in self.files_bringing_in(declared) if path in declaring or may_extend(self.text_of(path))]
 
     def files_bringing_in(self, declared: Node) -> list[Path]:
         """Each code file that declares the class declared is, and each whose imports bring it in from that file, or
@@ -704,6 +713,15 @@ class ClassReferences:
 def _called(references: Iterable, name: str) -> list[ClassReference]:
     """The references, each kept as a pair of the module and the name, that bring in name, or every name by a star."""
     return [reference for reference in (ClassReference(*each) for each in references) if reference.name in (name, STAR)]
+
+
+def _may_extend(name: str) -> Callable[[str], bool]:
+    """Whether a text may declare a class extending name: a class or interface heading that names it before the heading
+    ends, as `class Runner(Counter):` and `class Runner extends Counter {` do, or an import of it under another name,
+    whose headings name it by that name."""
+    heading = re.compile(rf"(?<![\w$])(?:class|interface)\s+[\w$]+[^:{{;]*?(?<![\w$]){re.escape(name)}(?![\w$])")
+    renamed = re.compile(rf"(?<![\w$]){re.escape(name)}\s+as\s+[\w$]")
+    return lambda text: name in text and (heading.search(text) is not None or renamed.search(text) is not None)
 
 
 def _naming(name: str) -> Callable[[str], bool]:

@@ -262,6 +262,7 @@ Where other code names a class or one of its members, which ooad-class.rename an
 + classes_extended(declared: Node): list[Node]
 + classes_extending(declared: Node): list[Node]
 + files_bringing_in(declared: Node): list[Path]
++ files_may_extend(declared: Node): list[Path]
 
 ## NamesInPlace
 
