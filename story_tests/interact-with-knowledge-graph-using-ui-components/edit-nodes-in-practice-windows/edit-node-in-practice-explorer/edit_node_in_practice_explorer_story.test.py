@@ -22,8 +22,8 @@ from knowledge_graph_page import DDD, REPO, SESSION_NAME, KnowledgeGraphPage
 from story_test import and_, background, but_, given, scenario, story, then, when
 import cdd_guidance.actions  # noqa: F401 - registers the actions with the action catalogue, whose steps the board reads
 
-# The Knowledge Graph app's edits are proven in node-graph-view.test.tsx: each entry calls its node's generated client,
-# whose route makes the node tool's call. The steps here make those calls as the app's server makes them, for the chat
+# The Knowledge Graph app's edits are proven in cdd_guidance/practices/stories/web/knowledge-graph-entries.spec.tsx: each
+# entry sends its node tool's call through graph.batch. The steps here make those calls as the app's server makes them, for the chat
 # that opened the page, on the Bookshop the Stories practice's own edit specs share (edited_bookshop.py), its story map
 # active in markdown and drawio. Every pane reads what these answer: the Knowledge Graph's tree reads session.graph_trees
 # and session.graph_branch, the Story Editor reads story-map.show every two seconds.

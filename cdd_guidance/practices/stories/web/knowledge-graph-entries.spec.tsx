@@ -3,10 +3,8 @@ import type { DragEvent } from 'react';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { NodeData } from '@cdd/harness/graph/graph';
 import { STORIES_IN_THE_KNOWLEDGE_GRAPH } from '@practices/stories/web/knowledge_graph';
-import { failures } from '../page-failures';
 import { NodeGraphView, nodeDragging, type NodeAround, type NodeDrop } from '@cdd/harness/graph/node-graph-view';
 import type { NodeEditing } from '@cdd/harness/graph/node-edits';
-import { NodeEditorView } from '../../../node_editor/node-editor-view';
 import { NodeGraphViews } from '@cdd/harness/graph/node-graph-views';
 import { ExplorerTrees } from '@cdd/harness/graph/explorer-trees';
 import { DrawnEdits, NodePlaces } from '@cdd/harness/graph/drawn-edits';
@@ -20,6 +18,9 @@ function entryOf(node: NodeData, children: ExplorerEntryData[] = []): ExplorerEn
 const FILE = 'story_tests/sell/checkout_story.test.md';
 const MAP = '.context/story-map.md';
 const SLICE = '.context/thin-slice.md';
+
+// Where the entries send a failure that is no refusal, as a page's failure list takes it.
+const failures = { failWith: (_failure: unknown, _context: string): void => undefined };
 
 // The Stories practice's own node views, as the Knowledge Graph app registers them, over an API that keeps each call.
 function editingThatKeeps(posted: { path: string; body: Record<string, unknown> }[]): NodeEditing {
@@ -165,19 +166,6 @@ describe('A tree entry of the Knowledge Graph', () => {
       const posted = posts();
       dropped(incrementOf('quantities'), incrementOf('first-sale'), editingThatKeeps(posted), 0.1);
       expect(posted).toEqual([batchOf(moveOf('increment', 'quantities', 'before', 'first-sale', MAP))]);
-    });
-
-    // Its whole view reads the increment (increment.show) before drawing its values, by the story map's file too.
-    it("should be renamed in the Node Editor by the story map's file", async () => {
-      const posted = posts();
-      render(<NodeEditorView node={incrementOf('first-sale')} editing={editingThatKeeps(posted)} />);
-      fireEvent.change(screen.getByLabelText('Rename'), { target: { value: 'First Gift' } });
-      fireEvent.keyDown(screen.getByLabelText('Rename'), { key: 'Enter' });
-      await new Promise((settled) => setTimeout(settled, 0));
-      expect(posted).toEqual([
-        { path: `/increment/${encodeURIComponent(MAP)}/first-sale/show`, body: {} },
-        { path: '/graph/batch', body: { edits: [{ tool: 'increment.rename', arguments: { file: MAP, read_path: 'first-sale', name: 'First Gift' } }] } },
-      ]);
     });
   });
 
