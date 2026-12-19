@@ -13,7 +13,7 @@ from harness.agent_tools.agent_tools import agent_tool, noSessionLog, tool_subje
 from harness.agent_tools.tool_call import ToolCall
 from harness.installation.data_class import data_field, identity, language_adapter
 from harness.installation.files import command
-from space.kanban.board import BACKLOG_COLUMN, BacklogItemNotFoundError, Board, Card, Column
+from space.kanban.board import BACKLOG_COLUMN, BacklogItemNotFoundError, Board, Card, Column, board_changed
 from space.kanban.card_name import BacklogItemTakenError, CardName, TicketNameTakenError
 # Imported for real, not only for type checking: the backlog-item.start_under tool reads its parent's type to load the
 # ticket the call names.
@@ -260,7 +260,9 @@ class BacklogItem(BacklogOrderTools, Card):
     def in_answer(self) -> AnsweredBacklogItem:
         """This item as every published tool that answers with it does: its text left out and its children by title, since
         an idea can hold a plan of tens of thousands of characters, which took the answer past MCP's size limit, so the
-        agent that called the tool could not read what came of it. `board.show` sends the text."""
+        agent that called the tool could not read what came of it. `board.show` sends the text. Every page waiting on
+        the board is woken, since the tool changed it."""
+        board_changed()
         return AnsweredBacklogItem(self._path, self._board)
 
     # Its file as it lies now, which a move can have taken elsewhere.

@@ -1,3 +1,4 @@
+import { HeldCall } from '@cdd/cdd-browser-api'
 import { BoardClientGenerated, type BoardData } from '@cdd/space/kanban/board'
 
 import { BoardClient, changesOf } from './board-client'
@@ -5,29 +6,18 @@ import type { TicketClient } from '../ticket/ticket-client'
 import type { BoardPage } from './board-page'
 import { PendingChanges, type PendingChange } from '../shared/pending-changes'
 
-const POLL_MILLISECONDS = 2000
+// The least time between two answers of the board's wait: while chats work, a ticket's log changes every few seconds,
+// and the page draws the board no more often than it read it before it waited.
+const BOARD_ANSWERS_APART_MILLISECONDS = 2000
 
-// Whether the page is in view: a tab in the background, or a window minimized, is hidden. Outside a browser it counts as
-// shown, so a page made without one still reads.
-export function isPageShown(): boolean {
-  return typeof document === 'undefined' || document.visibilityState !== 'hidden'
-}
+// A wait the board api answered with nothing: the api has shown why, and the wait is held again after a longer wait.
+class BoardNotRead extends Error {}
 
-// Calls read each time the page is shown again; answers how to stop.
-export function whenPageShown(read: () => void): () => void {
-  if (typeof document === 'undefined') return () => undefined
-  const shown = () => {
-    if (isPageShown()) read()
-  }
-  document.addEventListener('visibilitychange', shown)
-  return () => document.removeEventListener('visibilitychange', shown)
-}
-
-// Keeps the page's copy of the board current. The agent changes the board without telling the page, so it reads again.
+// Keeps the page's copy of the board current. The agent changes the board without telling the page, so the page holds one
+// call open on it (board.show_after), which the server answers as soon as what the board is read from changes.
 export class BoardReader {
   private reads = 0
   private latestApplied = 0
-  private isPolling = false
   // The board tool the reads go through, made at the first read, once the page has its api. It is not the page's board,
   // which stays the read it was made from until the store holds a new one, so announcements compare two reads.
   private source: BoardClientGenerated | null = null
@@ -95,23 +85,27 @@ export class BoardReader {
     return [...changes, ...returns]
   }
 
-  startPolling(): () => void {
-    const timer = setInterval(() => void this.poll(), POLL_MILLISECONDS)
-    void this.poll()
-    const stopOnShown = whenPageShown(() => void this.poll())
-    return () => {
-      clearInterval(timer)
-      stopOnShown()
-    }
+  // Holds one call open on the board while the page is open, so a change any chat or window makes shows as soon as the
+  // server answers it: the next is held once each answers, no sooner than BOARD_ANSWERS_APART_MILLISECONDS after it,
+  // after longer waits when one fails, and none while the page is hidden (HeldCall); never a read on a timer. After
+  // each answer the page looks whether its server serves a new build. Answers how to stop, which lets go of the call held.
+  follow(): () => void {
+    const waits = new HeldCall(signal => this.waited(signal), () => true, { failed: () => undefined, missing: () => undefined }, { answeredWait: () => BOARD_ANSWERS_APART_MILLISECONDS })
+    waits.hold()
+    return () => waits.stop()
   }
 
-  // A read takes longer than the interval while the cdd server starts, so polls never stack up. A page nobody is looking
-  // at reads nothing, and reads at once when it is shown again.
-  private async poll(): Promise<void> {
-    if (this.isPolling || !isPageShown()) return
-    this.isPolling = true
-    await this.refresh().finally(() => {
-      this.isPolling = false
-    })
+  // A failure was shown by the board api, which every call of the page posts through, so the wait only holds again.
+  private async waited(signal: AbortSignal): Promise<boolean> {
+    const order = ++this.reads
+    this.source ??= new BoardClientGenerated(this.page.readingApi)
+    const shown = await this.source.showAfter(this.latestRead?.version ?? 0, undefined, signal)
+    if (!shown) throw new BoardNotRead()
+    if (order >= this.latestApplied) {
+      this.latestApplied = order
+      await this.apply(shown.toJSON())
+    }
+    await this.page.build.check()
+    return true
   }
 }

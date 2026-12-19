@@ -31,11 +31,24 @@ class FakeFixSending {
     this.asked.push({ path, body })
     if (path === '/api/fix-sending/choose-chat') this.chosen = String(body.chat)
     if (path === '/api/fix-sending/send-directly') this.sendsDirectly = Boolean(body.is_on)
+    if (path === '/api/fix-sending/show-after') await this.changedFrom(Number(body.version), init?.signal ?? undefined)
     return new Response(JSON.stringify(path.startsWith('/api/fix-sending/') ? this.state : null), { status: 200 })
   }
 
+  // As FixSending.show_after waits: until where messages go reads other than at version, looking each second, or 25 s.
+  private async changedFrom(version: number, signal: AbortSignal | undefined): Promise<void> {
+    for (let waited = 0; waited < 25_000 && this.version === version; waited += 1000) {
+      await new Promise(resolve => setTimeout(resolve, 1000))
+      if (signal?.aborted) throw signal.reason
+    }
+  }
+
+  private get version(): number {
+    return [...JSON.stringify([this.chats, this.chosen, this.sendsDirectly])].reduce((sum, letter) => (sum * 31 + letter.charCodeAt(0)) % 1_000_003, 1)
+  }
+
   private get state() {
-    return { chats: this.chats, chat: this.chats.find(chat => chat.id === this.chosen) ?? null, sends_directly: this.sendsDirectly }
+    return { chats: this.chats, chat: this.chats.find(chat => chat.id === this.chosen) ?? null, sends_directly: this.sendsDirectly, version: this.version }
   }
 
   askedTo(route: string): Asked[] {
@@ -54,7 +67,7 @@ describe('The chat chosen for messages, as the CDD Kanban reads it', () => {
       const server = new FakeFixSending()
       server.chosen = BILLING_CHAT.id
       const kanban = kanbanOn(server)
-      await kanban.chat.follow()
+      await kanban.chat.readChoice()
       return kanban.store.state
     }
 
@@ -72,9 +85,9 @@ describe('The chat chosen for messages, as the CDD Kanban reads it', () => {
       const server = new FakeFixSending()
       const kanban = kanbanOn(server)
       server.chosen = BILLING_CHAT.id
-      await kanban.chat.follow()
+      await kanban.chat.readChoice()
       server.chats = [CHECKOUT_CHAT]
-      await kanban.chat.follow()
+      await kanban.chat.readChoice()
       expect(kanban.store.state.targetChat).toBeNull()
     })
   })
@@ -83,7 +96,7 @@ describe('The chat chosen for messages, as the CDD Kanban reads it', () => {
     async function chosen() {
       const server = new FakeFixSending()
       const kanban = kanbanOn(server)
-      await kanban.chat.follow()
+      await kanban.chat.readChoice()
       await kanban.chat.choose(BILLING_CHAT.id)
       return { server, state: kanban.store.state }
     }
@@ -102,7 +115,7 @@ describe('The chat chosen for messages, as the CDD Kanban reads it', () => {
       const server = new FakeFixSending()
       server.sendsDirectly = true
       const kanban = kanbanOn(server)
-      await kanban.chat.follow()
+      await kanban.chat.readChoice()
       expect(kanban.store.state.sendsDirectly).toBe(true)
     })
   })
@@ -111,7 +124,7 @@ describe('The chat chosen for messages, as the CDD Kanban reads it', () => {
     async function turned() {
       const server = new FakeFixSending()
       const kanban = kanbanOn(server)
-      await kanban.chat.follow()
+      await kanban.chat.readChoice()
       await kanban.chat.sendDirectly(true)
       return { server, state: kanban.store.state }
     }
@@ -153,13 +166,14 @@ describe('The CDD Kanban, open beside the guidance panel', () => {
       expect(page.store.state.targetChat).toBe('billing-chat')
     })
 
-    it('should read FixSending about twice a second, not a third time from the two-second poll', async () => {
+    // Card 3950cfa1e48b: the page read FixSending every 500 ms; it holds one wait on it instead.
+    it('should read it once, then hold one wait on it while nothing changes', async () => {
       const server = new FakeFixSending()
       const page = new BoardPage(server.send, '')
       const stop = page.start()
       await vi.advanceTimersByTimeAsync(4000)
       stop()
-      expect(server.askedTo("show").length).toBeLessThanOrEqual(9)
+      expect([server.askedTo('show').length, server.askedTo('show-after').length]).toEqual([0, 2])
     })
   })
 
@@ -169,22 +183,22 @@ describe('The CDD Kanban, open beside the guidance panel', () => {
       const stop = new BoardPage(server.send, '').start()
       await vi.advanceTimersByTimeAsync(WITHIN_A_SECOND)
       stop()
-      const readsAtClose = server.askedTo('show').length
-      await vi.advanceTimersByTimeAsync(5000)
-      expect(server.askedTo('show').length).toBe(readsAtClose)
+      const readsAtClose = server.askedTo('show-after').length
+      await vi.advanceTimersByTimeAsync(30_000)
+      expect(server.askedTo('show-after').length).toBe(readsAtClose)
     })
   })
 
   describe('with its page hidden', () => {
     afterEach(() => vi.unstubAllGlobals())
 
-    it('should not read FixSending', async () => {
+    it('should read FixSending once, and hold no wait on it until the page is shown', async () => {
       vi.stubGlobal('document', { visibilityState: 'hidden', addEventListener: () => undefined, removeEventListener: () => undefined })
       const server = new FakeFixSending()
       const stop = new BoardPage(server.send, '').start()
-      await vi.advanceTimersByTimeAsync(5000)
+      await vi.advanceTimersByTimeAsync(30_000)
       stop()
-      expect(server.askedTo('show')).toEqual([])
+      expect([server.askedTo('show').length, server.askedTo('show-after').length]).toEqual([0, 1])
     })
   })
 })

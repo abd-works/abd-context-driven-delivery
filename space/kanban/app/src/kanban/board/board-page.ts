@@ -18,7 +18,7 @@ import { BoardApi, sendWithFetch } from './board-api'
 import type { Send } from './board-api'
 import { BoardClient } from './board-client'
 import { BoardLayoutClient } from './board-layout-client'
-import { BoardReader, isPageShown, whenPageShown } from './board-reader'
+import { BoardReader } from './board-reader'
 import { BoardStore } from '../shared/board-store'
 import { BuildClient } from './build-client'
 import { EditorAppClient } from './editor-app-client'
@@ -26,11 +26,7 @@ import { PageFailures } from './page-failures'
 import { PageLinks } from './page-links'
 import { SidePanelClient } from './side-panel-client'
 
-const CHAT_POLL_MILLISECONDS = 2000
-// How often the chat chosen for messages and Send directly are read alone, so a choice made in another window, such as
-// the guidance panel, shows here within a second (Send Work To Chat, Hold the chat chosen in every open window).
-const FOLLOW_CHOICE_MILLISECONDS = 500
-const NOT_READ_YET: BoardData = { project: '', practices: [], open_tickets: [], active: null, columns: [], fidelities: [], unsaved: null, unreadable: [] }
+const NOT_READ_YET: BoardData = { project: '', practices: [], open_tickets: [], active: null, columns: [], fidelities: [], unsaved: null, unreadable: [], version: 0 }
 
 // Everything the page's views act through, wired once.
 // How much of a chat's id tells two chats with the same name apart.
@@ -41,7 +37,7 @@ export class BoardPage {
   // What failed on the page: shown here and sent to the chat that opened the page.
   readonly failures: PageFailures
   readonly api: BoardApi
-  // The api the board's own two-second read posts through, which says nothing when slow.
+  // The api the page's waits post through, which says nothing when slow, since each is held open until there is news.
   readonly readingApi: BoardApi
   readonly chat: ChatClient
   readonly panels: SidePanelClient
@@ -60,12 +56,14 @@ export class BoardPage {
   // The comments of each ticket's session, which a Comment button on a ticket or a violation keeps and sends.
   readonly comments = new BoardComments(this)
 
-  // chat is the chat that opened the page, from its ?chat= link, which is told every failure the page meets.
-  constructor(send: Send = sendWithFetch, chat: string = chatOfPage()) {
+  // chat is the chat that opened the page, from its ?chat= link, which is told every failure the page meets. waits sends
+  // the page's waits, which the page sends on one socket of its own (HeldCallsChannel), so a call held open takes none
+  // of the connections a browser keeps to the board's server.
+  constructor(send: Send = sendWithFetch, chat: string = chatOfPage(), waits: Send = send) {
     this.failures = new PageFailures(this.store, send, chat)
     this.api = new BoardApi(this.store, this.failures, send)
-    this.readingApi = new BoardApi(this.store, this.failures, send, projectOfPage(), false)
-    this.chat = new ChatClient(this.store, this.api)
+    this.readingApi = new BoardApi(this.store, this.failures, waits, projectOfPage(), false)
+    this.chat = new ChatClient(this.store, this.api, this.readingApi)
     this.panels = new SidePanelClient(this.store, this.api)
     this.build = new BuildClient(this.store, this.failures, send)
     this.editorApp = new EditorAppClient(this.failures, this.api, () => this.board.project)
@@ -135,38 +133,11 @@ export class BoardPage {
     void this.links.openTicket(search)
     void this.links.openReport(search)
     void this.links.openHelp(search)
-    const stopBoard = this.reader.startPolling()
-    const chatTimer = setInterval(() => void this.pollChats(), CHAT_POLL_MILLISECONDS)
-    const choiceTimer = setInterval(() => void this.followChoice(), FOLLOW_CHOICE_MILLISECONDS)
-    void this.followChoice()
-    void this.pollChats()
-    const stopOnShown = whenPageShown(() => void this.pollChats())
+    const stopBoard = this.reader.follow()
+    const stopChats = this.chat.watch()
     return () => {
       stopBoard()
-      clearInterval(chatTimer)
-      clearInterval(choiceTimer)
-      stopOnShown()
+      stopChats()
     }
-  }
-
-  // A slow cdd server answers after the next tick, so a tick is skipped while the last read is still pending, as the
-  // board's own poll does; otherwise each tick opens another connection and they pile up on the server.
-  private isPollingChats = false
-  private isFollowingChoice = false
-
-  private async followChoice(): Promise<void> {
-    if (this.isFollowingChoice || !isPageShown()) return
-    this.isFollowingChoice = true
-    await this.chat.follow().finally(() => {
-      this.isFollowingChoice = false
-    })
-  }
-
-  private async pollChats(): Promise<void> {
-    if (this.isPollingChats || !isPageShown()) return
-    this.isPollingChats = true
-    await Promise.all([this.chat.refreshMessages(), this.build.check()]).finally(() => {
-      this.isPollingChats = false
-    })
   }
 }

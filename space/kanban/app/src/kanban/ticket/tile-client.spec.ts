@@ -146,7 +146,7 @@ describe('Choose Action And Formats', () => {
   it('should keep Run off with no chat connected', async () => {
     const { page, ticket } = await activeTicketPage()
     board.forgetChat('chat-1')
-    await page.chat.follow()
+    await page.chat.readChoice()
     await page.tiles.open(spot(page), true)
     expect(page.tileActions.barOf(ticket, barAt(page)!).runOff).toBe(true)
   })

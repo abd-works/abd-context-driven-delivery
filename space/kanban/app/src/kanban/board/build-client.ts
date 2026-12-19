@@ -5,7 +5,9 @@ import type { BoardStore } from '../shared/board-store'
 const SERVED_PAGE = '/'
 
 // The build the page was loaded from. A page left open across a rebuild keeps running the old code, so once the server
-// serves a different build the page asks to be loaded again. The page is a static file, so no route answers it.
+// serves a different build the page asks to be loaded again. The page is a static file, so no route answers it, and
+// the board's server names no build on its answers, so the page asks for it after each answer of its wait on the board
+// (BoardReader.follow), never on a timer of its own.
 export class BuildClient {
   private loaded: string | null = null
 
@@ -21,7 +23,7 @@ export class BuildClient {
     // fetch rejects only when no server answered at all, which is what BOARD_SERVER_DOWN says.
     const response = await this.send(SERVED_PAGE, { cache: 'no-store' }).catch(() => null)
     if (!response) {
-      this.failures.serverDown(BOARD_SERVER_DOWN, 'Checking every two seconds whether the board server serves a new build')
+      this.failures.serverDown(BOARD_SERVER_DOWN, 'Checking, after each answer of the board, whether the board server serves a new build')
       return null
     }
     return response.ok ? response.text() : ''

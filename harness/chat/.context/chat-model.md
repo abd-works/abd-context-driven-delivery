@@ -3,7 +3,7 @@
 *Chat* is a Claude Code chat reached from outside it, so the session board can see which chats are connected and send one a command; *ChatCommand* is a command a chat takes at its check-in, and *ChatMessage* is a command as the board lists it.
 
 - **Purpose:** Let the board drive any connected chat — send it a command and follow that command until the chat has shown and finished it — without the chats and the board sharing a process.
-- **Seam (terms):** Chats, Chat, ChatCommand, ChatMessage, ChatNotConnectedError, ChatMessageMayBeShowing; the MCP operations `chats.list`, `chats.open`, `chat.send`, `chat.messages`, `chat.remove`, `chat.resend`, `chat.check_in`, `chat.confirm`, `chat.finish`
+- **Seam (terms):** Chats, Chat, ChatCommand, ChatMessage, ChatMessages, ChatNotConnectedError, ChatMessageMayBeShowing; the MCP operations `chats.list`, `chats.open`, `chat.send`, `chat.messages`, `chat.messages_after`, `chat.remove`, `chat.resend`, `chat.check_in`, `chat.confirm`, `chat.finish`
 - **Dependencies (one-way):** harness/agent_tools, harness/installation, harness/mcp
 
 ## Chats

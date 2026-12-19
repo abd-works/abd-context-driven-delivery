@@ -66,12 +66,14 @@ export class BoardApi implements CddApi {
     private readonly failures: Failures,
     private readonly send: Send = sendWithFetch,
     private readonly project: string = projectOfPage(),
-    // The board's own read runs every two seconds, so its api says nothing when a call is slow.
+    // The page's waits are held open until what they wait on changes, up to half a minute, so the api they post
+    // through says nothing when a call is slow.
     private readonly saysWhenSlow = true,
   ) {}
 
-  post<T>(path: string, body: unknown = {}): Promise<T | null> {
-    return this.call<T>(path, { method: 'POST', headers: { [BOARD_HEADER]: '1', 'Content-Type': 'application/json', ...this.projectHeader() }, body: JSON.stringify(body) })
+  // signal lets go of a call held open, which then answers nothing and tells no failure: the page stopped waiting on it.
+  post<T>(path: string, body: unknown = {}, signal?: AbortSignal): Promise<T | null> {
+    return this.call<T>(path, { method: 'POST', headers: { [BOARD_HEADER]: '1', 'Content-Type': 'application/json', ...this.projectHeader() }, body: JSON.stringify(body), signal })
   }
 
   private projectHeader(): Record<string, string> {
@@ -102,13 +104,18 @@ export class BoardApi implements CddApi {
       if (!isRestarting(reached, path)) return reached
       restarting()
       await waitForRestart(wait)
+      if (init.signal?.aborted) throw init.signal.reason
     }
     return this.reach(path, init)
   }
 
-  // fetch rejects only when no server answered at all, which is what BOARD_SERVER_DOWN says.
+  // fetch rejects only when no server answered at all, which is what BOARD_SERVER_DOWN says, or when the page let go of
+  // the call, which is no failure and is thrown on to the wait that let go of it.
   private async reach(path: string, init: RequestInit): Promise<Reached> {
-    const response = await this.send(`${API_ROOT}${path}`, init).catch(() => null)
+    const response = await this.send(`${API_ROOT}${path}`, init).catch((failure: unknown) => {
+      if (init.signal?.aborted) throw failure
+      return null
+    })
     return response ? { response, text: await response.text() } : null
   }
 
@@ -126,7 +133,7 @@ export class BoardApi implements CddApi {
   }
 
   private contextOf(path: string): string {
-    return this.saysWhenSlow ? `Calling ${path} from the Kanban board` : `Reading ${path} again every two seconds on the Kanban board`
+    return this.saysWhenSlow ? `Calling ${path} from the Kanban board` : `Waiting on ${path} on the Kanban board`
   }
 
   private waitingOn(path: string): void {

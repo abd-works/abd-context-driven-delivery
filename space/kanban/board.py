@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import threading
+import time
 from abc import ABC, abstractmethod
 from functools import cached_property
 from pathlib import Path
@@ -9,6 +11,7 @@ from typing import TYPE_CHECKING
 
 from harness.agent_tools import agent_toolset
 from harness.agent_tools.agent_tools import agent_tool, noSessionLog, tool_subject
+from harness.agent_tools.thread_waits import THREAD_WAITS
 from harness.agent_tools.tool_call import ToolCall
 from harness.catalog_generator.catalog_examples import CatalogFidelity
 from harness.chat.chat import Chat, Chats
@@ -16,10 +19,11 @@ from harness.apps.app import App
 from harness.guidance.guidance import FidelityGuidance, PracticeGuidance
 from harness.installation.data_class import data_field, identity, language_adapter
 from harness.installation.json_file import JsonFile
-from harness.mcp.mcp_annotations import idempotent, mcp
+from harness.mcp.mcp_annotations import idempotent, long_call, mcp, waits_for_news
 from harness.guidance.action_catalogue import ACTION_CATALOGUE
 from harness.guidance.stages import STAGES, ApproachStage, StageScope
 from space.kanban.backlog_folder import BacklogFolder
+from space.kanban.board_sources import BoardSources
 from space.kanban.card_name import CardName, TicketNameTakenError
 from space.kanban.unreadable_session_file import UnreadableSessionFile
 from space.session.session_saves import SaveFailure
@@ -41,6 +45,19 @@ DEFAULT_WIP_LIMIT = 3
 # The file in `.sessions` that holds what the sessions share on the board, such as each stage's work-in-progress limit.
 # Where the catalog is published; the catalog generator names each page in it.
 FORGE = "https://forge.abdworks.net/abd-context-driven-delivery"
+# How long a page's waiting read of the board waits for a change before answering it unchanged, and how often it looks
+# again for a change another process makes, such as a chat's tool writing a ticket's log.
+BOARD_WAIT_SECONDS = 25.0
+BOARD_CHECK_SECONDS = 1.0
+# Wakes every waiting read of a board when a Kanban tool in this process writes, so a page shows it at once rather than
+# at the next look.
+_BOARD_CHANGED = threading.Condition()
+
+
+def board_changed() -> None:
+    """Wake every read waiting on a board: a Kanban tool in this process has written what a board is read from."""
+    with _BOARD_CHANGED:
+        _BOARD_CHANGED.notify_all()
 
 
 class ColumnNotFoundError(LookupError):
@@ -130,6 +147,8 @@ class Board:
         self._columns: list[Column] = [Backlog(self), *self._stages, Complete(self)]
         self.shared = BoardFile(self)
         self.placement = CardPlacement(self)
+        # What the board read as when a wait last looked, so the version it answers is the one taken before its read.
+        self._version: int | None = None
 
     @classmethod
     @tool_subject
@@ -172,6 +191,20 @@ class Board:
     @data_field
     def project(self) -> str:
         return self._repo.root.name
+
+    @property
+    def sources(self) -> BoardSources:
+        """What the board is read from, which says what it reads as without reading the board."""
+        return BoardSources(self)
+
+    @property
+    @data_field
+    def version(self) -> int:
+        """What the board reads as, as one number that changes whenever what it is read from does: each ticket's record
+        and log, the board's file, the Backlog's ideas, the chats connected and the session the board's chat has open."""
+        if self._version is None:
+            self._version = self.sources.version()
+        return self._version
 
     @property
     def reads(self) -> BoardReads:
@@ -273,6 +306,21 @@ class Board:
         """Return the session board: Backlog, Discovery, Specification, Implementation, Hardening, and Complete, with every ticket's progress through Generate and Validate, and the active ticket by its name; each practice by its key, colour, and short name, its guidance text read through board.help."""
         return self
 
+    @idempotent
+    @waits_for_news
+    @long_call
+    @mcp
+    @agent_tool
+    @noSessionLog
+    def show_after(self, version: int, wait_seconds: float = BOARD_WAIT_SECONDS) -> Board:
+        """Return the session board, as board.show does, once it reads other than at version, as the page last read it: at once when it already does, else as soon as a Kanban tool writes in this server, else when a look each BOARD_CHECK_SECONDS finds a ticket's record or log, the board's file, an idea or the chats changed by another process, else after wait_seconds with it unchanged. Each look compares modification times and sizes, and reads no file whole and builds no board. A page holds one such call open in place of reading the board on a timer. The thread holds no interpreter while it waits."""
+        deadline = time.monotonic() + wait_seconds
+        while (read := self.sources.version()) == version and time.monotonic() < deadline:
+            with THREAD_WAITS.waiting(), _BOARD_CHANGED:
+                _BOARD_CHANGED.wait(min(BOARD_CHECK_SECONDS, max(0.0, deadline - time.monotonic())))
+        self._version = read
+        return self
+
     @mcp
     @agent_tool
     @noSessionLog
@@ -330,8 +378,10 @@ class CardPlacement:
         self.reads = BoardReads(board)
 
     def reread(self) -> None:
-        """Forget the tickets, backlog items, worktrees, and chats read so far, so the next read sees a change made since."""
+        """Forget the tickets, backlog items, worktrees, and chats read so far, so the next read sees a change made since,
+        and wake every page waiting on the board, since that change is news to them too."""
         self.reads = BoardReads(self._board)
+        board_changed()
 
     def ticket(self, name: str) -> Ticket | None:
         """The ticket called name, open before closed, read from its own session folder: a tool names one ticket, so
@@ -427,6 +477,7 @@ class BoardFile:
         held.update(values)
         JsonFile(self._file).write(held)
         self.__dict__["_held"] = held
+        board_changed()
 
 
 class BoardReads:

@@ -8,6 +8,7 @@ import subprocess
 import sys
 import threading
 import time
+import zlib
 from pathlib import Path
 from typing import Literal, TypedDict
 from urllib.parse import quote
@@ -16,7 +17,8 @@ from harness.agent_tools import agent_toolset
 from harness.agent_tools.agent_tools import agent_tool, noSessionLog, tool_subject
 from harness.installation.data_class import data_field, identity, language_adapter
 from harness.installation.json_file import JsonFile, JsonFileUnreadable
-from harness.mcp.mcp_annotations import idempotent, mcp
+from harness.agent_tools.thread_waits import THREAD_WAITS
+from harness.mcp.mcp_annotations import idempotent, long_call, mcp, waits_for_news
 from harness.process.lock_file import LockFile
 from harness.agent_tools.chat_pointer import ChatPointer
 from harness.agent_tools.tool_call import ToolCall
@@ -68,6 +70,13 @@ GONE_REASON = (
 )
 # The board shows a chat's latest messages; older ones are not worth keeping.
 KEPT_MESSAGES = 20
+# How long a page's waiting read of a chat's messages waits for a change before answering them unchanged, and how often it
+# looks again for a change another process makes, such as the chat's mod taking, showing or finishing a message.
+MESSAGES_WAIT_SECONDS = 25.0
+MESSAGES_CHECK_SECONDS = 1.0
+# Wakes every waiting read of messages when this process sends, moves or removes one, so a page shows it at once rather
+# than at the next look.
+_MESSAGES_CHANGED = threading.Condition()
 # The Claude app opens a new chat on a folder from this link, with its prompt filled in for the person to send.
 NEW_CHAT_LINK = "claude://code/new"
 # How long the system may take to hand a link to the app registered for its scheme.
@@ -154,6 +163,25 @@ class ChatMessage(ChatCommand):
     @data_field
     def reason(self) -> str:
         return self._reason
+
+
+class ChatMessages:
+    """The latest messages sent to a chat, as a page waiting on them reads them, with what they read as then: one number
+    that changes whenever a message is sent, moves on, or is removed, or the chat stops or starts checking in."""
+
+    def __init__(self, messages: list[ChatMessage], version: int) -> None:
+        self._messages = messages
+        self._version = version
+
+    @property
+    @data_field
+    def messages(self) -> list[ChatMessage]:
+        return self._messages
+
+    @property
+    @data_field
+    def version(self) -> int:
+        return self._version
 
 
 class ChatNotConnectedError(LookupError):
@@ -402,6 +430,20 @@ class Chat:
         return self.mailbox.latest()
 
     @idempotent
+    @waits_for_news
+    @long_call
+    @mcp
+    @agent_tool
+    @noSessionLog
+    def messages_after(self, version: int, wait_seconds: float = MESSAGES_WAIT_SECONDS) -> ChatMessages:
+        """Answer the latest messages sent to chat, as chat.messages lists them, once they read other than at version, as the page last read them: at once when they already do, else as soon as a message is sent, moved or removed in this server, else when a look each MESSAGES_CHECK_SECONDS finds one changed by another process, such as the chat's mod taking or showing it, or the chat going silent, else after wait_seconds with them unchanged. A page holds one such call open in place of reading the messages on a timer. The thread holds no interpreter while it waits."""
+        deadline = time.monotonic() + wait_seconds
+        while (read := self.mailbox.version) == version and time.monotonic() < deadline:
+            with THREAD_WAITS.waiting(), _MESSAGES_CHANGED:
+                _MESSAGES_CHANGED.wait(min(MESSAGES_CHECK_SECONDS, max(0.0, deadline - time.monotonic())))
+        return ChatMessages(self.mailbox.latest(), read)
+
+    @idempotent
     @mcp
     @agent_tool
     @noSessionLog
@@ -500,6 +542,20 @@ class Chat:
 
 
 
+def _messages_changed() -> None:
+    """Wake every read waiting on a chat's messages: one was sent, moved on, or removed in this process."""
+    with _MESSAGES_CHANGED:
+        _MESSAGES_CHANGED.notify_all()
+
+
+def _stat_of(path: Path) -> os.stat_result | None:
+    """The file's modification time and size; none for a file moved or removed since it was listed."""
+    try:
+        return path.stat()
+    except FileNotFoundError:
+        return None
+
+
 class ChatMailbox:
     """The messages sent to one chat, each its own file in the folder of the state it is in (waiting, taken, shown,
     done, or failed), so a sender never writes a file the chat is reading. A message moves from one folder to the next
@@ -520,12 +576,20 @@ class ChatMailbox:
         with LockFile(self._folder / SENDING_LOCK, SENDING_WAIT_SECONDS).held():
             path = waiting / self._next_file_name()
             JsonFile(path).write({"kind": kind, "text": text, "sent_at": self._chat.clock()})
+        _messages_changed()
         return self._message(path, WAITING)
 
     def message(self, message: str) -> ChatMessage | None:
         """The message sent to the chat with this id, in whatever state it is; none once it was removed or forgotten."""
         found = next(((path, state) for state in MESSAGE_STATES if (path := self._folder / state / f"{message}.json").is_file()), None)
         return self._message(*found) if found is not None else None
+
+    @property
+    def version(self) -> int:
+        """What the messages read as now, from each message file's name, state, modification time and size, and whether
+        the chat checks in, since a message not yet shown fails once it stops: a look reads no message whole."""
+        stamps = [(state, path.name, stat.st_mtime_ns, stat.st_size) for state in MESSAGE_STATES for path in self._sent_in(state) if (stat := _stat_of(path)) is not None]
+        return zlib.crc32(repr((self._chat.is_connected, stamps)).encode("utf-8"))
 
     def latest(self) -> list[ChatMessage]:
         """The latest messages sent to the chat, newest first, as many as it keeps."""
@@ -576,6 +640,7 @@ class ChatMailbox:
     def remove(self, message: str) -> None:
         for state in MESSAGE_STATES:
             (self._folder / state / f"{message}.json").unlink(missing_ok=True)
+        _messages_changed()
 
     # Oldest first. A taken command waits in the taken folder until the chat confirms it, so the board can show what the
     # chat never showed.
@@ -627,6 +692,7 @@ class ChatMailbox:
         folder = self._folder / state
         folder.mkdir(exist_ok=True)
         path.replace(folder / path.name)
+        _messages_changed()
 
     # Only a done message is forgotten: a taken, shown, or failed one has not moved on, and its sender reads a forgotten
     # message as handled, so forgetting it would lose a message nobody saw through.

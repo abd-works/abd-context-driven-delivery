@@ -373,7 +373,7 @@ describe('Open Ticket Chat', () => {
       await board.connectChat(page, 'other-chat')
       const worktree = board.openWorktree(ACTIVE)
       await board.chat('ticket-chat', 'abd · first words', worktree).checkIn()
-      await page.chat.follow()
+      await page.chat.readChoice()
       await page.reader.refresh()
       await ticketOn(page, ACTIVE).selection.choose()
       return page
@@ -397,7 +397,7 @@ describe('Open Ticket Chat', () => {
       await board.connectChat(page, 'other-chat')
       const worktree = board.openWorktree(ACTIVE)
       await board.chat('ticket-chat', 'abd · first words', worktree).checkIn()
-      await page.chat.follow()
+      await page.chat.readChoice()
       await page.reader.refresh()
       await ticketOn(page, ACTIVE).selection.choose()
       await page.pickChat('other-chat')
@@ -425,7 +425,7 @@ describe('Open Ticket Chat', () => {
       const worktree = board.openWorktree(ACTIVE)
       const ticketChat = board.chat('ticket-chat', 'abd · first words', worktree)
       await ticketChat.checkIn()
-      await page.chat.follow()
+      await page.chat.readChoice()
       await page.reader.refresh()
       page.chat.choose('other-chat')
       await ticketOn(page, ACTIVE).chatPrompts.closeSession()
@@ -444,7 +444,7 @@ describe('Open Ticket Chat', () => {
       await board.connectChat(page, 'other-chat')
       const worktree = board.openWorktree(ACTIVE)
       await board.chat('ticket-chat', 'abd · first words', `${worktree}\\harness\\kanban`).checkIn()
-      await page.chat.follow()
+      await page.chat.readChoice()
       await page.reader.refresh()
       await ticketOn(page, ACTIVE).selection.choose()
       expect(page.store.state.targetChat).toBe('ticket-chat')
@@ -461,7 +461,7 @@ describe('Open Ticket Chat', () => {
       const chat = board.chat('ticket-chat', 'abd · first words', board.root)
       chat.openSession(ACTIVE)
       await chat.checkIn()
-      await page.chat.follow()
+      await page.chat.readChoice()
       await page.reader.refresh()
       await ticketOn(page, ACTIVE).selection.choose()
       return { page, opened: board.openedChats() }
@@ -489,7 +489,7 @@ describe('Open Ticket Chat', () => {
     it("should send none of the ticket's comments and ask for its chat", async () => {
       const { page, asked } = await board.page()
       await board.chat('chat-1').checkIn()
-      await page.chat.follow()
+      await page.chat.readChoice()
       const comments = ticketOn(page, ACTIVE).comments
       const subject = ticketOn(page, ACTIVE).client.prompts.comment_subject
       await comments.composingOn(subject).addAndSend('Split out the refunds')
@@ -499,7 +499,7 @@ describe('Open Ticket Chat', () => {
     it("should send none of the ticket's commands and ask for its chat", async () => {
       const { page, asked } = await board.page()
       await board.chat('chat-1').checkIn()
-      await page.chat.follow()
+      await page.chat.readChoice()
       await ticketOn(page, ACTIVE).chatPrompts.fillHandoff()
       expect([asked.filter(request => request.path.endsWith('/send')), page.store.state.toasts.at(-1)?.text]).toEqual([[], 'No chat works on checkout-flow yet: open its chat from its card, or pick one in the chat list.'])
     })

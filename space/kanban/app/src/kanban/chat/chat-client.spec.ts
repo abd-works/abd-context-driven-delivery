@@ -19,14 +19,14 @@ describe('Send commands to a chat', () => {
     const { page } = await board.page()
     await board.chat('chat-1').checkIn()
     await board.chat('chat-2').checkIn()
-    await page.chat.follow()
+    await page.chat.readChoice()
     expect([page.store.state.targetChat, page.chat.canSend]).toEqual([null, true])
   })
 
   it('should ask for a chat rather than send with none chosen', async () => {
     const { page, asked } = await board.page()
     await board.chat('chat-1').checkIn()
-    await page.chat.follow()
+    await page.chat.readChoice()
     await page.chat.command('/actions-validate a')
     expect([asked.filter(request => request.path.endsWith('/send')), page.store.state.toasts.at(-1)?.text]).toEqual([[], 'Pick the chat to send to in the chat list first.'])
   })
@@ -34,10 +34,10 @@ describe('Send commands to a chat', () => {
   it('should choose again the chat a person picked once it is back', async () => {
     const { page } = await board.page()
     page.chat.choose('chat-2')
-    await page.chat.follow()
+    await page.chat.readChoice()
     await board.chat('chat-1').checkIn()
     await board.chat('chat-2').checkIn()
-    await page.chat.follow()
+    await page.chat.readChoice()
     expect(page.store.state.targetChat).toBe('chat-2')
   })
 
@@ -45,7 +45,7 @@ describe('Send commands to a chat', () => {
     const { page } = await board.page()
     await board.chat('chat-1').checkIn()
     await board.chat('chat-2').checkIn()
-    await page.chat.follow()
+    await page.chat.readChoice()
     page.chat.choose('chat-2')
     expect(page.chat.canSend).toBe(true)
   })
@@ -55,14 +55,14 @@ describe('Send commands to a chat', () => {
     await board.chat('chat-1').checkIn()
     await board.chat('chat-2').checkIn(true)
     page.chat.choose('chat-2')
-    await page.chat.follow()
+    await page.chat.readChoice()
     expect(page.store.state.targetChat).toBe('chat-2')
   })
 
   it('should let go of a chat that has gone', async () => {
     const { page } = await board.page()
     page.chat.choose('chat-2')
-    await page.chat.follow()
+    await page.chat.readChoice()
     expect(page.chat.canSend).toBe(false)
   })
 
@@ -83,7 +83,7 @@ describe('Send commands to a chat', () => {
   it('should name the chat a command went to and the whole command', async () => {
     const { page } = await board.page()
     await board.chat('chat-2', 'repo · fix the board').checkIn()
-    await page.chat.follow()
+    await page.chat.readChoice()
     page.chat.choose('chat-2')
     await page.chat.command('/actions-validate stories-story-map session=.sessions/checkout-flow/session.json')
     expect(page.store.state.toasts[0]?.text).toBe('Sent to repo · fix the board: /actions-validate stories-story-map session=.sessions/checkout-flow/session.json')

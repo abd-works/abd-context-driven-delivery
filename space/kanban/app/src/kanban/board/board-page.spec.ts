@@ -21,19 +21,19 @@ describe('Board Page', () => {
   beforeEach(() => vi.useFakeTimers())
   afterEach(() => vi.useRealTimers())
 
-  // Each pending poll holds a connection on the cdd server, so a slow server must not collect one per tick.
-  describe('that polls the chats while the cdd server answers slowly', () => {
-    it('should ask for the page it serves again only once the last answer came back', () => {
+  // A slow cdd server answers no wait yet: the page holds one call on each thing it waits on and asks for nothing else.
+  describe('that waits on a cdd server that answers slowly', () => {
+    it('should hold one wait on the board and one on where messages go, and ask for nothing else', () => {
       const server = slowServer()
       const stop = new BoardPage(server.send).start()
       vi.advanceTimersByTime(20_000)
       stop()
-      expect(server.asked.filter(path => path === '/').length).toBe(1)
+      expect(server.asked).toEqual(['/api/board/show-after', '/api/fix-sending/show-after'])
     })
   })
 
-  // Every open board page polls, so a page left open in a tab nobody looks at would read the board and the chats every two
-  // seconds for nothing, and several such tabs pile reads on the cdd server.
+  // A page left open in a tab nobody looks at holds its first wait on the board, and none after it until it is shown, so
+  // several such tabs pile no reads on the cdd server.
   describe('that is open in a tab nobody is looking at', () => {
     afterEach(() => vi.unstubAllGlobals())
 
@@ -46,13 +46,13 @@ describe('Board Page', () => {
       return { asked, send }
     }
 
-    it('should read nothing until the tab is shown', async () => {
+    it('should hold no wait on the board after its first until the tab is shown', async () => {
       vi.stubGlobal('document', { visibilityState: 'hidden', addEventListener: () => undefined, removeEventListener: () => undefined })
       const server = answeringServer()
       const stop = new BoardPage(server.send).start()
       await vi.advanceTimersByTimeAsync(20_000)
       stop()
-      expect(server.asked.filter(path => path.includes('board/show') || path.includes('chats/list'))).toEqual([])
+      expect(server.asked.filter(path => path.includes('board/show'))).toEqual(['/api/board/show-after'])
     })
 
     it('should read the board at once when the tab is shown again', async () => {
@@ -66,6 +66,18 @@ describe('Board Page', () => {
       await vi.advanceTimersByTimeAsync(0)
       stop()
       expect(server.asked.some(path => path.includes('board/show'))).toBe(true)
+    })
+  })
+
+  // Card 3950cfa1e48b: an idle page read the board and the chosen chat's messages every 2 s and where messages go every
+  // 500 ms, about 210 calls a minute; it holds one wait on each instead, each answered unchanged after 25 s.
+  describe('that sits still for a minute with a chat chosen', () => {
+    it('should make these calls and no others', async () => {
+      const server = stillServer()
+      const stop = new BoardPage(server.send, '').start()
+      await vi.advanceTimersByTimeAsync(60_000)
+      stop()
+      expect(server.counted()).toEqual({ '/': 3, '/api/board/show-after': 4, '/api/chat/billing-chat/messages-after': 4, '/api/fix-sending/show-after': 4 })
     })
   })
 
@@ -161,4 +173,34 @@ function boardRead(): BoardData {
     active: null,
     columns: [{ name: 'Discovery', kind: 'stage', in_progress: [ticket], done: [] }],
   } as unknown as BoardData
+}
+
+// A server nothing changes on: a wait that names the version it reads as is answered unchanged after 25 s, or let go of
+// when the page stops; one naming any other version is answered at once; the page's index answers its build.
+function stillServer() {
+  const asked: string[] = []
+  const VERSION = 7
+  const WAIT_MILLISECONDS = 25_000
+  const chat = { id: 'billing-chat', name: 'Billing', is_busy: false, folder: '' }
+  const answers: Record<string, unknown> = {
+    '/api/board/show-after': { ...boardRead(), version: VERSION },
+    '/api/fix-sending/show-after': { chat, chats: [chat], sends_directly: false, version: VERSION },
+    '/api/chat/billing-chat/messages-after': { messages: [], version: VERSION },
+  }
+  const send = (path: string, init: RequestInit = {}): Promise<Response> => {
+    asked.push(path)
+    if (path === '/') return Promise.resolve(new Response('<script src="/assets/index-1.js"></script>', { status: 200 }))
+    const answer = new Response(JSON.stringify(answers[path] ?? null), { status: 200 })
+    const { version } = JSON.parse(String(init.body ?? '{}')) as { version?: number }
+    if (version !== VERSION) return Promise.resolve(answer)
+    return new Promise<Response>((resolve, reject) => {
+      const answered = setTimeout(() => resolve(answer), WAIT_MILLISECONDS)
+      init.signal?.addEventListener('abort', () => {
+        clearTimeout(answered)
+        reject(init.signal?.reason)
+      })
+    })
+  }
+  const counted = (): Record<string, number> => Object.fromEntries([...new Set(asked)].sort().map(path => [path, asked.filter(each => each === path).length]))
+  return { send, counted }
 }

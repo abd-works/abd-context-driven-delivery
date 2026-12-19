@@ -60,7 +60,7 @@ describe('Send A Board Failure To The Chosen Chat', () => {
       expect(store.state.toasts.map(toast => toast.text)).toEqual([REFUSED])
     })
 
-    describe("that the board's read every two seconds meets again", () => {
+    describe("that the board's wait meets again", () => {
       it('should send the failure to the chat once', async () => {
         const posted: Posted[] = []
         const page = new BoardPage(serverRefusing(posted), CHAT)

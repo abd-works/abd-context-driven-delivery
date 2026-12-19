@@ -2,6 +2,7 @@
 import json
 import os
 import sys
+import threading
 import time
 from unittest.mock import patch
 from pathlib import Path
@@ -606,6 +607,44 @@ with description("a chat") as self:
 
             with it("should hand the fill over once the turn has ended"):
                 expect(_said(Chat.load(CHAT).check_in(is_busy=False))).to(equal([("fill", "Write a handoff")]))
+
+    # Card 3950cfa1e48b: the CDD Kanban read chat.messages every 2 s while the page sat still; it holds one waiting call
+    # instead, answered as soon as a message is sent, taken, shown, finished or removed.
+    with context("whose messages a page waits on"):
+        with before.each:
+            Chat.load(CHAT).check_in(is_busy=False)
+            Chat.load(CHAT).send("fill", "Write a handoff")
+            self.read = Chat.load(CHAT).messages_after(0, wait_seconds=0)
+
+        with it("should say what its messages read as"):
+            expect(self.read.version != 0).to(equal(True))
+
+        with it("should list its messages with it"):
+            expect([message.text for message in self.read.messages]).to(equal(["Write a handoff"]))
+
+        with context("unchanged since the page read them"):
+            with it("should answer them unchanged once the wait ends"):
+                started = time.monotonic()
+                answered = Chat.load(CHAT).messages_after(self.read.version, wait_seconds=0.05)
+                expect([answered.version, time.monotonic() - started >= 0.05]).to(equal([self.read.version, True]))
+
+        with context("with the message taken by the chat since the page read them"):
+            with it("should answer at once with the message taken"):
+                Chat.load(CHAT).check_in(is_busy=False)
+                started = time.monotonic()
+                answered = Chat.load(CHAT).messages_after(self.read.version, wait_seconds=5)
+                expect([time.monotonic() - started < 1, [message.state for message in answered.messages]]).to(equal([True, ["taken"]]))
+
+        with context("with a message sent while the page waits"):
+            with it("should answer as soon as it is sent"):
+                answers: list = []
+                waiting = threading.Thread(target=lambda: answers.append(Chat.load(CHAT).messages_after(self.read.version, wait_seconds=5)))
+                started = time.monotonic()
+                waiting.start()
+                time.sleep(0.02)
+                Chat.load(CHAT).send("command", "/mark-loop")
+                waiting.join(5)
+                expect([time.monotonic() - started < 0.5, len(answers[0].messages) if answers else 0]).to(equal([True, 2]))
 
 
 with description("a new chat's link") as self:

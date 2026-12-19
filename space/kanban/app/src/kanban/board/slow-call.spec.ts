@@ -21,7 +21,7 @@ describe('Show A Slow Call', () => {
   })
 
   describe("with the board's own read still running", () => {
-    it('should say nothing, since it reads again every two seconds', async () => {
+    it('should say nothing, since it waits on the board until it changes', async () => {
       const store = new BoardStore()
       void new BoardApi(store, new PageFailures(store, hanging, ''), hanging, '', false).post('/board/show')
       await vi.advanceTimersByTimeAsync(8_000)

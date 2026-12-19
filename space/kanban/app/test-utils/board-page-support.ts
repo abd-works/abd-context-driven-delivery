@@ -189,7 +189,7 @@ export class BoardOnProject {
   async connectChat(page: BoardPage, id = 'chat-1', isBusy = false): Promise<TestChat> {
     const chat = this.chat(id)
     await chat.checkIn(isBusy)
-    await page.chat.follow()
+    await page.chat.readChoice()
     page.chat.choose(id)
     return chat
   }

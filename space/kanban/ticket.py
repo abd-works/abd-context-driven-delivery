@@ -30,6 +30,7 @@ from space.kanban.board import (
     FidelityNotFoundError,
     Help,
     Stage,
+    board_changed,
 )
 from harness.graph.location import Location
 from harness.graph.violation import FoundBy, FoundOn, Violation
@@ -819,7 +820,7 @@ class Ticket(TicketCheckoutTools, TicketChoices, TicketMoveTools, TicketTreeTool
     @noSessionLog
     def show(self) -> Ticket:
         """Return the ticket with its progress on each fidelity, as every card tool answers it. board.show sends each ticket in Complete as a summary without its progress (is_summary), and the board reads a ticket's progress this way when a person opens it."""
-        return self.in_answer()
+        return self.in_overview()
 
     def in_summary(self) -> TicketSummary:
         """This ticket as Complete sends it: without its progress and stage work."""
@@ -835,7 +836,9 @@ class Ticket(TicketCheckoutTools, TicketChoices, TicketMoveTools, TicketTreeTool
         sent whole doubles it again, which took the answer past MCP's size limit, so the agent that called the tool could
         not read what came of it. The board reads the board again after each of
         them; `board.show` sends the text, and it is the ticket's idea file, `<name>.md`, beside `session.session_file`
-        under `session.root`, the repository's own folder, which every answer names."""
+        under `session.root`, the repository's own folder, which every answer names. Every page waiting
+        on the board is woken, since the tool changed it."""
+        board_changed()
         return self.in_overview()
 
 

@@ -10,7 +10,7 @@ export const TELL_AGAIN_AFTER_MILLISECONDS = 60_000
 
 // What failed on the board page: shown on the page as a toast, and sent to the chat chosen for messages (the base's
 // ChatToldFailures, which the page holds); chat is the chat whose ?chat= link opened the page, chosen first while no chat
-// is. A failure goes to the chat once while it lasts, so the read every two seconds meeting it again sends it once; it
+// is. A failure goes to the chat once while it lasts, so the waits meeting it again send it once; it
 // ends when any call that met it answers, or, for a server that was down, when any call answers and the band across the
 // page goes. Met again after that, it is a fault that came back, and the chat is told again, at most once a minute for
 // one text: a return within the minute is told once when the minute ends, so a failure that flaps is never silent and

@@ -31,7 +31,7 @@ function ServerBandView({ failure }: { failure: string }) {
   const headline = headlineOf(failure)
   return (
     <div className="band band-failure" role="alert">
-      {startingOf(failure)} The board shows no columns until it answers, and tries again every two seconds · {headline}
+      {startingOf(failure)} The board shows no columns until it answers, and tries again, waiting longer each time · {headline}
       {headline !== failure.trim() ? (
         <details className="band-details">
           <summary>Details</summary>

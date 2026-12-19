@@ -1,3 +1,4 @@
+import { HeldCall } from '@cdd/cdd-browser-api'
 import { ChatClientGenerated, type ChatData } from '@cdd/harness/chat/chat'
 import { FixSendingClientGenerated } from '@cdd/space/session/fix-sending'
 
@@ -6,6 +7,8 @@ import type { BoardStore } from '../shared/board-store'
 import { ChatAssignments, ChatOpening } from './chat-opening'
 
 const SHOWN_COMMAND = 80
+// What a wait the board api answered with nothing ends in: the api has shown why, and the wait is held again later.
+const NOT_ANSWERED = 'The board api answered the wait with nothing'
 type CommandKind = 'submit' | 'fill' | 'command'
 
 const shortened = (text: string): string => (text.length > SHOWN_COMMAND ? `${text.slice(0, SHOWN_COMMAND)}…` : text)
@@ -17,13 +20,22 @@ export class ChatClient {
   readonly opening: ChatOpening
   readonly assignments = new ChatAssignments()
   private readonly fixSending: FixSendingClientGenerated
+  // Where messages go as the page waits on it, through the api that says nothing while a call is held open.
+  private readonly fixSendingWaited: FixSendingClientGenerated
+  // What the chosen chat's messages read as when the page last waited on them; none before the first wait answers.
+  private messagesVersion = 0
+  // While watched, the call held open on the chosen chat's messages, asked again when another chat is chosen.
+  private messagesWait: HeldCall | null = null
 
+  // waitingApi is the api the page's waits post through, which says nothing when a call is slow.
   constructor(
     private readonly store: BoardStore,
     private readonly api: BoardApi,
+    private readonly waitingApi: BoardApi = api,
   ) {
     this.opening = new ChatOpening(store, api)
     this.fixSending = new FixSendingClientGenerated(api)
+    this.fixSendingWaited = new FixSendingClientGenerated(waitingApi)
   }
 
   // A chat is connected to send to; which one is decided per send: the ticket's own, else the one a person picked.
@@ -41,16 +53,60 @@ export class ChatClient {
     return chats.find(chat => chat.id === targetChat)
   }
 
-  // Reads FixSending alone, so a chat chosen or a switch turned in another window, such as the guidance panel, shows
-  // here within a second without reading the chat's messages each time.
-  async follow(): Promise<void> {
+  // Holds two calls open while the page is open: one on where messages go (fix-sending.show_after), so a chat chosen, a
+  // switch turned in another window such as the guidance panel, or a chat checking in shows here as soon as the server
+  // answers it; and one on the chosen chat's messages (chat.messages_after), so a message taken, shown or finished shows
+  // as soon as it moves. The next is held once each answers, after longer waits when one fails, and none while the page
+  // is hidden (HeldCall); never a read on a timer. Answers how to stop, which lets go of both calls.
+  watch(): () => void {
+    const choice = new HeldCall(signal => this.choiceWaited(signal), () => true, { failed: () => undefined, missing: () => undefined })
+    const messages = (this.messagesWait = new HeldCall(signal => this.messagesWaited(signal), () => this.store.state.targetChat !== null, { failed: () => undefined, missing: () => undefined }))
+    choice.hold()
+    messages.hold()
+    return () => {
+      choice.stop()
+      messages.stop()
+      if (this.messagesWait === messages) this.messagesWait = null
+    }
+  }
+
+  // Reads where messages go once: the chat chosen, Send directly and the chats a person can choose.
+  async readChoice(): Promise<void> {
     this.shown(await this.fixSending.show())
+  }
+
+  private async choiceWaited(signal: AbortSignal): Promise<boolean> {
+    const sending = await this.fixSendingWaited.showAfter(this.fixSendingWaited.isRead ? this.fixSendingWaited.version : 0, undefined, signal)
+    if (!sending) throw new Error(NOT_ANSWERED)
+    this.shown(sending)
+    return true
+  }
+
+  private async messagesWaited(signal: AbortSignal): Promise<boolean> {
+    const { targetChat } = this.store.state
+    if (!targetChat) return true
+    const read = await ChatClientGenerated.named(this.waitingApi, targetChat).messagesAfter(this.messagesVersion, undefined, signal)
+    if (!read) throw new Error(NOT_ANSWERED)
+    if (this.store.state.targetChat !== targetChat) return true
+    this.messagesVersion = read.version
+    this.store.change({ messages: read.messages })
+    return true
   }
 
   private shown(sending: FixSendingClientGenerated | null): void {
     if (!sending) return
     const { chats, chat, sends_directly } = sending.toJSON()
-    this.store.change({ chats, targetChat: chat?.id ?? null, sendsDirectly: sends_directly })
+    const targetChat = chat?.id ?? null
+    const isNewTarget = targetChat !== this.store.state.targetChat
+    this.store.change({ chats, targetChat, sendsDirectly: sends_directly })
+    if (isNewTarget) this.waitOnNewTarget()
+  }
+
+  // Another chat's messages read as another version, so the wait on them starts again from none.
+  private waitOnNewTarget(): void {
+    this.messagesVersion = 0
+    this.messagesWait?.askAgain()
+    this.messagesWait?.hold()
   }
 
   // Turns Send directly for every window: on, a fix or a command is sent to the chat; off, it waits in its prompt.
@@ -74,7 +130,10 @@ export class ChatClient {
   // Chooses chat for every window's messages, the guidance panel's picker included.
   async choose(chat: string): Promise<void> {
     if (!chat) return
-    this.store.change({ targetChat: chat })
+    if (chat !== this.store.state.targetChat) {
+      this.store.change({ targetChat: chat })
+      this.waitOnNewTarget()
+    }
     this.shown(await this.fixSending.chooseChat(chat))
     await this.refreshMessages()
   }
@@ -109,7 +168,7 @@ export class ChatClient {
     await this.refreshMessages()
   }
 
-  // The chosen chat's messages, read again every two seconds by the board, which follows the choice itself more often.
+  // The chosen chat's messages, read once an act on them answers; the page's wait on them shows every other change.
   async refreshMessages(): Promise<void> {
     const chat = this.targetClient
     const messages = chat ? await chat.messages() : []

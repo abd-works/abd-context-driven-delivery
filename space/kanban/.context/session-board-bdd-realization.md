@@ -3216,7 +3216,7 @@ Open Board
     ```
     ```
     // the graph holds no operation this observation calls
-    it And the session board reads the board again every two seconds
+    it And the session board holds one wait on the board, answered as soon as it changes
     ```
 
 

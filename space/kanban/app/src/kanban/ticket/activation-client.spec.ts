@@ -72,7 +72,7 @@ describe('Activate Ticket', () => {
       await board.connectChat(page, 'other-chat')
       const worktree = board.openWorktree(CHOSEN)
       await board.chat('ticket-chat', 'abd · first words', worktree).checkIn()
-      await page.chat.follow()
+      await page.chat.readChoice()
       await page.reader.refresh()
       await page.activation.activate(ticketOn(page, CHOSEN))
       return page

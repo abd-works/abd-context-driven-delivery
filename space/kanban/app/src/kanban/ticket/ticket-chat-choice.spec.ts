@@ -22,7 +22,7 @@ describe('A ticket a person clicks', () => {
       const chat = board.chat('chat-ticket', 'abd · first words', board.root)
       chat.openSession(TICKET)
       await chat.checkIn()
-      await page.chat.follow()
+      await page.chat.readChoice()
       await page.reader.refresh()
       page.cards.open(page.board.tickets.find(ticket => ticket.client.name === TICKET)!)
       expect(page.store.state.targetChat).toBe('chat-ticket')
@@ -33,7 +33,7 @@ describe('A ticket a person clicks', () => {
     it('should show main’s chat at the top of the board', async () => {
       const { page } = await board.page()
       await board.chat('chat-main', 'abd · other words', board.root).checkIn()
-      await page.chat.follow()
+      await page.chat.readChoice()
       await page.reader.refresh()
       page.cards.open(page.board.tickets.find(ticket => ticket.client.name === TICKET)!)
       expect(page.store.state.targetChat).toBe('chat-main')
@@ -45,7 +45,7 @@ describe('A ticket a person clicks', () => {
     it('should keep the chat picked before at the top of the board', async () => {
       const { page } = await board.page()
       await board.chat('chat-other').checkIn()
-      await page.chat.follow()
+      await page.chat.readChoice()
       await page.chat.choose('chat-other')
       page.cards.open(page.board.tickets.find(ticket => ticket.client.name === TICKET)!)
       expect(page.store.state.targetChat).toBe('chat-other')

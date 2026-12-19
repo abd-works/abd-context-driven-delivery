@@ -71,7 +71,7 @@ describe('Display Board', () => {
     it('should drop the band when the chat list answers, because the chats are read through cdd', async () => {
       const { page } = await board.page()
       page.store.change({ serverFailure: 'lost' })
-      await page.chat.follow()
+      await page.chat.readChoice()
       expect(page.store.state.serverFailure).toBeNull()
     })
 
