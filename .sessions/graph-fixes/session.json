@@ -12,11 +12,12 @@
           "formats": [
             "markdown"
           ],
-          "drawn_from": "diagram"
+          "drawn_from": ""
         },
         "scenarios": {
           "formats": [
-            "markdown"
+            "markdown",
+            "python"
           ]
         },
         "acceptance_tests": {
@@ -77,7 +78,6 @@
       "fidelities": {
         "modules": {
           "formats": [
-            "markdown",
             "drawio",
             "claude_artifact"
           ],
@@ -85,7 +85,8 @@
         },
         "model": {
           "formats": [
-            "markdown"
+            "markdown",
+            "python"
           ],
           "drawn_from": ""
         },
@@ -103,15 +104,15 @@
     }
   },
   "guidance": {
-    "version": 376,
+    "version": 377,
     "stages": [
       "discovery",
       "specification"
     ],
     "chips": {
       "diagram": false,
-      "markdown": true,
-      "code": false
+      "markdown": false,
+      "code": true
     },
     "files_shown": "all",
     "rules_on": [],
