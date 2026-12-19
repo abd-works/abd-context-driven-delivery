@@ -29,6 +29,6 @@ The File Explorer was made the parent (its sync switch pressed Child, Off, Paren
 | Refuse a format press no chip stands for | | | met in the first walk | MEETS |
 | Start a format chosen by its chip where the change log stands; Pass the edits another fidelity wrote in the same story test | | | domain behaviour with no screen: the story test holds them (12 pass) | not on a screen |
 
-Discrepancy, raised and not settled: the scenario "Keep two format presses" names the chat bar for the Person's press; the walk pressed the guidance panel's chip, which calls the same session.toggle_guidance. The panel's and the chat bar's chips are one selection.
+Discrepancy, settled by the lead 2026-12-19: the scenario "Keep two format presses" named the chat bar for the Person's press; the walk pressed the guidance panel's chip, which reaches the same session operation, so its When now names the guidance panel (step.rename).
 
 Put back after the walk: Implementation only, code Off, markdown the master at Discovery (session.json chips as before, version 308), the Knowledge Graph the parent, the File Explorer on Folders, DDD off, Cdd tool on.

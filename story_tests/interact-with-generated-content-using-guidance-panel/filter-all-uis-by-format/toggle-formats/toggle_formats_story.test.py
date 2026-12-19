@@ -64,7 +64,7 @@ with story("Toggle Formats"):
             self.page = open_panel()
             self.before = self.page.guidance()
             expect(formats_chosen(self.before)).to(equal(["markdown"]))
-        with when("the Person presses the markdown chip on the chat bar while another chat presses the diagram chip on the same session"):
+        with when("the Person presses the markdown chip on the guidance panel while another chat presses the diagram chip on the same session"):
             # the other chat's press, served by another process, is written to session.json once this press has read the
             # selection and is about to hold the file for its write: this press works out its chips from the file it
             # holds, not from what it read before

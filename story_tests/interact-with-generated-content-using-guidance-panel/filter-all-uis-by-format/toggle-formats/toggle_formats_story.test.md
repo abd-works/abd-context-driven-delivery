@@ -34,7 +34,7 @@ section: body
 #### Scenario: Keep two format presses made at the same moment
 
 *Given* checkout-flow's session works on Stories in Discovery, with the markdown chip chosen and the diagram chip not  
-*When* the Person presses the markdown chip on the chat bar while another chat presses the diagram chip on the same session  
+*When* the Person presses the markdown chip on the guidance panel while another chat presses the diagram chip on the same session  
 *Then* checkout-flow's format chips show diagram chosen and markdown not  
   *And* the guidance selection's version is raised once for each press
 
