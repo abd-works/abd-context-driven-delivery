@@ -99,11 +99,44 @@ These come from what a read of one area cannot hold, not from the area's code. E
 
 ## What the lists show of the rules themselves
 
-- **A field typed with a generated client is listed by state-lives-behind-the-tool** (`PanelPanes.layout`,
-  `FilesPage.fixSending`): the rule asks the field's `hasType` to lead to a client, and a generated client has no
-  Clean Engineering node to lead to. The app typing joins a client by its `@cdd` import; the rule should use that join.
+- **A field typed with a generated client was listed by state-lives-behind-the-tool** (`PanelPanes.layout`,
+  `FilesPage.fixSending`): the rule asked the field's `hasType` to lead to a client, and a generated client has no
+  Clean Engineering node to lead to. Fixed (step 6, 09d8d771b): a field whose type names a generated client the root
+  instantiates, which the app typing joins through the file's `@cdd` import, holds a client and is not listed.
 - **No app page was typed** in any area: no function component of the guidance panel draws the generated view of
   these domain classes, so fail-loud-on-mcp found nothing to check, and one-class-per-object found no tool or route
   named by hand in the roots and the server it did check.
 - **No hand-written view is typed yet**, so views-start-from-the-generated-view and edits-go-through-operations list
   nothing on one.
+
+## The story tests (Stories, step 6)
+
+Read by Stories at the acceptance-tests fidelity, the fidelity the pattern's Stories schema puts every tier story at,
+over `.context` and `story_tests` (12 to 15 s; step 3's counts were read at the scenarios fidelity).
+
+- **Tier files joined: 313 of 334.** At the scenarios fidelity 40 were left: there the scenarios markdown is the
+  master, and the Stories reading heads a story only in a Python story call, not in a shared story's
+  `@shared_stories.scenario` or a screen spec's `test.describe`, so the shared stories of a sub-epic and the files
+  beside them joined nothing. At the acceptance-tests fidelity the reading takes each story's scenarios from that
+  code, and 19 of the 40 join.
+- **21 files sit where no story on the map is**, so nothing joins them by identity; each is a case of the
+  graph-identity rule (a story test sits in its story's folder):
+  - in a folder no sub-epic of the map has, 12: `explore-stories-in-story-explorer/read-classes-in-class-boxes/` (5),
+    `manage-cdd-through-chat-bar/choose-session-practices-and-overlays-in-chat-bar/` (3) and
+    `.../integrate-practice-content-editor-apps-in-chat-bar/` (4);
+  - in a story's folder whose story is not on the map under that sub-epic, 7: `write-ticket-handoff`,
+    `choose-action-and-formats`, `send-tile-action-to-chat`, `browse-ticket-folder`, `display-violations-band`,
+    `deploy-knowledge-graph-app-with-board-state`, `open-violation-in-source`;
+  - in a sub-epic's folder, naming a story the map does not hold, 2: `fold-map-nodes.story.ui.spec.ts`,
+    `refresh-graph-after-generate.story.server_heavy_spec.py`.
+- **A domain story tests a domain class** (`tests`, `testedBy`) when its scenarios invoke an operation of the class:
+  each scenario's `invokes`, which the Stories reading joins to the operations its steps call, leads to the class, and
+  the domain class has that class's identity. In a read beside the code of `space/kanban`, `space/session`,
+  `harness/panes` and `harness/windows` (55 s), 11 of 223 domain stories test one (`Sessions` 6, `Windows` 3,
+  `Board` 2). Most domain stories reach the domain through a tier's namespace (`world.Ticket`), whose calls the
+  Stories reading joins to no operation, so they stay schema gaps.
+- **An e2e story opens an app** (`opens`) and **a domain story's stubs** (`stubs`) have no join by identity yet, and
+  stay schema gaps: an e2e story opens its app through a helper of `story_tests/` (`files_app_browser`,
+  `guidance_page_browser`) or of the board app (`space/kanban/app/tests/story-ui`, outside `panel/apps`), which starts
+  the app from a path written as text; and nothing marks a class as a stub (`SessionsProject(mocks_git=True)`,
+  `ThrowawayChats`).

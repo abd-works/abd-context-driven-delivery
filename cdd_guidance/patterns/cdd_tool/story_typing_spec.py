@@ -15,19 +15,30 @@ from harness.graph.rule_fixture import RuleFixture
 _MAP = "# (E) Run Shop\n## (E) Keep Shelf\n### (S) Person --> Show Shelf\n### (S) Person --> Tidy Shelf\n### (S) Person --> Count Shelf\n"
 
 
-def _story_test(story: str, scenario: str) -> str:
+def _story_test(story: str, scenario: str, acts: str = "pass") -> str:
     return (
-        "from story_test import given, scenario, story, then, when\n\n"
+        "from story_test import given, scenario, story, then, when\n"
+        "from store.shop.shelf import Shelf\n\n"
         f'with story("{story}"):\n    with scenario("{scenario}"):\n        with given("a shelf"):\n            pass\n'
-        '        with when("the person acts"):\n            pass\n        with then("it is done"):\n            pass\n'
+        f'        with when("the person acts"):\n            {acts}\n        with then("it is done"):\n            pass\n'
     )
+
+
+# The shelf, a CDD tool's domain class, whose operation Show Shelf's own test invokes.
+_SHELF = (
+    "from harness.agent_tools.agent_tools import agent_tool, agent_toolset\n\n\n"
+    "@agent_toolset\nclass Shelf:\n    @agent_tool\n    def show(self) -> None:\n        pass\n"
+)
 
 
 # Show Shelf has a test of its own in its folder; Tidy Shelf is written once in its sub-epic's shared story, which a
 # domain, a server and a browser tier beside it replay; Count Shelf has no test.
 _FILES = {
     ".context/story-map.md": _MAP,
-    "story_tests/run-shop/keep-shelf/show-shelf/show_shelf_story.test.py": _story_test("Show Shelf", "Show the shelf"),
+    "store/__init__.py": "",
+    "store/shop/__init__.py": "",
+    "store/shop/shelf.py": _SHELF,
+    "story_tests/run-shop/keep-shelf/show-shelf/show_shelf_story.test.py": _story_test("Show Shelf", "Show the shelf", "Shelf().show()"),
     "story_tests/run-shop/keep-shelf/keep-shelf.story.shared.py": _story_test("Tidy Shelf", "Tidy the shelf"),
     "story_tests/run-shop/keep-shelf/keep-shelf.story.domain.spec.py": "replayed = True\n",
     "story_tests/run-shop/keep-shelf/keep-shelf.story.server.spec.py": "replayed = True\n",
@@ -90,6 +101,13 @@ with description("the CDD tool overlay reading the tests of a story") as self:
         with it("should link the Python scenario to the scenario it states"):
             scenario = _typed(self.fixture, "CddPythonScenario")[0]
             expect(_far_ends(self.fixture, "states", scenario)).to(equal(_far_ends(self.fixture, "refines", scenario)))
+
+        with it("should link the domain story to the domain class whose operation its scenarios invoke"):
+            expect(_far_ends(self.fixture, "tests", _tier(self.fixture, "CddDomainStory", "show_shelf_story.test.py"))).to(equal(["Shelf"]))
+
+        with it("should link the domain class back to the domain story that tests it"):
+            shelf = self.graph.node("clean_engineering:CddDomainClass:store/shop/shelf.py:Shelf")
+            expect(_far_ends(self.fixture, "testedBy", shelf)).to(equal(["show_shelf_story.test.py"]))
 
     with context("written in its sub-epic's shared story, which tiers beside it replay"):
         with it("should hold the shared story and each tier that replays it, each in its place"):

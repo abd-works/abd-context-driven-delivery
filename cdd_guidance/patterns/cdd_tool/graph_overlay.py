@@ -113,6 +113,10 @@ class ToolTyping:
         """Whether node is a Python class annotated bare @agent_toolset."""
         return _TOOLSET in (node.get_fact("stereotypes") or []) and node.file_language == "python"
 
+    def typed_as(self, node_type: str, read: Node) -> Node | None:
+        """The node of node_type the overlay typed read as, by read's identity; none when read is not one."""
+        return self.graph.node(_id_of(node_type, read))
+
     def refined(self, node: Node) -> Node | None:
         """The Clean Engineering node a node of this overlay refines; none when that node is gone."""
         edges = self.graph.edges.from_parent(_REFINES, node)

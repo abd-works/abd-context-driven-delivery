@@ -52,6 +52,8 @@ _SCENARIO_TYPES = {
 }
 _LANGUAGES = {".py": "python", ".ts": "typescript", ".tsx": "typescript"}
 _SHARED = ".story.shared."
+# How the explorer tree draws a link to a node of another hierarchy, as against one it owns.
+_RELATIONSHIP = "relationship"
 
 
 def tier_file(file: str) -> tuple[str, str] | None:
@@ -134,6 +136,24 @@ class StoryTyping:
             for domain in tiers.get("domainStory", []):
                 self.tool.link("proves", heavy, domain)
                 self.tool.link("provenBy", domain, heavy)
+        for domain in tiers.get("domainStory", []):
+            for tested in self._domain_classes_invoked(domain):
+                self.tool.link("tests", domain, tested, _RELATIONSHIP)
+                self.tool.link("testedBy", tested, domain, _RELATIONSHIP)
+
+    def _domain_classes_invoked(self, domain: Node) -> list[Node]:
+        """The domain classes whose operations the scenarios domain writes invoke: each scenario's ``invokes`` edges,
+        which the Stories reading joined to the operations its steps call, to the class each operation belongs to, and
+        the domain class refining it, which has that class's identity (``ToolTyping.typed_as``)."""
+        found: dict[int, Node] = {}
+        for typed in self.tool.edges_to("scenarios", domain):
+            for scenario in self.tool.edges_to("states", typed):
+                for operation in self.tool.edges_to("invokes", scenario):
+                    holder = self.graph.edges.belongs_to(operation)
+                    tested = self.tool.typed_as("CddDomainClass", holder) if holder is not None else None
+                    if tested is not None:
+                        found[id(tested)] = tested
+        return list(found.values())
 
     def _scenarios(self, story: Node, tier: Node, file: str) -> None:
         """Each scenario of story written in file, its own or headed there (``headed_in``), typed as a scenario of tier,
