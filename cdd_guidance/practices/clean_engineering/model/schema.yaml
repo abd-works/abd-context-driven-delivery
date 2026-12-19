@@ -80,7 +80,7 @@ class:
   belongsTo: module | package
   stereotypes?: [string]
   description?: string
-  baseClass?: class
+  baseClass?: [class]
   dependsOn?: [class]
   relationships?: [relationship]
   demonstratedThrough?: [example | observation]

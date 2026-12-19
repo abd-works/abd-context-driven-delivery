@@ -48,7 +48,8 @@ What a customer places.
 # What the schema's written: block says the card writes as links, in this spec: each relation where the card writes its
 # stereotypes, so a link's place on the card's heading is seen; the classes it depends on recorded back by each.
 _WRITTEN = {"dependsOn": WrittenLinks("dependsOn", "stereotypes", back="neededBy"), "concepts": WrittenLinks("concepts", "stereotypes")}
-# The same, for a relation the Clean Engineering schema lets lead to one node.
+# The same, for a relation a schema lets lead to one node; the spec's schema is made to say so of the base class
+# (``_TO_ONE``), since Clean Engineering's lets a class have any number of base classes.
 _WRITTEN_TO_ONE = {"baseClass": WrittenLinks("baseClass", "stereotypes")}
 
 
@@ -220,7 +221,12 @@ with description("a persistent node whose kind declares the relations its source
             self.written.stop()
             self.written = _written_as(_WRITTEN_TO_ONE)
             self.written.start()
+            self.to_one = patch.object(PracticeSchema, "leads_to_one", lambda _schema, _node_type, relation: relation == "baseClass")
+            self.to_one.start()
             self.one = MarkdownOoadClass("Cart", 1).standing_on(self.on.node("cart"))
+
+        with after.each:
+            self.to_one.stop()
 
         with it("should refuse it, naming the node it leads to and saying to relink it"):
             expect(lambda: self.one.linked("baseClass", "order")).to(raise_error(LinkNotWritable, contain("[Book](#book)", "lets it lead to one", "relink it")))

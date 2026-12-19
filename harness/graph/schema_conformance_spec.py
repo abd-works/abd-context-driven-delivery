@@ -107,6 +107,11 @@ with description("conforms to schema"):
                     "Relationship 'lines' leads by target to 2 nodes, Line and Payment, and the clean_engineering practice schema lets it lead to one."
                 ]))
 
+        with it("should pass a class with two base classes, as Python writes one"):
+            for name in ("Line", "Payment"):
+                self.graph.edges.relate("baseClass", self.cart, _node(self.practice, "OoadClass", name))
+            expect([gap for gap in _gaps(self.practice) if "baseClass" in gap]).to(be_empty)
+
         with it("should pass two nodes where the schema lets a relationship lead to many"):
             for name in ("Line", "Payment"):
                 self.graph.edges.relate("dependsOn", self.cart, _node(self.practice, "OoadClass", name))
