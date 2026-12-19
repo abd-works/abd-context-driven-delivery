@@ -9,7 +9,7 @@ import { cleanup, screen, waitFor } from '@testing-library/react'
 import { afterAll, describe, expect, it } from 'vitest'
 
 import type { GuidancePanel } from '../../../../../panel/apps/guidance_panel/guidance-panel'
-import type { GraphFailures } from '../../../../../panel/apps/guidance_panel/shared/graph-failures'
+import type { PageFailureList } from '@cdd/cdd-page-failures'
 import { CONTENT_VIEWER, FILE_EXPLORER, GRAPH_FIXES, KNOWLEDGE_GRAPH, NODE_EDITOR, PanesServer, REPO, STORY_UI, openPage, pane, sharesShown, titlesShown } from '../../guidance-page-panes'
 
 // One scenario's steps share the page they draw, each step an it, so the Knowledge Graph reads the story and scenario
@@ -96,7 +96,7 @@ describe('Show Panes Left To Right', () => {
   describe('Show no pane while the panes cannot be read', () => {
     const server = new PanesServer([pane(KNOWLEDGE_GRAPH, 'Knowledge Graph', true)])
     let panel: GuidancePanel
-    let failures: GraphFailures
+    let failures: PageFailureList
     afterAll(cleanup)
 
     it("Given the guidance panel is open on the repo abd-cdd, with that repo's session graph-fixes open", () => {

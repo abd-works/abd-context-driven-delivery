@@ -6,7 +6,7 @@ import { SessionGraphReads } from '@cdd/harness/graph/session-graph-reads';
 
 import type { ChosenInPanes } from '@guidance-panel/shared/files/chosen-nodes';
 import type { GraphSelection } from '@guidance-panel/shared/graph/graph-selection';
-import { reasonOf } from '@guidance-panel/shared/files/reason';
+import { reasonOf } from '@cdd/cdd-page-failures';
 import { sync } from '../graph/graph-page';
 import { failures } from '@guidance-panel/shared/page-failures';
 import { isPaneOfThisPage, type SyncedSelection } from '@cdd/harness/windows/window-sync';

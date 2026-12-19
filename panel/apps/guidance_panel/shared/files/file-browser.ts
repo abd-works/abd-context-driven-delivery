@@ -1,7 +1,7 @@
 import type { SessionClientGenerated } from '@cdd/space/session/session'
 
 import type { FilesNotices } from './files-notices'
-import { reasonOf } from './reason'
+import { reasonOf } from '@cdd/cdd-page-failures'
 
 // The system's file browser on this machine, which the session starts (session.reveal_file): Explorer, Finder, or the
 // desktop's file manager. The session refuses a path outside its folders, which is told to the chat like any failure.

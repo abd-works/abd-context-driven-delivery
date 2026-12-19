@@ -2,7 +2,7 @@ import type { NodeEditing } from '@cdd/harness/graph/node-edits';
 import type { NodeGraphViews } from '@cdd/harness/graph/node-graph-views';
 import type { TreeSending } from '@cdd/harness/graph/explorer-trees';
 import type { FilesPage } from './files-page';
-import { reasonOf } from './reason';
+import { reasonOf } from '@cdd/cdd-page-failures';
 
 // How a pane of the Files app edits the nodes it draws, through sending, with the node views the pane's app registers
 // (views): the File Explorer's graph list through its trees' edits, the Content Viewer through the chosen nodes' sending. The chosen nodes take a node an edit changed, and a

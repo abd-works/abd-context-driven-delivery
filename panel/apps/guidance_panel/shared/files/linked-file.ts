@@ -5,7 +5,7 @@ import { ChosenRules } from '@cdd/harness/graph/node-rules'
 import type { FileCallouts } from './file-callouts'
 import type { FilesNotices } from './files-notices'
 import type { FilesStore } from './files-state'
-import { reasonOf } from './reason'
+import { reasonOf } from '@cdd/cdd-page-failures'
 
 // Whether a Go to file follows a link: a section a markdown link names, which opens beside the file it was followed from.
 // A call, class or example a callout shows is no link, so it opens in its own file as the graph view opens a node.

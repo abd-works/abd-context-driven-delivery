@@ -18,7 +18,8 @@ import type { SessionData } from '@cdd/space/session/session'
 
 import { GuidancePanel } from '../../../panel/apps/guidance_panel/guidance-panel'
 import { GuidancePanelView } from '../../../panel/apps/guidance_panel/guidance-panel-view'
-import { GraphFailures } from '../../../panel/apps/guidance_panel/shared/graph-failures'
+import type { PageFailureList } from '@cdd/cdd-page-failures'
+import { guidanceFailures } from '../../../panel/apps/guidance_panel/shared/page-failures'
 import type { PageApi } from '@cdd/cdd-page-api'
 import { PageLink } from '../../../panel/apps/guidance_panel/page-link'
 import { PageLook } from '../../../panel/apps/guidance_panel/shared/page-look'
@@ -64,8 +65,8 @@ export class RepoServer implements CddApi {
 }
 
 // The page's guidance panel over server, as page.ts makes it, opened on checkout-flow.
-export async function openPanel(server: RepoServer): Promise<{ panel: GuidancePanel; failures: GraphFailures }> {
-  const failures = new GraphFailures(server, '')
+export async function openPanel(server: RepoServer): Promise<{ panel: GuidancePanel; failures: PageFailureList }> {
+  const failures = guidanceFailures(server, '')
   const panel = new GuidancePanel(server as unknown as PageApi, new PageLink(''), (failure, context) => failures.fail(failure, context))
   const look = new PageLook('push-story-look', 'light', (failure) => failures.fail(failure, 'look'))
   render(<Panel panel={panel} failures={failures} look={look} />)
@@ -73,7 +74,7 @@ export async function openPanel(server: RepoServer): Promise<{ panel: GuidancePa
   return { panel, failures }
 }
 
-function Panel({ panel, failures, look }: { panel: GuidancePanel; failures: GraphFailures; look: PageLook }) {
+function Panel({ panel, failures, look }: { panel: GuidancePanel; failures: PageFailureList; look: PageLook }) {
   const [, redraw] = useReducer((drawn: number) => drawn + 1, 0)
   useEffect(() => panel.onChanged(redraw), [panel])
   return <GuidancePanelView panel={panel} rightPanel={null} comments={null} look={look} failures={failures} files={null} />

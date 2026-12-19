@@ -5,7 +5,7 @@ import { SessionsView } from '@session-app/sessions-view';
 
 import { FailureIconView } from './failure-icon-view';
 import type { GuidancePanel } from './guidance-panel';
-import type { GraphFailures } from './shared/graph-failures';
+import type { PageFailureList } from '@cdd/cdd-page-failures';
 import type { RightPanel } from './right-panel';
 import { LookToggleView } from './look-toggle-view';
 import type { PageLook } from './shared/page-look';
@@ -22,7 +22,7 @@ import { WordmarkView } from './wordmark-view';
 // directly and the chat chosen for them, then the comments of every pane, how many are not sent, Send all and Clear
 // processed, and the error icon that tells of every window's failures (failures, with the files'). Each part is drawn by its own object's view; the right panel and the comments are null while no session is
 // open.
-export function GuidancePanelView({ panel, rightPanel, comments, look, failures, files }: { panel: GuidancePanel; rightPanel: RightPanel | null; comments: SessionComments | null; look: PageLook; failures: GraphFailures; files: FilesPage | null }) {
+export function GuidancePanelView({ panel, rightPanel, comments, look, failures, files }: { panel: GuidancePanel; rightPanel: RightPanel | null; comments: SessionComments | null; look: PageLook; failures: PageFailureList; files: FilesPage | null }) {
   return (
     <header className="guidance-panel" aria-label="Guidance panel">
       <div className="guidance-panel-head">

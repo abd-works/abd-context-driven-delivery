@@ -1,6 +1,6 @@
 import { useEffect, useReducer, useSyncExternalStore } from 'react';
 
-import type { GraphFailures, ShownPageFailure } from './shared/graph-failures';
+import type { PageFailureList, ShownPageFailure } from '@cdd/cdd-page-failures';
 import { CopyForAiButton, FailureBandView, FixStageGlyph, RepeatCount, stageLookOf, type FailureTone } from './shared/files/failure-band-view';
 import type { ShownFailure } from './shared/files/failure-fixes';
 import type { FilesPage } from './shared/files/files-page';
@@ -21,7 +21,7 @@ export function newestTone(pageFailures: ShownPageFailure[], filesFailures: Show
 
 // Every failure the page met, the guidance panel's, a pane's and the files', read again each time one changes. Once the
 // last of them goes the list is closed, so the next failure shows on the icon alone until the person presses it.
-export function useShownFailures(failures: GraphFailures, files: FilesPage | null): ShownFailures {
+export function useShownFailures(failures: PageFailureList, files: FilesPage | null): ShownFailures {
   const [, changed] = useReducer((count: number) => count + 1, 0);
   useEffect(() => failures.onChange(changed), [failures]);
   const filesState = useSyncExternalStore((files?.store ?? NO_FILES).subscribe, () => (files?.store.state ?? null) as FilesState | null);
@@ -38,7 +38,7 @@ export function useShownFailures(failures: GraphFailures, files: FilesPage | nul
 // with Fix, which sends the failure with its most common causes to the chat. No window draws a failure itself; the icon
 // tells of it and this list shows it (the person, 2026-12-17: "you need to notify the icon on the panel and hover to see
 // details, and click to see error list"). It draws nothing until the icon opens it, nor while nothing failed.
-export function FailuresPaneView({ failures, files }: { failures: GraphFailures; files: FilesPage | null }) {
+export function FailuresPaneView({ failures, files }: { failures: PageFailureList; files: FilesPage | null }) {
   const shown = useShownFailures(failures, files);
   const { filesState } = shown;
   if (!shown.isListOpen || !shown.words.length) return null;
@@ -66,7 +66,7 @@ export function FailuresPaneView({ failures, files }: { failures: GraphFailures;
 
 // One failure in the colour of how far its fix has come, with its glyph, how many times the page met it, Copy for AI,
 // and the ✕ that takes it off the pane.
-function FailureLineView({ failure, count = 1, fixStage = '', failures, onDismiss }: { failure: string; count?: number; fixStage?: string; failures: GraphFailures; onDismiss: () => void }) {
+function FailureLineView({ failure, count = 1, fixStage = '', failures, onDismiss }: { failure: string; count?: number; fixStage?: string; failures: PageFailureList; onDismiss: () => void }) {
   const look = stageLookOf(fixStage);
   return (
     <li className={`failure-fix is-tone-${look.tone}`} role="alert" data-tone={look.tone}>

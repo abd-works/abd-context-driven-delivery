@@ -38,7 +38,7 @@ import { LinkedFile, followsALink } from './linked-file'
 import { OpenFiles } from './open-files'
 import { PageFrames } from './page-frames'
 import { ShownContentFollowed } from './shown-content-followed'
-import { reasonOf } from './reason'
+import { reasonOf } from '@cdd/cdd-page-failures'
 
 // The Files app's page: the files its link names, read once, and the one open, read when opened and again when the
 // change log names a node it holds or a comment on it changes state (ShownContentFollowed). A .drawio file shows in the

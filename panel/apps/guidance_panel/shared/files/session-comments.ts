@@ -6,7 +6,7 @@ import { HeldCall, ReadInTurn } from '@cdd/cdd-browser-api'
 
 import type { FilesPage } from './files-page'
 import { chosenChatOf, NO_CHAT_CHOSEN } from './fix-sending'
-import { reasonOf } from './reason'
+import { reasonOf } from '@cdd/cdd-page-failures'
 
 // What the error icon says when the server answers the wait on the comments with nothing, as a server that has no such
 // wait does: the page then shows a comment with a chat as sent until it is read again.

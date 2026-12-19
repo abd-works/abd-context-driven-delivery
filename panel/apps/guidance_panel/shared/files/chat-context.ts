@@ -3,7 +3,7 @@ import type { SessionClientGenerated } from '@cdd/space/session/session'
 
 import type { FilesNotices } from './files-notices'
 import { chosenChatOf, NO_CHAT_CHOSEN } from './fix-sending'
-import { reasonOf } from './reason'
+import { reasonOf } from '@cdd/cdd-page-failures'
 
 // The context of the chat chosen for messages (FixSending): a file, or lines of it, the session puts in that chat's prompt
 // box, to go with the person's next prompt, as Claude's own file viewer does.

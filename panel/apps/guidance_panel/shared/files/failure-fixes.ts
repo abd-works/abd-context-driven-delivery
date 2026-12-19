@@ -1,11 +1,10 @@
 import type { CddApi } from '@cdd/cdd-shared'
-import { FailureFixWatch, type FailureFixData } from '@cdd/cdd-page-failures'
+import { FailureFixWatch, reasonOf, type FailureFixData } from '@cdd/cdd-page-failures'
 import type { FixSendingClientGenerated } from '@cdd/space/session/fix-sending'
 import type { SessionFileData } from '@cdd/space/session/session'
 import { FailureClientGenerated, type FailureData } from '@cdd/tools/error_display/failure'
 
 import type { FilesStore } from './files-state'
-import { reasonOf } from './reason'
 
 // The kinds of failure Python knows the common causes of (tools/error_display FailureKind), by the names
 // failure.describe takes; a failure of none of these names no kind.

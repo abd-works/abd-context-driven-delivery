@@ -1,6 +1,6 @@
 import type { FileBrowser } from './file-browser'
 import type { FilesPage } from './files-page'
-import { reasonOf } from './reason'
+import { reasonOf } from '@cdd/cdd-page-failures'
 
 // The menu a right-click on a file or folder shows where the person clicked: add it to the chat's context, show it in the
 // system's file browser, add what it holds to one of the session's areas, delete it once the person confirms, validate

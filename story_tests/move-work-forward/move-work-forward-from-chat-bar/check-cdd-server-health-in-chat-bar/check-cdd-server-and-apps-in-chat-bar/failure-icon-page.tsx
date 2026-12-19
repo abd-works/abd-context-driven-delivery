@@ -3,7 +3,7 @@
  * Failure Icon In Status Row and Open Failure From Its Icon. The UX map puts every interaction of both stories on the
  * Guidance page (harness/.context/ux/ux.json, the Guidance page's interactions on the failure icon and the failure
  * dashboard), and there the guidance panel's error icon (FailureIconView) and its failure list (FailuresPaneView) draw
- * them, over the page's one list of failures (GraphFailures). The chat bar's own icon (harness/chat-ui) is deferred until
+ * them, over the page's one list of failures (PageFailureList). The chat bar's own icon (harness/chat-ui) is deferred until
  * it stands alone, and is left as it is.
  *
  * Mockups: GuidancePanelView.dc.html (the ▲ in the colour of its fix stage, pulsing on a new failure) and

@@ -8,7 +8,7 @@ import { PaneSync, usePaneParent } from '@panes-app/pane-actions';
 import { STORY_MAP_PAGE } from '../../story_ui/story-map-page';
 import { FRAMED_CHOSEN, FRAMED_DISMISSED, FRAMED_FAILURE, FRAMED_OPENED, FRAMED_GRAPH_CHANGES, FRAMED_LOOK, FRAMED_READY, FRAMED_SAID, FRAMED_SCENARIOS_SHOWN, type FramedMessage } from '../../story_ui/story-map/story-map-framing';
 import type { ChosenInPanes } from '../shared/files/chosen-nodes';
-import type { GraphFailures } from '../shared/graph-failures';
+import type { PageFailureList } from '@cdd/cdd-page-failures';
 import type { PageLook } from '../shared/page-look';
 import { WindowSyncBar } from '@cdd/harness/windows/window-sync-bar';
 import { isPaneOfThisPage, type WindowSync } from '@cdd/harness/windows/window-sync';
@@ -45,7 +45,7 @@ function framedQuery(search: string): string {
   return query ? `?${query}` : '';
 }
 
-export function StoryUiPane({ failures, scenariosShown, changes, look, sync, nodes }: { failures: Pick<GraphFailures, 'fail' | 'say' | 'onDismissed'>; scenariosShown: boolean; changes: GraphChangesJoined<ChangedNodeData>; look: Pick<PageLook, 'worn' | 'onChanged'>; sync: WindowSync; nodes: Pick<ChosenInPanes, 'chooseIn' | 'follow'> }) {
+export function StoryUiPane({ failures, scenariosShown, changes, look, sync, nodes }: { failures: Pick<PageFailureList, 'fail' | 'say' | 'onDismissed'>; scenariosShown: boolean; changes: GraphChangesJoined<ChangedNodeData>; look: Pick<PageLook, 'worn' | 'onChanged'>; sync: WindowSync; nodes: Pick<ChosenInPanes, 'chooseIn' | 'follow'> }) {
   const frame = useRef<HTMLIFrameElement>(null);
   // The failures the Story UI handed this page, whose dismissal it is told of.
   const handed = useRef(new Set<string>()).current;

@@ -16,7 +16,8 @@ import { PaneTogglesView } from '@panes-app/pane-toggles-view'
 
 import { FailureIconView } from '../../../panel/apps/guidance_panel/failure-icon-view'
 import { GuidancePanel } from '../../../panel/apps/guidance_panel/guidance-panel'
-import { GraphFailures } from '../../../panel/apps/guidance_panel/shared/graph-failures'
+import type { PageFailureList } from '@cdd/cdd-page-failures'
+import { guidanceFailures } from '../../../panel/apps/guidance_panel/shared/page-failures'
 import type { PageApi } from '@cdd/cdd-page-api'
 import { PageLink } from '../../../panel/apps/guidance_panel/page-link'
 
@@ -86,8 +87,8 @@ export class PanesServer implements CddApi {
 }
 
 // The page's guidance panel and error icon over server, as page.ts makes them.
-export function openPage(server: PanesServer): { panel: GuidancePanel; failures: GraphFailures } {
-  const failures = new GraphFailures(server, '')
+export function openPage(server: PanesServer): { panel: GuidancePanel; failures: PageFailureList } {
+  const failures = guidanceFailures(server, '')
   const panel = new GuidancePanel(server as unknown as PageApi, new PageLink(''), (failure, context) => failures.fail(failure, context))
   render(<GuidancePage panel={panel} failures={failures} />)
   return { panel, failures }
@@ -95,7 +96,7 @@ export function openPage(server: PanesServer): { panel: GuidancePanel; failures:
 
 // What the page draws of the panel and the panes: the error icon and the pane switches of GuidancePanelView, and the row
 // of panes guidance-page.tsx draws once a session is open, each pane's UI a stand-in naming it.
-function GuidancePage({ panel, failures }: { panel: GuidancePanel; failures: GraphFailures }) {
+function GuidancePage({ panel, failures }: { panel: GuidancePanel; failures: PageFailureList }) {
   const [, redraw] = useReducer((drawn: number) => drawn + 1, 0)
   useEffect(() => panel.onChanged(redraw), [panel])
   const uis: Record<string, ReactNode> | null = panel.session ? Object.fromEntries((panel.panes.shown ?? []).map(({ kind, title }) => [kind, <p key={kind}>{`${title} UI`}</p>])) : null

@@ -1,5 +1,5 @@
 import type { editor } from 'monaco-editor'
-import { reasonOf } from './reason'
+import { reasonOf } from '@cdd/cdd-page-failures'
 
 // Where a failure to read or keep what this browser keeps of the source view goes: the page's fail, which shows it and
 // sends it to the opening chat.

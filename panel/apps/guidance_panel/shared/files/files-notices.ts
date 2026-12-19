@@ -3,7 +3,7 @@ import type { FixSendingClientGenerated } from '@cdd/space/session/fix-sending'
 
 import { FailureFixes, type FailureKindName } from './failure-fixes'
 import type { FilesStore } from './files-state'
-import { reasonOf } from './reason'
+import { reasonOf } from '@cdd/cdd-page-failures'
 
 const TOAST_MILLISECONDS = 8_000
 

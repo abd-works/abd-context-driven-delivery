@@ -1,6 +1,6 @@
 import { loader } from '@monaco-editor/react'
 
-import { reasonOf } from './files/reason'
+import { reasonOf } from '@cdd/cdd-page-failures'
 import { wearCursorLooks } from './files/files-theme'
 
 // The looks a page wears: the dark engineering one and the light one.

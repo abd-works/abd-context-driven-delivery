@@ -1,7 +1,7 @@
 import type { SessionClientGenerated } from '@cdd/space/session/session'
 
 import type { FilesNotices } from './files-notices'
-import { reasonOf } from './reason'
+import { reasonOf } from '@cdd/cdd-page-failures'
 
 // The three areas a session narrows its graph to, in the order it keeps them, each by the key the session gives it and
 // the name a person reads, as the board's areas dialog names them.

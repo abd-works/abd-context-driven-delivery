@@ -4,7 +4,7 @@ import type { SessionClientGenerated } from '@cdd/space/session/session'
 
 import type { FilesNotices } from './files-notices'
 import type { FilesStore } from './files-state'
-import { reasonOf } from './reason'
+import { reasonOf } from '@cdd/cdd-page-failures'
 
 // A file whose members are not read yet reaches none.
 const NONE: NodeSourceData[] = []
