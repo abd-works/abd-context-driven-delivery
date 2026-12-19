@@ -35,6 +35,8 @@ _MOVED_KINDS = ("decomposedInto", "holds")
 # The edges a read records from a node to the nodes written under it in its file: a story's scenarios, a scenario's
 # background, steps and examples, and the steps a step continues with.
 _UNDER_KINDS = ("decomposedInto", "scenarios", "background", "steps", "ands", "examples")
+# The node types of an epic, at the top of the map and under another epic.
+_EPIC_TYPES = ("Epic", "SubEpic")
 # The fact a story map node keeps the paragraphs under its heading in.
 _DESCRIPTION_FACT = "description_text"
 # What a story or sub-epic's scenarios file writes under its heading, and where each domain term those notes link leads.
@@ -584,6 +586,33 @@ class StoryMovedInGraph(MovedInGraph):
         for counted in {left, parent} - {None}:
             self._count_children_of(counted)
         self._tree_placed_again()
+        return self._epics_called_as_read(moved)
+
+    def made(self, moved: str, before: str) -> bool:
+        """Make the move as *MovedInGraph* makes it, then call an epic moved, and each epic under it, by the type and id
+        a read of the file as it now reads gives it, since a sub-epic moved to the top is an Epic and a top epic moved
+        among sub-epics a SubEpic (card d0a4d2f67de2)."""
+        node = self._read_here(moved)
+        return super().made(moved, before) and (node is None or self._epics_called_as_read(node))
+
+    def _epics_called_as_read(self, moved: Node) -> bool:
+        """Call moved, when it is an epic or a sub-epic, and each epic and sub-epic read from this file under it, by the
+        type and id the file as it now reads records it under (``Epic.recorded_id``): its kind and the folder its place
+        on the map names. Whether each could be: none is when another node holds the id it would take."""
+        epics = [node for node in [moved, *self._read_here_under(moved)] if node.type in _EPIC_TYPES]
+        if not epics:
+            return True
+        read = self._as_read.story_map()
+        for node in epics:
+            node_id = getattr(self._as_read.part_at(read, node.path), "recorded_id", None)
+            if not node_id or node_id == node.node_id:
+                continue
+            held = self._nodes.node(node_id)
+            if held is not None and held is not node:
+                return False
+            self._nodes.release(node)
+            node.node_id, node.type = node_id, node_id.split(":")[1]
+            self._nodes.hold(node)
         return True
 
     def delivered(self, story: Node, increment: Node, delivers: bool) -> bool:
