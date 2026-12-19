@@ -1,5 +1,5 @@
 """The annotations an author types to publish an operation through the cdd server: ``@mcp``, ``@long_call``,
-``@waits_for_news`` and ``@idempotent``.
+``@waits_for_news``, ``@graph_free`` and ``@idempotent``.
 
 They live apart from the server, which loads the MCP SDK, so a toolset that only annotates its operations loads none of
 it."""
@@ -40,6 +40,18 @@ class WaitsForNews(Annotation):
 
 
 waits_for_news = WaitsForNews
+
+
+class GraphFree(Annotation):
+    """Annotate an MCP operation that never takes a knowledge graph's hold, such as the windows hub's publish, which
+    tells a project's other windows what one of them chose. The cdd server runs its calls on worker threads of their
+    own, so they are answered while every other thread waits for the graph: a publish once failed while edits and reads
+    waited 80 s for the graph's hold (issue 297)."""
+
+    flag = "_graph_free"
+
+
+graph_free = GraphFree
 
 
 class Idempotent(Annotation):

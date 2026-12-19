@@ -20,7 +20,7 @@ from harness.agent_tools import agent_toolset
 from harness.agent_tools.agent_tools import agent_tool, noSessionLog, tool_subject
 from harness.agent_tools.tool_call import ToolCall
 from harness.installation.data_class import data_field, language_adapter
-from harness.mcp.mcp_annotations import idempotent, mcp
+from harness.mcp.mcp_annotations import graph_free, idempotent, mcp
 
 # A window that has not asked for two minutes is closed, such as a tab a person shut without its leave reaching the
 # hub; a browser slows the timers of a tab out of view to about one a minute, so a shorter wait would drop a window
@@ -256,6 +256,7 @@ class Windows:
         """The kinds of UI that open as windows of their own and follow each other."""
         return list(WINDOW_KINDS)
 
+    @graph_free
     @mcp
     @agent_tool
     @noSessionLog
@@ -278,6 +279,7 @@ class Windows:
         with self._lock:
             return [each.copied() for each in self._open().values()]
 
+    @graph_free
     @mcp
     @agent_tool
     @noSessionLog
@@ -302,6 +304,7 @@ class Windows:
             kept.read_at = self._windows_changed_at
             return self
 
+    @graph_free
     @mcp
     @agent_tool
     @noSessionLog
@@ -312,6 +315,7 @@ class Windows:
             self._open()
             return self
 
+    @graph_free
     @mcp
     @agent_tool
     @noSessionLog
@@ -329,6 +333,7 @@ class Windows:
             return self
 
     @idempotent
+    @graph_free
     @mcp
     @agent_tool
     @noSessionLog
@@ -350,6 +355,7 @@ class Windows:
         followed = [] if asking.sync == OFF else [message for message in self._messages if message.version > version and self._follows(asking, message)]
         return followed + [self._windows_changed()] if asking.read_at < self._windows_changed_at else followed
 
+    @graph_free
     @mcp
     @agent_tool
     @noSessionLog

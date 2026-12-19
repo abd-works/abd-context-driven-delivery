@@ -99,6 +99,11 @@ class ToolCallStopped(Exception):
         self.tool = tool
 
 
+# The worker threads kept for calls that need no knowledge graph, apart from the 40 every other call shares: enough for
+# every window of a few projects to publish and join at once.
+GRAPH_FREE_THREADS = 16
+
+
 @dataclass(frozen=True)
 class _StillRunning:
     """The answer to a caller whose call outlived the seconds it waited."""
@@ -152,12 +157,13 @@ class _RunningCall:
         if reporter is not None:
             reporter(message)
 
-    def start(self, work: ToolWork, on_end: Callable[[_RunningCall], None], watch: ServerWatch) -> None:
-        """Run work on a worker thread, held by watch to its limit until it ends; on_end hears when the run is over. The
-        run is its own task, so a caller that stops waiting does not cancel it."""
+    def start(self, work: ToolWork, on_end: Callable[[_RunningCall], None], watch: ServerWatch, threads: anyio.CapacityLimiter | None = None) -> None:
+        """Run work on a worker thread, one of threads when given, else of the server's shared ones, held by watch to its
+        limit until it ends; on_end hears when the run is over. The run is its own task, so a caller that stops waiting
+        does not cancel it."""
         loop = asyncio.get_running_loop()
         self._watched = watch.began(self)
-        self._task = loop.create_task(anyio.to_thread.run_sync(self._run, work))
+        self._task = loop.create_task(anyio.to_thread.run_sync(self._run, work, limiter=threads))
         self._task.add_done_callback(lambda _: self._is_over(on_end))
 
     def _is_over(self, on_end: Callable[[_RunningCall], None]) -> None:
@@ -244,9 +250,13 @@ class _ToolCalls:
     """Every tool call whose caller was told it is still running, by call identity, whether its run is still going or
     has ended and keeps its outcome for that caller to collect."""
 
-    def __init__(self, work: ToolWork, watch: ServerWatch = SERVER_WATCH) -> None:
+    def __init__(self, work: ToolWork, watch: ServerWatch = SERVER_WATCH, graph_free: Callable[[ToolCall], bool] | None = None) -> None:
         # What answers a call on its worker thread, with a reporter for its progress.
         self._work = work
+        # Whether a call needs no knowledge graph, so it runs on threads of its own (``_graph_free_threads``).
+        self._graph_free = graph_free or self._is_graph_free
+        # Those threads, made on the event loop that first runs such a call, with the loop.
+        self._graph_free_threads: tuple[asyncio.AbstractEventLoop, anyio.CapacityLimiter] | None = None
         # What holds each run to its limit.
         self._watch = watch
         # The run each caller told its call is still running will ask for again, kept until that caller hears its
@@ -275,8 +285,20 @@ class _ToolCalls:
     def _start(self, call: ToolCall, reporter: Reporter | None) -> _RunningCall:
         running = _RunningCall(call, reporter, self._running_beside)
         self._running.add(running)
-        running.start(self._work, self._end, self._watch)
+        running.start(self._work, self._end, self._watch, self._threads_for(call))
         return running
+
+    def _threads_for(self, call: ToolCall) -> anyio.CapacityLimiter | None:
+        """The worker threads call runs on: threads of their own for a call that needs no knowledge graph (``@graph_free``),
+        such as a window's publish, so it is answered while every shared thread waits for the graph's hold, as 80 s of
+        edits and reads waiting on it once left a publish to fail (issue 297); none, the server's shared threads, for any
+        other."""
+        if not self._graph_free(call):
+            return None
+        loop = asyncio.get_running_loop()
+        if self._graph_free_threads is None or self._graph_free_threads[0] is not loop:
+            self._graph_free_threads = (loop, anyio.CapacityLimiter(GRAPH_FREE_THREADS))
+        return self._graph_free_threads[1]
 
     def cut_off(self) -> None:
         """Tell the caller of every run still going that it was cut off, as the server is about to be stopped with it
@@ -292,6 +314,10 @@ class _ToolCalls:
         others = [other for other in list(self._running) if other is not running and not other.has_ended and not self._waits_for_news(other.call)]
         calls = [RunBeside(other.call.request.tool, other.seconds_held, self._watch.is_held_to_target(other.call)) for other in others]
         return calls + [RunBeside(run.name, run.seconds_held) for run in BACKGROUND_RUNS.now]
+
+    def _is_graph_free(self, call: ToolCall) -> bool:
+        host = call.request.mcp_host
+        return host is not None and host.checkout_toolsets.is_graph_free(call.request.tool)
 
     def _waits_for_news(self, call: ToolCall) -> bool:
         host = call.request.mcp_host

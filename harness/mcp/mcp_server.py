@@ -44,7 +44,7 @@ from harness.installation.context_config import MalformedContextConfigError
 from harness.installation.project_guidelines import PROJECT_GUIDELINES, guideline_name
 from harness.installation.repository_toolsets import RUNNING_CHECKOUT, RepositoryToolsets
 from harness.mcp.cdd_home import CddHome
-from harness.mcp.mcp_annotations import Idempotent, LongCall, Mcp, WaitsForNews  # noqa: F401 - importing the server defines Mcp, the channel install reads
+from harness.mcp.mcp_annotations import GraphFree, Idempotent, LongCall, Mcp, WaitsForNews  # noqa: F401 - importing the server defines Mcp, the channel install reads
 from harness.mcp.claude_plugins import ClaudePlugins
 from harness.mcp.front_door import CALLER_PORT_HEADER, CHAT_SESSION_HEADER, LANE_CALL_PATH, MCP_PATH, PING_PATH, STOP_WHEN_IDLE_PATH
 from harness.mcp.lane_front_door import LaneFrontDoor
@@ -599,6 +599,12 @@ class ProjectToolsets:
         its call."""
         tool = self.enrolled(name)
         return tool is not None and WaitsForNews.annotates(tool.callable)
+
+    def is_graph_free(self, name: str) -> bool:
+        """Whether the tool published as name never takes a knowledge graph's hold (``@graph_free``), so its calls run on
+        worker threads of their own."""
+        tool = self.enrolled(name)
+        return tool is not None and GraphFree.annotates(tool.callable)
 
     def is_idempotent(self, name: str) -> bool:
         """Whether a call of the tool published as name can be made again with the same outcome (``@idempotent``), so

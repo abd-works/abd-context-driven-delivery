@@ -53,6 +53,19 @@ class HeldWork:
         return self._value
 
 
+class GraphWaitingWork(HeldWork):
+    """A tool's work that waits on the graph until the spec lets it go, but for a window's publish, which needs none."""
+
+    def __call__(self, call: ToolCall, reporter) -> object:
+        if call.request.tool == "windows.publish":
+            return "published"
+        return super().__call__(call, reporter)
+
+
+# Long enough for a call on a free thread to be answered; a call left waiting for a worker thread outlives it.
+PUBLISH_SECONDS = 1
+
+
 class _Answer(list):
     """A tool's answer a spec can tell is freed: a plain list takes no weak reference."""
 
@@ -319,6 +332,25 @@ with description("tool calls on worker threads") as self:
 
             anyio.run(call_from_two_chats)
             expect(self.work.starts).to(equal(2))
+
+    # Issue 297: while edits and reads waited 80 s for the graph's hold, they held every worker thread the server runs
+    # calls on, and a window's publish, which needs no graph, failed with Failed to fetch.
+    with context("with every worker thread for calls held by a call waiting on the graph"):
+        with before.each:
+            work = GraphWaitingWork()
+            calls = _ToolCalls(work, graph_free=lambda call: call.request.tool == "windows.publish")
+
+            async def publish_while_the_graph_is_held():
+                anyio.to_thread.current_default_thread_limiter().total_tokens = 1
+                await calls.run(_call(), SHORT_SECONDS, None)
+                self.published = await calls.run(ToolCall.sent({"window": "graph-1"}, Path("project"), ToolRequest(tool="windows.publish")), PUBLISH_SECONDS, None)
+                work.released.set()
+                await _until_every_run_ended(calls)
+
+            anyio.run(publish_while_the_graph_is_held)
+
+        with it("should answer a call that needs no graph on a thread of its own"):
+            expect(self.published).to(equal("published"))
 
     # A restart stops the server with the calls still running when its wait ran out (issue 119).
     with context("with a call still running when the server is about to be stopped"):
