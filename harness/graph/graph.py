@@ -2919,6 +2919,11 @@ class Graph(GraphExplorer):
         # The folder the graph's file is saved in when it is not the one it is kept in: a session's graph is saved in a
         # folder of its checkout every session there shares, while its change log stays the session's own.
         self.saved_in: Path | None = None
+        # Whether a saved graph that applied every overlay asked for, and others besides, is held with its own overlays
+        # rather than read whole again: true for a checkout's one graph, whose overlays are those of every session holding
+        # it, fewer just after a restart than when it was saved (card 9b39e3b56078); false for a graph one session or one
+        # tool holds, whose overlays are its own choice.
+        self.keeps_saved_overlays = False
         # What the nodes the graph holds were read from (CDR 0005 §2), saved with them; none when that is not known,
         # as for a graph read only in part, or read whole by a load that was not made current.
         self.manifest: GraphManifest | None = None

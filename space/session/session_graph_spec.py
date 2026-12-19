@@ -530,6 +530,40 @@ with description("a session's graph"):
         with it("should leave a session working in a folder of its own saving in its own folder"):
             expect(self.session.session_graph.saved_file).to(equal(Path(self.session.work_folder) / "graph.json"))
 
+    # Card 9b39e3b56078: the live server threw the saved graph away after each restart ("the saved graph applied
+    # cdd_architecture, not cdd_architecture, cdd_tool, ..."), since the checkout's one graph took the overlays of the
+    # sessions loaded at that moment, fewer just after a restart, and read the whole working copy for about 54 s.
+    with context("saved while one of its two sessions overlaid a pattern, then opened again after a restart by the other alone"):
+        with before.all:
+            _session_of_its_own(self)
+            root = self.session.checkout.root
+            sessions = Sessions(root)
+            sessions.switch("desk", root, create=True)
+            desk = sessions.current()
+            desk.choose_overlays(["cdd_architecture"])
+            sessions.switch("bench", root, create=True)
+            bench = sessions.current()
+            bench.graph_trees([TICKET_FILE])
+            bench.graph.save_json()
+            restarted = Sessions(root).named("bench")
+            self.answer = restarted.graph_trees([TICKET_FILE])
+            self.overlays = [Path(overlay).name for overlay in restarted.graph.overlays]
+            restarted.choose_overlays([])
+            self.after_press = [Path(overlay).name for overlay in restarted.graph.overlays]
+            self.manifest_after_press = restarted.graph.manifest
+
+        with after.all:
+            self.home.close()
+
+        with it("should open from the saved graph, not read whole again"):
+            expect(self.answer.rebuilt_because).to(equal(""))
+
+        with it("should keep the other session's overlay laid on the one graph"):
+            expect(self.overlays).to(equal(["cdd_architecture"]))
+
+        with it("should keep it, and what the graph read, when a session turns off an overlay it never chose"):
+            expect((self.after_press, self.manifest_after_press is not None)).to(equal((["cdd_architecture"], True)))
+
     # CDR 0007 of harness/graph, section 3: the sessions of one checkout hold its one graph in memory, each asked for
     # what it switches on and chooses (card 40207a047912).
     with context("held by two sessions of one checkout"):

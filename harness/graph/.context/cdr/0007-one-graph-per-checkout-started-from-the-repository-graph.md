@@ -147,7 +147,10 @@ change log of its own, while the saved graph it shared recorded a position in wh
   so does a session turning or reading its own rules (*SessionRulesChosen*), and its guidance selection makes it the
   session asked outside any call (`CheckoutGraph.asked_for`), the graph made or not. A view a session draws reads its own session's switches and areas
   (`SessionGraph.viewed`), whichever call asks for it. The overlays applied are those the sessions holding the graph
-  chose, together.
+  chose, together, added to those laid already: an overlay stays laid while the graph lives, and a graph opened from its
+  save keeps the overlays it was saved with when they hold every one asked (`Graph.keeps_saved_overlays`), since fewer
+  sessions hold the graph just after a restart, and asking for exactly theirs threw the save away and read the whole
+  working copy (card 9b39e3b56078).
 - **Told to the sessions.** *CheckoutGraph* is the *WriteFailuresTold* and *MovesTold* of every graph of its checkout:
   a failure goes to the call's chat, else the checkout's chat, as before; a renamed or moved story is followed in the
   idea file of every session of the checkout, since each may name it.

@@ -152,6 +152,7 @@ class CheckoutGraph(WriteFailuresTold):
         graph.failures_told = self
         graph.moves_told = self
         graph.use_patterns_of(main.context_config.root)
+        graph.keeps_saved_overlays = True
         # Laid before the graph opens, so it opens with them: laid after, they let go of the manifest of the files the
         # graph read by names (card a4f1ebb9cc14).
         graph.overlays = self._overlays_chosen
@@ -208,9 +209,18 @@ class CheckoutGraph(WriteFailuresTold):
 
     @property
     def _overlays_chosen(self) -> list[str]:
-        """The overlays every session holding the graph chose, each once, the main session's first."""
+        """The overlays laid on the graph already, then those every session holding it chose, the main session's first,
+        each pattern once: an overlay stays laid while the graph lives, and a graph opened from its save keeps the
+        overlays it was saved with (``Graph.keeps_saved_overlays``). Which sessions hold the graph changes as chats open
+        them, fewer just after a restart, and a session turning off an overlay another still chose changed the overlays
+        too; each change let go of what the graph read and read the whole working copy again (card 9b39e3b56078)."""
         holding = [self.main, *(session for session in self._sessions.held.holding(self) if session is not self.main)]
-        return list(dict.fromkeys(overlay for session in holding for overlay in session.overlays))
+        laid = self._graph.overlays if self._graph is not None else []
+        chosen = [*laid, *(overlay for session in holding for overlay in session.overlays)]
+        by_pattern: dict[str, str] = {}
+        for overlay in chosen:
+            by_pattern.setdefault(Path(overlay).name, overlay)
+        return list(by_pattern.values())
 
     @property
     def _calling(self) -> Session:

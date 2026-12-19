@@ -18,7 +18,7 @@ from harness.graph.explorer import GraphLoaded
 from harness.graph.files_naming import FilesNaming
 from harness.graph.file_lines import long_path
 from harness.graph.graph_build import BuildStep, BuildTask, CheckedFiles, answers_a_chat
-from harness.graph.graph_manifest import FileKey, GraphManifest, ManifestCheck, content_hash
+from harness.graph.graph_manifest import FileKey, GraphManifest, ManifestCheck, content_hash, overlay_names
 from harness.graph.graph_rebuilt import GraphRebuilt
 from harness.graph.graph_sources import GraphSources
 from harness.graph.load_scope import LoadScope
@@ -370,6 +370,7 @@ class GraphReads:
                 self._keep_stamps_of(unusable.rendered)
                 return unusable.rebuilt
             graph.build.heap_settled_unwalked(held_before)
+        overlays = self._overlays_held_with(saved, overlays)
         check = self._saved_checked(saved, chosen, overlays, names)
         if check.manifest is None:
             graph.overlays = overlays
@@ -383,6 +384,19 @@ class GraphReads:
         self._rules_ran_as_saved()
         self.whole_check.checked_as_saved(saved.manifest.file_key)
         return None
+
+    def _overlays_held_with(self, saved: SavedGraph, overlays: list[str]) -> list[str]:
+        """The overlays the graph holds saved with: the saved graph's own, laid on the graph, when the graph keeps a saved
+        graph's overlays (``Graph.keeps_saved_overlays``) and saved applied every one of overlays; else overlays, as
+        asked. A checkout's one graph lays the overlays of every session holding it, fewer just after a restart than when
+        it was saved, so asking for exactly those threw the save away and read the whole working copy (card
+        9b39e3b56078)."""
+        graph = self._graph
+        asked = set(overlay_names(overlays))
+        if not graph.keeps_saved_overlays or not asked <= set(overlay_names(saved.overlays)):
+            return overlays
+        graph.overlays = overlay_names(saved.overlays)
+        return list(graph.overlays)
 
     def _saved_checked(self, saved: SavedGraph, chosen: dict[str, Path], overlays: list[str], names: list[Path]) -> ManifestCheck:
         """The manifest saved keeps checked against the files of names as they are now and those it read; with no
