@@ -135,3 +135,17 @@ def epics_shown(page: Page, epic: str) -> list[str]:
         closed.click()
     page.locator(".tree .node-name", has_text=epic).first.wait_for(timeout=GRAPH_READ_MILLISECONDS)
     return [name for name in page.locator(".tree .node-name").all_inner_texts()]
+
+
+def turn_panes(page: Page, on: list[str]) -> None:
+    """Presses the panel's pane switches until exactly the panes titled in on are on, each press waited for, as a person
+    turns them; a pane the app does not have stays dimmed and is never pressed."""
+    for switch in page.locator(".pane-toggle:not([disabled])").all():
+        title = switch.inner_text()
+        if (switch.get_attribute("aria-pressed") == "true") != (title in on):
+            switch.click()
+            page.locator(".pane-toggle", has_text=title).and_(page.locator(f'[aria-pressed="{str(title in on).lower()}"]')).wait_for()
+    if on:
+        page.locator(".pane").nth(len(on) - 1).wait_for()
+    else:
+        page.locator(".panes-none").wait_for()
