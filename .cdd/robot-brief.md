@@ -47,6 +47,15 @@ Read `cdd_guidance/patterns/cdd_architecture/cdd_architecture.md`, its Overview 
 - **Every fix in this repository follows CDD and must use the CDD architecture** (the person, 2026-12-16). No exception for a small fix, a test or a review follow-up: work it through CDD in its strategy's order (the story and scenario first, then the failing story test, then the code, with node tools for model and context changes), and build every piece of code and every test on the chain above.
 - **A Claude Code mod** (the queue band, the chat bar, the Files app): `cdd_guidance/patterns/cdd_claude_mod/cdd_claude_mod.md`.
 
+## Writing a card of the prompt queue
+
+The person, 2026-12-18: "item descripotion is the what not the how ... thats what steps are for".
+
+- **A card's text says what will be true when it is done**, in one or two sentences a person reads at a glance, with its strategy and level. It holds no list of actions, no file paths to change, no order of work, no done conditions and no quotes of the person, because a card that holds all of that cannot be read on the queue band, and the person cannot tell what the robot is on.
+- **The steps hold how**: five at most, in order, each one piece of work that ends in something to see (a failing example then the change, a list shown to the person, a result on the live app), each step of practice work with its CDD direction. Put what the robot must read first, the files and the checks in the step that needs them, and mark each step done as it is finished so the band shows where the card stands.
+- **Take off what no longer holds.** When a card is done, superseded or moved to another card, mark it done or remove it the same turn, and reword a card whose owner changed; a queue that still shows old cards hides the plan in hand.
+- **A card that waits on nobody's decision is never labelled a decision.** Only a real question to the person, with the choices, is one.
+
 ## Read before a change
 
 - `AGENTS.md`: layout, one-way imports, where context and tests live, test tiers.
