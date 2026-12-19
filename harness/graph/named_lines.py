@@ -54,6 +54,13 @@ def in_shapes_renamed(line: str, shapes: tuple[str, ...], old: str, new: str) ->
     return line
 
 
+def writes_a_shape(text: str, shapes: tuple[str, ...]) -> bool:
+    """Whether a line of text starts, after its indent, with one of shapes writing any name: the place a code file
+    holds a node of the kind that declares them, whatever it is called now, such as a story test's ``# Epic:`` line."""
+    starts = "|".join(re.escape(shape.split(_NAME, 1)[0]) for shape in shapes)
+    return bool(starts) and re.search(rf"^[ \t]*(?:{starts})\S", text, re.MULTILINE) is not None
+
+
 def _whole(line: str, old: str, new: str) -> str:
     """line with each place it writes old whole, no other name running on from it, written with new."""
     return re.sub(rf"(?<![\w$]){re.escape(old)}(?![\w$])", lambda _found: new, line)

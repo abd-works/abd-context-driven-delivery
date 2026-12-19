@@ -11,6 +11,7 @@ from harness.annotations.name import Name
 from harness.graph.file_lines import bytes_on_disk, long_path, searched_text, text_at
 from harness.graph.file_node import FILE_NODE_TYPE
 from harness.graph.location import Location
+from harness.graph.named_lines import writes_a_shape
 from harness.graph.drawn_again import DrawnAgain, DrawnBefore
 from harness.graph.held_still import HeldStill
 from harness.graph.node_lines import NodeLines
@@ -631,12 +632,15 @@ class OpenedStoryMap(OpenedSections):
         return self._shown_as_held() if self.story_sections_moved(moved, old_path, new_path) or folder_moved else shown
 
     def own_folder_files_unread(self, part: StoryNode) -> list[Path]:
-        """Each file of part's own folder under story_tests the graph has not read yet, which a rename of part that moves
-        the folder needs read first: a graph opened by names holds no file under an epic until a story of it is opened.
-        The rename names them before it is made (``StoryNode.files_read_before``), so the graph reads them with the
-        files that link part, in one read."""
+        """Each file of part's own folder under story_tests the graph has not read yet that holds part's own place
+        (``_holds_place_of``), which a rename of part that moves the folder needs read first, so the rename writes its
+        new name there: a graph opened by names holds no file under an epic until a story of it is opened. The rename
+        names them before it is made (``StoryNode.files_read_before``), so the graph reads them with the files that
+        link part, which LinksReaching finds by the paths a link to part writes, in one read. Every other file of the
+        folder moves with it unread, since the folder alone gives it its path: reading all 131 files of an epic's folder
+        held its first rename over 10 s on this repository's map (card c03d9fe96bb4)."""
         own, reads = self._own_folder(part), self._session.graph.reads
-        return [file for file in _files_under(own) if not reads.has_read(file)] if own is not None else []
+        return [file for file in _files_under(own) if not reads.has_read(file) and _holds_place_of(part, file)] if own is not None else []
 
     def _own_folder(self, part: StoryNode) -> Path | None:
         """The folder under story_tests part's path names, when it is there."""
@@ -645,9 +649,9 @@ class OpenedStoryMap(OpenedSections):
         return own if own is not None and long_path(own).is_dir() else None
 
     def folder_made_ready_to_move(self, part: StoryNode, called: str) -> None:
-        """Have the graph read each story file of part's own folder it has not read yet (``own_folder_files_unread``),
-        none once the rename's read of the files linking part read them, so the rename writes the new
-        name at every heading there that names part, and moves each node read from them. Refuse the rename of part, an epic, sub-epic or story, to a name whose folder is called called, before
+        """Have the graph read each file of part's own folder that holds its place and it has not read yet
+        (``own_folder_files_unread``), none once the rename's read of the files linking part read them, so the rename
+        writes the new name at every heading there that is part's, and moves each node read from them. Refuse the rename of part, an epic, sub-epic or story, to a name whose folder is called called, before
         anything is written (*StoryMapEditRefused*): when a folder of that name is there already beside its own, since
         the files of the two would mix; and while a file of its own folder was changed outside this session since the
         graph read it, or waits to be written, since the edit and that change are joined in the file only once the edit
@@ -662,7 +666,7 @@ class OpenedStoryMap(OpenedSections):
         changed = [self._named_in_graph(file) for file in files if graph.files_waiting.is_waiting(file) or graph.manifest is not None and graph.manifest.file_key.changed_since_read(file)]
         if changed:
             raise StoryMapEditRefused(self._model, "rename", f"{', '.join(changed)} changed outside this session, and the rename moves the folder of {part.name}: call graph.refresh with them, and graph.synch when one waits to be written, then rename {part.name} again")
-        graph.reads.open_files([file for file in files if not graph.reads.has_read(file)])
+        graph.reads.open_files(self.own_folder_files_unread(part))
 
     def _own_files_read(self, old_path: str, new_path: str) -> None:
         """Have the graph read each file it has not read yet of the folder old_path names, before a move of its epic or
@@ -2720,6 +2724,14 @@ def _files_under(folder: Path) -> list[Path]:
     """Every file in folder and the folders under it; none when there is no such folder."""
     there = long_path(folder)
     return [folder / file.relative_to(there) for file in sorted(there.rglob("*")) if file.is_file()] if there.is_dir() else []
+
+
+def _holds_place_of(part: StoryNode, file: Path) -> bool:
+    """Whether file, in part's own folder, holds part's own place: a kind that declares the shapes code writes it in,
+    an epic or a sub-epic, only where file writes one of them (``Epic.code_shapes``, such as a story test's
+    ``# Epic:`` line), whatever name it writes; a story in every file of its own folder, its scenarios file and its
+    story tests. Never by part's name, so a file that names it only in prose is left out."""
+    return not part.code_shapes or writes_a_shape(searched_text(file), part.code_shapes)
 
 
 class StepMove(NamedTuple):

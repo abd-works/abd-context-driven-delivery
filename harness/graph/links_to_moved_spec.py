@@ -134,6 +134,24 @@ _SHOWS_PAY = {**_FILES, _PAY_SCENARIOS: (
 }]}, indent=2)}
 
 
+# _SHOWS_PAY with files under the top epic's folder that nothing opened before its rename: a story test writing the epic's
+# heading (``Epic.code_shapes``), a browser story test naming nothing of it, and a note naming it only in prose. Only
+# the files that write its heading or a link to a path under it need reading before the rename; the folder's move takes
+# the others to the new folder as they are.
+_EPIC_STORY_TEST = "story_tests/sell-books/fill-cart/fill_cart_story.test.py"
+_NAMES_NOTHING = "story_tests/sell-books/fill-cart/add-book-to-cart/add-book-to-cart.story.ui_e2e_spec.py"
+_PROSE = "story_tests/sell-books/pay/pay-notes.md"
+_UNOPENED_EPIC = {
+    **_SHOWS_PAY,
+    _EPIC_STORY_TEST: (
+        "from story_test import given, scenario, story, then, when\n\n# Epic: Sell Books\n# Sub-epic: Fill Cart\n\n"
+        'with story("Add Book To Cart"):\n    with scenario("Add one book"):\n        with given("an empty cart"):\n            pass\n'
+    ),
+    _NAMES_NOTHING: "def test_adds_a_book(page):\n    page.goto('/cart')\n",
+    _PROSE: "Notes: Sell Books takes cards first.\n",
+}
+
+
 def _paths_linked(text: str) -> list[str]:
     """The path each link of text names, in its order."""
     return re.findall(r"\]\(#([^)]*)\)", text)
@@ -293,6 +311,44 @@ with description("a node a node tool renames or moves, another file linking it")
 
         with it("should lead the BDD it's link to the story's scenario to its new path"):
             expect(self.project.text_of(_SPEC)).to(contain("#sell-books/load-cart/add-book-to-cart/add-one-book)"))
+
+    with context("a Stories top epic whose folder nobody opened, renamed: a story test writing its heading, one naming nothing, a note naming it in prose"):
+        with before.all:
+            opening = []
+            read_again: list[list[str]] = []
+            open_files = GraphReads.open_files
+            refresh = GraphReads.refresh
+
+            def opened(reads: GraphReads, files: list[Path]) -> None:
+                opening.append(True)
+                try:
+                    open_files(reads, files)
+                finally:
+                    opening.pop()
+
+            def refreshed(reads: GraphReads, paths: list[str], checks: bool = True):
+                if opening:
+                    read_again.append(sorted(Path(path).name for path in paths))
+                return refresh(reads, paths, checks)
+
+            project = BoardsProject(_UNOPENED_EPIC, shown_first=_PAY_SCENARIOS, toolsets=_TOOLSETS)
+            with patch.object(GraphReads, "open_files", opened), patch.object(GraphReads, "refresh", refreshed):
+                project.call_from_chat("epic.rename", file=MAP_FILE, read_path="sell-books", name="Sell Novels")
+            self.project = project
+            self.read_again = read_again
+
+        with it("should read only the files that write its heading or link a path under it, not one naming nothing nor one naming it in prose"):
+            expect(self.read_again).to(equal([["fill_cart_story.test.md", "fill_cart_story.test.py", "queue_spec.py"]]))
+
+        with it("should lead the BDD it's link, which names a path under it and not its name, to the new path"):
+            expect(self.project.text_of(_SPEC)).to(contain("#sell-novels/fill-cart/add-book-to-cart/add-one-book)"))
+
+        with it("should write its new name at the story test's heading"):
+            expect(self.project.text_of(_EPIC_STORY_TEST.replace("sell-books", "sell-novels"))).to(contain("# Epic: Sell Novels\n"))
+
+        with it("should move the files it did not read, as they were"):
+            moved = {file: self.project.text_of(file.replace("sell-books", "sell-novels")) for file in (_NAMES_NOTHING, _PROSE)}
+            expect(moved).to(equal({file: _UNOPENED_EPIC[file] for file in (_NAMES_NOTHING, _PROSE)}))
 
     with context("a Stories story only the session's idea file links, renamed"):
         with before.all:

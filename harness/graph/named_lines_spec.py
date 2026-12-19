@@ -4,7 +4,7 @@ from expects import equal, expect
 from mamba import after, before, describe, it
 
 from harness.graph.file_texts import FileTexts
-from harness.graph.named_lines import NamedLines
+from harness.graph.named_lines import NamedLines, writes_a_shape
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 STORY_TEST = '# Story: Add Book\nwith story("Add Book"):\n    with scenario("Add Book again"):\n# Story: Add Booking\n'
@@ -54,3 +54,14 @@ with describe(NamedLines):
         with it("leaves a longer name on a line given as it was"):
             self.lines.renamed_on({self.file: {4}}, "Add Book", "Add Title")
             expect(self.file.read_text(encoding="utf-8").splitlines()[3]).to(equal("# Story: Add Booking"))
+
+
+with describe("a file's text that may write a node's place in one of its kind's shapes"):
+    with it("is one that does, whatever name the shape writes"):
+        expect(writes_a_shape("from story_test import story\n\n  # Story: Put Book In\n", SHAPES)).to(equal(True))
+
+    with it("is not one that names the node only in prose"):
+        expect(writes_a_shape("Notes: the Add Book story is first.\n", SHAPES)).to(equal(False))
+
+    with it("is not one for a kind that declares no shapes"):
+        expect(writes_a_shape("# Story: Add Book\n", ())).to(equal(False))
