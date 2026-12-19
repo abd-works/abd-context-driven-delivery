@@ -375,6 +375,11 @@ class ServingProcess:
     def _end_after(self, owner: RunningProcess) -> None:
         while owner.alive:
             time.sleep(OWNER_CHECK_SECONDS)
-        self.withdraw(f"the process it belongs to, pid {owner.pid}, ended")
-        # The server's threads would keep the process alive past its owner, so it ends itself once its steps ran.
-        PROCESS_ENDING.end()
+        # The server's threads would keep the process alive past its owner, so it ends itself once its steps ran, even
+        # when it cannot say so: a spec that stopped it deletes its home, whose log is then pending deletion and refuses
+        # the line, and a server that let that error end this thread ran on past its run, holding the run's folder
+        # (card f894abe55676).
+        try:
+            self.withdraw(f"the process it belongs to, pid {owner.pid}, ended")
+        finally:
+            PROCESS_ENDING.end()

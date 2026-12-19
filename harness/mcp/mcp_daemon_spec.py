@@ -207,6 +207,22 @@ with description("the cdd server process") as self:
             with it("should log that it ended, with its pid, its port and why"):
                 expect(_lines_logged(self.home)[-1]).to(equal(f"the cdd server, pid {os.getpid()}, on port {PORT} ended: its listener stopped"))
 
+    # Card f894abe55676: a spec run's server whose home the spec deleted as it stopped could not write that it ended, since
+    # its log was pending deletion; the error ended the watching thread and the server ran on past its run, holding the
+    # run's folder.
+    with context("that belongs to a run whose process has ended, its home being deleted"):
+        with before.each:
+            self.ended = []
+            with patch.object(self.serving.log, "write_line", side_effect=PermissionError("the log is pending deletion")), \
+                    patch("harness.mcp.mcp_daemon.PROCESS_ENDING", SimpleNamespace(end=lambda: self.ended.append(True))):
+                try:
+                    self.serving._end_after(SimpleNamespace(alive=False, pid=_ENDED_SERVER))
+                except PermissionError:
+                    pass
+
+        with it("should end the process all the same"):
+            expect(self.ended).to(equal([True]))
+
     # Card eb3ecfb2cd64: drive C: filled, since a server stopped from outside leaves its graph folders, the runtime builds
     # its lane no longer serves and its heartbeat. The graph's sweep is a step of the clearing's own, standing for every
     # step a higher layer registers, so this spec touches no folder outside its home.
