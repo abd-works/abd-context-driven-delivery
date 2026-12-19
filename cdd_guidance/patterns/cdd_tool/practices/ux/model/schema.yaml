@@ -1,4 +1,4 @@
-# CDD tool overlay on UX. DRAFT for the person's review (card d897d6120891): no pattern class registers it, so no
+# CDD tool overlay on UX. Applied by the name cdd_tool (CddTool in cdd_tool.py), so a
 # graph applies it. Extend only. It reads with the overlays on clean_engineering and stories beside it, whose types
 # it names.
 #

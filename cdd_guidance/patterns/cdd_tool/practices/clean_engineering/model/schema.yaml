@@ -1,5 +1,5 @@
-# CDD tool overlay on clean_engineering. DRAFT for the person's review (card d897d6120891): no pattern class
-# registers it, so no graph applies it. Extend only. It follows cdd_tool.md, accepted by the person on 2026-12-18.
+# CDD tool overlay on clean_engineering. The pattern class is cdd_guidance/patterns/cdd_tool/cdd_tool.py (CddTool), so a graph
+# applies it by the name cdd_tool. Extend only. It follows cdd_tool.md, accepted by the person on 2026-12-18.
 #
 # CDD tool is plain CDD: a Python domain class whose agentic operations the installer publishes as MCP tools, skills,
 # commands, rules files and hooks, and from which it generates the TypeScript model, client, routes, adapter, edits,

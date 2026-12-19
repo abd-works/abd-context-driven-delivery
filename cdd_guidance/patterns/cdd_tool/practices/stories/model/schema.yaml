@@ -1,5 +1,5 @@
-# CDD tool overlay on stories. DRAFT for the person's review (card d897d6120891): no pattern class registers it,
-# so no graph applies it. Extend only. It reads with the overlay on clean_engineering beside it, whose types it names,
+# CDD tool overlay on stories. Applied by the name cdd_tool (CddTool in cdd_tool.py),
+# so a graph applies it. Extend only. It reads with the overlay on clean_engineering beside it, whose types it names,
 # and it has the shape of the LERN overlay on stories (share, domain, server, playwright), with a Python domain tier.
 #
 # A story is extended by its tests, never holds them: the shared story and each tier story is a sub-type of the
