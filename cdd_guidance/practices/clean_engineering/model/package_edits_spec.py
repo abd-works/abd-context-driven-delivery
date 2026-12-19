@@ -170,6 +170,31 @@ with description("a package added"):
         expect(self.script.texts["app/parts-shown/index.ts"]).to(equal("/** Shows parts. */\nexport {};\n"))
 
 
+with description("a package another tool wrote after the graph read the project"):
+    with before.all:
+        # Files an overlay's node tools write, as a hand edit does, after every file of the project was read (card
+        # f9aae68cb36b): the package is found by its folder, as by the file a show names.
+        self.project = EditedProject(_SHOP, _FORMATS)
+        written = {"shop/tools/__init__.py": "", "shop/tools/overlay.py": "class Overlay:\n    size: int = 0\n"}
+        for file, text in written.items():
+            (self.project.root / file).parent.mkdir(parents=True, exist_ok=True)
+            (self.project.root / file).write_text(text, encoding="utf-8", newline="\n")
+        self.shown = self.project.refusal("package.show", file="shop/tools", read_path="shop/tools")
+        self.added = self.project.refusal("package.new_class", file="shop/tools", read_path="shop/tools", name="Typing", code_file="overlay.py")
+        self.member = self.project.refusal("ooad-class.new_member", file="shop/tools/overlay.py", read_path="shop/tools/typing", declaration="typed(name: str): bool")
+        self.texts = self.project.texts
+
+    with after.all:
+        projects_closed()
+
+    with it("is found by its folder"):
+        expect(self.shown).to(equal(""))
+
+    with it("takes a class in a file of its own, and the class a member"):
+        expect((self.added, self.member)).to(equal(("", "")))
+        expect(self.texts["shop/tools/overlay.py"]).to(contain("class Typing:", "def typed(self, name: str) -> bool:"))
+
+
 with description("a package taken away"):
     with before.all:
         self.project, self.answer = _edited({**_SHOP, **_SPARE}, "package.remove", "shop/spare")
