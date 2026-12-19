@@ -70,8 +70,9 @@
     }
   },
   "guidance": {
-    "version": 170,
+    "version": 171,
     "stages": [
+      "specification",
       "implementation"
     ],
     "chips": {
