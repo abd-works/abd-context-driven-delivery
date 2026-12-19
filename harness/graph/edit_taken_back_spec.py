@@ -1,6 +1,7 @@
-"""An edit of several files whose cdd server is killed before it answered: the next server takes it back as it opens the
-project, so each file is as it was before the edit and the change log does not hold it (card 9e638dacde0f), unless every
-file holds what it wrote already, when the files are kept as they are (GitHub #303). Each kill is
+"""An edit of several files whose cdd server is killed before it answered: the next server finishes it as it reads the
+graph, from the change log, writing it in each file it never reached and leaving untouched each file that holds it already
+(GitHub #303); one whose every file holds it already is kept as the files hold it, and one a hand changed a file of since,
+a discard, and one that kept no change are taken back (card 9e638dacde0f). Each kill is
 made here by copying the project as it is on disk at that moment, its edit then that of a process no longer there, and
 opening the copy; edit_taken_back_heavy_spec.py kills a real process."""
 
@@ -76,6 +77,19 @@ class _NextServer:
             self.logged = copy.operations_logged
         self.tree = _tree(copy.root)
 
+    def read(self, file: str = "work/job.py", read_path: str = "work/task") -> _NextServer:
+        """Have the graph read, as a chat's first call after a start does, which finishes the edit from the log; each file
+        as it is then, with the time each was last written."""
+        with patch.object(SessionGraph, "_told", lambda _, said, context, chat="": self.told.append((chat, said))):
+            self.shown = self.project.call("ooad-class.show", file=file, read_path=read_path)
+            self.logged = self.project.operations_logged
+        self.tree = _tree(self.project.root)
+        return self
+
+
+def _written_at(project: EditedProject, file: str) -> int:
+    return (project.root / file).stat().st_mtime_ns
+
 
 def _log_of(project: EditedProject) -> Path:
     return next((project.root / ".sessions").rglob("change-log.jsonl"))
@@ -93,6 +107,9 @@ def _renamed() -> tuple[EditedProject, _Killed]:
     return project, _Killed(project, lambda: project.call("ooad-class.rename", file="work/job.py", read_path="work/job", name="Task"))
 
 
+_RENAMED = {file: text.replace("Job", "Task") for file, text in _FILES.items()}
+
+
 with description("an edit of several files whose server is killed before it answered"):
     with after.all:
         projects_closed()
@@ -103,27 +120,37 @@ with description("an edit of several files whose server is killed before it answ
             copies = self.killed.copies[:-1]
             self.before = [_tree(copy.root) for copy in copies]
             self.kept = [_log_of(copy).read_text(encoding="utf-8") for copy in copies]
-            self.next = [_NextServer(copy) for copy in copies]
-            self.opened = [each.project.texts for each in self.next]
-            self.next[-1].project.call("ooad-class.rename", file="work/job.py", read_path="work/job", name="Task")
-            self.made_again = self.next[-1].project.texts
+            self.next = [_NextServer(copy).read() for copy in copies]
 
         with it("should have the file's text before and after on disk in the change log before the file is written"):
             first = [json.loads(line) for line in self.kept[0].splitlines() if '"before"' in line]
             expect((len(first), self.before[0])).to(equal((1, {file: text.encode() for file, text in _FILES.items()})))
 
-        with it("should have every file as before the edit once the next server opened the project"):
-            expect(self.opened).to(equal([_FILES] * 4))
+        with it("should finish the edit in every file once the next server read the graph"):
+            expect([each.project.texts for each in self.next]).to(equal([_RENAMED] * 4))
 
-        with it("should hold no change of it in the change log"):
-            expect([each.logged for each in self.next]).to(equal([[]] * len(self.next)))
+        with it("should keep its change in the change log"):
+            expect([each.logged for each in self.next]).to(equal([["rename"]] * len(self.next)))
 
-        with it("should tell the chat that asked for it, in one line, that it was not made"):
+        with it("should tell the chat that asked for it, in one line, that it is finished from the change log"):
             expect([(chat, said.count("\n")) for each in self.next for chat, said in each.told]).to(equal([(_CHAT, 0)] * len(self.next)))
-            expect(self.next[-1].told[0][1]).to(contain("the edit was not made", "use/first.py", _CARD))
+            expect(self.next[-1].told[0][1]).to(contain("finished from the change log", _CARD))
 
-        with it("should be made whole when the chat makes it again"):
-            expect(self.made_again).to(equal({file: text.replace("Job", "Task") for file, text in _FILES.items()}))
+    with context("that adds a member, killed after its first file and before its last"):
+        with before.all:
+            project = EditedProject(_FILES)
+            project.chat = _CHAT
+            killed = _Killed(project, lambda: project.call("ooad-class.new_member", file="work/job.py", read_path="work/job", declaration="stop(): None"))
+            self.copy = killed.copies[-2]
+            self.reached = next(file for file, text in _tree(self.copy.root).items() if text != _FILES[file].encode())
+            self.written_at = _written_at(self.copy, self.reached)
+            self.next = _NextServer(self.copy).read(read_path="work/job")
+
+        with it("should hold the member once in its code and once in its card"):
+            expect([self.next.project.texts[file].count("stop") for file in ("work/job.py", _CARD)]).to(equal([1, 1]))
+
+        with it("should leave the file it reached untouched"):
+            expect(_written_at(self.copy, self.reached)).to(equal(self.written_at))
 
     # GitHub #303: a server ended after every file of an edit was written, before it answered; the next server put the
     # files back, taking out a line a person had committed already, and said they were as before.
@@ -152,11 +179,11 @@ with description("an edit of several files whose server is killed before it answ
         with before.all:
             _, killed = _renamed()
             self.staged = [sum(file.endswith(STAGED_SUFFIX) for file in _tree(copy.root)) for copy in killed.at_swaps]
-            self.trees = [_NextServer(copy).tree for copy in killed.at_swaps]
+            self.trees = [_NextServer(copy).read().tree for copy in killed.at_swaps]
 
-        with it("should have every file as before the edit once the next server opened the project, and no staged text"):
+        with it("should finish the edit in every file once the next server read the graph, and leave no staged text"):
             expect(self.staged).to(equal([1] * 4))
-            expect(self.trees).to(equal([{file: text.encode() for file, text in _FILES.items()}] * 4))
+            expect(self.trees).to(equal([{file: text.encode() for file, text in _RENAMED.items()}] * 4))
 
     with context("that discards a change waiting for a file"):
         with before.all:
@@ -182,11 +209,16 @@ with description("an edit of several files whose server is killed before it answ
             (copy.root / "use/first.py").write_text("# mine\n", encoding="utf-8", newline="\n")
             self.next = _NextServer(copy)
 
-        with it("should keep the person's words and put every other file back"):
-            expect(self.next.project.texts).to(equal({**_FILES, "use/first.py": "# mine\n"}))
+        with it("should keep the person's words and every other file as the edit wrote it"):
+            expect(self.next.project.texts).to(equal({**_RENAMED, "use/first.py": "# mine\n"}))
 
-        with it("should name that file to the chat"):
-            expect(self.next.told[0][1]).to(contain("could not be put back", "first.py holds what another hand wrote there"))
+        with it("should hold no change of it in the change log"):
+            expect(self.next.logged).to(equal([]))
+
+        with it("should tell the chat one line for each file, naming the one a hand changed"):
+            said = self.next.told[0][1]
+            expect((said.count("\n"), said)).to(equal((len(_FILES), said)))
+            expect(said).to(contain("use/first.py: another hand changed it", f"{_CARD}: holds the edit"))
 
     with context("with a file whose line endings git changed before the next server started"):
         with before.all:
@@ -195,10 +227,10 @@ with description("an edit of several files whose server is killed before it answ
             self.changed = next(name for name, text in _tree(copy.root).items() if text != _FILES[name].encode())
             file = copy.root / self.changed
             file.write_bytes(file.read_bytes().replace(b"\n", b"\r\n"))
-            self.put_back = _NextServer(copy).tree[self.changed]
+            self.kept = _NextServer(copy).read().tree[self.changed]
 
-        with it("should put its text back with the line endings the file has"):
-            expect(self.put_back).to(equal(_FILES[self.changed].replace("\n", "\r\n").encode()))
+        with it("should keep the edit's text in it with the line endings the file has"):
+            expect(self.kept).to(equal(_RENAMED[self.changed].replace("\n", "\r\n").encode()))
 
     with context("that another server, still running, makes"):
         with before.all:

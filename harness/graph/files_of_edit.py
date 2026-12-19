@@ -43,19 +43,23 @@ class EditPartlyTakenBack(RuntimeError):
 def edit_whole(graph: Graph, tries_waiting: bool = True) -> Iterator[EditInLog]:
     """Keep what this thread writes while the block runs as one edit's in graph's change log (``ChangeLog.edit_whole``),
     asked for by the chat of the call being answered. An edit another server was killed in the middle of since the graph
-    opened, as one still ending while this one started, is taken back first, and each file that waits is written when it
-    can be (*FilesWaiting*), unless tries_waiting is false, as for one that undoes the edit they wait for. Once the edit
-    is over, or failed, each file of it that waits is said on the call, for its answer, and each file changed outside that it was made in is joined with what was written there, and read as
-    it is then; the chat is told each file that waits since this edit, and each edit a file saved outside took out
-    (*EditsTakenOut*). Each markdown and code format that has not written
-    a change of it is kept with it, so the log holds it until they have (``ChangeLog.edit_held``)."""
+    opened, as one still ending while this one started, is settled first (*EditsLeftHalfway*), one finished from the log
+    written by the graph's replay before this edit is made, and each file that waits is written when it can be
+    (*FilesWaiting*), unless tries_waiting is false, as for one that undoes the edit they wait for. Once the edit is over,
+    or failed, each file of it that waits is said on the call, for its answer, and each file changed outside that it was
+    made in is joined with what was written there, and read as it is then; the chat is told each file that waits since
+    this edit, and each edit a file saved outside took out (*EditsTakenOut*). Each markdown and code format that has not
+    written a change of it is kept with it, so the log holds it until they have (``ChangeLog.edit_held``)."""
     log, waiting = graph.changes, graph.files_waiting
     if log.edit_made_here is not None:
         yield log.edit_made_here
         return
-    read_again = [*EditsLeftHalfway(graph).settled(), *(waiting.tried() if tries_waiting else ())]
+    halfway = EditsLeftHalfway(graph)
+    read_again = [*halfway.settled(), *(waiting.tried() if tries_waiting else ())]
     if read_again:
         graph.reads.refresh([str(path) for path in read_again], checks=False)
+    if halfway.finished_any:
+        graph.replayed_from_log()
     call = CALLS_BEING_ANSWERED.current
     try:
         with log.edit_whole(call.chat_id if call is not None else "", waiting.branch) as edit:

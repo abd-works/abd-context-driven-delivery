@@ -1525,7 +1525,8 @@ class PersistentNode(ModelNode):
 
     def _place_renamed(self, format: str, change: NodeChange, at: Location | None = None) -> bool:
         """Write the rename at the node's place in format, a format it is written in besides its own file's, such as the
-        card a model document gives a class its code declares, as that format's node class writes its own lines;
+        card a model document gives a class its code declares, as that format's node class writes its own lines, with
+        the name the change gives;
         whether that class could write it there. A node with no place in format has nothing to write there
         (``_nothing_to_write_in``), such as a screen of the information architecture no html mockup shows. A node placed at no line of format's file, or a kind that cannot write the rename on its lines
         there, refuses the rename (*OwnLinesNotWritten*), which ``write_in`` tells as the format's failure, so each
@@ -1535,7 +1536,10 @@ class PersistentNode(ModelNode):
         if place is None:
             return self._nothing_to_write_in(format)
         kind = type(self).kind_written_by(self._formats_writing(format).adapter_class(format))
-        kind.named(change.node_name).standing_on(node).renamed_on_own_lines(self.plain_lines_edited(node, place, "rename"), self.name)
+        # The name the change gives, not the node's: a replay writes this format before the node's own file, while the
+        # node still holds its name before the rename, which wrote it there unchanged (GitHub #303).
+        name = str(change.arguments.get("name") or self.name)
+        kind.named(change.node_name).standing_on(node).renamed_on_own_lines(self.plain_lines_edited(node, place, "rename"), name)
         return True
 
     @classmethod

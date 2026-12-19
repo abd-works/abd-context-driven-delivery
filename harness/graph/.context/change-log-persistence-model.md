@@ -420,6 +420,7 @@ Such a change was never written there: its format was off, or failed. Its file m
 + drawn_without(undone: list[DrawingUndone]): None
 + wait_past(position: int, seconds: float): None
 + stops_waiting(file: str, edit: EditInLog): None
++ kept_to_finish(edit: EditInLog, reached: list[str]): None
 
 ## FilesOfEdit
 
@@ -433,10 +434,15 @@ Such a change was never written there: its format was off, or failed. Its file m
 
 ## EditsLeftHalfway
 
-*EditsLeftHalfway* are the edits in a graph's log whose server was killed before it answered them (`edits_left_halfway.py`). Each is settled as the graph opens, and before an edit for one left since. An edit whose every file holds what it wrote last is kept as its files hold it: its changes leave the log, the graph reads the files as they are, and the chat that asked for it is told in one line which files hold it and that graph.synch brings the other formats to it (GitHub #303: a person had committed such a file before the next server put it back). Any other is taken back through the same `FileTexts.put_back` a failed edit uses, and the chat is told in one line (*WriteFailuresTold* `taken_back`); a discard left halfway is always taken back.
+*EditsLeftHalfway* are the edits in a graph's log whose server was killed before it answered them (`edits_left_halfway.py`). Each is settled as the graph opens, and before an edit for one left since. An edit whose every file holds what it wrote last is kept as its files hold it: its changes leave the log, the graph reads the files as they are, and the chat that asked for it is told in one line which files hold it and that graph.synch brings the other formats to it (GitHub #303: a person had committed such a file before the next server put it back).
+
+An edit that made a change and reached only some of its files is finished from the log, never by putting a file back, even for a moment, so a server killed again meanwhile loses nothing. Each active format whose every file of the edit holds what it wrote takes the edit's changes (`ChangeLog.took`), then the edit is answered with its changes kept (`ChangeLog.kept_to_finish`), so the replay as the graph is read (`Graph.replayed_from_log`) writes them in each format that does not hold them, and none twice; a file the edit reached is left untouched. The chat is told in one line that the edit is finished from the change log, which files it is written in and which held it already. An edit left since the graph opened is finished the same way before the next edit (`finished_any`, *FilesOfEdit* `edit_whole`).
+
+When a file of such an edit holds neither what the edit wrote nor what it held before, another hand changed it since, so the edit is not finished: every file is left as it is, its changes leave the log, and the chat is told one line for each file, saying which holds the edit, which a hand changed and which the edit never reached. A discard left halfway, and an edit that kept no change, are taken back through the same `FileTexts.put_back` a failed edit uses, and the chat is told in one line (*WriteFailuresTold* `taken_back`).
 
 + EditsLeftHalfway(graph: Graph)
 ------
++ finished_any: bool
 + settled(): list[Path]
 	-> [ChangeLog](change-log-persistence-model.md#changelog).left_halfway
 	-> [ChangeLog](change-log-persistence-model.md#changelog).taken_back(edit)

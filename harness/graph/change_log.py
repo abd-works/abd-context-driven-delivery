@@ -655,6 +655,15 @@ class ChangeLog:
             self._read()
             return [edit for edit in reversed(list(self._edits.values())) if not edit.is_answered and edit.process.is_gone]
 
+    def kept_to_finish(self, edit: EditInLog, reached: list[str]) -> None:
+        """Answer that edit, left halfway, keeping its changes in the log: no format has passed them, so the replay as
+        the graph is read writes each in every format that has not taken it (*EditsLeftHalfway*). Only reached, the files
+        that hold it, keep the lines it changed: the replay writes every other one as an edit of its own, so a file the
+        edit never reached is not told as saved outside, the edit taken out of it."""
+        with self._lock:
+            edit.writes = [write for write in edit.writes if write.file in reached]
+            self._answered(edit)
+
     def taken_back(self, edit: EditInLog) -> None:
         """Keep that edit, left halfway, was taken back: the changes it appended leave the log with it, in one line."""
         with self._lock:
