@@ -230,9 +230,8 @@ on the overlay's node, and annotations kept as words.
 1. The shared base `SessionExplorer`, one of the seven the example names. It is written in
    `space/session/files/session_explorer.py`, which a load of `session.py` alone does not read, so the Clean Engineering
    reading holds no class for it and the overlay types six shared bases.
-2. `publishedBy` on each MCP tool and command (`McpInstallation`, `CommandInstallation`) and `readBy` on each CDD
-   annotation. The schema makes both links to `cddInstaller` nodes, and no installer is typed until card 70268cfcb72f,
-   so no tool, command or annotation has them.
+2. `publishedBy` on each MCP tool and command (`McpInstallation`, `CommandInstallation`). The schema makes it a link
+   to `cddInstaller` nodes, and no installer is typed until card 70268cfcb72f, so no tool or command has it.
 3. The command's installed file, `.claude/commands/space/session/close-session.md`. The load names the command,
    `/close-session`, and not the file the installer writes for it.
 4. `testedBy`, the link to the story "Switch Session". It goes to the Stories overlay's nodes, which this load does not
@@ -260,10 +259,8 @@ on the overlay's node, and annotations kept as words.
 11. `kind` on a CDD annotation. The schema asks for it; the load sets none, and the example writes the kind
     `cdd_tool.md` lists the annotation under (`@mcp` mcp, `@agent_tool` python, `@command` ide-files, `@data_field`
     typescript), with `@idempotent` as mcp and `@noSessionLog` as python by the file that declares them.
-12. `readBy` on `@idempotent` and `@noSessionLog`. The example writes none: no installer reads them, since the cdd
-    server reads `@idempotent` (`ProjectToolsets.is_idempotent`) and the agent tool reads `@noSessionLog`
-    (`AgentTool.should_log_session_invocation`) at each call. The schema's `readBy: cddInstaller [1..*]` cannot be met
-    for them, nor for `@long_call` and `@waits_for_news`, which the cdd server also reads at each call.
+12. Closed on 2026-12-18: `readBy` was taken out of `cddAnnotation`, in the schema and in the example, because no
+    load made the link.
 13. A data field links only to `@data_field`. Its `@property` is no CDD annotation: the Clean Engineering property is
     `annotatedWith` `builtins.property`, which the overlay leaves alone. The example writes the same.
 14. Where a CDD annotation sits. Each is a root of its own in the load, at the path its name gives (`mcp`,
@@ -287,5 +284,4 @@ on the overlay's node, and annotations kept as words.
    today: only a module-level assignment of a lower-case name to a class or an instance of one declares one.
 3. Rule findings land on the Clean Engineering node only, never on the overlay's node that refines it, though its
    `is:` type carries the same rules.
-4. `readBy` on the annotations the cdd server or the agent tool reads at each call (difference 12): the schema asks
-   for an installer, and none reads them.
+4. Closed on 2026-12-18: `readBy` was taken out of `cddAnnotation`.
