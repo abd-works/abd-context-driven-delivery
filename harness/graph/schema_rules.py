@@ -202,8 +202,14 @@ class PracticeSchema:
     def rule_label(self, node_type: str, slug: str) -> str:
         """``practice.node.rule``, or ``lern.domain.driven.practice.node.rule`` for a rule a pattern adds."""
         body = f"{self.key}.{node_type}.{slug}"
-        owner = self._added.pattern_adding(node_type, slug, self._without_overlays.types)
+        owner = self.pattern_adding(node_type, slug)
         return body if owner is None else f"{owner.replace('_', '.')}.{body}"
+
+    def pattern_adding(self, node_type: str, slug: str = "") -> str | None:
+        """The name of the applied pattern that adds the rule slug to node_type, or that adds node_type itself, which
+        the practice's own schema lacks; None for the practice's own rule and type. A view of a session that did not
+        choose that pattern leaves out what it adds (*Filter* ``overlays_left_out``)."""
+        return self._added.pattern_adding(node_type, slug, self._without_overlays.types)
 
     def rule_labels(self, types_by_rule: dict[str, list[str]]) -> list[str]:
         return sorted({self.rule_label(node_type, slug) for slug, types in types_by_rule.items() for node_type in types})

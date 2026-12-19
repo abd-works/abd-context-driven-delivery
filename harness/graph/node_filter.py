@@ -26,7 +26,9 @@ class FilterRequest(TypedDict, total=False):
     for: practice(s), type(s), a name, the identities a view names (``identities``, as every format writes a node's),
     rules, relationships (``metrics`` among them, for the nodes that have a metric, such as a measured figure), whether only violations, path(s), the files a node must itself be written in (``written_in``), the format groups a view chose (``formats``, such as
     ``markdown``, ``code`` or ``diagram``), and the areas a session narrows its views to (``areas``: node paths by
-    practice key, as a session's three areas hold them). A key that takes a list also takes one value under its singular
+    practice key, as a session's three areas hold them), and the pattern overlays laid on the graph that a view leaves
+    out (``overlays_left_out``, each by its folder or its name), with every node type and rule only they add, since the
+    checkout's one graph keeps laid an overlay one session chose while another did not. A key that takes a list also takes one value under its singular
     name. A practice and a node type may be written in any case: ``BDD`` or ``Clean Engineering``, ``description`` or
     ``ooad-class``."""
 
@@ -43,6 +45,7 @@ class FilterRequest(TypedDict, total=False):
     written_in: list[str]
     formats: list[str]
     areas: dict[str, list[str]]
+    overlays_left_out: list[str]
 
 
 class FilterChoices:
@@ -195,6 +198,10 @@ class Filter:
         # under one of them, by node id, since every node below a node asks it again on its way up.
         self._area_ids: set[str] | None = None
         self._in_area: dict[str, bool] = {}
+        # The patterns whose node types and rules a view leaves out, by name, and whether each practice's node type and
+        # rule is one only such a pattern adds, by practice key, type and slug, worked out once for this request.
+        self.overlays_left_out = frozenset(Path(overlay).name for overlay in request.get("overlays_left_out") or [])
+        self._added_by_left_out: dict[tuple[str, str, str], bool] = {}
 
     def _listed(self, request: FilterRequest, many: str, one: str) -> list[str]:
         """A request key that takes a list or a single value, such as ``types`` or ``type``."""
@@ -213,6 +220,8 @@ class Filter:
             return False
         if self.practices and node.practice.key not in self.practices:
             return False
+        if self.overlays_left_out and self._added_by_overlay_left_out(node, ""):
+            return False
         if self.violations and not self._fails_selected_rule(node):
             return False
         if self.relationships and not self._on_relationship(node):
@@ -224,6 +233,20 @@ class Filter:
         if self.paths:
             return self._listed_or_below_listed(node)
         return not self.formats or self._in_chosen_format(node)
+
+    def shows_rule(self, node: Node, slug: str) -> bool:
+        """Whether a view shows the rule slug on node: every rule but one only a pattern overlay it leaves out adds."""
+        return not self.overlays_left_out or not self._added_by_overlay_left_out(node, slug)
+
+    def _added_by_overlay_left_out(self, node: Node, slug: str) -> bool:
+        """Whether a pattern of ``overlays_left_out`` adds slug to node's type, or with no slug, adds the type itself."""
+        if node.practice is None:
+            return False
+        key = (node.practice.key, node.type, slug)
+        added = self._added_by_left_out.get(key)
+        if added is None:
+            added = self._added_by_left_out[key] = node.schema.pattern_adding(node.type, slug) in self.overlays_left_out
+        return added
 
     def may_keep_below(self, node: Node) -> bool:
         """Whether the files behind node the graph has not read yet may hold a node this filter keeps, so a tree shows node

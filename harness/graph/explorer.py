@@ -616,7 +616,7 @@ class ExplorerLevel:
         """The rules of node the filter shows at its home place; none for a practice's root or a group."""
         if node.is_group or node.type == "Practice":
             return []
-        return answered_rules(node).chosen(self._wanted.violations, list(self._wanted.rules))
+        return [rule for rule in answered_rules(node).chosen(self._wanted.violations, list(self._wanted.rules)) if self._wanted.shows_rule(node, rule.slug)]
 
 
 class MadeInTree:

@@ -550,7 +550,16 @@ class SessionGraph(WriteFailuresTold):
             if not types:
                 return None
         areas = chosen.get("areas") or self._session.filter.shown_areas
-        return {**chosen, "practices": practices, "paths": paths, "types": types or wanted, "formats": guidance.formats_shown if is_narrowed else [], **({"areas": areas} if areas else {})}
+        left_out = self._overlays_left_out
+        return {**chosen, "practices": practices, "paths": paths, "types": types or wanted, "formats": guidance.formats_shown if is_narrowed else [], **({"areas": areas} if areas else {}), **({"overlays_left_out": left_out} if left_out else {})}
+
+    @property
+    def _overlays_left_out(self) -> list[str]:
+        """The pattern overlays laid on the graph that this session did not choose, by name: the checkout's one graph keeps
+        an overlay laid while it lives, so as not to read the working copy again when a session takes it off (card
+        9b39e3b56078), and a view of this session leaves out the node types and rules only they add."""
+        chosen = {Path(overlay).name for overlay in self._session.overlays}
+        return [name for name in dict.fromkeys(Path(overlay).name for overlay in self.graph.overlays) if name not in chosen]
 
     def _shown_practices(self, node_filter: FilterRequest) -> list[str]:
         """The practices a view shows: those of the graph this session switches on, never those of the session a call
