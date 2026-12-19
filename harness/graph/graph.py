@@ -1524,8 +1524,9 @@ class GraphExplorer:
         node = self.node(node_id)
         if node is None:
             return None
-        self.reads.open_own_file(node)
-        node = self.node(node_id) or node
+        node = self._held_once_read(node, self.reads.open_own_file)
+        if node is None:
+            return None
         reached = LinesReached([node, *self.member_nodes()])
         return NodeSource(node, members=self._sources_of(reached.members_from([node]), reached), reached=reached)
 
@@ -1554,8 +1555,8 @@ class GraphExplorer:
         node = self.node(node_id)
         if node is None:
             return None
-        self.reads.open_viewed(node)
-        return list(EditableFacts(self.node(node_id) or node))
+        node = self._held_once_read(node, self.reads.open_viewed)
+        return None if node is None else list(EditableFacts(node))
 
     @idempotent
     @mcp
@@ -1654,12 +1655,27 @@ class GraphExplorer:
         node = self.node(node_id)
         if node is None:
             return None
-        self.reads.open_viewed(node)
+        node = self._held_once_read(node, self.reads.open_viewed)
         self.reads.whole_check.look_again()
-        node = self.node(node_id) or node
+        if node is None:
+            return None
         level = ExplorerLevel(Filter(self, self.practices.narrowed(filter)))
         kept = level.opened(node, node.parent)
         return kept if kept is not None else ExplorerEntry(node, label=level.label_at(node, node.parent))
+
+    def _held_once_read(self, node: Node, read: Callable[[Node], None]) -> Node | None:
+        """node once read has read its files: the node of its id the graph holds after the read, or, when the read took
+        it out and held its place under another id, the node now at the path node had before the read (path identity,
+        never its name); none when its practice holds neither. The node the read took out has no placing edge, so it
+        stands at a path of its name alone with no children, and a pane that opened it by the id it drew showed it
+        empty (card c03d9fe96bb4)."""
+        node_id, path = node.node_id, node.path
+        in_graph = node.practice.reading.in_graph if node.practice is not None else None
+        read(node)
+        held = self.node(node_id)
+        if held is not None or in_graph is None:
+            return held
+        return in_graph.root if in_graph.root.path == path else in_graph.node_at_path(path)
 
     def made_in_tree(self, nodes: list[Node]) -> list[MadeInTree]:
         """Where the explorer tree shows each of nodes, which an edit made, read as explorer_trees reads them with no
