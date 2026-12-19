@@ -36,7 +36,12 @@ const isMapRead = (path: string): boolean => path === SESSION_MAP_READ || MAP_RE
 // those edits is wrong, and no failure either, since nothing failed. The board's server answers it 503 with this kind
 // (http-exception.ts), and the server's words follow the kind in its text.
 const CATCHING_UP = 'StoryMapCatchingUp'
-const wordsAfterKind = (said: string): string => said.slice(said.indexOf(`${CATCHING_UP}: `) + CATCHING_UP.length + 2)
+// What the cdd server refuses a read of the session's map with when the session has no story map where it writes one
+// (SessionHasNoStoryMap in story_map.py): nothing failed and nothing will change by reading again, so the page says the
+// session has no story map and how to make one, and reads no more. Every server passes the tool's words on.
+const NO_STORY_MAP = 'SessionHasNoStoryMap'
+const wordsAfterKind = (said: string, kind: string = CATCHING_UP): string => said.slice(said.indexOf(`${kind}: `) + kind.length + 2)
+const namesNoStoryMap = (said: string): boolean => said.includes(`${NO_STORY_MAP}: `)
 
 // A call the server answered with a failure, said as the page shows it, and its kind when the server names one.
 class Refusal {
@@ -94,6 +99,10 @@ export class StoryMapApi extends BrowserApi {
   // brings the map.
   catchingUp: string | null = null
 
+  // What the last read of the session's map said when the session has no story map, in the server's words; null once a
+  // read brings the map. The page's reading reads no more while it says so (useRootReading).
+  notThere: string | null = null
+
   // What the server said when it last refused a call, as the page shows it: the reason an edit the Story UI drew was
   // not saved (StoryMapClient.edited).
   refusal: string | null = null
@@ -117,12 +126,16 @@ export class StoryMapApi extends BrowserApi {
     if (readFailed) throw readFailed
     const answer = answerOf<Result>(path, met)
     if (!(answer instanceof Refusal)) {
-      if (path === SESSION_MAP_READ) this.catchingUp = null
+      if (path === SESSION_MAP_READ) [this.catchingUp, this.notThere] = [null, null]
       return answer
     }
     const catchingUp = answer.kind === CATCHING_UP
-    if (path === SESSION_MAP_READ) this.catchingUp = catchingUp ? wordsAfterKind(answer.message) : null
-    return catchingUp ? null : this.refused(answer.message, path, body)
+    const noMap = path === SESSION_MAP_READ && namesNoStoryMap(answer.message)
+    if (path === SESSION_MAP_READ) {
+      this.catchingUp = catchingUp ? wordsAfterKind(answer.message) : null
+      this.notThere = noMap ? wordsAfterKind(answer.message, NO_STORY_MAP) : null
+    }
+    return catchingUp || noMap ? null : this.refused(answer.message, path, body)
   }
 
   // The chat told of a refused call is told the call itself, its path and what it sent, so it can fix the cause. A

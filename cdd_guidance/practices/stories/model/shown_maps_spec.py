@@ -16,7 +16,7 @@ from harness.graph.open_nodes import page_of_file
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 import cdd_guidance.patterns  # noqa: F401 - registers the patterns with the graph's overlays
 from cdd_guidance.practices.stories.model.shown_maps import TRIED_ALONE, WAITED_AT_MOST_SECONDS, ShownMaps, StoryMapCatchingUp
-from cdd_guidance.practices.stories.model.story_map import Epic, StoryMap
+from cdd_guidance.practices.stories.model.story_map import Epic, SessionHasNoStoryMap, StoryMap
 from space.session.spec_support.throwaway_project import ThrowawayProject
 
 _MAP_FILE = ".context/story-map.md"
@@ -204,6 +204,24 @@ def _polled_again(self, changed: bool) -> None:
         self.graph.revision += 1
 
 with description("the story map the Story UI polls"):
+    # Card f346f7bd3d15: on a project with no story map, the poll was refused StoryNodeNotFound, which the Story UI read
+    # as a failed read, told the chat of it and read again about six times a minute, showing "Loading the story map"
+    # for ever. The refusal now says by its kind that the session has no story map, which the page shows as a state.
+    with context("of a session that has no story map where it writes one"):
+        with before.all:
+            self.project = _Project()
+            (self.project.root / _MAP_FILE).unlink()
+            try:
+                self.refusal = StoryMap.open_in_session(call=self.project.call)
+            except LookupError as refused:
+                self.refusal = refused
+
+        with after.all:
+            self.project.removed()
+
+        with it("should be refused as the session having no story map, not as a failure to read it"):
+            expect(self.refusal).to(be_a(SessionHasNoStoryMap))
+
     with context("shown, then an empty epic removed through its tools"):
         with before.all:
             self.project = _Project()

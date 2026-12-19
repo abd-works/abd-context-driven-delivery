@@ -3168,6 +3168,61 @@ describe('a Story UI page following the open session while its map catches up wi
   })
 })
 
+// Card f346f7bd3d15: on a project with no story map, the page read the session's map about six times a minute, each read
+// refused and handed to the guidance page as a failure, asked the server's progress every second, and said "Loading the
+// story map" for ever. The server refuses the read as SessionHasNoStoryMap; the page says so and how to make one, once.
+describe('a Story UI page following the open session of a project that has no story map', () => {
+  const SAID = 'orders has no story map where the session writes its story map'
+  const noMapShown = () => screen.queryByRole('status', { name: 'The session has no story map' })
+  const later = async (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms) })
+  const posted: string[] = []
+  const openedNow = () => render(<StoryMapWorkspaceView file={null} failures={framed('')} />)
+
+  beforeEach(() => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    posted.length = 0
+    vi.stubGlobal('fetch', async (path: string) => {
+      posted.push(path)
+      return path.endsWith('/cdd/progress')
+        ? new Response('[]', { status: 200, headers: { 'content-type': 'application/json' } })
+        : new Response(JSON.stringify({ error: `cdd story-map.open_in_session failed: SessionHasNoStoryMap: ${SAID}` }), { status: 502 })
+    })
+  })
+  afterEach(() => vi.useRealTimers())
+
+  it('should say the session has no story map, in the words of the server', async () => {
+    openedNow()
+    await later(100)
+    expect(noMapShown()?.textContent).toContain(SAID)
+  })
+
+  it('should say how to make one', async () => {
+    openedNow()
+    await later(100)
+    expect(noMapShown()?.textContent).toContain('story map fidelity')
+  })
+
+  it('should no longer say it is loading the story map', async () => {
+    openedNow()
+    await later(100)
+    expect(screen.queryByText('Loading story map…')).toBeNull()
+  })
+
+  it('should hand no failure to the guidance page', async () => {
+    openedNow()
+    await later(100)
+    expect(saidToFrame).toEqual([])
+  })
+
+  it('should not read the map again, nor ask the server its progress, in a minute left idle', async () => {
+    openedNow()
+    await later(100)
+    posted.length = 0
+    await later(60_000)
+    expect(posted).toEqual([])
+  })
+})
+
 // Card 17d7688e8ff0, B2 for the Story UI: the page read the whole map, 1.11 MB on this repository, every two seconds
 // to find the edits made elsewhere, and each read waited 30 s and was refused while other chats' edits held the graph.
 // It now reads it again once the graph's following tells it of an edit of a Stories node it did not make itself.

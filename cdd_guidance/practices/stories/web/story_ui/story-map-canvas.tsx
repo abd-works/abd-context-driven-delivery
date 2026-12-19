@@ -53,10 +53,11 @@ interface StoryMapShownViewProps {
 // The story map a page shows: loading, or drawn whole with its toolbar and what it is saving; a read that fails is said
 // on the framing page's error icon, and the page reads again until one answers.
 export function StoryMapShownView({ file, failures, following = null }: StoryMapShownViewProps) {
-  const { client, edit, showInChat, catchingUp, refusedEntries, followed, failed } = useStoryMapPage(file, failures, following);
+  const { client, edit, showInChat, catchingUp, notThere, refusedEntries, followed, failed } = useStoryMapPage(file, failures, following);
   const { viewMode, toggleViewMode, scoped, toggleScoped, hugTitles, toggleHugTitles, storyWidth, setStoryWidth } = useStoryMapViewState();
   const panning = useCanvasPanning();
 
+  if (!client && notThere) return <NoStoryMapView said={notThere} />;
   if (!client) {
     return (
       <>
@@ -70,7 +71,7 @@ export function StoryMapShownView({ file, failures, following = null }: StoryMap
   return <StoryMapCanvasView client={client} edit={edit} showInChat={showInChat} catchingUp={catchingUp} refusedEntries={refusedEntries} followed={followed} failed={failed} viewMode={viewMode} toggleViewMode={toggleViewMode} scoped={scoped} toggleScoped={toggleScoped} hugTitles={hugTitles} toggleHugTitles={toggleHugTitles} storyWidth={storyWidth} setStoryWidth={setStoryWidth} panning={panning} />;
 }
 
-type StoryMapCanvasProps = Omit<StoryMapPage, 'client'> & Pick<ReturnType<typeof useStoryMapViewState>, 'viewMode' | 'toggleViewMode' | 'scoped' | 'toggleScoped' | 'hugTitles' | 'toggleHugTitles' | 'storyWidth' | 'setStoryWidth'> & {
+type StoryMapCanvasProps = Omit<StoryMapPage, 'client' | 'notThere'> & Pick<ReturnType<typeof useStoryMapViewState>, 'viewMode' | 'toggleViewMode' | 'scoped' | 'toggleScoped' | 'hugTitles' | 'toggleHugTitles' | 'storyWidth' | 'setStoryWidth'> & {
   client: StoryMapClient;
   panning: CanvasPanning;
 };
@@ -106,6 +107,17 @@ function StoryMapToolbar({ map, epics, increments, viewMode, toggleViewMode, sco
       narrowest={NARROWEST_STORY_WIDTH}
       onStoryWidth={setStoryWidth}
     />
+  );
+}
+
+// The session has no story map where it writes one: said in the server's words, with how to make one, in place of a
+// load that would never end (card f346f7bd3d15). The page reads no more until it is opened again.
+function NoStoryMapView({ said }: { said: string }) {
+  return (
+    <div className="loading" role="status" aria-label="The session has no story map">
+      <p>{said}.</p>
+      <p>Make one with the Stories story map fidelity: ask the chat to generate the story map, then open the Story UI again.</p>
+    </div>
   );
 }
 

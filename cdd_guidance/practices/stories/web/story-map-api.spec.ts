@@ -74,6 +74,26 @@ describe('a Story UI call to the board server', () => {
       expect(api.catchingUp).toBeNull()
     })
   })
+  // Card f346f7bd3d15: on a project with no story map the read was refused StoryNodeNotFound, told to the chat as a
+  // failure and read again about six times a minute, the page saying "Loading the story map" for ever. The cdd server
+  // refuses it as SessionHasNoStoryMap (story_map.py), and the board's server and the guidance page's pass its words on.
+  describe('that reads the story map of a session that has no story map', () => {
+    const SAID = 'orders has no story map where the session writes its story map'
+    const noMap: Send = async () => new Response(JSON.stringify({ error: `cdd story-map.open_in_session failed: SessionHasNoStoryMap: ${SAID}` }), { status: 502 })
+
+    it('should answer no map and tell the chat nothing', async () => {
+      const told: string[] = []
+      const api = new StoryMapApi(failure => told.push(failure), noMap, 'project', CallingAgain.NEVER)
+      expect([await api.post('/story-map/open-in-session'), told]).toEqual([null, []])
+    })
+
+    it('should say the session has no story map, in the words of the server', async () => {
+      const api = new StoryMapApi(() => {}, noMap, 'project', CallingAgain.NEVER)
+      await api.post('/story-map/open-in-session')
+      expect(api.notThere).toBe(SAID)
+    })
+  })
+
   // Card 17d7688e8ff0: a read the server refused was told to the chat bar as "The edit was not saved", though a read
   // saves nothing.
   describe('that reads the story map and is refused', () => {

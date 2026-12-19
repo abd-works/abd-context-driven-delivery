@@ -282,6 +282,14 @@ class StoryNodeNotFound(LookupError):
         self.nearest = nearest
 
 
+class SessionHasNoStoryMap(StoryNodeNotFound):
+    """The session open in the project has no story map where its story map fidelity writes one. Not a failure of the
+    read: the Story UI shows that the session has no story map yet, with how to make one, and does not read again (card
+    f346f7bd3d15)."""
+
+    pass
+
+
 
 class PathsUnderNearest:
     """The paths a story map holds right under the nearest parent of a path it does not hold: the deepest part of the
@@ -4910,7 +4918,7 @@ class StoryMap(StoryNode, FormatAdapter):
         declared = stories.fidelities.entries["story_map"].session_output.written.output_paths()
         there = [path for format in ("markdown", "drawio") for path in declared.get(format, []) if (session.checkout.root / path).is_file()]
         if not there:
-            raise StoryNodeNotFound(session.name, cls, said=f"{session.name} has no story map where the session writes its story map")
+            raise SessionHasNoStoryMap(session.name, cls, said=f"{session.name} has no story map where the session writes its story map")
         file = session.checkout.root / there[0]
         session.graph.reads.read_changed_by_hand([file, *map_files_beside(file)])
 

@@ -95,6 +95,9 @@ export interface RootReadFailures {
 // The page's api, which says while the root is catching up with edits, in the server's words.
 export interface RootReadApi {
   readonly catchingUp: string | null;
+  // What the server said when the root the page reads is not there to read, as a session with no story map: an answer,
+  // not a failure, so the page says it and reads no more; null, or none on an api that never meets it, otherwise.
+  readonly notThere?: string | null;
 }
 
 // What a page's reads share with its edits, made once for its failures: the calls it makes, where their failures go,
@@ -130,6 +133,7 @@ export function useRootReading<Api extends RootReadApi, Root extends RootShown<R
 ) {
   const [root, setRoot] = useState<Root | null>(null);
   const [catchingUp, setCatchingUp] = useState<string | null>(null);
+  const [notThere, setNotThere] = useState<string | null>(null);
   const [followed, setFollowed] = useState<GraphChangesJoined<Changed> | null>(null);
   useEffect(() => {
     const { api, failures, editing, refusal, serverAnswered } = calls;
@@ -164,7 +168,9 @@ export function useRootReading<Api extends RootReadApi, Root extends RootShown<R
       const next = await reading.read(api, file);
       if (stopped) return false;
       setCatchingUp(api.catchingUp);
-      if (!next) return false;
+      setNotThere(api.notThere ?? null);
+      // A root not there is answered, so it is not read again after a wait; any other read that brought none is.
+      if (!next) return Boolean(api.notThere);
       answered();
       followedFor(next);
       if (held && held.file === next.file) held.takeOn(next, started as Started);
@@ -242,7 +248,7 @@ export function useRootReading<Api extends RootReadApi, Root extends RootShown<R
       ownEdits?.leave();
     };
   }, [calls, file, following, reading]);
-  return { root, catchingUp, followed };
+  return { root, catchingUp, notThere, followed };
 }
 
 // A root read beside the one a page shows whole, as the Story UI reads the scenarios files of a story it opened: a root

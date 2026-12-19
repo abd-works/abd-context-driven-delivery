@@ -97,10 +97,10 @@ export function useRootPage<Api extends RootReadApi, Root extends RootShown<Root
   following: RootFollowing<Api, Changed> | null,
 ) {
   const { refusedEntries, serverAnswered } = calls;
-  const { root, catchingUp, followed } = useRootReading(file, calls, reading, following);
+  const { root, catchingUp, notThere, followed } = useRootReading(file, calls, reading, following);
   const { edit, repeatOnceServerAnswers } = useRootEdits(root, calls, repeated);
   useEffect(() => { serverAnswered.current = repeatOnceServerAnswers ?? (() => {}); });
   useEffect(() => (root ? refusedEntries.namedBy(root.places) : undefined), [root, refusedEntries]);
   useEffect(() => calls.failures.onDismissed(() => refusedEntries.letGo()), [calls, refusedEntries]);
-  return { root, edit, catchingUp, refusedEntries, followed };
+  return { root, edit, catchingUp, notThere, refusedEntries, followed };
 }
