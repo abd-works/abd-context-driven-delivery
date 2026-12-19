@@ -5,6 +5,8 @@ story_tests/interact-with-generated-content-using-guidance-panel/send-work-to-ch
 the panel's view by space/session/app/fix-sending-view.spec.ts."""
 
 import json
+import threading
+import time
 
 from expects import equal, expect, raise_error
 from mamba import after, before, context, description, it
@@ -231,3 +233,44 @@ with description("a file a page shows in the chat") as self:
 
         with it("should not reach the chat that opened the page"):
             expect(_kinds_queued(self.world, "billing-chat")).to(equal([]))
+
+
+# Card f322aa619945: the guidance panel read fix-sending.show every 2 s while the page sat still (31 calls in 63 s from
+# one idle page); it holds one waiting call instead, answered as soon as where messages go changes, as the comments' is.
+with description("where messages go, as a page waits on it") as self:
+    with before.all:
+        self.world = DomainTier().open()
+        self.world.Chat.load(CHECKOUT_CHAT).check_in(is_busy=False)
+        self.read = self.world.FixSending.load().show().version
+
+    with after.all:
+        DomainTier().close(self.world)
+
+    with it("should say what it reads as"):
+        expect(self.read != 0).to(equal(True))
+
+    with context("unchanged since the page read it"):
+        with it("should answer it unchanged once the wait ends"):
+            started = time.monotonic()
+            answered = self.world.FixSending.load().show_after(self.read, wait_seconds=0.05)
+            expect([answered.version, time.monotonic() - started >= 0.05]).to(equal([self.read, True]))
+
+    with context("with a chat that checked in since the page read it"):
+        with it("should answer at once with that chat among those a person can choose"):
+            read = self.world.FixSending.load().show().version
+            self.world.Chat.load("billing-chat").check_in(is_busy=False)
+            started = time.monotonic()
+            answered = self.world.FixSending.load().show_after(read, wait_seconds=5)
+            expect([time.monotonic() - started < 1, sorted(chat.id for chat in answered.chats)]).to(equal([True, ["billing-chat", CHECKOUT_CHAT]]))
+
+    with context("with a chat chosen in another window while the page waits"):
+        with it("should answer as soon as it is chosen, with that chat"):
+            read = self.world.FixSending.load().show().version
+            answers: list = []
+            waiting = threading.Thread(target=lambda: answers.append(self.world.FixSending.load().show_after(read, wait_seconds=5)))
+            started = time.monotonic()
+            waiting.start()
+            time.sleep(0.02)
+            self.world.FixSending.load().choose_chat(chat=CHECKOUT_CHAT)
+            waiting.join(5)
+            expect([time.monotonic() - started < 1, answers[0].chat.id if answers else None]).to(equal([True, CHECKOUT_CHAT]))

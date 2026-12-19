@@ -693,6 +693,10 @@ The *FixSending* is where the page's messages go: the chat chosen for them and w
 + send(text: string): ChatMessage
 	-> Chat.send
 
+//
++ version: int
++ show_after(version: int, wait_seconds: float): FixSending
+
 ## FixSendingClientGenerated : FixSending
 
 The *FixSendingClientGenerated* is the browser's FixSending, written by the installer. The Files app's `FailureFixes` sends a failure's fix command through it (`failure-fixes.ts`), which every failure line's Fix in the failures pane reaches, so no failure view reaches the session itself.
@@ -1141,6 +1145,7 @@ How every part of the panel makes a call: each failure told to the panel's error
 + onChanged(listener: () => void): () => void
 + attempt(what: string, work: () => Promise<void>): Promise<boolean>
 + changed(): void
++ fail(what: string, cause: unknown): void
 
 ## PanelPanes
 
@@ -1163,7 +1168,7 @@ Where every window's messages go, as the panel reads and changes it: the chat ch
 + client: FixSendingClientGenerated
 ----
 + read(openedFrom: string): Promise<boolean>
-+ watch(interval: number): () => void
++ watch(): () => void
 + choose(chat: string): Promise<void>
 + sendDirectly(isOn: boolean): Promise<void>
 

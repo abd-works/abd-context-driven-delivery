@@ -23,11 +23,16 @@ export class PanelCalls {
       await work();
       return true;
     } catch (cause) {
-      this.failed(`${what} failed: ${reasonOf(cause)}`, `${what} in the guidance panel`);
+      this.fail(what, cause);
       return false;
     } finally {
       this.changed();
     }
+  }
+
+  // Tells the failure of what was being done, cause, to the panel's error icon.
+  fail(what: string, cause: unknown): void {
+    this.failed(`${what} failed: ${reasonOf(cause)}`, `${what} in the guidance panel`);
   }
 
   changed(): void {

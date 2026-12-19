@@ -5,21 +5,32 @@ CDD Kanban and every pane read and turn the same choice."""
 from __future__ import annotations
 
 import json
+import threading
+import time
+import zlib
 from pathlib import Path
 from typing import Literal
 
 from harness.agent_tools import agent_toolset
+from harness.agent_tools.thread_waits import THREAD_WAITS
 from harness.agent_tools.agent_tools import agent_tool, noSessionLog, tool_subject
 from harness.agent_tools.tool_call import ToolCall
 from harness.chat.chat import Chat, ChatMessage, Chats
 from harness.installation.data_class import data_field, language_adapter
 from harness.installation.json_file import JsonFile
-from harness.mcp.mcp_annotations import idempotent, mcp
+from harness.mcp.mcp_annotations import idempotent, long_call, mcp, waits_for_news
 
 # The file in a repository's `.sessions` folder that keeps what its sessions share on the board.
 BOARD_FILE = "_board.json"
 _SENDS_DIRECTLY = "sends_fixes_directly"
 _CHAT_CHOSEN = "chat_for_messages"
+# How long a page's waiting read of where messages go waits for a change before answering it unchanged, and how often it
+# looks again for a change another process makes, such as a chat checking in, starting or ending a turn, or going silent.
+FIX_SENDING_WAIT_SECONDS = 25.0
+FIX_SENDING_CHECK_SECONDS = 1.0
+# Wakes every waiting read when this server changes where messages go, so a choice made in one window reaches the others
+# at once rather than at the next look.
+_FIX_SENDING_CHANGED = threading.Condition()
 
 # How a message reaches a chat: "command" is sent as it is; "fill" waits in the chat's prompt for the person to send.
 SendingKind = Literal["command", "fill"]
@@ -76,6 +87,15 @@ class FixSending:
         return bool(self._file.read().get(_SENDS_DIRECTLY, False))
 
     @property
+    @data_field
+    def version(self) -> int:
+        """What where messages go reads as now, as one number that changes whenever it does: the chat chosen, Send
+        directly, and each chat a person can choose, with its title, its folder and whether it runs a turn."""
+        held = self._file.read()
+        chats = [(chat.id, chat.name, chat.is_busy, chat.folder) for chat in self.chats]
+        return zlib.crc32(repr((held.get(_CHAT_CHOSEN, ""), bool(held.get(_SENDS_DIRECTLY, False)), chats)).encode("utf-8"))
+
+    @property
     def kind(self) -> SendingKind:
         """The kind of chat message a fix or a comment is sent as."""
         return "command" if self.sends_directly else "fill"
@@ -86,6 +106,20 @@ class FixSending:
     @noSessionLog
     def show(self) -> FixSending:
         """Answer the chat chosen for messages, the chats a person can choose, and whether messages go straight to the chat."""
+        return self
+
+    @idempotent
+    @waits_for_news
+    @long_call
+    @mcp
+    @agent_tool
+    @noSessionLog
+    def show_after(self, version: int, wait_seconds: float = FIX_SENDING_WAIT_SECONDS) -> FixSending:
+        """Answer where messages go once it reads other than at version, as the page last read it: at once when it already does, else as soon as a chat is chosen or Send directly is turned in this server, else when a look each FIX_SENDING_CHECK_SECONDS finds a chat checked in, started or ended a turn, or went silent, else after wait_seconds with it unchanged. A page holds one such call open in place of reading where messages go on a timer. The thread holds no interpreter while it waits."""
+        deadline = time.monotonic() + wait_seconds
+        while self.version == version and time.monotonic() < deadline:
+            with THREAD_WAITS.waiting(), _FIX_SENDING_CHANGED:
+                _FIX_SENDING_CHANGED.wait(min(FIX_SENDING_CHECK_SECONDS, max(0.0, deadline - time.monotonic())))
         return self
 
     @mcp
@@ -161,3 +195,5 @@ class FixSending:
         held = self._file.read()
         held[field] = value
         self._file.write(held)
+        with _FIX_SENDING_CHANGED:
+            _FIX_SENDING_CHANGED.notify_all()

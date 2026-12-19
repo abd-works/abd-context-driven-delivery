@@ -188,6 +188,8 @@ class GuidancePageServer {
     if (path === '/sessions/open') return this.sessions[String(body.name)];
     if (/^\/ticket\/.+\/(overlay-choices|toggle-overlay)$/.test(path)) return ['cdd_architecture', 'lern_domain_driven'].map((pattern) => ({ pattern, icon: '', is_chosen: (body.pattern ? ['cdd_architecture', String(body.pattern)] : ['cdd_architecture']).includes(pattern) }));
     if (path === '/pane-layout/show') return { panes: this.panes };
+    // A wait on where messages go is held as the cdd server holds it while nothing changes elsewhere.
+    if (path === '/fix-sending/show-after') return new Promise<never>(() => undefined);
     if (path.startsWith('/fix-sending/')) return this.fixSending(path.slice('/fix-sending/'.length), body);
     // The session's comments, which the guidance panel counts and every pane shows (FileComments.show): none here.
     if (path.startsWith('/file-comments/')) return { session_file: '', comments: [], subject_comments: [], not_sent_count: 0, processed_count: 0 };
@@ -271,7 +273,7 @@ class GuidancePageServer {
     if (operation === 'choose-chat') this.chosenChat = String(body.chat);
     if (operation === 'send-directly') this.sendsDirectly = Boolean(body.is_on);
     const chat = this.chats.find(({ id }) => id === this.chosenChat) ?? null;
-    return { chat, chats: this.chats, sends_directly: this.sendsDirectly };
+    return { chat, chats: this.chats, sends_directly: this.sendsDirectly, version: 0 };
   }
 }
 

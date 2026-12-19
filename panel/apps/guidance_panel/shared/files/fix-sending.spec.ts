@@ -20,10 +20,10 @@ describe('the chat chosen for messages, as a page reads it', () => {
   })
 
   it('should be none while no chat is chosen or the one chosen is not checking in', () => {
-    expect(chosenChatOf(read({ chat: null, chats: [], sends_directly: false }))).toBe('')
+    expect(chosenChatOf(read({ chat: null, chats: [], sends_directly: false, version: 0 }))).toBe('')
   })
 
   it('should be the chat chosen while it checks in', () => {
-    expect(chosenChatOf(read({ chat: CHECKOUT_CHAT, chats: [CHECKOUT_CHAT], sends_directly: false }))).toBe('checkout-chat')
+    expect(chosenChatOf(read({ chat: CHECKOUT_CHAT, chats: [CHECKOUT_CHAT], sends_directly: false, version: 0 }))).toBe('checkout-chat')
   })
 })

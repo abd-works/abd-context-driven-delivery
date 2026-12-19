@@ -15,7 +15,7 @@ export const linkTo = (name: string, search = ''): FilesLink => new FilesLink({ 
 export function pageOf(api: CddApi, name: string, search = ''): FilesPage {
   const chat = chatOfPage(search)
   const chosen = chat ? { id: chat, name: chat, is_busy: false, folder: '' } : null
-  const fixSending = new FixSendingClientGenerated(api, { chat: chosen, chats: chosen ? [chosen] : [], sends_directly: false })
+  const fixSending = new FixSendingClientGenerated(api, { chat: chosen, chats: chosen ? [chosen] : [], sends_directly: false, version: 0 })
   return new FilesPage(api, linkTo(name, search), undefined, undefined, fixSending)
 }
 

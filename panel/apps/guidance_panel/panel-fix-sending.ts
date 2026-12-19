@@ -1,11 +1,10 @@
-import { ReadInTurn } from '@cdd/cdd-browser-api';
+import { HeldCall } from '@cdd/cdd-browser-api';
 import { FixSendingClientGenerated } from '@cdd/space/session/fix-sending';
 
 import type { PageApi } from '@cdd/cdd-page-api';
 import type { PanelCalls } from './panel-calls';
 
-// How often the panel reads where messages go again, as the CDD Kanban reads its chats.
-const FIX_SENDING_READ_MILLISECONDS = 2_000;
+const WAITING = 'Waiting on where messages go';
 
 /**
  * Where every window's messages go, as the panel reads and changes it: the chat chosen and Send directly.
@@ -13,6 +12,8 @@ const FIX_SENDING_READ_MILLISECONDS = 2_000;
 export class PanelFixSending {
   // Where every window's messages go: the chat chosen and Send directly, which the panes send through too.
   readonly client: FixSendingClientGenerated;
+  // While watched, the one call held open on where messages go (fix-sending.show_after), answered as soon as it changes.
+  private waits: HeldCall | null = null;
 
   constructor(
     api: PageApi,
@@ -23,18 +24,26 @@ export class PanelFixSending {
 
   // Where every window's messages go; the chat that opened the page, the one its address names, is chosen for them while
   // no chat is chosen yet (FixSending.open_from).
-  read(openedFrom: string = ''): Promise<boolean> {
-    return this.calls.attempt('Reading where messages go', async () => void (openedFrom ? await this.client.openFrom(openedFrom) : await this.client.show()));
+  async read(openedFrom: string = ''): Promise<boolean> {
+    const isRead = await this.calls.attempt('Reading where messages go', async () => void (openedFrom ? await this.client.openFrom(openedFrom) : await this.client.show()));
+    this.waits?.hold();
+    return isRead;
   }
 
-  // Reads where messages go again interval after each answer while the page is open, so a chat that checks in, starts or
-  // ends a turn, or is chosen in the CDD Kanban shows in the panel: one read out at a time, longer waits after each that
-  // fails, and none while the page is hidden (ReadInTurn). The first comes after the wait, since the panel read it as it
-  // opened (read). Answers how to stop.
-  watch(interval: number = FIX_SENDING_READ_MILLISECONDS): () => void {
-    const reads = new ReadInTurn(() => this.client.show().then(() => true, () => false), interval);
-    reads.later();
-    return () => reads.stop();
+  // Holds one call open on where messages go while the page is open and has read it, so a chat that checks in, starts or
+  // ends a turn, or is chosen in another window or the CDD Kanban shows in the panel as soon as the server answers it:
+  // the next is held once each answers, after longer waits when one fails, and none while the page is hidden (HeldCall);
+  // never a read on a timer. Answers how to stop, which lets go of the call held.
+  watch(): () => void {
+    const waits = (this.waits = new HeldCall((signal) => this.client.showAfter(this.client.version, undefined, signal), () => this.client.isRead, {
+      failed: (cause) => this.calls.fail(WAITING, cause),
+      missing: () => this.calls.fail(WAITING, new Error('the cdd server answered it with nothing, as one without that wait does, so a chat chosen in another window shows here only once the page opens again')),
+    }));
+    waits.hold();
+    return () => {
+      waits.stop();
+      if (this.waits === waits) this.waits = null;
+    };
   }
 
   // Chooses chat for every window's messages, so the CDD Kanban's picker shows it too.
