@@ -1,0 +1,7 @@
+# {{overlay}} overlay on {{practice}}. The pattern class, when there is one, is cdd_guidance/patterns/{{overlay}}/{{overlay}}.py,
+# and a graph applies the overlay by the name {{overlay}}. Extend only.
+#
+#   owns: the far end is written under this node, once, and nowhere else
+#   link: the far end is owned elsewhere and only named here
+#   is: the {{practice}} type it refines, and refines: the one {{practice}} node it types, by identity
+#   name?: is optional; [1] [0..1] [1..*] [0..*] count the far end for one node of this type.
