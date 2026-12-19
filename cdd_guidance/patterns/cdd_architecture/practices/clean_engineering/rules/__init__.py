@@ -12,6 +12,7 @@ from cdd_guidance.patterns.cdd_architecture.practices.clean_engineering.rules.la
     AppImportsThePresentation,
     BaseComponentsOwnNodeBehaviour,
     GeneratedIsNeverEdited,
+    LogicIsSubTypedOnce,
     PresentationHoldsNoLogic,
 )
 from cdd_guidance.patterns.cdd_architecture.practices.clean_engineering.rules.architecture_rules import (
@@ -28,6 +29,7 @@ RULES: tuple = (
     AnnotateWhatTypeScriptReads(),
     GeneratedIsNeverEdited(),
     BaseComponentsOwnNodeBehaviour(),
+    LogicIsSubTypedOnce(),
     PresentationHoldsNoLogic(),
     AppHoldsPageAndLayoutOnly(),
     AppImportsThePresentation(),

@@ -15,7 +15,7 @@ from pathlib import Path
 from expects import equal, expect
 from mamba import before, description, it
 
-from cdd_guidance.patterns.cdd_architecture.layer_facts import COMMENT_LINE, GENERATED_IMPORT, NODE_READ, SOURCE_SUFFIXES, TEST_MARKS, TOOL_NAME
+from cdd_guidance.patterns.cdd_architecture.layer_facts import COMMENT_LINE, GENERATED_IMPORT, NODE_READ, SOURCE_SUFFIXES, TEST_MARKS, tool_name
 
 REPO = Path(__file__).resolve().parents[3]
 APPS = REPO / "panel" / "apps"
@@ -62,7 +62,7 @@ with description("the apps in panel/apps") as self:
         expect(_breaking(self.sources, NODE_READ, REPO)).to(equal([]))
 
     with it("should name no cdd tool"):
-        expect(_breaking(self.sources, TOOL_NAME, REPO)).to(equal([]))
+        expect(_breaking(self.sources, tool_name(), REPO)).to(equal([]))
 
     with it("should import no generated file of a practice in their tests"):
         expect(_breaking(self.tests, GENERATED_IMPORT, REPO)).to(equal([]))
@@ -85,10 +85,10 @@ with description("an app's source as the check reads it") as self:
         expect(bool(NODE_READ.search("await this.session.graphMembers(path)"))).to(equal(True))
 
     with it("should find a tool named as text"):
-        expect(bool(TOOL_NAME.search("listAnswered('session.graph_members', answer)"))).to(equal(True))
+        expect(bool(tool_name().search("listAnswered('session.graph_members', answer)"))).to(equal(True))
 
     with it("should find a tool named inside a longer text"):
-        expect(bool(TOOL_NAME.search("notices.fail(reason, 'Opening a file, calling session.file')"))).to(equal(True))
+        expect(bool(tool_name().search("notices.fail(reason, 'Opening a file, calling session.file')"))).to(equal(True))
 
     with it("should find a dynamic import of a generated file"):
         expect(bool(GENERATED_IMPORT.search("await import(`@practices/${practice}/web/generated/${practice}-node-kinds.tsx`)"))).to(equal(True))
@@ -97,10 +97,10 @@ with description("an app's source as the check reads it") as self:
         expect(bool(NODE_READ.search("await this.session.graphFilter()"))).to(equal(True))
 
     with it("should find a render tool named as text"):
-        expect(bool(TOOL_NAME.search("notices.fail(reason, 'render.render did not answer')"))).to(equal(True))
+        expect(bool(tool_name().search("notices.fail(reason, 'render.render did not answer')"))).to(equal(True))
 
     with it("should find a repository tool named as text"):
-        expect(bool(TOOL_NAME.search("'repo.push_commit'"))).to(equal(True))
+        expect(bool(tool_name().search("'repo.push_commit'"))).to(equal(True))
 
     with it("should find a test of a base component, which imports no file of an app"):
         expect(bool(APP_IMPORT.search("import { NodeRemoval } from '@cdd/harness/graph/node-view';"))).to(equal(False))
@@ -111,5 +111,9 @@ with description("an app's source as the check reads it") as self:
     with it("should find a test of the page by a dynamic import"):
         expect(bool(APP_IMPORT.search("const { PaneActions } = await import('@panes-app/pane-actions');"))).to(equal(True))
 
+    with it("should find a tool of every node toolset named as text, those declared after the first list among them"):
+        for told in ("'domain-event.rename'", "'nav-component.move_before'", "'content-type.remove'", "'observation.rename'", "'context.new_context'"):
+            expect(bool(tool_name().search(told))).to(equal(True))
+
     with it("should find a file's name clean"):
-        expect(bool(TOOL_NAME.search("'Ticket (ticket.py)'"))).to(equal(False))
+        expect(bool(tool_name().search("'Ticket (ticket.py)'"))).to(equal(False))

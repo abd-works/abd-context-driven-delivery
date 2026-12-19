@@ -4,7 +4,7 @@ and a file holding what belongs to another layer is reported, so a file in the w
 
 from pathlib import Path
 
-from expects import equal, expect, have_key
+from expects import equal, expect, have_key, have_len
 from mamba import after, before, context, description, it
 
 from harness.graph.graph import Graph
@@ -21,6 +21,36 @@ _APP_WITH_NODE_LOGIC = (
     "export async function opened(session) { return session.graphBranch('x') }\n"
     "export const doing = 'calling session.graph_trees'\n"
 )
+_APP_HOLDING_NODES = (
+    "import { GraphClientGenerated } from '@cdd/harness/graph/graph'\n"
+    "import { StoryClientGenerated } from '@cdd/practices/stories/model/story'\n"
+    "import type { ChangedNodeData } from '@cdd/space/session/session'\n"
+    "export class NodesHeld {\n"
+    "  private readonly story: StoryClientGenerated\n"
+    "  private readonly changed = new Map<string, ChangedNodeData>()\n"
+    "  constructor(api) { this.story = StoryClientGenerated.named(api, 'map.md', 'a') }\n"
+    "  async opened() { return this.story.show() }\n"
+    "  async sent(edit) { return new GraphClientGenerated(this.api).batch([edit]) }\n"
+    "  followed() {\n"
+    "    setInterval(() => this.readAgain(), 2000)\n"
+    "    window.addEventListener('focus', () => this.readAgain())\n"
+    "  }\n"
+    "  async base() { return this.api.post<{ base: string }>('/page-files', {}) }\n"
+    "}\n"
+    "export const told = ['domain-event.rename', 'nav-component.move_before', 'content-type.remove', 'observation.rename', 'context.new_context']\n"
+)
+_BASE_IN_A_SUB_FOLDER = "import { failures } from '@guidance-panel/shared/page-failures'\nexport class MapsHeld {}\n"
+_SUB_TYPE = "import { StoryMapClientGenerated } from './generated/model/story-map'\nexport class StoryMapClient extends RootShownWhole<StoryMapData, StoryMapClientGenerated> {}\n"
+_SECOND_SUB_TYPE = "import { StoryMapClientGenerated } from './generated/model/story-map'\nexport class StoryMapOpened extends StoryMapClientGenerated {}\n"
+_APP_PLACING_NODES = (
+    "import { StoryClientGenerated } from '@cdd/practices/stories/model/story'\n"
+    "export const opened = (api, shown) => shown(StoryClientGenerated.named(api, 'map.md', 'a'))\n"
+    "export function toasted(store) { setTimeout(() => store.change(state => ({ toasts: [] })), 3000) }\n"
+    "export class TreeHeld {\n"
+    "  private readonly tree: NodeTree<ChangedNodeData>\n"
+    "}\n"
+)
+_APP_SERVER = "export function served(app) { app.post(`${API_ROOT}/page-files`, (request, response) => response.json({})) }\n"
 _APP = "import { SessionClientGenerated } from '@cdd/space/session/session'\nimport { STORIES_SHOWN } from '@practices/stories/web/story_ui'\nexport const page = new SessionClientGenerated(api)\n"
 
 
@@ -56,19 +86,44 @@ with description("the cdd_architecture pattern's layer rules"):
                 "cdd_guidance/practices/stories/web/stories-shown.ts": _BASE_BUILT_ON_AN_APP,
                 "cdd_guidance/practices/stories/web/story_ui/stories-read.ts": _PRESENTATION_WITH_LOGIC,
                 "panel/apps/story_ui/story-page.ts": _APP_WITH_NODE_LOGIC,
+                "panel/apps/story_ui/nodes-held.ts": _APP_HOLDING_NODES,
+                "cdd_guidance/practices/stories/web/model/maps-held.ts": _BASE_IN_A_SUB_FOLDER,
+                "cdd_guidance/practices/stories/web/story-map-client.ts": _SUB_TYPE,
+                "cdd_guidance/practices/stories/web/story-map-opened.ts": _SECOND_SUB_TYPE,
             })
+            self.app = [message for message in self.found.get("app-holds-page-and-layout-only", []) if "nodes-held.ts" in message]
 
         with it("should report a file written by hand among the generated files"):
             expect(len(self.found.get("generated-is-never-edited", []))).to(equal(1))
 
-        with it("should report a base component built on an app"):
-            expect(len(self.found.get("base-components-own-node-behaviour", []))).to(equal(1))
+        with it("should report a base component built on an app, in the web package's top folder or in a sub-folder"):
+            expect(len(self.found.get("base-components-own-node-behaviour", []))).to(equal(2))
+
+        with it("should report a second hand-written sub-type of one generated class in a practice"):
+            expect(self.found.get("logic-is-sub-typed-once", [])).to(equal([
+                "cdd_guidance/practices/stories/web/story-map-opened.ts:2: sub-types StoryMapClientGenerated, which cdd_guidance/practices/stories/web/story-map-client.ts sub-types already; build on that one sub-type."
+            ]))
 
         with it("should report a presentation that reads nodes and reads again on a timer"):
             expect(len(self.found.get("presentation-holds-no-logic", []))).to(equal(2))
 
         with it("should report an app that reads a node and names a tool"):
-            expect(len(self.found.get("app-holds-page-and-layout-only", []))).to(equal(2))
+            expect([message for message in self.found.get("app-holds-page-and-layout-only", []) if "story-page.ts" in message]).to(have_len(2))
+
+        with it("should report an app's calls of a node's generated client"):
+            expect([message for message in self.app if "a node's generated client" in message]).to(have_len(2))
+
+        with it("should report an app's store of nodes"):
+            expect([message for message in self.app if "keeps nodes" in message]).to(have_len(1))
+
+        with it("should report an app's read on a timer and on window focus"):
+            expect([message for message in self.app if "reads again on a timer or on window focus" in message]).to(have_len(2))
+
+        with it("should report an app's route posted by hand"):
+            expect([message for message in self.app if "posts a route by hand" in message]).to(have_len(1))
+
+        with it("should report the tools of every node toolset named in an app"):
+            expect([message for message in self.app if "names a tool" in message]).to(have_len(1))
 
         with it("should report an app that imports a practice's generated file"):
             expect(self.found).to(have_key("app-imports-the-presentation"))
@@ -80,11 +135,14 @@ with description("the cdd_architecture pattern's layer rules"):
                 "cdd_guidance/practices/stories/web/stories-shown.ts": _BASE,
                 "cdd_guidance/practices/stories/web/story_ui/index.ts": _PRESENTATION,
                 "panel/apps/story_ui/story-page.ts": _APP,
+                "panel/apps/story_ui/nodes-placed.ts": _APP_PLACING_NODES,
+                "panel/apps/story_ui/server.ts": _APP_SERVER,
+                "cdd_guidance/practices/stories/web/story-map-client.ts": _SUB_TYPE,
                 "panel/apps/story_ui/story-page.test.ts": "import { page } from './story-page'\nit('calls session.graph_trees', () => page.graphTrees())\n",
             })
 
         with it("should report no layer rule"):
-            layers = {"generated-is-never-edited", "base-components-own-node-behaviour", "presentation-holds-no-logic", "app-holds-page-and-layout-only", "app-imports-the-presentation"}
+            layers = {"generated-is-never-edited", "base-components-own-node-behaviour", "logic-is-sub-typed-once", "presentation-holds-no-logic", "app-holds-page-and-layout-only", "app-imports-the-presentation"}
             expect(layers & set(self.found)).to(equal(set()))
 
     with after.all:

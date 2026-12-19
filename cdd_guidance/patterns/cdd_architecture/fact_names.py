@@ -26,3 +26,11 @@ IMPORTS_ABOVE = "imports_above"
 NODE_LOGIC = "node_logic"
 # Each [line, code] of an app that imports from a practice's generated folder.
 GENERATED_IMPORTS = "generated_imports"
+# Each [line, code] of an app that calls an operation on a node's generated client, keeps nodes in a field, a map, a set
+# or a React state, reads again on a timer or on the window's return, or posts a route by hand.
+NODE_CLIENT_CALLS = "node_client_calls"
+NODE_STORES = "node_stores"
+READS_AGAIN = "reads_again"
+ROUTES_POSTED = "routes_posted"
+# Each [line, class] of a base component whose class sub-types a generated class.
+GENERATED_SUB_TYPES = "generated_sub_types"

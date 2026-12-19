@@ -3,8 +3,10 @@ base component, a practice presentation, an app) and reports what it holds that 
 
 from __future__ import annotations
 
+from pathlib import PurePosixPath
 from typing import TYPE_CHECKING
 
+from harness.graph.earlier_reads import EarlierReads
 from harness.graph.practice_rule import PracticeGraphRule
 from harness.graph.violation import Finding
 from cdd_guidance.patterns.cdd_architecture import fact_names
@@ -39,6 +41,26 @@ class BaseComponentsOwnNodeBehaviour(PracticeGraphRule):
         ]
 
 
+class LogicIsSubTypedOnce(PracticeGraphRule):
+    """Two hand-written sub-types of one generated class in a practice are two copies of the logic the generator cannot
+    make, and a fix made in one is missing from the other; every presentation builds on the one sub-type."""
+
+    slug = "logic-is-sub-typed-once"
+    node_types = ("ArchBaseComponent",)
+    reads = EarlierReads(frozenset({fact_names.GENERATED_SUB_TYPES}))
+
+    def check_practice(self, context: RuleCheckContext) -> list[Finding]:
+        first: dict[tuple[str, str], str] = {}
+        found: list[Finding] = []
+        for node in sorted(context.nodes("ArchBaseComponent"), key=lambda each: each.source.file):
+            practice = PurePosixPath(node.source.file).parts[:3]
+            for line, generated in node.get_fact(fact_names.GENERATED_SUB_TYPES, []):
+                held = first.setdefault(("/".join(practice), generated), f"{node.source.file}:{line}")
+                if held != f"{node.source.file}:{line}":
+                    found.append(Finding(node, f"{node.source.file}:{line}: sub-types {generated}, which {held.rsplit(':', 1)[0]} sub-types already; build on that one sub-type."))
+        return found
+
+
 class PresentationHoldsNoLogic(PracticeGraphRule):
     """A presentation that reads or reads again does what every other app showing the node does differently."""
 
@@ -53,15 +75,32 @@ class PresentationHoldsNoLogic(PracticeGraphRule):
 
 
 class AppHoldsPageAndLayoutOnly(PracticeGraphRule):
-    """A read of a node written in an app behaves differently from the same read in every other app."""
+    """A read of a node written in an app behaves differently from the same read in every other app: an app reads no
+    node, through the session or a node's generated client, keeps no nodes, reads nothing again on a timer or on the
+    window's return, and posts no route by hand.
+
+    Allowed, and so not reported: an app may import a generated client or view through ``@cdd/`` to make it and hand it
+    to a base component or place it on the page (cdd_architecture.md, 2026-12-18); it may call the generated client of
+    an object that is no practice's node, such as the session's show, a pane's turn_on or a fix's sending, since the
+    guidance panel reaches each of its own functions that way (cdd-architecture-exceptions.md, 2026-12-18); a timer
+    that only takes a toast away or counts the seconds shown is the page's own; and an app's server serves routes
+    (``app.post``) without posting one."""
 
     slug = "app-holds-page-and-layout-only"
     node_types = ("ArchApp",)
+    _SAID = (
+        (fact_names.NODE_LOGIC, "reads a node or names a tool in an app; the base components read nodes, and a generated client calls each tool."),
+        (fact_names.NODE_CLIENT_CALLS, "calls a node's generated client in an app; the base components read and edit nodes, the app only makes the client and hands it to them."),
+        (fact_names.NODE_STORES, "keeps nodes in an app; the base components hold what the graph answered, and an app holds none of it."),
+        (fact_names.READS_AGAIN, "reads again on a timer or on window focus in an app; the base components read again only when the graph changed."),
+        (fact_names.ROUTES_POSTED, "posts a route by hand in an app; a generated client's operation posts each route."),
+    )
 
     def check(self, node: Node, context: RuleCheckContext) -> list[Finding]:
         return [
-            Finding(node, f"{node.source.file}:{line}: `{code}` reads a node or names a tool in an app; the base components read nodes, and a generated client calls each tool.")
-            for line, code in node.get_fact(fact_names.NODE_LOGIC, [])
+            Finding(node, f"{node.source.file}:{line}: `{code}` {said}")
+            for fact, said in self._SAID
+            for line, code in node.get_fact(fact, [])
         ]
 
 
