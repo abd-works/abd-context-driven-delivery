@@ -143,6 +143,7 @@ class Operation(InvariantHolder, OoadNode):
         "is_property",
         "is_setter",
         "published_as_tool",
+        "annotations",
         "body_fingerprint",
         "callees",
         "peer_private_access",
@@ -208,6 +209,9 @@ class Operation(InvariantHolder, OoadNode):
         # Published as an MCP tool, such as Python's `@mcp` or `@agent_tool`: its parameters are the tool's published
         # argument schema, which the tool's callers fill by name.
         self.published_as_tool = False
+        # Each annotation it is written with, with its arguments, in the order written, as code that is annotated writes
+        # them (Python's decorators): `{"name": "command", "arguments": [], "keywords": {"name": "close-session"}}`.
+        self.annotations: List[dict] = []
         # A JavaScript constructor function: a capitalised `function` that assigns `this.` fields and its file calls
         # with `new`. Like a constructor, it builds its object and has no record to return.
         self.is_constructor_function = False
@@ -347,6 +351,7 @@ class Operation(InvariantHolder, OoadNode):
         self.is_private = source.is_private
         self.is_classmethod = source.is_classmethod
         self.published_as_tool = source.published_as_tool
+        self.annotations = list(source.annotations)
         self.is_constructor_function = source.is_constructor_function
 
     def _copy_measures_from(self, source: "Operation") -> None:

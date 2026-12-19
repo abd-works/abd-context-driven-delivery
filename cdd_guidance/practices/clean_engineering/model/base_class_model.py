@@ -1508,6 +1508,7 @@ class OoadClass(OoadNode):
     graph_facts = (
         "bases",
         "stereotypes",
+        "annotations",
         "held_fields",
         "composes_peers",
         "peer_names",
@@ -1580,6 +1581,11 @@ class OoadClass(OoadNode):
         self.end_line: int | None = None
         # Each stereotype as its words, such as `Aggregate Root`, whatever decorator or comment spelled it.
         self.stereotypes: List[str] = []
+        # Each annotation its declaration is written with, with its arguments, in the order written, as code that is
+        # annotated writes them (Python's decorators): `{"name": "identity", "arguments": ["session_file"], "keywords": {}}`.
+        # A bare one is a stereotype too; one with arguments, such as `@language_adapter(language="typescript")`, is
+        # kept here alone.
+        self.annotations: List[dict] = []
         # The modules the class says it is kept in, outermost first, when its source names them apart from where the
         # class sits, as a code file does in a class's doc comment: `Sales | custom`, `ShoppingCart`.
         self.module_path: List[str] = []
@@ -1694,6 +1700,7 @@ class OoadClass(OoadNode):
         self.name = source.name
         self.intent = source.intent
         self.stereotypes = list(source.stereotypes)
+        self.annotations = list(getattr(source, "annotations", []))
         self.module_path = list(source.module_path)
         self.bases = list(source.bases)
         self.invariants = list(getattr(source, "invariants", []))

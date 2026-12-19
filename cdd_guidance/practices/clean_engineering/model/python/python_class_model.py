@@ -128,6 +128,7 @@ class PythonOperation(CodeOperation):
         operation.description = paragraphs_joined((ast.get_docstring(node) or "").strip()) or operation.description
         operation.is_setter = any(isinstance(item, ast.Attribute) and item.attr == "setter" for item in node.decorator_list)
         operation.published_as_tool = any(operation._decorator_name(item) in _TOOL_DECORATORS for item in node.decorator_list)
+        operation.annotations = [written_annotation(item) for item in node.decorator_list]
         operation.measure(function)
         return operation
 
@@ -194,6 +195,26 @@ class PythonOperation(CodeOperation):
         if self.is_static:
             return ""
         return "cls" if self.is_classmethod else "self"
+
+
+def written_annotation(decorator: ast.expr) -> dict:
+    """One annotation as a decorator writes it: its name, without the object it is read from (`mcp` for `@tools.mcp`),
+    its arguments and its keyword arguments, each a string as written, or its source text when it is no string:
+    `@command(name="close-session")` is `{"name": "command", "arguments": [], "keywords": {"name": "close-session"}}`."""
+    call = decorator if isinstance(decorator, ast.Call) else None
+    named = call.func if call is not None else decorator
+    if isinstance(named, ast.Attribute):
+        name = named.attr
+    else:
+        name = named.id if isinstance(named, ast.Name) else ast.unparse(named)
+    arguments = [_value_written(argument) for argument in call.args] if call is not None else []
+    keywords = {keyword.arg: _value_written(keyword.value) for keyword in call.keywords if keyword.arg} if call is not None else {}
+    return {"name": name, "arguments": arguments, "keywords": keywords}
+
+
+def _value_written(value: ast.expr) -> str:
+    """A decorator's argument: the string it is, or its source text when it is no string."""
+    return value.value if isinstance(value, ast.Constant) and isinstance(value.value, str) else ast.unparse(value)
 
 
 def written_parameter(name: str, hint: str, default: str) -> str:
@@ -476,6 +497,7 @@ class PythonCleanEngineeringModel(CodeCleanEngineeringModel):
         oclass.line = node.lineno
         documented.describe(oclass)
         oclass.stereotypes = list(dict.fromkeys(self._stereotypes_above(node) + documented.stereotypes))
+        oclass.annotations = [written_annotation(item) for item in node.decorator_list]
         oclass.end_line = getattr(node, "end_lineno", None) or node.lineno
         oclass.bases = [ast.unparse(base) for base in node.bases]
         owner = OwnClass(node)

@@ -4,8 +4,11 @@ state and view that an app in panel/apps/ draws. See space/session for the worke
 
 from __future__ import annotations
 
+from functools import cached_property
+
 from harness.agent_tools.agent_tools import agent_toolset
 
+from cdd_guidance.patterns.cdd_tool.graph_overlay import CddToolOverlay
 from cdd_guidance.patterns.pattern import Pattern
 
 
@@ -16,3 +19,9 @@ class CddTool(Pattern):
 
     default_format = "python"
     default_workspace_folder = "."
+
+    @cached_property
+    def graph_overlay(self) -> CddToolOverlay:
+        """What this pattern gives the knowledge graph on top of the practices: the Python side of each CDD tool typed on
+        the classes, operations and properties Clean Engineering reads. Made once and kept."""
+        return CddToolOverlay(self)
