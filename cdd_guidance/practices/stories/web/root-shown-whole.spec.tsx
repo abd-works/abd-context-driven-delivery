@@ -18,7 +18,7 @@ import { AnsweringApi, batchAnswered, editsSent, madeInTree, serverAnswering, ty
 
 const FILE = 'shelf.md'
 type Book = NodeReference & { name: string; type: string; removal_question?: string }
-type ShelfData = { file: string; books: Book[]; formats: FidelitySessionOutputData; position?: number }
+type ShelfData = { file: string; books: Book[]; formats: FidelitySessionOutputData; position?: number; file_version?: string }
 const FORMATS: FidelitySessionOutputData = { session_file: 's', practice_name: 'shelves', name: 'catalogue', offered_formats: ['markdown', 'drawio'], chosen_formats: ['markdown'] }
 const book = (read_path: string, name = read_path): Book => ({ file: FILE, read_path, name, type: 'Book' })
 const SHELF: ShelfData = { file: FILE, books: [book('a'), book('b'), book('c')], formats: FORMATS }
@@ -50,6 +50,7 @@ const MARGIN_NOTE = kind('margin-note', ['Gloss', 'Footnote'], false)
 class ShelfClient implements RootClient<ShelfData> {
   constructor(readonly api: CddApi, private readonly state: ShelfData | null) {}
   get position() { return this.state?.position ?? 0 }
+  get fileVersion() { return this.state?.file_version }
   get isRead() { return this.state !== null }
   get formats() { return this.toJSON().formats }
   toJSON() { return this.state ?? { file: FILE, books: [], formats: FORMATS } }
@@ -382,5 +383,24 @@ describe('a root a page shows whole, told of edits made elsewhere', () => {
     const shelf = shelfOf({ '/book/b/show': null })
     const drawn = await shelf.drawnElsewhere([{ practice: 'shelves', path: 'b/gloss', path_after: 'b/note' }], 9)
     expect({ drawn, names: names(shelf) }).toEqual({ drawn: false, names: ['a', 'b', 'c'] })
+  })
+})
+
+// Card d0f0765cf550: a hand edit of the file a root is read from never reaches the change log, so the page's following
+// of the graph is given the file, by the version the root was read at, and tells the page once it holds another.
+describe('a root a page shows whole, its file followed for a hand edit', () => {
+  it('should give its file at the version the root was read at', () => {
+    const shelf = new Shelf(new AnsweringApi(serverAnswering({})), { ...SHELF, file_version: 'v7' }, FILE)
+    expect(shelf.shownWhole()).toEqual({ [FILE]: 'v7' })
+  })
+
+  it('should give no file before the root is read', () => {
+    expect(new Shelf(new AnsweringApi(serverAnswering({})), null, FILE).shownWhole()).toEqual({})
+  })
+
+  it('should give the version a read of it again answered', async () => {
+    const shelf = new Shelf(new AnsweringApi(serverAnswering({ '/shelf/show': () => ({ ...SHELF, file_version: 'v8' }) })), { ...SHELF, file_version: 'v7' }, FILE)
+    await shelf.show()
+    expect(shelf.shownWhole()).toEqual({ [FILE]: 'v8' })
   })
 })

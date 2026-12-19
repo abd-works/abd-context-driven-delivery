@@ -2,7 +2,8 @@
 // one: read whole when the page opens; an edit of a node of the root's practice the page did not make itself
 // (EditsMadeOnPage, through any root it shows), that the graph's following tells, drawn by the root itself from what the
 // following told (RootDrawnElsewhere), and the root read whole again only when it cannot draw it, when the change log
-// cannot say which nodes changed, as after the cdd server started again, and after growing waits after a read that
+// cannot say which nodes changed, as after the cdd server started again, when the following finds a file the root shows
+// whole changed outside the node tools, as by a hand (card d0f0765cf550), and after growing waits after a read that
 // failed. Nothing is read on a timer. Every read is made in turn (ReadInTurn): one is out at a time, one asked for meanwhile is owed and one
 // follows however many asked, and none starts while an edit is under way. A read of the file already shown is taken on
 // by the root the views hold. A read that fails says its failure; the next read that answers tells the page the server
@@ -11,7 +12,7 @@
 import { useEffect, useState, type MutableRefObject } from 'react';
 
 import { ReadInTurn } from '../../cdd-browser-api';
-import { ChangesMadeHere, changesAtOrUnder, EditsMadeElsewhere, type GraphChangesJoined } from './graph-changes-followed';
+import { ChangesMadeHere, changesAtOrUnder, EditsMadeElsewhere, type GraphChangesJoined, type ShownWhole } from './graph-changes-followed';
 import type { NodeChanged } from './tree-reading';
 
 // How often a read owed for an edit made elsewhere looks again whether the page's own edits have answered.
@@ -64,6 +65,9 @@ export class EditsMadeOnPage {
 // is dropped rather than drawn over the edit's answer.
 export interface RootShown<Self, Started = unknown> {
   readonly file: string;
+  // The files it shows whole, each by the version of its content it was read at, which the graph's following tells it
+  // of once a hand changes one (RootShownWhole.shownWhole); none for a root read from no file.
+  shownWhole?(): ShownWhole;
   readonly position: number;
   readonly session: string;
   readonly practice: string;
@@ -170,6 +174,8 @@ export function useRootReading<Api extends RootReadApi, Root extends RootShown<R
         ownEdits = next.editsMade.followed();
         setRoot(next);
       }
+      // The version of each file read may have changed: the following's call held carries the new one.
+      joined?.followed.shownWholeChanged?.();
       if (next.position >= wanted) return true;
       doing = `Reading ${what} again until it holds an edit made elsewhere`;
       return false;
@@ -203,6 +209,12 @@ export function useRootReading<Api extends RootReadApi, Root extends RootShown<R
         void readFor(`Reading ${what} again after an edit made elsewhere`);
       },
       wentBack: () => { wanted = -1; },
+      shownWhole: () => held?.shownWhole?.() ?? {},
+      // A file the root shows whole a hand changed, which no edit of the change log names: the root is read whole.
+      filesChanged: () => {
+        toDraw = null;
+        void readFor(`Reading ${what} again after its file was changed outside the node tools`);
+      },
     });
     // The following's call held open failed, as when the cdd server went down: the root is read at once, so the page
     // says the failure a read meets and reads again until it answers; a read that answers leaves the
@@ -213,12 +225,12 @@ export function useRootReading<Api extends RootReadApi, Root extends RootShown<R
     };
     // The graph's following of the session the root shown is in, joined once the root is read and joined again for
     // another session's root, at the position the root was read at, so an edit made between the read and the join is told.
-    let joined: { session: string; leave: () => void } | null = null;
+    let joined: { session: string; followed: GraphChangesJoined<Changed>; leave: () => void } | null = null;
     const followedFor = (next: Root) => {
       if (!following || joined?.session === next.session) return;
       joined?.leave();
       const followedNow = following(api, next.session, followingFailed);
-      joined = { session: next.session, ...followedNow.join(shown, next.position) };
+      joined = { session: next.session, followed: followedNow, ...followedNow.join(shown, next.position) };
       setFollowed(followedNow);
     };
     void readFor(`Opening ${what} in ${page}`);

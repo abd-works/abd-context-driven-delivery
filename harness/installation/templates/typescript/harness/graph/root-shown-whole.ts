@@ -14,7 +14,7 @@ import type { ChildKind, NodeEdits, NodeKind } from '../../cdd-node-kinds';
 import type { BatchEdit, CddApi } from '../../cdd-shared';
 import { GraphClientGenerated, type BatchAnsweredData } from './graph';
 import { batchKept } from './node-edits';
-import { pathAfter } from './graph-changes-followed';
+import { pathAfter, type ShownWhole } from './graph-changes-followed';
 import { EditsMadeOnPage } from './root-reading';
 import type { NodeChanged } from './tree-reading';
 import { DRAWS_NOTHING, DrawnEdits, NodeNotAdded, NodePlaces, isAtOrUnder, pathMoved, type Drawing, type EditSending, type ReadStarted, type Saving } from './drawn-edits';
@@ -27,10 +27,13 @@ export type ShownOn<Data> = (root: Data, saved: (path: string) => string) => Dat
 export type RootSave = () => Promise<object | null>;
 
 // The root's generated client, as the root shown needs it: whether it read its root yet, the change log's position it
-// was read at, its data, and a read of it again through its own tool.
+// was read at, the version of its file it was read at, its data, and a read of it again through its own tool.
 export interface RootClient<Data> {
   readonly isRead: boolean;
   readonly position: number;
+  // The version of the root's file's content it was read at, as Python answers it ({Root}.file_version); none for a
+  // root whose Python says none.
+  readonly fileVersion?: string;
   toJSON(): Data;
   show(): Promise<{ toJSON(): Data } | null>;
 }
@@ -270,6 +273,15 @@ export abstract class RootShownWhole<Data, Client extends RootClient<Data>> {
   // Where the change log stood when the root was read.
   get position(): number {
     return this.#client.position;
+  }
+
+  // The root's file, by the version of its content the last read of the root answered, which the page's following of
+  // the graph carries, so a hand edit of the file, which no node tool makes and the change log never names, has the root
+  // read whole (card d0f0765cf550). An edit drawn since leaves the version as read: the graph holds what its tools
+  // wrote, and tells only of a file it does not hold as it is. None before the root is read, or for one with no version.
+  shownWhole(): ShownWhole {
+    const version = this.#client.isRead ? this.#client.fileVersion : undefined;
+    return this.file && version ? { [this.file]: version } : {};
   }
 
   // A view subscribes here so it draws the root again each time an answer or an edit changes what it shows.

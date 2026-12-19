@@ -4951,6 +4951,15 @@ class StoryMap(StoryNode, FormatAdapter):
 
     @property
     @data_field
+    def file_version(self) -> str:
+        """The version of its file's content as the map is answered (``OpenedStoryMap.file_version``): a page showing the
+        map whole sends it with its wait for the graph's edits (``Session.graph_changes_after``'s shown_whole), and reads
+        the map whole once told that a hand changed the file, which no node tool wrote, so the change log never names it
+        (card d0f0765cf550); empty for a map read any other way."""
+        return self.opened.file_version
+
+    @property
+    @data_field
     def position(self) -> int:
         """The session graph's change log's last position when the map was made from the graph: a page told of an edit
         past it reads the map again until a map holds it (*ShownMaps*); 0 for a map read any other way."""

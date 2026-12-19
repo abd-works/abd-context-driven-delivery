@@ -232,6 +232,15 @@ with description("the story map the Story UI polls"):
         with it("should say the change log's position it was made at, past the removal"):
             expect(StoryMap.open_in_session(call=self.project.call).position).to(equal(self.project.call.session.graph.changes.last_position))
 
+        # Card d0f0765cf550: with the Story UI's read every minute gone, a hand edit of the map's file showed only once
+        # something read the whole map again, since the page could say no version of the file for the graph's
+        # following to compare.
+        with it("should say the version of its file's content, as the session reads the file"):
+            expect(StoryMap.open_in_session(call=self.project.call).file_version).to(equal(self.project.call.session.read_file(_MAP_FILE).version))
+
+        with it("should say no version for a map read any other way, which has no file"):
+            expect(StoryMap().file_version).to(equal(""))
+
     # Card 17d7688e8ff0, step 19: the Story UI keeps its cards open on one page and its lanes folded on another, since an
     # epic is both a card and a lane; the map's read carries what each page keeps, so opening the page makes no call more.
     with context("asked with the pages the Story UI keeps its open cards and its folded lanes on"):

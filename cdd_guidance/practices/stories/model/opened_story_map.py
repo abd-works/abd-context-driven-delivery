@@ -2346,6 +2346,13 @@ class OpenedStoryMap(OpenedSections):
         with self.graph.reads.unchanging([self._practice.key]):
             return self._shown if self._still_as_kept else self._made_from_graph()
 
+    @property
+    def file_version(self) -> str:
+        """The version of the map's file as it is now (``FileText.version``, as the session's read_file answers it), which
+        a page showing the map whole sends with its wait for the graph's edits (``Session.graph_changes_after``), so it
+        is told once a hand changes the file; empty when the file is not there."""
+        return self._session.session_files.read(self.file).version
+
     def shown_with_hand_edits(self) -> StoryMap:
         """The map as shown, its file and the drawings and thin slice beside it first read again when a hand changed them
         since the graph read them (``GraphReads.read_changed_by_hand``), so a person who edits the map by hand sees the
@@ -2592,6 +2599,8 @@ class UnopenedStoryMap:
     session's stories, keeps no increments, is shown as it was read, and refuses every save."""
 
     file = ""
+    # No file, so no version of one a page could follow.
+    file_version = ""
     # Shown from no session's graph, so at no position of a change log.
     shown_at = 0
     refusal = "it was opened from no file"

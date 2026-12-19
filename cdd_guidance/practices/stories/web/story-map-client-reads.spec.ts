@@ -21,6 +21,7 @@ import { AnsweringApi, batchAnswered, FILE, json, node, story } from './story-ma
 const SELL_BOOKS: StoryMapData = {
   ...node('', 'StoryMap', 'StoryMap'),
   pages_open_nodes: [],
+  file_version: 'v1',
   refusal: '',
   edits_wait: false,
   position: 0,

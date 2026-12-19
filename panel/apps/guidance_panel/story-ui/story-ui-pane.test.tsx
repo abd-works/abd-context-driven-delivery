@@ -6,7 +6,9 @@ import type { CddApi } from '@cdd/cdd-shared';
 import type { Look } from '../shared/page-look';
 import type { PressedNode } from '@cdd/harness/graph/chosen-nodes';
 import { WindowSync, type SyncedOpened, type SyncedSelection } from '@cdd/harness/windows/window-sync';
-import { FRAMED_CHOSEN, FRAMED_DISMISSED, FRAMED_FAILURE, FRAMED_LOOK, FRAMED_OPENED, FRAMED_READY, FRAMED_SCENARIOS_SHOWN } from '@practices/stories/web';
+import type { ChangesShown, GraphChangesJoined } from '@cdd/harness/graph/graph-changes-followed';
+import type { ChangedNodeData } from '@cdd/space/session/session';
+import { FRAMED_CHOSEN, FRAMED_DISMISSED, FRAMED_FAILURE, FRAMED_FILES_CHANGED, FRAMED_LOOK, FRAMED_OPENED, FRAMED_READY, FRAMED_SCENARIOS_SHOWN, FRAMED_SHOWN_WHOLE } from '@practices/stories/web';
 import { StoryUiPane } from './story-ui-pane';
 
 afterEach(cleanup);
@@ -59,7 +61,7 @@ class FailuresListed {
 }
 
 // The Story UI pane framed under the guidance panel, with what it posts to the Story UI's window.
-function shown(look: LookShown = new LookShown('light'), scenariosShown = true, failures = new FailuresListed()) {
+function shown(look: LookShown = new LookShown('light'), scenariosShown = true, failures = new FailuresListed(), changes: GraphChangesJoined<ChangedNodeData> = NO_CHANGES) {
   const sync = new WindowSync(NO_HUB, 'story-ui', 'Story UI', () => undefined, 'story-ui-1');
   const followers: ((selection: SyncedSelection, window: string) => unknown)[] = [];
   vi.spyOn(sync, 'onSelection').mockImplementation((follower) => {
@@ -73,7 +75,7 @@ function shown(look: LookShown = new LookShown('light'), scenariosShown = true, 
   });
   const shared = vi.spyOn(sync, 'opened').mockImplementation(() => undefined);
   const nodes = new NodesChosen();
-  render(<StoryUiPane failures={failures} scenariosShown={scenariosShown} changes={NO_CHANGES} look={look} sync={sync} nodes={nodes} />);
+  render(<StoryUiPane failures={failures} scenariosShown={scenariosShown} changes={changes} look={look} sync={sync} nodes={nodes} />);
   const frame = document.querySelector('iframe.story-ui-pane') as HTMLIFrameElement;
   const posted = vi.spyOn(frame.contentWindow!, 'postMessage');
   const said = (data: unknown) => act(() => void window.dispatchEvent(new MessageEvent('message', { data, origin: window.location.origin, source: frame.contentWindow })));
@@ -183,5 +185,44 @@ describe('the Story UI pane told by the guidance page', () => {
     const { toldOf } = shown(new LookShown('light'), true, failures);
     act(() => failures.dismiss('The Knowledge Graph did not load'));
     expect(toldOf(FRAMED_DISMISSED)).toEqual([]);
+  });
+});
+
+// The page's one following of the session's graph as the pane joins it: what joined, and how often it was told the files
+// shown whole changed.
+class FollowingJoined implements GraphChangesJoined<ChangedNodeData> {
+  joined: ChangesShown<ChangedNodeData> | null = null;
+  shownWholeChanges = 0;
+  join(shown: ChangesShown<ChangedNodeData>): { leave: () => void } {
+    this.joined = shown;
+    return { leave: () => void (this.joined = null) };
+  }
+  shownWholeChanged(): void {
+    this.shownWholeChanges++;
+  }
+}
+
+// Card d0f0765cf550: the Story UI's story map file, edited by hand, showed only once something read the whole map, since
+// the pane handed the page's following no file the Story UI shows whole, nor the Story UI the files it found changed.
+describe('the Story UI pane following a hand edit of the files the Story UI shows whole', () => {
+  it("should give the page's following the files the Story UI handed up, by version", async () => {
+    const following = new FollowingJoined();
+    const { said } = shown(new LookShown('light'), true, new FailuresListed(), following);
+    await said({ cdd: FRAMED_SHOWN_WHOLE, files: { '.context/story-map.md': 'v1' } });
+    expect(following.joined?.shownWhole?.()).toEqual({ '.context/story-map.md': 'v1' });
+  });
+
+  it("should tell the page's following the files shown whole changed, so its call held carries them", async () => {
+    const following = new FollowingJoined();
+    const { said } = shown(new LookShown('light'), true, new FailuresListed(), following);
+    await said({ cdd: FRAMED_SHOWN_WHOLE, files: { '.context/story-map.md': 'v1' } });
+    expect(following.shownWholeChanges).toBe(1);
+  });
+
+  it('should hand the Story UI the files the following found changed', async () => {
+    const following = new FollowingJoined();
+    const { toldOf } = shown(new LookShown('light'), true, new FailuresListed(), following);
+    await act(async () => void (await following.joined?.filesChanged?.(['.context/story-map.md'])));
+    expect(toldOf(FRAMED_FILES_CHANGED)).toEqual([{ cdd: FRAMED_FILES_CHANGED, files: ['.context/story-map.md'] }]);
   });
 });

@@ -66,6 +66,8 @@ export const CHECKOUT_FLOW: StoryMapData = {
   refusal: '',
   // The change log's position the map was made at; the faked following tells edits past it.
   position: 100,
+  // The version of the map's file it was read at, which the following carries to learn of a hand edit.
+  file_version: 'v1',
   // What an edit left behind or took out, as an edit's answer says it: nothing for a map only read.
   text_left: '', scenarios_left: '', code_taken: '', code_left: '', givens_not_run: '', text_taken: '',
   scope: [],

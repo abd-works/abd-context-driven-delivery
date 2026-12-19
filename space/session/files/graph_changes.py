@@ -51,19 +51,33 @@ class FilesShownWhole:
     """The files a page shows whole, each named from the project with the version of its content the page read
     (``FileText.version``), looked at while the page waits for its graph's edits: a file written outside the node tools,
     by a chat's editor or the person's, never reaches the change log, so the page learns of it only here (card
-    b4ff53a63098). The first look reads each file whole, to compare its version with the page's; each look after compares
-    its modification time and size first, and reads again only a file whose time or size moved, so a page that waits on
-    a large file costs a look at the disk a second, not a read and a hash of the whole file."""
+    b4ff53a63098). A file at another version than the page's that the session's graph holds as it is on disk was
+    written by the graph's own tools, or taken in by a read of the graph, and the change log tells the page of those
+    edits; so only a file the graph does not hold as it is is named, as a hand edit the graph has not read yet. The Story
+    UI draws a node edit without reading its story map's file again, so the version it read goes stale with the first
+    edit, and naming every such file had it read its whole map again for each edit (card d0f0765cf550). Nothing is
+    named while an edit of the graph is under way, since its write may stand on disk before the graph holds it; the next
+    look names it. The first look reads each file whole, to compare its version with the page's; each look after
+    compares its modification time and size first, and reads again only a file whose time or size moved, so a page that
+    waits on a large file costs a look at the disk a second, not a read and a hash of the whole file."""
 
-    def __init__(self, versions: dict[str, str], read: Callable[[str], FileText], modified: Callable[[str], tuple[int, int] | None]) -> None:
+    def __init__(self, versions: dict[str, str], read: Callable[[str], FileText], modified: Callable[[str], tuple[int, int] | None],
+                 held_as_is: Callable[[str], bool], editing: Callable[[], bool]) -> None:
         self._versions = dict(versions)
         self._read = read
         self._modified = modified
-        # Each file's modification time and size when it was last read and found the version the page read.
+        # Whether the session's graph holds a file as it is on disk, and whether an edit of the graph is under way.
+        self._held_as_is = held_as_is
+        self._editing = editing
+        # Each file's modification time and size when it was last read and found the version the page read, or written
+        # by the graph's tools.
         self._unchanged_at: dict[str, tuple[int, int] | None] = {}
 
     def changed(self) -> list[str]:
-        """Each file whose content is not the version the page read, a file gone since among them."""
+        """Each file whose content is not the version the page read and that the graph does not hold as it is, a file
+        gone since among them; none while an edit of the graph is under way."""
+        if self._editing():
+            return []
         return [file for file, version in self._versions.items() if self._is_changed(file, version)]
 
     def _is_changed(self, file: str, version: str) -> bool:
@@ -71,7 +85,8 @@ class FilesShownWhole:
         modified = self._modified(file)
         if file in self._unchanged_at and self._unchanged_at[file] == modified:
             return False
-        if self._read(file).version != version:
+        read = self._read(file)
+        if read.version != version and not (read.exists and self._held_as_is(file)):
             return True
         self._unchanged_at[file] = modified
         return False

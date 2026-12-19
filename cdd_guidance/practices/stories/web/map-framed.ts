@@ -2,13 +2,14 @@
 // logic-is-sub-typed-once): whether the stages chosen there show scenarios, as the guidance selection answers it
 // (GuidanceSelection.shows_scenarios); the nodes chosen, pressed here or chosen in the windows the pane follows; the
 // nodes the panes synced with it opened and closed; the failures the person dismissed on the guidance page's error icon;
-// and the edits of the session's graph the guidance page's one following of it tells. It passes the messages to and from
+// and the edits of the session's graph the guidance page's one following of it tells, with the files the Story UI shows
+// whole handed up to that following, and those it found changed handed down. It passes the messages to and from
 // the guidance page itself: each one the guidance page sends is told here, and what this hands up is sent as the page's
 // own message. The Story UI page holds one (panel/apps/story_ui, FRAMING_PAGE), and the guidance page's pane of it
 // (panel/apps/guidance_panel/story-ui) speaks the same messages. Both are windows of one origin, so each takes messages
 // of that origin alone. The Story UI is only ever a pane of the guidance page, never opened on its own (the person,
 // 2026-12-18), so it always has its framing page.
-import type { ChangesShown, ChangesSpan, GraphChangesJoined } from '@cdd/harness/graph/graph-changes-followed'
+import type { ChangesShown, ChangesSpan, GraphChangesJoined, ShownWhole } from '@cdd/harness/graph/graph-changes-followed'
 import type { ChangedNodeData } from '@cdd/space/session/session'
 
 import type { PageFraming } from './story-map-shown'
@@ -33,6 +34,12 @@ export type FramedLook = 'light' | 'engineering'
 // the Story UI framed holds no call of its own open: the nodes changed with the positions of the change log they were
 // made at, or, with no nodes, that the log cannot say which changed.
 export const FRAMED_GRAPH_CHANGES = 'cdd-story-ui-graph-changes'
+// The files the Story UI shows whole, each by the version of its content it read, handed up each time they change, which
+// the framing page's following carries on its call held; and, handed down, those the following found changed outside
+// the node tools, as by a hand, which the change log never names, so the Story UI reads its map whole (card
+// d0f0765cf550).
+export const FRAMED_SHOWN_WHOLE = 'cdd-story-ui-shown-whole'
+export const FRAMED_FILES_CHANGED = 'cdd-story-ui-files-changed'
 // The nodes chosen, by the ids the graph holds them at, both ways: the Story UI hands up the node a person pressed, which
 // the pane chooses as every pane does (ChosenInPanes.chooseIn), so the hub and the Content Viewer follow it while the pane
 // is the parent; the pane hands down the nodes the windows it follows chose, which the Story UI marks and unfolds to
@@ -55,6 +62,8 @@ export type FramedMessage =
   | { cdd: typeof FRAMED_DISMISSED }
   | { cdd: typeof FRAMED_LOOK; look: FramedLook }
   | { cdd: typeof FRAMED_GRAPH_CHANGES; changed: ChangedNodeData[] | null; span: ChangesSpan | null }
+  | { cdd: typeof FRAMED_SHOWN_WHOLE; files: ShownWhole }
+  | { cdd: typeof FRAMED_FILES_CHANGED; files: string[] }
   | { cdd: typeof FRAMED_CHOSEN; nodes: FramedNode[] }
   | { cdd: typeof FRAMED_OPENED; opened: string[]; closed: string[] }
 
@@ -122,6 +131,13 @@ export class MapFramed implements PageFraming, GraphChangesJoined<ChangedNodeDat
     return { leave: () => void this.changesShown.delete(joined) }
   }
 
+  // What joined shows whole, or the versions it read, changed: handed up to the guidance page, whose following carries them.
+  shownWholeChanged(): void {
+    const files: ShownWhole = {}
+    for (const { shown } of this.changesShown) Object.assign(files, shown.shownWhole?.() ?? {})
+    this.send({ cdd: FRAMED_SHOWN_WHOLE, files })
+  }
+
   readonly subscribe = (listener: () => void): (() => void) => {
     this.listeners.add(listener)
     return () => this.listeners.delete(listener)
@@ -151,6 +167,7 @@ export class MapFramed implements PageFraming, GraphChangesJoined<ChangedNodeDat
   // What the guidance page told, each as its message says it.
   private told(page: Window, message: FramedMessage | null): void {
     if (message?.cdd === FRAMED_GRAPH_CHANGES) return this.changesTold(message.changed, message.span)
+    if (message?.cdd === FRAMED_FILES_CHANGED) return this.filesChangedTold(message.files)
     if (message?.cdd === FRAMED_LOOK) return worn(page.document, message.look)
     if (message?.cdd === FRAMED_CHOSEN) return this.chosenTold(message.nodes.map(node => node.nodeId))
     if (message?.cdd === FRAMED_OPENED) return this.openedTold(message.opened, message.closed)
@@ -179,6 +196,14 @@ export class MapFramed implements PageFraming, GraphChangesJoined<ChangedNodeDat
   private changesTold(changed: ChangedNodeData[] | null, span: ChangesSpan | null): void {
     this.toldUpTo = changed && span ? span.upTo : -1
     for (const { shown } of this.changesShown) void (changed && span ? shown.changedAt(changed, span) : shown.rootsChanged())
+  }
+
+  // Each joined is told the files it shows whole that the guidance page's following found changed.
+  private filesChangedTold(files: string[]): void {
+    for (const { shown } of this.changesShown) {
+      const showing = files.filter(file => shown.shownWhole?.()[file] !== undefined)
+      if (showing.length) void shown.filesChanged?.(showing)
+    }
   }
 
   // What is handed up to the guidance page, each sent as the page's own message.

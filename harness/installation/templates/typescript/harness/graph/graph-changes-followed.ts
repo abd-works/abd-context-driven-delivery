@@ -49,9 +49,12 @@ export interface ChangesShown<Changed> {
 // What a pane joins to be told the graph's changes: the page's one following (GraphChangesFollowed), or what hands it
 // on, such as a framing page's messages to the page it frames. after, when given, is the position of the change log the
 // pane's content was read at: an edit past it the pane was not told of before it joined has it read its roots again, so
-// an edit made between its read and its join is never lost (seventh judge of card 17d7688e8ff0, F1).
+// an edit made between its read and its join is never lost (seventh judge of card 17d7688e8ff0, F1). A pane that shows
+// files whole says when they, or the versions it read them at, changed (shownWholeChanged), so the call held carries
+// them (card d0f0765cf550).
 export interface GraphChangesJoined<Changed> {
   join(shown: ChangesShown<Changed>, after?: number): { leave: () => void };
+  shownWholeChanged?(): void;
 }
 
 // The positions of the change log a pane's own edits wrote, each graph.batch answer's first to last position, so a
@@ -405,13 +408,19 @@ type Following = { position: number; isQuiet: boolean; held: HeldCall };
 // What a call answered with null fails with: the page's api refused it and told the person itself.
 const REFUSED_AND_TOLD = Symbol('refused and told by the page');
 
-// Joins shown, as it is at each render, to the page's following of the graph while the component shows.
+// Joins shown, as it is at each render, to the page's following of the graph while the component shows: the changes it
+// is told, and the files it shows whole with those found changed.
 export function useGraphChangesFollowed<Changed>(followed: GraphChangesJoined<Changed>, shown: ChangesShown<Changed>): void {
   const joined = useRef<ReturnType<GraphChangesJoined<Changed>['join']> | null>(null);
   const newest = useRef(shown);
   newest.current = shown;
   useEffect(() => {
-    const joining = followed.join({ changedAt: (changed, span) => newest.current.changedAt(changed, span), rootsChanged: (known) => newest.current.rootsChanged(known) });
+    const joining = followed.join({
+      changedAt: (changed, span) => newest.current.changedAt(changed, span),
+      rootsChanged: (known) => newest.current.rootsChanged(known),
+      shownWhole: () => newest.current.shownWhole?.() ?? {},
+      filesChanged: async (files) => newest.current.filesChanged?.(files),
+    });
     joined.current = joining;
     return () => {
       joining.leave();

@@ -4,7 +4,7 @@
 // pass the messages; MapFramed now passes them itself, and the app holds one.
 import { describe, expect, it } from 'vitest'
 
-import { FRAMED_CHOSEN, FRAMED_DISMISSED, FRAMED_FAILURE, FRAMED_LOOK, FRAMED_OPENED, FRAMED_GRAPH_CHANGES, FRAMED_READY, FRAMED_SAID, FRAMED_SCENARIOS_SHOWN, MapFramed } from './map-framed'
+import { FRAMED_CHOSEN, FRAMED_DISMISSED, FRAMED_FAILURE, FRAMED_FILES_CHANGED, FRAMED_LOOK, FRAMED_OPENED, FRAMED_GRAPH_CHANGES, FRAMED_READY, FRAMED_SAID, FRAMED_SCENARIOS_SHOWN, FRAMED_SHOWN_WHOLE, MapFramed } from './map-framed'
 
 const ORIGIN = 'http://127.0.0.1:6173'
 
@@ -146,6 +146,43 @@ describe('a Story UI framed in the Graph app, told the edits of its graph', () =
 
   it('should tell what joins nothing for an edit its map was read past', () => {
     expect(joinedAfter({ cdd: FRAMED_GRAPH_CHANGES, changed: [{ practice: 'stories', path: 'sell-books', path_after: 'sell-books' }], span: { after: 7, upTo: 8 } }, 8)).toEqual([])
+  })
+})
+
+// Card d0f0765cf550: with the Story UI's read every minute gone, a hand edit of its story map's file showed only once
+// something read the whole map, since the framed page handed the guidance page's following no file it shows whole.
+describe('a Story UI framed in the guidance page, following a hand edit of the files it shows whole', () => {
+  const joinedShowing = (files: Record<string, string>) => {
+    const framing = framingWindow()
+    const page = new MapFramed(framing.window, ORIGIN)
+    const told: string[][] = []
+    const stop = page.listenOn(window)
+    const joined = page.join({ changedAt: async () => {}, rootsChanged: async () => {}, shownWhole: () => files, filesChanged: async (changed) => void told.push(changed) })
+    return { framing, page, told, joined, stop }
+  }
+
+  it('should hand up the files what joined shows whole, by version, each time they change', () => {
+    const { framing, page, joined, stop } = joinedShowing({ 'docs/story-map.md': 'v1' })
+    page.shownWholeChanged()
+    joined.leave()
+    stop()
+    expect(framing.posted.filter(message => (message as { cdd: string }).cdd === FRAMED_SHOWN_WHOLE)).toEqual([{ cdd: FRAMED_SHOWN_WHOLE, files: { 'docs/story-map.md': 'v1' } }])
+  })
+
+  it('should tell what joined each file it shows whole that the guidance page says changed', () => {
+    const { told, joined, stop } = joinedShowing({ 'docs/story-map.md': 'v1' })
+    window.dispatchEvent(new MessageEvent('message', { data: { cdd: FRAMED_FILES_CHANGED, files: ['docs/story-map.md', 'docs/notes.md'] }, origin: ORIGIN }))
+    joined.leave()
+    stop()
+    expect(told).toEqual([['docs/story-map.md']])
+  })
+
+  it('should tell nothing of a file it does not show', () => {
+    const { told, joined, stop } = joinedShowing({ 'docs/story-map.md': 'v1' })
+    window.dispatchEvent(new MessageEvent('message', { data: { cdd: FRAMED_FILES_CHANGED, files: ['docs/notes.md'] }, origin: ORIGIN }))
+    joined.leave()
+    stop()
+    expect(told).toEqual([])
   })
 })
 

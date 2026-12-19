@@ -1,12 +1,12 @@
 import { useEffect, useRef } from 'react';
 
-import { useGraphChangesFollowed, type GraphChangesJoined } from '@cdd/harness/graph/graph-changes-followed';
+import { useGraphChangesFollowed, type GraphChangesJoined, type ShownWhole } from '@cdd/harness/graph/graph-changes-followed';
 import type { ChangedNodeData } from '@cdd/space/session/session';
 
 import { PaneSync, usePaneParent } from '@panes-app/pane-actions';
 
 import { STORY_MAP_PAGE } from '../../story_ui/story-map-page';
-import { FRAMED_CHOSEN, FRAMED_DISMISSED, FRAMED_FAILURE, FRAMED_OPENED, FRAMED_GRAPH_CHANGES, FRAMED_LOOK, FRAMED_READY, FRAMED_SAID, FRAMED_SCENARIOS_SHOWN, type FramedMessage } from '@practices/stories/web';
+import { FRAMED_CHOSEN, FRAMED_DISMISSED, FRAMED_FAILURE, FRAMED_FILES_CHANGED, FRAMED_OPENED, FRAMED_GRAPH_CHANGES, FRAMED_LOOK, FRAMED_READY, FRAMED_SAID, FRAMED_SCENARIOS_SHOWN, FRAMED_SHOWN_WHOLE, type FramedMessage } from '@practices/stories/web';
 import type { ChosenInPanes } from '../shared/files/chosen-nodes';
 import type { PageFailureList } from '@cdd/cdd-page-failures';
 import type { PageLook } from '../shared/page-look';
@@ -28,6 +28,9 @@ import { isPaneOfThisPage, type WindowSync } from '@cdd/harness/windows/window-s
 // changes it, so the whole page shows one look and the Story UI offers no switch of its own.
 // It hands the Story UI each edit of the session's graph the page's one following of it tells (changes), so the Story UI
 // holds no call of its own open and reads its map again only for an edit it did not make (card 17d7688e8ff0, B2).
+// The files the Story UI shows whole, by the version it read, which it hands up, are carried on that following's call
+// held, and each it finds changed outside the node tools, as by a hand, is handed down, so the Story UI reads its map
+// whole (card d0f0765cf550).
 // Its window (sync) joins the others while the pane shows, with the same Parent, Child and Off toggle in its header as
 // every pane (card 1a0d457442ba): a node a person presses in the Story UI is chosen in that window as in every pane
 // (ChosenInPanes.chooseIn), so the hub, the Content Viewer and the panes following it take it while it drives; the nodes
@@ -50,6 +53,8 @@ export function StoryUiPane({ failures, scenariosShown, changes, look, sync, nod
   // The failures the Story UI handed this page, whose dismissal it is told of.
   const handed = useRef(new Set<string>()).current;
   const handedOn = (message: FramedMessage) => frame.current?.contentWindow?.postMessage(message, window.location.origin);
+  // The files the Story UI shows whole, as it last handed them up.
+  const shownWhole = useRef<ShownWhole>({});
   useEffect(() => {
     const stopSelection = sync.onSelection(async (selected, from) => {
       handedOn({ cdd: FRAMED_CHOSEN, nodes: selected.nodeIds.map((nodeId) => ({ nodeId, name: '' })) });
@@ -66,6 +71,8 @@ export function StoryUiPane({ failures, scenariosShown, changes, look, sync, nod
   useGraphChangesFollowed(changes, {
     changedAt: async (changed, span) => void handedOn({ cdd: FRAMED_GRAPH_CHANGES, changed, span }),
     rootsChanged: async () => void handedOn({ cdd: FRAMED_GRAPH_CHANGES, changed: null, span: null }),
+    shownWhole: () => shownWhole.current,
+    filesChanged: async (files) => void handedOn({ cdd: FRAMED_FILES_CHANGED, files }),
   });
   useEffect(() => {
     const told = () => handedOn({ cdd: FRAMED_SCENARIOS_SHOWN, shown: scenariosShown });
@@ -80,6 +87,10 @@ export function StoryUiPane({ failures, scenariosShown, changes, look, sync, nod
       if (message?.cdd === FRAMED_SAID) {
         handed.add(message.said);
         failures.say(message.said);
+      }
+      if (message?.cdd === FRAMED_SHOWN_WHOLE) {
+        shownWhole.current = message.files;
+        changes.shownWholeChanged?.();
       }
       if (message?.cdd === FRAMED_OPENED) sync.opened(message.opened, message.closed);
       if (message?.cdd === FRAMED_CHOSEN) for (const { nodeId, name, place } of message.nodes) void nodes.chooseIn(sync, { nodeId, name, rules: [], place });
@@ -98,7 +109,7 @@ export function StoryUiPane({ failures, scenariosShown, changes, look, sync, nod
       stopLooking();
       stopDismissed();
     };
-  }, [failures, scenariosShown, look, sync, nodes]);
+  }, [failures, scenariosShown, look, sync, nodes, changes]);
   // The pane the sync toggle sits in, which it marks the parent while the hub lists this window the parent.
   const pane = usePaneParent();
   return (

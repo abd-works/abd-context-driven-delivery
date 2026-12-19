@@ -18,9 +18,12 @@ class Root implements RootShown<Root>, RootDrawnElsewhere {
   readonly practice = 'stories'
   readonly drawn: NodeChanged[][] = []
   canDraw = true
+  // The version of its file's content it was read at.
+  version = 'v1'
   constructor(readonly file: string, public position = 0, readonly editsMade = new EditsMadeOnPage()) {}
+  shownWhole(): Record<string, string> { return { [this.file]: this.version } }
   readStarting(): number { return 0 }
-  takeOn(): void {}
+  takeOn(read: Root): void { this.version = read.version }
   async drawnElsewhere(changed: readonly NodeChanged[], upTo: number): Promise<boolean> {
     if (!this.canDraw) return false
     this.drawn.push([...changed])
@@ -89,11 +92,19 @@ class RootBeside implements RootShown<RootBeside> {
 // as the page's following (GraphChangesFollowed) has it.
 class FollowingTold implements GraphChangesJoined<Changed> {
   readonly joined = new Set<ChangesShown<Changed>>()
+  // How often a pane said the files it shows whole changed.
+  shownWholeChanges = 0
   constructor(private readonly log: { position: number } = { position: 0 }) {}
   join(shown: ChangesShown<Changed>, after = -1): { leave: () => void } {
     if (after >= 0 && this.log.position > after) void shown.rootsChanged()
     this.joined.add(shown)
     return { leave: () => void this.joined.delete(shown) }
+  }
+  shownWholeChanged(): void {
+    this.shownWholeChanges++
+  }
+  filesTold(files: string[]): void {
+    this.joined.forEach(shown => void shown.filesChanged?.(files))
   }
   told(log: { position: number }, changed: Changed): void {
     log.position++
@@ -268,5 +279,49 @@ describe('roots a page reads beside the one it shows whole, each followed at the
     following.told(log, { practice: 'stories', path: 'st-one', path_after: 'st-one' })
     await vi.advanceTimersByTimeAsync(10)
     expect(readsOf('one.md')).toBe(1)
+  })
+})
+
+// Card d0f0765cf550: with the Story UI's read every minute gone, a hand edit of its story map's file, which never reaches
+// the change log, showed only once something read the whole map again.
+describe('a page following a hand edit of the file of the root it shows whole', () => {
+  beforeEach(() => vi.useFakeTimers())
+  afterEach(() => vi.useRealTimers())
+
+  const opened = async () => {
+    const log = { position: 3 }
+    const following = new FollowingTold(log)
+    const reads: Root[] = []
+    const reading: RootRead<unknown, Root> = { read: async (_api, file) => { const root = new Root(file ?? '', log.position); root.version = `v${reads.length + 1}`; reads.push(root); return root }, what: 'the story map', page: 'the Story UI' }
+    const { failures } = failuresSaid()
+    const calls = callsWith(failures)
+    const followed = () => following
+    renderHook(() => useRootReading('map.md', calls, reading, followed))
+    await vi.advanceTimersByTimeAsync(0)
+    return { following, reads }
+  }
+
+  it('should give the following the file of its root, at the version it was read at', async () => {
+    const { following } = await opened()
+    expect([...following.joined].map(shown => shown.shownWhole?.())).toEqual([{ 'map.md': 'v1' }])
+  })
+
+  it('should tell the following the files it shows whole changed once its root is read', async () => {
+    const { following } = await opened()
+    expect(following.shownWholeChanges).toBe(1)
+  })
+
+  it('should read the root whole once the following says its file changed', async () => {
+    const { following, reads } = await opened()
+    following.filesTold(['map.md'])
+    await vi.advanceTimersByTimeAsync(10)
+    expect(reads.length).toBe(2)
+  })
+
+  it('should give the following the version the read again holds, and tell it so', async () => {
+    const { following } = await opened()
+    following.filesTold(['map.md'])
+    await vi.advanceTimersByTimeAsync(10)
+    expect([[...following.joined].map(shown => shown.shownWhole?.()), following.shownWholeChanges]).toEqual([[{ 'map.md': 'v2' }], 2])
   })
 })
