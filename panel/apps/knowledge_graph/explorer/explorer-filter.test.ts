@@ -30,16 +30,17 @@ const SHOWN = { filter: { stories: ['sell-books'] }, paths: ['.context/story-map
 function filterReading(read: (nodeId: string) => Promise<ExplorerEntryData | null>, drawn = new DrawnEdits(TREES, () => undefined, carryFirstIds), readTrees: () => Promise<unknown> = async () => null, trees = TREES, { shown = SHOWN as typeof SHOWN | null, chosen = SHOWN.filter as Record<string, string[]> | null, practices = [] as string[] | null } = {}): ExplorerFilter {
   const session = { graphBranch: read, graphTrees: readTrees } as unknown as SessionClientGenerated;
   const treesNow = { current: trees };
+  const kept = new TreesKept();
+  kept.practicesShown(practices === null ? null : practices.join(','));
   const tree = new NodeTree<ChangedNodeData>(drawn, () => treesNow.current, () => session, (reason, doing) => failures.fail(reason, doing), "the Graph app's tree", shown);
   const filter = new ExplorerFilter({
     saving: [{ state: 'idle' }, () => undefined],
     tree,
     panelFilter: { current: JSON.stringify(chosen) },
     source: { current: { session, paths: SHOWN.paths } },
-    practicesOn: { current: practices },
     patternsOn: { current: '' },
     rulesCounted: { current: '' },
-    kept: new TreesKept(),
+    kept,
     openNodes: new OpenNodesShown('knowledge-graph', () => tree, () => session, (reason, doing) => failures.fail(reason, doing)),
     reads: new TreeReadsShown({ begin: () => undefined, say: () => undefined, end: () => undefined, failed: () => undefined }, () => ({ paths: SHOWN.paths, isChosen: chosen !== null })),
   });

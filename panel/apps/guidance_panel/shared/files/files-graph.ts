@@ -48,10 +48,8 @@ export class FilesGraph {
   // The patterns the panel has on, which the session lays over its graph, set as the page draws them, so the list wants
   // them at the same check as the Knowledge Graph does.
   private patterns = ''
-  // The practices the panel has on, as one text, and the trees the list shows kept to them (TreesKept), as the Knowledge
-  // Graph keeps its own: a practice turned off leaves the list from the trees held, with no read; null, every practice,
-  // until the page says.
-  private practicesOn: string | null = null
+  // The trees the list shows, kept by the base to the practices the panel has on (TreesKept), as the Knowledge Graph's
+  // are: a practice turned off leaves the list from the trees held, with no read.
   private readonly kept = new TreesKept()
   // The list's own tree, which it shows while what it wants differs from what the Knowledge Graph's tree wants beside node
   // types, such as while not every file shows, whose filter names formats and files the list does not (NodeTree.sharedBy);
@@ -159,8 +157,7 @@ export class FilesGraph {
   }
 
   private showTrees(trees: ExplorerTrees, saving: Saving): void {
-    const practices = this.practicesOn === null ? null : this.practicesOn.split(',').filter(Boolean)
-    this.store.change(({ graph }) => ({ graph: { ...graph, trees: this.kept.of(trees, [], practices).entries, saving } }))
+    this.store.change(({ graph }) => ({ graph: { ...graph, trees: this.kept.of(trees, []).entries, saving } }))
   }
 
   // The list moved to the tree it shows now: the trees that tree holds show at once.
@@ -212,13 +209,11 @@ export class FilesGraph {
     this.patterns = patterns
   }
 
-  // The practices the guidance panel has on, by key, as one text, set as the page draws them: a change shows the trees the
-  // list holds kept to them at once, with no read, as the Knowledge Graph's tree is (ExplorerTrees.keptTo).
+  // The practices the guidance panel has on, as the one text it keeps them as, set as the page draws them and kept by the
+  // base (TreesKept.practicesShown): a change shows the trees the list holds kept to them at once, with no read. Before
+  // the first read the list shows no trees, not an empty graph.
   practicesShown(practicesOn: string | null): void {
-    if (practicesOn === this.practicesOn) return
-    this.practicesOn = practicesOn
-    // Before the first read the list shows no trees, not an empty graph.
-    if (this.store.state.graph.trees !== null) this.showTrees(this.tree.trees, this.store.state.graph.saving)
+    if (this.kept.practicesShown(practicesOn) && this.store.state.graph.trees !== null) this.showTrees(this.tree.trees, this.store.state.graph.saving)
   }
 
   // The entries below entry, as read with it or, once a person opened it, as its branch was read into the trees.

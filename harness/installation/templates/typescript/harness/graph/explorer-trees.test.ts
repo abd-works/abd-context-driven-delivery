@@ -157,31 +157,61 @@ describe('the explorer trees found by place', () => {
 
 // Card b4ff53a63098, step 7 (b): the trees a pane draws, kept to the node types and practices the guidance panel shows,
 // were kept in the Knowledge Graph's pane (explorer-filter.ts); the base keeps them, the same trees handed back until
-// the trees held, the types or the practices change, so the tree is not drawn again for nothing.
+// the trees held, the types or the practices change, so the tree is not drawn again for nothing. Card 693e8979e4f3: the
+// File Explorer's graph kept them to the practices on in an app of its own (FilesGraph.practicesShown); both panes now
+// hand the base the practices the panel has on, as the one text the panel keeps them as.
 describe('the trees kept to what the guidance panel shows', () => {
   const held = new ExplorerTrees([entry('Cart', [entry('Cart.total')])]);
+  const keptTo = (practicesOn: string | null): TreesKept => {
+    const kept = new TreesKept();
+    kept.practicesShown(practicesOn);
+    return kept;
+  };
 
   it('should hand back the same trees while nothing changed', () => {
     const kept = new TreesKept();
-    expect(kept.of(held, ['OoadClass'], null)).toBe(kept.of(held, ['OoadClass'], null));
+    expect(kept.of(held, ['OoadClass'])).toBe(kept.of(held, ['OoadClass']));
   });
 
   it('should keep them again once the node types change', () => {
     const kept = new TreesKept();
-    const before = kept.of(held, ['OoadClass'], null);
-    expect(kept.of(held, ['Epic'], null)).not.toBe(before);
-  });
-
-  it('should keep them again once the practices change', () => {
-    const kept = new TreesKept();
-    const before = kept.of(held, [], null);
-    expect(kept.of(held, [], ['stories']).entries).toEqual([]);
-    expect(kept.of(held, [], null)).not.toBe(before);
+    const before = kept.of(held, ['OoadClass']);
+    expect(kept.of(held, ['Epic'])).not.toBe(before);
   });
 
   it('should keep them again once other trees are held', () => {
     const kept = new TreesKept();
-    const before = kept.of(held, [], null);
-    expect(kept.of(new ExplorerTrees([entry('Order')]), [], null)).not.toBe(before);
+    const before = kept.of(held, []);
+    expect(kept.of(new ExplorerTrees([entry('Order')]), [])).not.toBe(before);
+  });
+
+  describe('with the practices the guidance panel has on', () => {
+    it('should show every practice until the panel has read them', () => {
+      expect([keptTo(null).practices, keptTo(null).of(held, []).entries.length]).toEqual([null, 1]);
+    });
+
+    it('should read them by key from the one text the panel keeps them as', () => {
+      expect(keptTo('stories,clean_engineering,').practices).toEqual(['stories', 'clean_engineering']);
+    });
+
+    it('should show no tree of a practice the panel turned off', () => {
+      expect(keptTo('stories').of(held, []).entries).toEqual([]);
+    });
+
+    it('should show the practice again once the panel turns it back on', () => {
+      const kept = keptTo('stories');
+      kept.of(held, []);
+      kept.practicesShown('stories,clean_engineering');
+      expect(kept.of(held, []).entries.map((root) => root.node.node_id)).toEqual(['Cart']);
+    });
+
+    it('should answer whether they changed, so a pane draws its trees again only then', () => {
+      const kept = keptTo('stories');
+      expect([kept.practicesShown('stories'), kept.practicesShown('stories,clean_engineering')]).toEqual([false, true]);
+    });
+
+    it('should show no practice while nothing is chosen, so the trees read before are kept but never drawn', () => {
+      expect(keptTo('clean_engineering').of(held, [], true).entries).toEqual([]);
+    });
   });
 });

@@ -309,11 +309,31 @@ function found(entries: ExplorerEntryData[], nodeId: string): ExplorerEntryData 
 
 // The trees a pane draws: those held, kept to the node types the guidance panel shows and the practices it has on, in
 // the page, with no read (ExplorerTrees.keptTo); the same trees handed back until the trees held, the types or the
-// practices change, so the tree is handed the same trees and draws nothing again for nothing.
+// practices change, so the tree is handed the same trees and draws nothing again for nothing. Every pane that draws the
+// session's trees, the Knowledge Graph's and the File Explorer's graph, keeps them here, so a practice turned off leaves
+// every pane alike.
 export class TreesKept {
   #view: { held: ExplorerTrees; key: string; shown: ExplorerTrees } | null = null;
+  #practicesOn: string | null = null;
 
-  of(held: ExplorerTrees, types: string[], practices: string[] | null): ExplorerTrees {
+  // Says the practices the guidance panel has on, as the one text it keeps them as (SelectionFollowed.practicesOn), null
+  // until it has read them; answers whether they changed, so a pane that holds its trees draws them again only then.
+  practicesShown(practicesOn: string | null): boolean {
+    if (practicesOn === this.#practicesOn) return false;
+    this.#practicesOn = practicesOn;
+    return true;
+  }
+
+  // The practices the guidance panel has on, by key; null until it has read them, so every practice's tree shows.
+  get practices(): string[] | null {
+    return this.#practicesOn === null ? null : this.#practicesOn.split(',').filter(Boolean);
+  }
+
+  // The trees held kept to types, none naming every type, and to the practices the panel has on; no practice while
+  // nothing is chosen (isNothingChosen), so the trees read before are kept for when something is chosen again but never
+  // drawn beside the word that nothing is.
+  of(held: ExplorerTrees, types: string[], isNothingChosen = false): ExplorerTrees {
+    const practices = isNothingChosen ? [] : this.practices;
     const key = `${types.join(',')};${practices?.join(',') ?? ''}`;
     if (this.#view?.held !== held || this.#view.key !== key) this.#view = { held, key, shown: held.keptTo(types, practices) };
     return this.#view.shown;

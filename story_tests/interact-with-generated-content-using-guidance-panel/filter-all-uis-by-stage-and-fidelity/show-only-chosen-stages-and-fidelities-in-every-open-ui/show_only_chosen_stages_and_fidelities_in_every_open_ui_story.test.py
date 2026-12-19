@@ -369,7 +369,7 @@ with story("Show Only Chosen Stages And Fidelities In Every Open UI"):
         with when("the Person turns every practice off"):
             self.page.press("practice", "stories")
         with then("the Knowledge Graph app holds no tree, since no practice reads the files listed"):
-            # The page draws no practice while none is selected (PanelFilter.practicesShown); the session answers it no
+            # The page draws no practice while none is selected (TreesKept.of, nothing chosen); the session answers it no
             # practice selected and a filter.
             expect(([practice["key"] for practice in self.page.guidance()["practices"] if practice["is_selected"]], self.page.nodes_drawn())).to(equal(([], [])))
         with but_("shows no failure"):

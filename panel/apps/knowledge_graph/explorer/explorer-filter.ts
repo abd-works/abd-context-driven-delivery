@@ -31,13 +31,12 @@ interface ExplorerFilterState {
   panelFilter: MutableRefObject<string>;
   // The session and the files the page has now.
   source: MutableRefObject<SessionFiles>;
-  // The practices the guidance panel has on, by key; null until it has read them, so every practice's tree shows.
-  practicesOn: MutableRefObject<string[] | null>;
   // The patterns the guidance panel lays over the graph; null until it has read them.
   patternsOn: MutableRefObject<string | null>;
   // What the guidance panel counts on the trees (GuidancePanel.graphCounted).
   rulesCounted: MutableRefObject<string>;
-  // The trees as the panel shows them, kept to its node types and practices (TreesKept).
+  // The trees as the panel shows them, kept to its node types and the practices it has on (TreesKept), which the
+  // practices are said to as the panel draws them.
   kept: TreesKept;
   // The entries the pane shows open, kept by the session for the Knowledge Graph's page (OpenNodesShown).
   openNodes: OpenNodesShown;
@@ -64,7 +63,7 @@ export class ExplorerFilter {
   // patterns, so nothing is read before it answers, and none while no file is listed.
   get wanted(): TreeReadWith | null {
     const { paths } = this.state.source.current;
-    return treesWantedWith({ filter: this.#panelFilter.chosen, paths, patterns: this.state.patternsOn.current, practices: this.state.practicesOn.current }, this.state.tree.shown);
+    return treesWantedWith({ filter: this.#panelFilter.chosen, paths, patterns: this.state.patternsOn.current, practices: this.state.kept.practices }, this.state.tree.shown);
   }
 
   // The trees held: those last read, with the widest node types read since, and every edit sent since drawn on them.
@@ -73,10 +72,10 @@ export class ExplorerFilter {
   }
 
   // The trees as the tree draws them: those held, kept to the node types the guidance panel shows and the practices it
-  // has on, in the page, with no read (ExplorerTrees.keptTo); none while nothing is chosen (PanelFilter.practicesShown).
+  // has on, in the base, with no read (TreesKept); none while nothing is chosen.
   get shownTrees(): ExplorerTrees {
     const panel = this.#panelFilter;
-    return this.state.kept.of(this.trees, panel.types, panel.practicesShown(this.state.practicesOn.current));
+    return this.state.kept.of(this.trees, panel.types, panel.isNothingChosen);
   }
 
   get #panelFilter(): PanelFilter {
@@ -128,7 +127,7 @@ export function knowledgeGraphOpenNodes(tree: () => OpenNodesTree, session: () =
 
 // panelFilter is the panel's filter as one text, null until the panel has read it, rulesCounted what the panel counts
 // with it (GuidancePanel.graphCounted), source the page's session and the files it lists, tree the page's tree
-// (FilesPage.tree), practicesOn the practices the panel has on, by key, and patternsOn the patterns it lays over the
+// (FilesPage.tree), practicesOn the practices the panel has on, as the one text it keeps them as, and patternsOn the patterns it lays over the
 // graph, each null until it has read them. The pane joins the page's tree while it is drawn, which PanesView does only
 // while it is on, saying what it wants and counts at each render, and the base decides what to read
 // (NodeTree.wantChecked): nothing before the panel answered; a change the trees held already answer, such as a stage or a
@@ -137,7 +136,7 @@ export function knowledgeGraphOpenNodes(tree: () => OpenNodesTree, session: () =
 // alone reads the counts again, never the trees (card 23e0d20ab2a5). A change while trees are read has them read again
 // once the read lands, unless they hold what is wanted then. Turned off, the pane leaves the tree, which lives on in the
 // page and keeps the edits it misses; turned on again, it reads only what they changed.
-export function useExplorerFilter(status: LoadStatus, panelFilter: string | null, source: SessionFiles, tree: NodeTree<ChangedNodeData>, rulesCounted = '', practicesOn: string[] | null = null, patternsOn: string | null = null): ExplorerFilter {
+export function useExplorerFilter(status: LoadStatus, panelFilter: string | null, source: SessionFiles, tree: NodeTree<ChangedNodeData>, rulesCounted = '', practicesOn: string | null = null, patternsOn: string | null = null): ExplorerFilter {
   const latest = useRef('null');
   const filesKey = source.paths.join('\n');
   const sourceNow = useRef(source);
@@ -146,8 +145,6 @@ export function useExplorerFilter(status: LoadStatus, panelFilter: string | null
   const saving = useState<Saving>(() => tree.drawn.saving);
   const [, showTrees] = useState<ExplorerTrees>(() => tree.trees);
   const [, showSaving] = saving;
-  const practices = useRef<string[] | null>(null);
-  practices.current = practicesOn;
   const patterns = useRef<string | null>(null);
   patterns.current = patternsOn;
   const counted = useRef(rulesCounted);
@@ -160,6 +157,7 @@ export function useExplorerFilter(status: LoadStatus, panelFilter: string | null
   statusNow.current = status;
   const reads = useRef<TreeReadsShown | null>(null);
   const kept = useRef<TreesKept | null>(null);
+  (kept.current ??= new TreesKept()).practicesShown(practicesOn);
   reads.current ??= new TreeReadsShown(readStatusOf(() => statusNow.current), () => ({ paths: sourceNow.current.paths, isChosen: latest.current !== 'null' }));
   pane.current ??= {
     wanted: () => filterNow.current.wanted,
@@ -177,10 +175,9 @@ export function useExplorerFilter(status: LoadStatus, panelFilter: string | null
     tree,
     panelFilter: latest,
     source: sourceNow,
-    practicesOn: practices,
     patternsOn: patterns,
     rulesCounted: counted,
-    kept: (kept.current ??= new TreesKept()),
+    kept: kept.current,
     openNodes: pane.current.openNodes!,
     reads: reads.current,
   });

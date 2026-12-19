@@ -37,8 +37,7 @@ import { api, sync } from './graph/graph-page';
 // onOpenViolations opens a practice's violations in the right panel, as a press on a count in the tree asks.
 export function KnowledgeGraphPane({ practicesOn, patternsOn, nodeFilter, rulesCounted = '', rulesShownOf, nodes, tree, session, paths, isListingFiles = false, onAskPanelAgain = () => undefined, onOpenViolations }: { practicesOn: string | null; patternsOn: string | null; nodeFilter: string | null; rulesCounted?: string | null; rulesShownOf: (entry: ExplorerEntryData) => RuleOnNodeData[]; nodes: ChosenInPanes; tree: NodeTree<ChangedNodeData>; session: SessionClientGenerated; paths: string[]; isListingFiles?: boolean; onAskPanelAgain?: () => void; onOpenViolations?: (practice: string) => void }) {
   const status = useLoadStatus();
-  const practices = practicesOn === null ? null : practicesOn.split(',').filter(Boolean);
-  const filter = useExplorerFilter(status, nodeFilter, { session, paths }, tree, rulesCounted ?? '', practices, patternsOn);
+  const filter = useExplorerFilter(status, nodeFilter, { session, paths }, tree, rulesCounted ?? '', practicesOn, patternsOn);
   const following = useWindowFollowing(filter, nodes, session);
   // What the person enters in the tree goes to the one place the page catches it, as what they enter in a node's view does.
   const caught = useEntriesCaught();
