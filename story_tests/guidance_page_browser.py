@@ -20,6 +20,9 @@ from harness.mcp.spec_support import SpecServer
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _APP = Path(__file__).resolve().parents[1] / "panel" / "apps" / "guidance_panel"
+# The Story UI pane frames the Story UI's built page, which the page's web server serves as built (story-map-routes'
+# storyMapBuild) and git does not keep: it is built again from this checkout, so the pane shows the code under test.
+_STORY_UI = _APP.parent / "story_ui"
 # The page's port and the web server's, as ports.json gives the first of each: the web server's moves with the page's.
 WEB_BELOW_PAGE = 5173 - 3000
 STARTS_WITHIN_SECONDS = 60
@@ -73,6 +76,11 @@ def page_started(port: int) -> None:
     raise TimeoutError(f"the master app did not answer on port {port} within {STARTS_WITHIN_SECONDS} s")
 
 
+def story_ui_built() -> None:
+    """Builds the Story UI's page from this checkout's code, about two seconds."""
+    subprocess.run("npx vite build", cwd=_STORY_UI, shell=True, capture_output=True, text=True, check=True)
+
+
 def _git(folder: Path, *arguments: str) -> None:
     subprocess.run(["git", *arguments], cwd=folder, capture_output=True, text=True, check=True)
 
@@ -85,6 +93,7 @@ class GuidancePageStack:
         self.repository = self.top / REPO
         self.worktree = self.top / f"abd-c-{GRAPH_FIXES}"
         self._seed()
+        story_ui_built()
         self.cdd = SpecServer()
         self.cdd.start()
         self.port = free_page_port()
@@ -131,9 +140,12 @@ def pressed(page: Page, kind: str) -> list[str]:
 def epics_shown(page: Page, epic: str) -> list[str]:
     """The entries of the Stories tree the Knowledge Graph draws, opened, once epic is among them."""
     page.locator(".tree li").first.wait_for(timeout=GRAPH_READ_MILLISECONDS)
-    closed = page.get_by_role("button", name="Expand stories", exact=True)
-    if closed.count():
-        closed.click()
+    # The epics sit under the Stories tree's Story Map area, each opened in turn.
+    for entry in ("stories", "Story Map"):
+        closed = page.get_by_role("button", name=f"Expand {entry}", exact=True)
+        closed.or_(page.get_by_role("button", name=f"Collapse {entry}", exact=True)).first.wait_for(timeout=GRAPH_READ_MILLISECONDS)
+        if closed.count():
+            closed.click()
     page.locator(".tree .node-name", has_text=epic).first.wait_for(timeout=GRAPH_READ_MILLISECONDS)
     return [name for name in page.locator(".tree .node-name").all_inner_texts()]
 
