@@ -380,6 +380,43 @@ with describe(Windows):
             self.windows.join("explorer-1", "file-explorer", "File Explorer")
             expect(syncs(self.windows)).to(equal([("viewer-1", CHILD), ("graph-1", PARENT), ("explorer-1", CHILD)]))
 
+    with describe("a page reloaded, whose windows all leave and then join again in another order"):
+        with before.each:
+            # The page's windows leave one after another as it unloads, each handed the parent the one before left.
+            self.windows.leave("explorer-1")
+            self.windows.leave("viewer-1")
+            self.windows.leave("graph-1")
+            self.windows.join("graph-1", "knowledge-graph", "Knowledge Graph")
+            self.windows.join("viewer-1", "content-viewer", "Content Viewer")
+            self.windows.join("explorer-1", "file-explorer", "File Explorer")
+
+        with it("should make the window that was the parent before the reload the parent again"):
+            expect(syncs(self.windows)).to(equal([("graph-1", CHILD), ("viewer-1", CHILD), ("explorer-1", PARENT)]))
+
+    with describe("a parent that left longer ago than a window stays open without asking"):
+        with it("should join as a child, the parent staying with the window that holds it now"):
+            self.windows.leave("explorer-1")
+            self.clock.now = WINDOW_CLOSED_AFTER_SECONDS / 2
+            self.windows.since_each({"viewer-1": 0, "graph-1": 0})
+            self.clock.now = WINDOW_CLOSED_AFTER_SECONDS + 1
+            self.windows.since_each({"viewer-1": 0, "graph-1": 0})
+            self.windows.join("explorer-1", "file-explorer", "File Explorer")
+            expect(syncs(self.windows)).to(equal([("viewer-1", PARENT), ("graph-1", CHILD), ("explorer-1", CHILD)]))
+
+    with describe("a page reloaded after another window was handed the parent by an earlier reload's leave"):
+        with it("should make the parent before this reload the parent again, not the one of the reload before"):
+            self.windows.leave("explorer-1")
+            self.clock.now = WINDOW_CLOSED_AFTER_SECONDS / 2
+            self.windows.since_each({"viewer-1": 0, "graph-1": 0})
+            self.clock.now = WINDOW_CLOSED_AFTER_SECONDS + 1
+            self.windows.since_each({"viewer-1": 0, "graph-1": 0})
+            self.windows.leave("viewer-1")
+            self.windows.leave("graph-1")
+            self.windows.join("explorer-1", "file-explorer", "File Explorer")
+            self.windows.join("graph-1", "knowledge-graph", "Knowledge Graph")
+            self.windows.join("viewer-1", "content-viewer", "Content Viewer")
+            expect(syncs(self.windows)).to(equal([("explorer-1", CHILD), ("graph-1", CHILD), ("viewer-1", PARENT)]))
+
     with describe("a topic no window follows"):
         with it("should be refused"):
             expect(lambda: self.windows.publish("explorer-1", "zoom", "{}")).to(raise_error(UnknownTopicError))

@@ -232,10 +232,12 @@ class Windows:
         self._version = 0
         # The version at the last change of the windows themselves: one joined, left or was synchronized anew.
         self._windows_changed_at = 0
-        # The parent that closed or left, and the child it handed the parent to: a page reloaded leaves then joins
-        # again, and takes the parent back while no person made another window the parent meanwhile.
+        # The parent that closed or left, and when: a page reloaded leaves then joins again, and takes the parent back
+        # while no person made another window the parent meanwhile. A page's windows leave one after another as it
+        # unloads, each handed the parent by the one before, so the first to leave is kept for as long as a window stays
+        # open without asking, and only a parent leaving after that is kept in its place (card 6ca69e300aec).
         self._left_parent = ""
-        self._handed_to = ""
+        self._left_at = 0.0
 
     @classmethod
     @tool_subject
@@ -288,7 +290,7 @@ class Windows:
         titled title,
         among the project's windows, or say it is still open, keeping its sync. A window that opens while no window is
         the parent opens as the parent, so one window drives the others from the start; the parent that left joins as
-        the parent again, as a page reloaded does, while the window it handed the parent to still holds it; a window of
+        the parent again, as a page reloaded does, while no person made another window the parent since it left; a window of
         the kind the layout makes the parent takes the parent from one of another kind that no person made the parent,
         as from the window that joined first after a restart; any other opens as a child. A kind no UI is is refused (*UnknownWindowKindError*). Answers the windows as they are now."""
         _known(kind)
@@ -371,7 +373,7 @@ class Windows:
                 raise WindowNotOpenError(window, list(self._open()))
             former = self._parent_window()
             if sync == PARENT:
-                self._left_parent = self._handed_to = ""
+                self._left_parent = ""
                 if former is not None:
                     former.made_child()
             chosen.chosen_as(sync)
@@ -393,12 +395,12 @@ class Windows:
         parent = self._parent_window()
         if parent is None:
             return PARENT
-        is_reload = window == self._left_parent and parent.window == self._handed_to
+        is_reload = window == self._left_parent and self._left_lately() and not parent.is_parent_by_choice
         takes_lead = kind == leading and parent.kind != leading and not parent.is_parent_by_choice
         if not is_reload and not takes_lead:
             return CHILD
         parent.made_child()
-        self._left_parent = self._handed_to = ""
+        self._left_parent = ""
         return PARENT
 
     def lead(self) -> None:
@@ -415,7 +417,7 @@ class Windows:
                 return
             if parent is not None:
                 parent.made_child()
-            self._left_parent = self._handed_to = ""
+            self._left_parent = ""
             heir.chosen_as(PARENT)
             self._changed()
 
@@ -427,8 +429,14 @@ class Windows:
         self._changed()
         if closed.sync != PARENT:
             return
-        self._left_parent = window
+        if not self._left_lately():
+            self._left_parent, self._left_at = window, self._clock()
         self._hand_parent_on()
+
+    def _left_lately(self) -> bool:
+        """Whether a parent left no longer ago than a window stays open without asking, as the windows of a page
+        reloaded do one after another."""
+        return bool(self._left_parent) and self._clock() - self._left_at <= WINDOW_CLOSED_AFTER_SECONDS
 
     def _hand_parent_on(self) -> None:
         """Make the child open longest that may inherit the parent, when no window is, one of the kind the layout makes the
@@ -441,7 +449,6 @@ class Windows:
         heir = next((each for each in heirs if each.kind == leading), None) or next(iter(heirs), None)
         if heir is not None:
             heir.sync = PARENT
-            self._handed_to = heir.window
 
     def _parent_window(self) -> OpenWindow | None:
         return next((each for each in self._open().values() if each.sync == PARENT), None)
