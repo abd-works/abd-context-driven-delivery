@@ -9,8 +9,9 @@ import { useCallback, useEffect, useState } from 'react';
 
 import { reasonOf } from '../../cdd-page-failures';
 import type { NodePlaces } from './drawn-edits';
+import type { NodeChanged } from './tree-reading';
 import type { RefusedEntries } from './node-view';
-import { useRootReading, type RootFollowing, type RootRead, type RootReadApi, type RootReadCalls, type RootShown } from './root-reading';
+import { useRootReading, type RootDrawnElsewhere, type RootFollowing, type RootRead, type RootReadApi, type RootReadCalls, type RootShown } from './root-reading';
 
 // An edit a view makes: a call on a node, or on the root, that answers the root as its file now holds it; none when
 // it was refused, the refusal shown already.
@@ -88,7 +89,7 @@ export interface RootPageCalls<Api extends RootReadApi> extends RootReadCalls<Ap
 // the page that frames it. What the person typed in a refused edit follows its node where an answer moves it (the
 // root's record of places), and is let go once the person dismisses the page's failures, each field showing the root
 // again.
-export function useRootPage<Api extends RootReadApi, Root extends RootShown<Root, Started> & RootEdited<Root> & { readonly places: NodePlaces }, Changed extends { practice: string }, Started = unknown>(
+export function useRootPage<Api extends RootReadApi, Root extends RootShown<Root, Started> & RootDrawnElsewhere & RootEdited<Root> & { readonly places: NodePlaces }, Changed extends NodeChanged, Started = unknown>(
   file: string | null,
   calls: RootPageCalls<Api>,
   reading: RootRead<Api, Root>,

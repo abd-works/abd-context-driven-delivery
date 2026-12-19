@@ -7,15 +7,26 @@ import { renderHook, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { type ChangesShown, type GraphChangesJoined } from '@cdd/harness/graph/graph-changes-followed'
-import { EditsMadeOnPage, RootsReadBeside, useRootReading, type RootRead, type RootReadCalls, type RootReadFailures, type RootShown } from '@cdd/harness/graph/root-reading'
+import { EditsMadeOnPage, RootsReadBeside, useRootReading, type RootDrawnElsewhere, type RootRead, type RootReadCalls, type RootReadFailures, type RootShown } from '@cdd/harness/graph/root-reading'
+import type { NodeChanged } from '@cdd/harness/graph/tree-reading'
 
-class Root implements RootShown<Root> {
+// The root a page shows whole, counting the edits made elsewhere it drew on itself; one that cannot draw them answers
+// false, so the page reads it whole.
+class Root implements RootShown<Root>, RootDrawnElsewhere {
   readonly isSavingAny = false
   readonly session = 'session'
   readonly practice = 'stories'
-  constructor(readonly file: string, readonly position = 0, readonly editsMade = new EditsMadeOnPage()) {}
+  readonly drawn: NodeChanged[][] = []
+  canDraw = true
+  constructor(readonly file: string, public position = 0, readonly editsMade = new EditsMadeOnPage()) {}
   readStarting(): number { return 0 }
   takeOn(): void {}
+  async drawnElsewhere(changed: readonly NodeChanged[], upTo: number): Promise<boolean> {
+    if (!this.canDraw) return false
+    this.drawn.push([...changed])
+    this.position = upTo
+    return true
+  }
 }
 
 const failuresSaid = () => {
@@ -134,6 +145,47 @@ describe('a page following the root it shows whole while it edits roots read bes
     await saving
     await vi.advanceTimersByTimeAsync(1_000)
     expect(reads).toBe(1)
+  })
+})
+
+// Card 407d0ad527b6: the Story UI read its whole story map, 4.5 to 5.4 s on this repository's, for every edit made in
+// another pane or by a chat, and again every minute while nothing changed.
+describe('a page following the root it shows whole while edits are made elsewhere', () => {
+  beforeEach(() => vi.useFakeTimers())
+  afterEach(() => vi.useRealTimers())
+
+  const opened = async (shownAs: (file: string) => Root) => {
+    const log = { position: 3 }
+    const following = new FollowingTold(log)
+    const read = { count: 0, root: null as Root | null }
+    const reading: RootRead<unknown, Root> = { read: async (_api, file) => { read.count++; return (read.root ??= shownAs(file ?? '')) }, what: 'the story map', page: 'the Story UI' }
+    const { failures } = failuresSaid()
+    const calls = callsWith(failures)
+    const followed = () => following
+    renderHook(() => useRootReading('map.md', calls, reading, followed))
+    await vi.advanceTimersByTimeAsync(0)
+    return { log, following, read }
+  }
+  const renamed = { practice: 'stories', path: 'ep-one/st-one', path_after: 'ep-one/st-renamed' }
+
+  it('should draw an edit made elsewhere on the root it shows, reading the root whole only as it opens', async () => {
+    const { log, following, read } = await opened(file => new Root(file, 3))
+    following.told(log, renamed)
+    await vi.advanceTimersByTimeAsync(10)
+    expect([read.count, read.root!.drawn]).toEqual([1, [[renamed]]])
+  })
+
+  it('should read the root whole when it cannot draw an edit made elsewhere', async () => {
+    const { log, following, read } = await opened(file => Object.assign(new Root(file, 3), { canDraw: false }))
+    following.told(log, renamed)
+    await vi.advanceTimersByTimeAsync(10)
+    expect(read.count).toBe(2)
+  })
+
+  it('should read the root no more over a still minute', async () => {
+    const { read } = await opened(file => new Root(file, 3))
+    await vi.advanceTimersByTimeAsync(5 * 60_000)
+    expect(read.count).toBe(1)
   })
 })
 

@@ -8,11 +8,11 @@ import type { NodeEditing } from '@cdd/harness/graph/node-edits';
 import { NodeGraphViews } from '@cdd/harness/graph/node-graph-views';
 import { ExplorerTrees } from '@cdd/harness/graph/explorer-trees';
 import { DrawnEdits, NodePlaces } from '@cdd/harness/graph/drawn-edits';
-import type { ExplorerEntryData } from '@cdd/harness/graph/graph';
+import { blankExplorerEntryData, type ExplorerEntryData } from '@cdd/harness/graph/graph';
 
 // node's entry of the tree, holding children.
 function entryOf(node: NodeData, children: ExplorerEntryData[] = []): ExplorerEntryData {
-  return { node, label: node.name, children, rules: [], outdated_rules: [], rule_texts: {}, metrics: [], warnings: [], is_unread: false, has_unread_links: false, unread_files_naming_it: null, files_changed_since_check: 0, edge: null, children_left_out: 0, creations: [], violation_total: 0 };
+  return { ...blankExplorerEntryData(), node, label: node.name, children };
 }
 
 const FILE = 'story_tests/sell/checkout_story.test.md';

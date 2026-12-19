@@ -1,13 +1,15 @@
 import type { BatchEdit, CddApi } from '@cdd/cdd-shared'
 import type { ChildKind, NodeKind } from '@cdd/cdd-node-kinds'
 import { EpicEdits, type EpicData } from '@practices/stories/web/generated/model/epic'
+import { epicKind } from '@practices/stories/web/generated/model/epic-views'
 import { IncrementEdits, type IncrementData } from '@practices/stories/web/generated/model/increment'
 import { StoryMapClientGenerated, type StoryMapData } from '@practices/stories/web/generated/model/story-map'
 import { STORIES_NODE_KINDS } from '@practices/stories/web/generated/stories-node-kinds'
 import { MAP_NODES, childKindOf, delivered, typeUnder, enteredOn, shownAdded, shownMade, type Adding, type AddingWithout, type NewNode, type ShownEdit } from '@practices/stories/web/stories-on-the-map'
 
 import { BEING_NAMED, type NodeEntry, type NodeReference } from '@cdd/harness/graph/node-view'
-import { NotSaved, RootShownWhole, type MadeNode, type NamesNewNodes, type NodeHeldNow, type Side } from '@cdd/harness/graph/root-shown-whole'
+import { NotSaved, RootShownWhole, type MadeNode, type NamesNewNodes, type NodeHeldNow, type NodeOfType, type Side } from '@cdd/harness/graph/root-shown-whole'
+import type { HeldNode } from '@cdd/harness/graph/root-nodes'
 import type { OpenNodesSent } from '@cdd/harness/graph/open-nodes'
 import type { EditsMadeOnPage } from '@cdd/harness/graph/root-reading'
 import { SessionClientGenerated } from '@cdd/space/session/session'
@@ -64,6 +66,22 @@ export class StoryMapClient extends RootShownWhole<StoryMapData, StoryMapClientG
 
   protected namedNow(map: StoryMapData, saved: (path: string) => string): StoryMapData {
     return MAP_NODES.namedNow(map, saved)
+  }
+
+  // The epic or sub-epic nearest above the node at path that the map holds, which its own read answers with every epic
+  // and story under it; none for an epic or an increment at the map's top, whose place among the others no epic's read
+  // says.
+  protected partHolding(map: StoryMapData, path: string): NodeOfType | null {
+    const above = path.split('/').slice(0, -1).map((_, at, parts) => parts.slice(0, at + 1).join('/')).reverse()
+    for (const each of above) {
+      const held = MAP_NODES.found(map, each)
+      if (held && epicKind.nodeTypes.includes(String(held.type))) return held as unknown as NodeOfType
+    }
+    return null
+  }
+
+  protected partPut(path: string, part: unknown | null): ShownEdit {
+    return part === null ? MAP_NODES.removed(path) : MAP_NODES.changed(path, () => part as HeldNode)
   }
 
   get session(): string {

@@ -12,13 +12,13 @@ import { DRAWS_NOTHING } from '@cdd/harness/graph/drawn-edits'
 import type { BatchAnsweredData } from '@cdd/harness/graph/graph'
 import { batchKept } from '@cdd/harness/graph/node-edits'
 import type { NodeEdited, NodeEntry, NodeReference } from '@cdd/harness/graph/node-view'
-import { EnteredEdits, MoveRefused, NotMovable, RootShownWhole, childOfType, kindOfType, kindSentOn, movedInOrder, onRoot, removedOn, renamedOn, sentOn, useEnteredEdits, useNodeBeingNamed, useRootShown, type MadeNode, type NamesNewNodes, type RootClient, type ShownOn, type Side } from '@cdd/harness/graph/root-shown-whole'
+import { EnteredEdits, MoveRefused, NotMovable, RootShownWhole, childOfType, kindOfType, kindSentOn, movedInOrder, onRoot, removedOn, renamedOn, sentOn, useEnteredEdits, useNodeBeingNamed, useRootShown, type MadeNode, type NamesNewNodes, type NodeOfType, type RootClient, type ShownOn, type Side } from '@cdd/harness/graph/root-shown-whole'
 import type { FidelitySessionOutputData } from '@cdd/space/session/practices/fidelity-session-output'
 import { AnsweringApi, batchAnswered, editsSent, madeInTree, serverAnswering, type Posted } from '@practices/stories/web/story-map-spec-support'
 
 const FILE = 'shelf.md'
 type Book = NodeReference & { name: string; type: string; removal_question?: string }
-type ShelfData = { file: string; books: Book[]; formats: FidelitySessionOutputData }
+type ShelfData = { file: string; books: Book[]; formats: FidelitySessionOutputData; position?: number }
 const FORMATS: FidelitySessionOutputData = { session_file: 's', practice_name: 'shelves', name: 'catalogue', offered_formats: ['markdown', 'drawio'], chosen_formats: ['markdown'] }
 const book = (read_path: string, name = read_path): Book => ({ file: FILE, read_path, name, type: 'Book' })
 const SHELF: ShelfData = { file: FILE, books: [book('a'), book('b'), book('c')], formats: FORMATS }
@@ -48,8 +48,8 @@ const BOOK = kind('book', ['Book'], true)
 const MARGIN_NOTE = kind('margin-note', ['Gloss', 'Footnote'], false)
 
 class ShelfClient implements RootClient<ShelfData> {
-  readonly position = 0
   constructor(readonly api: CddApi, private readonly state: ShelfData | null) {}
+  get position() { return this.state?.position ?? 0 }
   get isRead() { return this.state !== null }
   get formats() { return this.toJSON().formats }
   toJSON() { return this.state ?? { file: FILE, books: [], formats: FORMATS } }
@@ -85,6 +85,15 @@ class Shelf extends RootShownWhole<ShelfData, ShelfClient> implements NamesNewNo
       const at = rest.findIndex(each => each.read_path === saved(other)) + (side === 'after' ? 1 : 0)
       return { ...root, books: [...rest.slice(0, at), moved, ...rest.slice(at)] }
     }
+  }
+  // The book on the shelf above the node at path, which its own read holds that node in; none for a book on the shelf
+  // itself, whose place among the others no book's read says.
+  protected partHolding(root: ShelfData, path: string): NodeOfType | null {
+    const above = root.books.find(each => path.startsWith(`${each.read_path}/`))
+    return above ?? null
+  }
+  protected partPut(path: string, part: unknown | null): ShownOn<ShelfData> {
+    return changedBook(path, () => part as Book | null)
   }
   // A book added on the shelf, or under a parent book, as the shelf's own add sends it.
   add(name: string, parent: string | null = null, before?: string) {
@@ -328,5 +337,50 @@ describe('a root a page shows whole', () => {
       await act(async () => { await result.current.naming.finish('Eee') })
       expect({ named, sent: editsSent(posted).map(([tool, args]) => [tool, args.name]) }).toEqual({ named: ['a', 'b', 'c', 'being-named'], sent: [['shelf.new_book', 'Eee']] })
     })
+  })
+})
+
+// Card 407d0ad527b6: an edit made in another pane or by a chat had the Story UI read its whole story map, 4.5 to 5.4 s
+// on this repository's; the root draws it from what the graph's following tells, reading only the part that holds it.
+describe('a root a page shows whole, told of edits made elsewhere', () => {
+  it('should take a node removed off the root by its path alone, reading nothing', async () => {
+    const posted: Posted[] = []
+    const shelf = shelfOf({}, posted)
+    const drawn = await shelf.drawnElsewhere([{ practice: 'shelves', path: 'b', path_after: null }], 7)
+    expect({ drawn, names: names(shelf), posted: posted.length, position: shelf.position }).toEqual({ drawn: true, names: ['a', 'c'], posted: 0, position: 7 })
+  })
+
+  it('should read only the part holding a node renamed, through its kind, and put it in its place', async () => {
+    const posted: Posted[] = []
+    const shelf = shelfOf({ '/book/b/show': { ...book('b', 'Bee with a gloss renamed') } }, posted)
+    const drawn = await shelf.drawnElsewhere([{ practice: 'shelves', path: 'b/gloss', path_after: 'b/note' }], 8)
+    expect({ drawn, names: names(shelf), posted: posted.map(each => each.path) }).toEqual({ drawn: true, names: ['a', 'Bee with a gloss renamed', 'c'], posted: ['/api/book/b/show'] })
+  })
+
+  it('should read each part once for several edits in it', async () => {
+    const posted: Posted[] = []
+    const shelf = shelfOf({ '/book/b/show': book('b', 'Bee') }, posted)
+    await shelf.drawnElsewhere([{ practice: 'shelves', path: 'b/one', path_after: 'b/two' }, { practice: 'shelves', path: 'b/new', path_after: 'b/new' }], 9)
+    expect(posted.map(each => each.path)).toEqual(['/api/book/b/show'])
+  })
+
+  it('should leave an edit of another practice alone', async () => {
+    const posted: Posted[] = []
+    const shelf = shelfOf({}, posted)
+    const drawn = await shelf.drawnElsewhere([{ practice: 'stories', path: 'b', path_after: null }], 9)
+    expect({ drawn, names: names(shelf), posted: posted.length }).toEqual({ drawn: true, names: ['a', 'b', 'c'], posted: 0 })
+  })
+
+  it('should draw nothing and say so for a node no part can place, a book added on the shelf itself', async () => {
+    const posted: Posted[] = []
+    const shelf = shelfOf({}, posted)
+    const drawn = await shelf.drawnElsewhere([{ practice: 'shelves', path: 'd', path_after: 'd' }], 9)
+    expect({ drawn, names: names(shelf), posted: posted.length }).toEqual({ drawn: false, names: ['a', 'b', 'c'], posted: 0 })
+  })
+
+  it('should draw nothing and say so when the part read was refused', async () => {
+    const shelf = shelfOf({ '/book/b/show': null })
+    const drawn = await shelf.drawnElsewhere([{ practice: 'shelves', path: 'b/gloss', path_after: 'b/note' }], 9)
+    expect({ drawn, names: names(shelf) }).toEqual({ drawn: false, names: ['a', 'b', 'c'] })
   })
 })

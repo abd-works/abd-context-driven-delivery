@@ -84,7 +84,7 @@ _NODE_REMOVE_VIEW_FILE = f"{_NODE_EDITS_FOLDER}/node-remove-view.tsx"
 # A node's name as every pane that draws nodes shows it, renamed in place by a double-click (NodeNameView).
 _NODE_NAME_VIEW_FILE = f"{_NODE_EDITS_FOLDER}/node-name-view.tsx"
 # Reading the root a page shows whole, such as the Story UI's story map: when it is read, in turn, joined to the page's
-# following of the graph, and read again until it holds an edit made elsewhere (useRootReading).
+# following of the graph, and an edit made elsewhere drawn by the root itself, reading only the part that holds it (useRootReading).
 _ROOT_READING_FILE = f"{_NODE_EDITS_FOLDER}/root-reading.ts"
 # The edits a page makes on that root, each refused one kept with its failure for its Retry (useRootEdits).
 _ROOT_EDITS_FILE = f"{_NODE_EDITS_FOLDER}/root-edits.ts"

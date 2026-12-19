@@ -3217,35 +3217,24 @@ describe('a Story UI page following the edits of its session\'s graph', () => {
     expect([reads(posted), screen.getAllByDisplayValue('Open Editor Apps From Chat Bar').length > 0]).toEqual([1, true])
   })
 
-  it('should read the map again a minute after its last read, for a file changed by hand, which the change log never tells', async () => {
+  // Card 407d0ad527b6: the page read the whole map, 4.5 to 5.4 s on this repository's, for every edit another pane or a
+  // chat made, and again every minute while nothing changed.
+  it('should not read the map again a minute after its last read', async () => {
     const { posted } = await opened()
-    await later(60_000)
-    expect(reads(posted)).toBe(2)
+    await later(5 * 60_000)
+    expect(reads(posted)).toBe(1)
   })
 
-  // Card 1fdf43015170, the seventh judge's F10: the minute's read ran while nobody could see the page, as with its tab
-  // behind another or the Graph app's pane hidden, which hides the frame's document too.
-  describe('while the page is hidden', () => {
-    const hiddenIs = (isHidden: boolean) => {
-      Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => (isHidden ? 'hidden' : 'visible') })
-      document.dispatchEvent(new Event('visibilitychange'))
-    }
-    afterEach(() => { hiddenIs(false) })
-
-    it('should not read the map again a minute after its last read', async () => {
-      const { posted } = await opened()
-      hiddenIs(true)
-      await later(180_000)
-      expect(reads(posted)).toBe(1)
-    })
-
-    it('should read the map once when the page is shown again', async () => {
-      const { posted } = await opened()
-      hiddenIs(true)
-      await later(180_000)
-      hiddenIs(false)
-      await later(100)
-      expect(reads(posted)).toBe(2)
-    })
+  it('should read only the epic holding a story edited elsewhere, never the whole map, and show what it read', async () => {
+    const posted: Posted[] = []
+    const epic = CHECKOUT_FLOW.epics[0]!
+    const renamed = { ...epic, epics: epic.epics.map(each => (each.read_path === SUB_EPIC ? { ...each, name: 'Renamed By A Chat' } : each)) }
+    vi.stubGlobal('fetch', serverAnswering({ [`${encodeURIComponent(epic.read_path)}/show`]: renamed, '/show': CHECKOUT_FLOW, '/graph/batch': graphAnswering() }, posted))
+    const followed = followingFaked()
+    render(<StoryMapWorkspaceView file={FILE} failures={framed('')} following={followed.following} />)
+    await screen.findAllByDisplayValue(SUB_EPIC_NAME)
+    followed.edited(undefined, 'stories', `${epic.read_path}/${SUB_EPIC}`)
+    await later(100)
+    expect([posted.filter(post => post.path.endsWith('/show')).map(post => post.path.split('/')[2]), screen.getAllByDisplayValue('Renamed By A Chat').length > 0]).toEqual([['story-map', 'epic'], true])
   })
 })

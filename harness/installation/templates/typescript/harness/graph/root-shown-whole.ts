@@ -14,8 +14,10 @@ import type { ChildKind, NodeEdits, NodeKind } from '../../cdd-node-kinds';
 import type { BatchEdit, CddApi } from '../../cdd-shared';
 import { GraphClientGenerated, type BatchAnsweredData } from './graph';
 import { batchKept } from './node-edits';
+import { pathAfter } from './graph-changes-followed';
 import { EditsMadeOnPage } from './root-reading';
-import { DRAWS_NOTHING, DrawnEdits, NodeNotAdded, NodePlaces, type Drawing, type EditSending, type ReadStarted, type Saving } from './drawn-edits';
+import type { NodeChanged } from './tree-reading';
+import { DRAWS_NOTHING, DrawnEdits, NodeNotAdded, NodePlaces, isAtOrUnder, pathMoved, type Drawing, type EditSending, type ReadStarted, type Saving } from './drawn-edits';
 import type { NodeEdited, NodeEntered, NodeEntry, NodeReference, NodeViewParts } from './node-view';
 
 // An edit drawn on the root's data at once: saved names each path where the graph names its node now.
@@ -154,6 +156,15 @@ export abstract class RootShownWhole<Data, Client extends RootClient<Data>> {
   // RootNodes heldNow), such as the question Delete asks of it once it is renamed.
   protected abstract heldNow(node: NodeHeldNow): ShownOn<Data>;
 
+  // The node of the root above the node at path that its kind's generated client reads alone with every node under it,
+  // such as a story map's epic, which an edit made elsewhere of that node is drawn from (drawnElsewhere); none when no
+  // such node holds it, as for a node at the root's top, whose place among the others no read of one node says.
+  protected abstract partHolding(root: Data, path: string): NodeOfType | null;
+
+  // The node at path drawn as part, as its own read answered it, with every node under it; taken off the root, with
+  // every node under it and out of each list naming it, for null.
+  protected abstract partPut(path: string, part: unknown | null): ShownOn<Data>;
+
   // The session and the practice the root was read at, as the base's reading of a page's root joins the graph's
   // following by them (RootShown).
   abstract get session(): string;
@@ -267,6 +278,28 @@ export abstract class RootShownWhole<Data, Client extends RootClient<Data>> {
     return () => {
       this.#listeners.delete(listener);
     };
+  }
+
+  // The edits made elsewhere, such as in another pane or by a chat, that the graph's following told, drawn on the root
+  // as a read of it is, the edits the page made since drawn on it again: a node removed taken off by its path alone, and
+  // for a node renamed, moved or added, the part that holds it where it was and where it is now (partHolding), each read
+  // once, alone, through its kind's generated client, and put in its place; the root then stands at upTo. False,
+  // drawing nothing, when no part holds a node an edit changed or a part's read was refused, so the page reads the root
+  // whole; an edit of another practice is left alone.
+  async drawnElsewhere(changed: readonly NodeChanged[], upTo: number): Promise<boolean> {
+    const started = this.readStarting();
+    const drawing = await this.elsewhereDrawn(changed.filter(each => each.practice === this.practice)).catch((failure: unknown) => {
+      this.drawnEdits.abandoned(started);
+      throw failure;
+    });
+    if (!drawing) {
+      this.drawnEdits.abandoned(started);
+      return false;
+    }
+    const kept = (path: string) => path;
+    if (!this.drawnEdits.isOlderThanShown(started)) this.holding({ ...drawing(this.answered ?? this.#client.toJSON(), kept), position: upTo });
+    this.drawnEdits.readInto(shown => drawing(shown, kept), started);
+    return true;
   }
 
   // The root read again through its own tool and taken on; null when the read was refused.
@@ -442,6 +475,48 @@ export abstract class RootShownWhole<Data, Client extends RootClient<Data>> {
     const sent = first!(node => this.places.named(node));
     this.placedAfter(path, sent, from, await this.batched([sent], refused));
     for (const each of after) await this.batched([each(node => this.places.named(node))], refused);
+  }
+
+  // What changed draws on the root: each node removed whose part is not read taken off, then each part read put in its
+  // place; none when a part cannot be named or read.
+  private async elsewhereDrawn(changed: readonly NodeChanged[]): Promise<ShownOn<Data> | null> {
+    const parts = this.partsChanged(changed);
+    if (!parts) return null;
+    const read = await Promise.all([...parts.read].map(async ([shownAt, part]) => ({ shownAt, data: await this.readAlone(part, part.type) })));
+    if (read.some(each => each.data === null)) return null;
+    return (root, saved) => {
+      const taken = parts.removed.reduce((drawn, path) => this.partPut(path, null)(drawn, saved), root);
+      return read.reduce((drawn, { shownAt, data }) => this.partPut(shownAt, data)(drawn, saved), taken);
+    };
+  }
+
+  // The parts changed holds, each by the path the root shows it at, named where the graph holds it now, the topmost of
+  // them only, and the nodes it removed that no part read holds; none when a node changed has no part.
+  private partsChanged(changed: readonly NodeChanged[]): { read: Map<string, NodeOfType>; removed: string[] } | null {
+    const root = this.shown;
+    const read = new Map<string, NodeOfType>();
+    const removed: string[] = [];
+    for (const [at, each] of changed.entries()) {
+      // Where the root shows a path the edits before this one name, as it was before any of them.
+      const shownAt = (path: string) => changed.slice(0, at).reduceRight((now, before) => (before.path_after === null ? now : pathMoved(now, before.path_after, before.path)), path);
+      if (each.path_after === null) {
+        removed.push(shownAt(each.path));
+        continue;
+      }
+      for (const path of new Set([shownAt(each.path), shownAt(each.path_after)])) {
+        const part = this.partHolding(root, path);
+        if (!part) return null;
+        read.set(part.read_path, part);
+      }
+    }
+    const topmost = [...read.keys()].filter(path => ![...read.keys()].some(other => other !== path && isAtOrUnder(path, other)));
+    const named = new Map<string, NodeOfType>();
+    for (const path of topmost) {
+      const now = pathAfter(changed, this.practice, path);
+      if (now !== null) named.set(path, { ...read.get(path)!, read_path: now });
+      else removed.push(path);
+    }
+    return { read: named, removed: removed.filter(path => !topmost.some(part => isAtOrUnder(path, part))) };
   }
 
   // The node shown at path where answer to edit, sent naming it at named, put it: named there from now on, with every

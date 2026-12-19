@@ -1,8 +1,9 @@
 // Reading the root a page shows whole, such as the Story UI's story map, the same for every practice's page that shows
-// one: read when the page opens, again once the graph's following tells of an edit of a node of the root's practice
-// the page did not make itself (EditsMadeOnPage, through any root it shows), again ROOT_READ_AGAIN_MILLISECONDS after the last read that
-// answered, for what the change log never tells, such as the root's file changed by hand, and after growing waits after
-// one that failed. Every read is made in turn (ReadInTurn): one is out at a time, one asked for meanwhile is owed and one
+// one: read whole when the page opens; an edit of a node of the root's practice the page did not make itself
+// (EditsMadeOnPage, through any root it shows), that the graph's following tells, drawn by the root itself from what the
+// following told (RootDrawnElsewhere), and the root read whole again only when it cannot draw it, when the change log
+// cannot say which nodes changed, as after the cdd server started again, and after growing waits after a read that
+// failed. Nothing is read on a timer. Every read is made in turn (ReadInTurn): one is out at a time, one asked for meanwhile is owed and one
 // follows however many asked, and none starts while an edit is under way. A read of the file already shown is taken on
 // by the root the views hold. A read that fails says its failure; the next read that answers tells the page the server
 // answers again. Written by the CDD installer into the language
@@ -13,11 +14,6 @@ import { ReadInTurn } from '../../cdd-browser-api';
 import { ChangesMadeHere, changesAtOrUnder, EditsMadeElsewhere, type GraphChangesJoined } from './graph-changes-followed';
 import type { NodeChanged } from './tree-reading';
 
-// The page reads its root whole again this long after its last read answered, though no edit the graph's change log told
-// of named it: only for what the log never tells, the root's file changed by hand and, on a page with no file, another
-// session opened in the project. Every node edit, a chat's among them, reaches the page through the graph's following at
-// once, so a read made every few seconds would ask for the whole root again and again for nothing.
-export const ROOT_READ_AGAIN_MILLISECONDS = 60_000;
 // How often a read owed for an edit made elsewhere looks again whether the page's own edits have answered.
 const READ_OWED_LOOKS_MILLISECONDS = 250;
 
@@ -77,6 +73,12 @@ export interface RootShown<Self, Started = unknown> {
   takeOn(read: Self, started: Started): unknown;
 }
 
+// A root that draws on itself the edits made elsewhere the graph's following told, as RootShownWhole does: true once
+// drawn, the root then standing at upTo; false, drawing nothing, when it cannot, so the page reads it whole.
+export interface RootDrawnElsewhere {
+  drawnElsewhere(changed: readonly NodeChanged[], upTo: number): Promise<boolean>;
+}
+
 // Where a page's reads and edits fail to: each failure said with what the page was doing, and the person dismissing
 // the page's failures where they are listed, such as on the error icon of the page that frames it, told to follower
 // until the answer is called.
@@ -116,7 +118,7 @@ export type RootFollowing<Api, Changed> = (api: Api, session: string, failed: (r
 // The root the page shows, read as the top of this file says, with what the server says while the root catches up, and
 // the page's one following of the graph once joined for the root's session (what the page reads beside the root joins
 // it too).
-export function useRootReading<Api extends RootReadApi, Root extends RootShown<Root, Started>, Changed extends { practice: string }, Started = unknown>(
+export function useRootReading<Api extends RootReadApi, Root extends RootShown<Root, Started> & RootDrawnElsewhere, Changed extends NodeChanged, Started = unknown>(
   file: string | null,
   calls: RootReadCalls<Api>,
   reading: RootRead<Api, Root>,
@@ -130,8 +132,6 @@ export function useRootReading<Api extends RootReadApi, Root extends RootShown<R
     const { what, page } = reading;
     let stopped = false;
     let held: Root | null = null;
-    // Whether the last read answered with a root; false while no read has, or since the last read failed.
-    let hasAnswered = false;
     // What the next read is for, as its failure says: what asked for it last, or the page's own wait when nothing did.
     let doing: string | null = null;
     // The last position of the change log the following told of an edit made elsewhere: a root answered from before it,
@@ -140,20 +140,27 @@ export function useRootReading<Api extends RootReadApi, Root extends RootShown<R
     let wanted = -1;
     // The page's own edits, as the following of the root shown weighs them; none before the first read.
     let ownEdits: { madeHere: ChangesMadeHere; leave: () => void } | null = null;
-    const answered = () => {
-      hasAnswered = true;
-      serverAnswered.current();
+    // The edits made elsewhere the root is owed to draw on itself, in the order they were made; null once the root is
+    // owed a whole read, for what no edit told names, such as a change log that went back.
+    let toDraw: Changed[] | null = [];
+    const answered = () => serverAnswered.current();
+    // The edits owed drawn by the root held; false when it could not, or holds none, so it is read whole.
+    const drawnOnce = async (): Promise<boolean> => {
+      const drawing = toDraw;
+      toDraw = [];
+      if (!held || !drawing?.length || !(await held.drawnElsewhere(drawing, wanted))) return false;
+      answered();
+      return true;
     };
     const readOnce = async (): Promise<boolean> => {
       refusal.current = null;
+      if (await drawnOnce()) return !stopped;
+      if (stopped) return false;
       const started = held?.readStarting();
       const next = await reading.read(api, file);
       if (stopped) return false;
       setCatchingUp(api.catchingUp);
-      if (!next) {
-        hasAnswered = false;
-        return false;
-      }
+      if (!next) return false;
       answered();
       followedFor(next);
       if (held && held.file === next.file) held.takeOn(next, started as Started);
@@ -169,17 +176,16 @@ export function useRootReading<Api extends RootReadApi, Root extends RootShown<R
     };
     const readReporting = async (): Promise<boolean> => {
       while (editing.current && !stopped) await new Promise((resume) => setTimeout(resume, READ_OWED_LOOKS_MILLISECONDS));
-      const context = doing ?? (hasAnswered ? `Reading ${what} again for a file changed by hand` : `Reading ${what} again after a read that failed`);
+      const context = doing ?? `Reading ${what} again after a read that failed`;
       doing = null;
       try {
         return await readOnce();
       } catch (thrown) {
-        hasAnswered = false;
         failures.failWith(thrown, context);
         return false;
       }
     };
-    const reads = new ReadInTurn(readReporting, ROOT_READ_AGAIN_MILLISECONDS);
+    const reads = new ReadInTurn(readReporting, null);
     const readFor = (context: string): Promise<boolean> => {
       doing = context;
       return reads.asked();
@@ -190,8 +196,10 @@ export function useRootReading<Api extends RootReadApi, Root extends RootShown<R
       shows: (node) => node.practice === held?.practice,
       get madeHere() { return ownEdits?.madeHere ?? null; },
       get isSaving() { return editing.current || (held?.isSavingAny ?? false) || (held?.editsMade.isSaving ?? false); },
-      readAgain: (upTo) => {
+      readAgain: (upTo, changed) => {
         wanted = Math.max(wanted, upTo);
+        if (changed && toDraw) toDraw.push(...changed);
+        else toDraw = null;
         void readFor(`Reading ${what} again after an edit made elsewhere`);
       },
       wentBack: () => { wanted = -1; },
@@ -200,7 +208,7 @@ export function useRootReading<Api extends RootReadApi, Root extends RootShown<R
     // says the failure a read meets and reads again until it answers; a read that answers leaves the
     // following's own failure to be told.
     const followingFailed = (reason: string, doingThen: string) => {
-      hasAnswered = false;
+      toDraw = null;
       void readFor(doingThen).then((isRead) => { if (isRead) failures.fail(reason, doingThen); });
     };
     // The graph's following of the session the root shown is in, joined once the root is read and joined again for
