@@ -10,7 +10,8 @@
       "fidelities": {
         "story_map": {
           "formats": [
-            "markdown"
+            "drawio",
+            "claude_artifact"
           ]
         },
         "scenarios": {
@@ -36,7 +37,8 @@
         "ia": {
           "formats": [
             "json",
-            "markdown"
+            "drawio",
+            "claude_artifact"
           ]
         },
         "mockup": {
@@ -59,8 +61,7 @@
         "modules": {
           "formats": [
             "drawio",
-            "claude_artifact",
-            "markdown"
+            "claude_artifact"
           ]
         },
         "model": {
@@ -85,14 +86,14 @@
     }
   },
   "guidance": {
-    "version": 282,
+    "version": 283,
     "stages": [
       "discovery",
       "implementation"
     ],
     "chips": {
-      "diagram": false,
-      "markdown": true,
+      "diagram": true,
+      "markdown": false,
       "code": false
     },
     "files_shown": "all",
