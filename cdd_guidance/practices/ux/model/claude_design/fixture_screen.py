@@ -143,7 +143,7 @@ return name.indexOf(': ') >= 0 ? name.slice(name.indexOf(': ') + 2).trim() : '';
 rowElement(label) {
 const frame = typeof document !== 'undefined' ? document.querySelector('[data-screen-id="' + this.screenId() + '"]') : null;
 if (!frame) return null;
-const said = (one) => String(one.textContent || '').replace(/\s+/g, ' ').trim();
+const said = (one) => String(one.textContent || '').replace(/\\s+/g, ' ').trim();
 return Array.prototype.slice.call(frame.querySelectorAll('*'))
 .filter((one) => !(one.closest && one.closest('[__CANVAS_CONTROL__]')) && (!one.children || !one.children.length))
 .find((one) => said(one) === label) || null;
