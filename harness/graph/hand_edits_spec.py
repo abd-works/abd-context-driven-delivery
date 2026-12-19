@@ -3,7 +3,7 @@ its siblings, is renamed in every other format as its node tool renames it, and 
 told, never guessed (story Refresh Graph After Generate)."""
 
 from expects import contain, equal, expect
-from mamba import _context, after, before, context, description, it
+from mamba import after, before, context, description, it
 
 from cdd_guidance.practices.clean_engineering.model.class_facts_spec_support import FILES as CLASS_FILES, LEDGER, SHOP_CARD
 from cdd_guidance.practices.clean_engineering.model.edited_project_spec_support import EditedProject, projects_closed
@@ -16,6 +16,11 @@ def _renamed_by_hand(shop: Shop, old: str, new: str) -> str:
     path = shop.root / SCENARIOS
     path.write_text(path.read_text(encoding="utf-8").replace(old, new), encoding="utf-8")
     return shop.graph.refresh([SCENARIOS]).message
+
+
+def _moved(*files: str) -> list[str]:
+    """Each of files in the folder a rename of Add Book To Cart to Put Book In Cart moves its story tests to."""
+    return [file.replace("/add-book-to-cart/", "/put-book-in-cart/") for file in files]
 
 
 with description("a hand edit found as the graph reads a file again") as self:
@@ -44,8 +49,7 @@ with description("a hand edit found as the graph reads a file again") as self:
         with it("should say the rename in the refresh's answer"):
             expect(self.said).to(contain("renamed by hand to Add a single book"))
 
-    # Pending, card 5fa31c1a5773: the map's rename is kept in the log, but no other format writes it yet.
-    with _context("a story renamed by hand on the story map"):
+    with context("a story renamed by hand on the story map"):
 
         with before.all:
             self.shop = Shop()
@@ -56,7 +60,10 @@ with description("a hand edit found as the graph reads a file again") as self:
             self.changes = self.shop.graph.changes.after(0)
 
         with it("should rename it in the scenarios file and the Python, TypeScript and JavaScript story tests"):
-            expect([("Put Book In Cart" in self.shop.text(file), "Add Book To Cart" in self.shop.text(file)) for file in (SCENARIOS, PYTHON, TYPESCRIPT, JAVASCRIPT)]).to(equal([(True, False)] * 4))
+            expect([("Put Book In Cart" in self.shop.text(file), "Add Book To Cart" in self.shop.text(file)) for file in (SCENARIOS, *_moved(PYTHON, TYPESCRIPT, JAVASCRIPT))]).to(equal([(True, False)] * 4))
+
+        with it("should move the story's folder to the one its new name gives, as its rename tool does"):
+            expect([file in self.shop.files for file in (*_moved(PYTHON, TYPESCRIPT, JAVASCRIPT), PYTHON)]).to(equal([True, True, True, False]))
 
         with it("should keep the rename in the change log as made by a hand edit"):
             expect([(change.operation, change.node_path, change.arguments.get("name"), change.source) for change in self.changes]).to(equal([("rename", STORY, "Put Book In Cart", ChangeSource.HAND_EDIT)]))

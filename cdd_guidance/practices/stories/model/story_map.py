@@ -605,9 +605,19 @@ class StoryNode(PersistentNode, ABC):
 
     @classmethod
     def written_where_left_in(cls, graph: Any, change: NodeChange, format: str, call: ToolCall) -> List[str]:
-        """None: a story test that still names a story or a scenario as it was is written as the change is, on every
-        block that names it, its own and a shared story file's (``left_over_written``)."""
-        return []
+        """A scenarios file that still heads the node as it was, apart from the file change was made in, as one does
+        after a person renamed the story by hand on the map: its heading written as the base kind writes a node left
+        behind (*PersistentNode*). None in code: a story test that still names a story or a scenario as it was is
+        written as the change is, on every block that names it, its own and a shared story file's
+        (``left_over_written``)."""
+        left = graph.left_in(change, format) if change.operation == "rename" and not Format(format).is_code else None
+        if left is None:
+            return []
+        file = left.source.file
+        if not cls.from_graph_node(left, left.practice, file).rendered_on(left, None, "rename", change.arguments):
+            raise OwnLinesNotWritten(cls.from_graph_node(left, left.practice, file), "rename")
+        graph.reads.refresh([str(Path(left.practice.reading.in_graph.source_root) / file)], checks=False)
+        return [file]
 
     # -- the edits its kind declares (*DeclaredTools*), made on the part its story map holds and saved as every other edit
     # of the map is, so each format writes them the one way it writes the node
@@ -1207,6 +1217,15 @@ class StoryNode(PersistentNode, ABC):
         """Whether the node's path names a folder under story_tests that holds its story files, so a rename moves it, as
         it does for an epic, a sub-epic and a story; no other kind has one."""
         return False
+
+    def written_everywhere(self, change: NodeChange) -> None:
+        """Move the folder change's path named under story_tests to the one the path change gives the node names, once
+        every format has written change in the files there (``story_folder_moved``): the finish of a rename a person made
+        by hand on the map, which the map held already, so no save of the map moved it. An edit made by its tool moved
+        the folder as it saved the map, which leaves nothing to move."""
+        now = change.path_after(change.node_path)
+        if self.moves_its_folder and now is not None and now != change.node_path:
+            self.story_map.opened.story_folder_moved(change.node_path, now)
 
     def written_in_code(self, format: str, change: NodeChange) -> bool:
         """Write change in the story tests of format, a code format, which write no description, so a description

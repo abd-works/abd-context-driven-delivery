@@ -187,7 +187,21 @@ class HandEdits:
         renamed = kind.load(rename.file, now.path, call=self._call)
         for each in _fidelities_of_file(renamed, rename.file, held):
             graph.changes.wrote(FidelityFormat.of(each, held), logged.position)
+        self._names_left_written(kind, logged)
         graph.change_written_in_every_format(logged, self._call)
+
+    def _names_left_written(self, kind: type[PersistentNode], logged: NodeChange) -> None:
+        """Have each code format of the rename's practice write the new name in its files that still name the node as it
+        was (``PersistentNode.names_left_written``), as graph.synch does first: the read of the file the person changed,
+        made before the rename was kept, left out a node only code held at the old path, such as a story only a story
+        test holds once its map renamed it, which the files read again now that the log keeps the rename take back."""
+        # The synch's module imports the graph's, which imports this one.
+        from harness.graph.graph_synch import GraphSynch
+
+        synch = GraphSynch(self._graph, self._call, None)
+        for each in {each.format for each in self._graph.active_fidelity_formats if each.practice == logged.practice and Format(each.format).is_code}:
+            with self._graph.changes.writing(logged.position):
+                synch.written_and_read(kind.names_left_written(self._graph, [logged], each))
 
     def _part_renamed(self, holder: type[PersistentNode], tool: str, rename: HandRename) -> None:
         """Keep the rename of a part as tool, the holder's tool that renames it, keeps one, on the node holding it in the
