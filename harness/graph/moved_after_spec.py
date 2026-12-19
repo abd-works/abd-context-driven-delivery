@@ -26,6 +26,9 @@ class _Shelf:
     def again(self) -> "_Shelf":
         return self
 
+    def held_where_it_is(self, call: ToolCall | None) -> "_Shelf":
+        return self
+
     def move_before(self, other: "_Shelf") -> str:
         if other.path.rpartition("/")[0] != self.path.rpartition("/")[0]:
             raise _Refused(f"{other.path} is under another bookcase")

@@ -865,10 +865,21 @@ class PersistentNode(ModelNode):
         move_before(other)
         call = CALLS_BEING_ANSWERED.current
         moved = call.edited if call is not None else None
-        answer = other.again().move_before(self.again())
+        answer = other.held_where_it_is(call).move_before(self.held_where_it_is(call))
         if call is not None:
             call.edited = moved
         return answer
+
+    def held_where_it_is(self, call: ToolCall | None) -> PersistentNode:
+        """This node loaded again as its tools load it, at the path the graph holds it at now, for a second edit made in
+        the call of an edit that moved it: a model shown, such as a story map, keeps each node at the path it was read
+        at, and a sub-epic moved after the last top epic was named for the second move at the path under its epic it
+        had left, so the move was refused (card c03d9fe96bb4, issue 296). The node as the graph holds it (``again``)
+        when no call loads it, or the call works on another graph."""
+        now = self.again()
+        if call is None or call.session.session_graph.graph is not self.persisted_on:
+            return now
+        return type(self).load(now.change_file, now._graph_node.path, call=call)
 
     def moved_under(self, parent: PersistentNode, before: str = "") -> PersistentNode:
         """Move this node, with every node under it, under parent, a node of its file its practice's schema puts one of
