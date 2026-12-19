@@ -261,6 +261,39 @@ with description("a node a node tool renames or moves, another file linking it")
         with it("should lead the screen's links to the story's new path"):
             expect(_paths_linked(self.project.text_of(_UX_FILE))).to(equal(["sell-books/fill-cart/put-book-in-cart", "sell-books/pay/pay-for-cart", "sell-books/fill-cart/put-book-in-cart/add-one-book"]))
 
+    # Card d0a4d2f67de2: the first rename of an epic read the files linking it, then, in a read of its own, the files of
+    # its folder nobody had opened, each read reading the practices again: 1.5 s and 5.6 s of a 16 s rename.
+    with context("a Stories sub-epic whose folder nobody opened, a UX screen and a BDD it linking its story, renamed"):
+        with before.all:
+            opening = []
+            read_again: list[list[str]] = []
+            open_files = GraphReads.open_files
+            refresh = GraphReads.refresh
+
+            def opened(reads: GraphReads, files: list[Path]) -> None:
+                opening.append(True)
+                try:
+                    open_files(reads, files)
+                finally:
+                    opening.pop()
+
+            def refreshed(reads: GraphReads, paths: list[str], checks: bool = True):
+                if opening:
+                    read_again.append(sorted(Path(path).name for path in paths))
+                return refresh(reads, paths, checks)
+
+            project = BoardsProject(_SHOWS_PAY, shown_first=_PAY_SCENARIOS, toolsets=_TOOLSETS)
+            with patch.object(GraphReads, "open_files", opened), patch.object(GraphReads, "refresh", refreshed):
+                project.call_from_chat("epic.rename", file=MAP_FILE, read_path="sell-books/fill-cart", name="Load Cart")
+            self.project = project
+            self.read_again = read_again
+
+        with it("should read its folder's files in the read of the files linking it"):
+            expect(self.read_again).to(equal([["fill_cart_story.test.md", "queue_spec.py"]]))
+
+        with it("should lead the BDD it's link to the story's scenario to its new path"):
+            expect(self.project.text_of(_SPEC)).to(contain("#sell-books/load-cart/add-book-to-cart/add-one-book)"))
+
     with context("a Stories story only the session's idea file links, renamed"):
         with before.all:
             self.project = _project("story.rename", file=MAP_FILE, read_path="sell-books/pay/pay-for-cart", name="Pay For Order")

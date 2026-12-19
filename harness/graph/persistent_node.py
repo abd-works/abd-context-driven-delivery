@@ -114,7 +114,7 @@ def persisted(edit: Callable[..., Answer]) -> Callable[..., Answer]:
                 if edit.__name__ == _REMOVE:
                     answer = _with_links_to_removed_taken_out(node, (lambda: _with_links_led_on(renumbered, persisted)) if renumbered else persisted)
                 elif edit.__name__ in _MOVES:
-                    answer = _with_links_led_on(LinksToMoved(node), persisted)
+                    answer = _with_links_led_on(LinksToMoved(node, node.files_read_before(edit.__name__, handed)), persisted)
                 else:
                     answer = _with_links_led_on(renumbered, persisted) if renumbered else persisted()
         # Once the edit is over and the reads let go of, so the edit can be undone and its files read again.
@@ -950,6 +950,13 @@ class PersistentNode(ModelNode):
             return False
         graph.reads.refresh([str(refused.path)], checks=False)
         return True
+
+    def files_read_before(self, edit: str, arguments: Mapping[str, Any]) -> list[Path]:
+        """The files the graph has not read yet that edit, a rename or a move called with arguments, needs read before
+        it is made, read in the one read that finds the links reaching what it moves (*LinksToMoved*): none for most
+        kinds. A kind whose rename takes a folder of files with it names them, since each read of files reads the
+        practices again, which took seconds for each (card d0a4d2f67de2)."""
+        return []
 
     def refused_before_logging(self, edit: str, arguments: Mapping[str, Any]) -> None:
         """Refuse edit, called with arguments, before ``persisted`` keeps it in the change log, when this node's kind

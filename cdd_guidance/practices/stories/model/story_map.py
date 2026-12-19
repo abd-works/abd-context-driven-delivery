@@ -678,7 +678,7 @@ class StoryNode(PersistentNode, ABC):
         (``OpenedStoryMap.save_renamed``). Each link from another practice's file to a path the rename changed is
         led to the new path by its holder's own relink (*LinksToMoved*). The folder of an epic or a story goes to the one its new path
         names (``moves_its_folder``)."""
-        if self.moves_its_folder and (called := Name(plain_name(name)).kebab) != self.read_path.rpartition("/")[2]:
+        if self.moves_its_folder and (called := self._folder_called(name)) is not None:
             self.story_map.opened.folder_made_ready_to_move(self, called)
         left = self.story_tests_not_chosen()
         self.name = plain_name(name)
@@ -750,6 +750,21 @@ class StoryNode(PersistentNode, ABC):
         chosen; generate writes the others once chosen): a scenario's (*Scenario*) and a step's (*Step*); none of any
         other node yet."""
         return []
+
+    def files_read_before(self, edit: str, arguments: Mapping[str, Any]) -> list[Path]:
+        """The files of its own folder under story_tests the graph has not read yet, for its rename to a name that moves
+        the folder (``moves_its_folder``), so the rename writes the new name at every heading there and moves every node
+        read from them; they are read in the one read that finds the links to it (*LinksReaching*), where the rename
+        read them in a second read of its own, 5.6 s of the first rename of an epic of this repository's map (card
+        d0a4d2f67de2). None for any other edit."""
+        if edit != "rename" or not self.moves_its_folder or self._folder_called(arguments.get("name", "")) is None:
+            return []
+        return self.story_map.opened.own_folder_files_unread(self)
+
+    def _folder_called(self, name: str) -> str | None:
+        """The name of the folder a rename to name gives this node's own folder; none when it keeps the folder's name."""
+        called = Name(plain_name(name)).kebab
+        return called if called != self.read_path.rpartition("/")[2] else None
 
     def path_moved_to(self, edit: str, arguments: Mapping[str, Any]) -> str | None:
         """The path a move gives this node, as any node's (``PersistentNode.path_moved_to``), once a move under the top

@@ -630,17 +630,30 @@ class OpenedStoryMap(OpenedSections):
         folder_moved = self.story_folder_moved(old_path, new_path)
         return self._shown_as_held() if self.story_sections_moved(moved, old_path, new_path) or folder_moved else shown
 
+    def own_folder_files_unread(self, part: StoryNode) -> list[Path]:
+        """Each file of part's own folder under story_tests the graph has not read yet, which a rename of part that moves
+        the folder needs read first: a graph opened by names holds no file under an epic until a story of it is opened.
+        The rename names them before it is made (``StoryNode.files_read_before``), so the graph reads them with the
+        files that link part, in one read."""
+        own, reads = self._own_folder(part), self._session.graph.reads
+        return [file for file in _files_under(own) if not reads.has_read(file)] if own is not None else []
+
+    def _own_folder(self, part: StoryNode) -> Path | None:
+        """The folder under story_tests part's path names, when it is there."""
+        story_tests = self._story_tests_folder
+        own = story_tests / part.read_path if story_tests is not None else None
+        return own if own is not None and long_path(own).is_dir() else None
+
     def folder_made_ready_to_move(self, part: StoryNode, called: str) -> None:
-        """Have the graph read each story file of part's own folder it has not read yet, so the rename writes the new
-        name at every heading there that names part, and moves each node read from them: a graph opened by names holds no
-        file under an epic until a story of it is opened. Refuse the rename of part, an epic, sub-epic or story, to a name whose folder is called called, before
+        """Have the graph read each story file of part's own folder it has not read yet (``own_folder_files_unread``),
+        none once the rename's read of the files linking part read them, so the rename writes the new
+        name at every heading there that names part, and moves each node read from them. Refuse the rename of part, an epic, sub-epic or story, to a name whose folder is called called, before
         anything is written (*StoryMapEditRefused*): when a folder of that name is there already beside its own, since
         the files of the two would mix; and while a file of its own folder was changed outside this session since the
         graph read it, or waits to be written, since the edit and that change are joined in the file only once the edit
         is over, when it would be in another folder."""
-        story_tests, graph = self._story_tests_folder, self._session.graph
-        own = story_tests / part.read_path if story_tests is not None else None
-        if own is None or not long_path(own).is_dir():
+        graph, own = self._session.graph, self._own_folder(part)
+        if own is None:
             return
         there = own.with_name(called)
         if long_path(there).exists():

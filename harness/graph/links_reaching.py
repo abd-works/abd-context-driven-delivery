@@ -84,11 +84,13 @@ class ReachingLink(NamedTuple):
 
 class LinksReaching:
     """*LinksReaching* are the links that reach node, which a node tool is about to edit, or a node under it, from nodes
-    outside them, each written by its holder's kind as a link (``reaching``)."""
+    outside them, each written by its holder's kind as a link (``reaching``). The files read_too, which the edit needs
+    read before it is made, are read in the same read as the files that link them (``_linking_files_read``)."""
 
-    def __init__(self, node: PersistentNode) -> None:
+    def __init__(self, node: PersistentNode, read_too: list[Path] | None = None) -> None:
         self._node = node
         self._graph: Graph = node.persisted_on
+        self._read_too = list(read_too or [])
 
     @property
     def graph(self) -> Graph:
@@ -101,8 +103,7 @@ class LinksReaching:
         that places that node under its parent, of a relation the holder's kind writes as links. On a graph opened by
         names, the files not read yet that write a link to one of them are read first, so a link in a file nobody opened
         is found too."""
-        taken_in = self.taken_in()
-        self._linking_files_read(taken_in)
+        taken_in = self._read_with_linking_files()
         ids = {id(node) for node in taken_in}
         found: dict[tuple[int, str, str], ReachingLink] = {}
         for practice in list(self._graph.practices.opened.values()):
@@ -154,14 +155,24 @@ class LinksReaching:
         # A step of a model opened apart is a Step, which the graph holds as its When or Then: alone at its path there.
         return of_kind[0] if of_kind else in_file[0] if len(in_file) == 1 else None
 
-    def _linking_files_read(self, nodes: list[Node]) -> None:
+    def _read_with_linking_files(self) -> list[Node]:
+        """The nodes the edit takes in (``taken_in``), once the files of read_too not read yet and those linking the nodes
+        are read, in one read (``_linking_files_read``), found again when a file of read_too was read."""
+        taken_in = self.taken_in()
+        too = [file for file in self._read_too if not self._graph.reads.has_read(file)]
+        return self.taken_in() if self._linking_files_read(taken_in, too) and too else taken_in
+
+    def _linking_files_read(self, nodes: list[Node], too: list[Path]) -> bool:
         """On a graph opened by names, read each file it has not read that writes a link to one of nodes: by its path
-        after ``#``, or by the anchor its name gives a heading, as a scenario links a class of a model document."""
+        after ``#``, or by the anchor its name gives a heading, as a scenario links a class of a model document, or to
+        a node under the one edited, by a path that starts with its own, so a link to a scenario of a file not read yet
+        is found too; and, in the same read, each file of too. Whether the graph is opened by names and nodes holds any."""
         reads = self._graph.reads
         if not reads.opened_by_names or not nodes:
-            return
-        wanted = _link_targets(nodes)
-        reads.open_files([file for file in GraphSources(self._graph).files if LINK_TARGETS.writes(file, wanted) and not reads.has_read(file)])
+            return False
+        wanted = sorted({*_link_targets(nodes), *(f"{start.path}/".lower() for start in self.starts() if start.path)})
+        reads.open_files([*too, *(file for file in GraphSources(self._graph).files if LINK_TARGETS.writes(file, wanted) and not reads.has_read(file))])
+        return True
 
 
 def kind_writing(holder: Node, relation: str, target: str) -> type[PersistentNode] | None:
