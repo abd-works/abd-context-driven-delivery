@@ -17,7 +17,7 @@ import subprocess
 import time
 from pathlib import Path
 
-from expects import be_above_or_equal, be_below, contain, expect
+from expects import be_above_or_equal, be_below, contain, equal, expect
 from mamba import after, before, description, it
 
 from harness.agent_tools.agent_tools import ToolsetReference
@@ -63,6 +63,17 @@ def _arrows_on(drawing: str) -> int:
     return len(_ARROW.findall(drawing))
 
 
+def _drawn_twice(arrows: list) -> list:
+    """The ends of each arrow drawn more than once: an arrow taken off whose twin stays leaves the drawing no arrow
+    behind, so the catch-up routes none and the drawing reads short. tools-model.drawio held 20 arrows twice from
+    015e11306 (2026-12-18) to 2026-12-19, and this spec read 80 arrows against 90 (card f894abe55676)."""
+    drawn: dict = {}
+    for arrow in arrows:
+        ends = tuple(_ENDS.findall(arrow.group(0)))
+        drawn[ends] = drawn.get(ends, 0) + 1
+    return [ends for ends, times in drawn.items() if times > 1]
+
+
 class _BehindProject:
     """A throwaway project holding the slice, its drawing several arrows behind its model document, served by the cdd
     server's toolsets, its session's graph current."""
@@ -105,6 +116,7 @@ class _BehindProject:
         drawing = self.root / _DRAWING
         text = drawing.read_text(encoding="utf-8")
         arrows = list(_ARROW.finditer(text))
+        self.arrows_drawn_twice = _drawn_twice(arrows)
         within = [arrow for arrow in arrows if all(end.startswith(_MODULE_CELL) for end in _ENDS.findall(arrow.group(0)))]
         for arrow in reversed(within[-_ARROWS_TAKEN_OFF:]):
             text = text[:arrow.start()] + text[arrow.end():]
@@ -154,6 +166,9 @@ with description("a class of a model document whose drawing is several arrows be
 
     with after.all:
         self.project.closed()
+
+    with it("should find each arrow drawn once on the drawing the slice starts from"):
+        expect(self.project.arrows_drawn_twice).to(equal([]))
 
     with it("should answer the first rename after a start within the budget for one node edit's answer"):
         expect(self.first_rename_took).to(be_below(_ANSWER_BUDGET_SECONDS))
