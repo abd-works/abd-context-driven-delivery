@@ -171,9 +171,20 @@ with description("the CDD tool overlay reading a package of annotated classes") 
         with it("should type an operation annotated @agent_instructions as agentic instructions"):
             expect([node.name for node in _typed(self.fixture, "CddAgenticInstructions")]).to(equal(["guide"]))
 
-        with it("should keep each annotation as code writes it"):
+        with it("should link an operation to each CDD annotation its decorators name, in the order code writes them"):
             show = _named(self.fixture, "CddAgenticOperation", "show")
-            expect(show.get_fact("annotations")).to(equal(["@long_call", "@mcp", "@agent_tool"]))
+            expect(_far_ends(self.fixture, "annotations", show)).to(equal(["@long_call", "@mcp", "@agent_tool"]))
+
+        with it("should type each annotation declared in CDD's harness as a CDD annotation refining the annotation Clean Engineering read"):
+            mcp = _named(self.fixture, "CddAnnotation", "@mcp")
+            refined = self.fixture.practice.reading.graph.edges.from_parent("refines", mcp)
+            expect([edge.child.get_fact("identity") for edge in refined]).to(equal(["harness.mcp.mcp_annotations.mcp"]))
+
+        with it("should say how code spells a CDD annotation"):
+            expect(_named(self.fixture, "CddAnnotation", "@mcp").get_fact("spelled")).to(equal("@mcp"))
+
+        with it("should type no annotation of Python's own as a CDD annotation"):
+            expect(_named(self.fixture, "CddAnnotation", "@property")).to(equal(None))
 
         with it("should say an operation annotated @long_call is a long call"):
             expect(_named(self.fixture, "CddAgenticOperation", "show").get_fact("longCall")).to(equal(True))

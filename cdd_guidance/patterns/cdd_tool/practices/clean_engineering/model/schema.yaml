@@ -17,7 +17,7 @@
 # An end with neither word holds a value, or is the far end's way back to its owner (belongsTo, generatedFrom,
 # publishedFrom, baseClass, wraps, runs, reads, shows).
 #
-# is: names the Clean Engineering type each refines (module, class, operation, property); the type then carries that
+# is: names the Clean Engineering type each refines (module, class, operation, property, annotation); the type then carries that
 # type's rules as well as its own. A type with no is: refines nothing Clean Engineering keeps (a file, a published
 # tool, a constant).
 # refines: is the link from each such node to the one Clean Engineering node it types, exactly one, joined by
@@ -94,7 +94,7 @@ cddDataField:
   - key?: string
   - sourceFile?: boolean
   - valueType: string    # the Python type it answers, such as str
-  - annotations: cddAnnotation [1..*]    # link: each annotation written on it
+  - annotations: cddAnnotation [1..*]    # link: the CDD annotation of each annotation its Clean Engineering node is annotatedWith, in the order its decorators are written
   - belongsTo: cddDomainClass [1]    # from the base type: narrowed, what holds it must be this type
   where:
     - key is the name the data carries it by when @data_field(key=...) gives one
@@ -106,14 +106,14 @@ cddAgenticOperation:
   - is: operation    # the Clean Engineering type this refines; it carries that type's rules too
   - refines: operation [1]    # link: the Clean Engineering node it types, joined by identity; its parameters, return type, id and path are read there
   - name: string
-  - annotations: cddAnnotation [1..*]    # link: each annotation written on it
+  - annotations: cddAnnotation [1..*]    # link: the CDD annotation of each annotation its Clean Engineering node is annotatedWith, in the order its decorators are written
   - longCall?: boolean
   - belongsTo: cddDomainClass | cddSharedBase [1]    # from the base type: narrowed, what holds it must be this type
   - publishes: cddMcpTool | cddSkill | cddCommand | cddHook [0..*]    # owns: publishing, what the installer publishes from this
   - returns: cddDomainClass | class [0..1]    # what the operation answers
   - changes: cddDataField [0..*]    # the data fields the operation edits
   where:
-    - annotations lists each annotation written on it, such as @mcp, @agent_tool, @edits, @long_call
+    - annotations lists each annotation written on it, such as @mcp, @agent_tool, @edits, @long_call; what each use wrote, its arguments and keywords, stays in the annotations fact of the operation Clean Engineering read
     - an operation annotated @agent_tool and not @mcp is served by no server; without @agent_tool it is plain Python
     - changes is each data field @edits names; an operation that names none is offered as a form
   rules:
@@ -126,7 +126,7 @@ cddAgenticInstructions:
   - is: operation    # the Clean Engineering type this refines; it carries that type's rules too
   - refines: operation [1]    # link: the Clean Engineering node it types, joined by identity; its parameters, return type, id and path are read there
   - name: string
-  - annotations: cddAnnotation [1..*]    # link: each annotation written on it
+  - annotations: cddAnnotation [1..*]    # link: the CDD annotation of each annotation its Clean Engineering node is annotatedWith, in the order its decorators are written
   - belongsTo: cddDomainClass | cddSharedBase [1]    # from the base type: narrowed, what holds it must be this type
   - publishes: cddMcpTool | cddSkill | cddCommand | cddRulesFile [1..*]    # owns: publishing, what the installer publishes from this
   where:
@@ -432,10 +432,13 @@ cddAppServer:
 # ---- what publishes and generates the others
 
 cddAnnotation:
-  # recognised by: a subclass of Annotation (harness/annotations/annotation.py), given its lower-case name by an
-  # assignment such as agent_tool = AgentToolAnnotation
-  - is: class    # the Clean Engineering type this refines; it carries that type's rules too
-  - name: string
+  # recognised by: an annotation Clean Engineering read whose class derives from Annotation
+  # (harness/annotations/annotation.py), given its lower-case name by an assignment such as
+  # agent_tool = AgentToolAnnotation; one whose class the graph does not hold is CDD's when the module that declares it
+  # is in harness
+  - is: annotation    # the Clean Engineering type this refines; it carries that type's rules too
+  - refines: annotation [1]    # link: the Clean Engineering annotation it types, joined by its identity, the declaring module's dotted path and its name
+  - name: string    # as code spells it, such as @agent_tool
   - spelled: string
   - kind: "python" | "mcp" | "ide-files" | "hooks" | "not-published" | "typescript"
   - readBy: cddInstaller [1..*]    # the installer classes that act on it

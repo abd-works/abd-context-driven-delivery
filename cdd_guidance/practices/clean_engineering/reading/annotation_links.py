@@ -153,7 +153,8 @@ class AnnotationLinks:
         return Annotation(_dotted(file), name, file, value.group("cls"), line)
 
     def _node_of(self, found: Annotation) -> Node:
-        """The annotation node of found, by its identity: one held already, else one made at the file that declares it,
+        """The annotation node of found, by its identity, which is its name too, so two annotations of one name in two
+        modules, or a built-in one and a project's, are never at one path: one held already, else one made at the file that declares it,
         held by its name alone while the graph has not read that file, or with no file for a module outside the
         project."""
         node_id = f"clean_engineering:{ANNOTATION_TYPE}:{found.identity}"
@@ -166,14 +167,14 @@ class AnnotationLinks:
             node = self._made(node_id, found, Location(found.file, found.line, found.line))
             self._link_class(node, found)
         else:
-            node = self._in_graph.add_named(ANNOTATION_TYPE, found.name, node_id, Location(found.file, found.line, found.line))
+            node = self._in_graph.add_named(ANNOTATION_TYPE, found.identity, node_id, Location(found.file, found.line, found.line))
         node.set_fact(IDENTITY_FACT, found.identity)
         if found.file:
             self._graph.edges.link("owns", self._folder_of(found.file), node)
         return node
 
     def _made(self, node_id: str, found: Annotation, location: Location) -> Node:
-        node = Node(self._in_graph.practice, NodeIdentity(type=ANNOTATION_TYPE, node_id=node_id, name=found.name), Source.from_root(self._in_graph.source_root, location))
+        node = Node(self._in_graph.practice, NodeIdentity(type=ANNOTATION_TYPE, node_id=node_id, name=found.identity), Source.from_root(self._in_graph.source_root, location))
         return self._in_graph.add(node, node_id, location)
 
     def _link_class(self, node: Node, found: Annotation) -> None:

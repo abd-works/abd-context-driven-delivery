@@ -8,7 +8,9 @@ command or a skill.
 Each is a node of its own, placed in the schema's one hierarchy (module, class, operation, what is published), and
 linked by a ``refines`` edge to the class, operation or property Clean Engineering read, whose rules its ``is:`` type
 carries. Nothing is parsed here: what an annotation says comes from the facts the Clean Engineering reading keeps
-(``stereotypes``, ``annotations``, ``published_as_tool``), and every join follows that reading's own edges."""
+(``stereotypes``, ``annotations``, ``published_as_tool``), and every join follows that reading's own edges, an
+annotation's among them: each data field and operation links to the CDD annotation (``annotations``) that refines each
+annotation Clean Engineering linked it to (``annotatedWith``)."""
 
 from __future__ import annotations
 
@@ -26,6 +28,11 @@ from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngi
 _TOOLSET = "Agent Toolset"
 _HOSTED_ONLY = "Hosted Only"
 _REFINES = "refines"
+# The class every CDD annotation derives from, by its identity, and the package CDD's annotations are declared in: an
+# annotation whose class the graph does not hold, as one of harness in a read of space/session alone, is CDD's when the
+# module that declares it is in that package.
+_ANNOTATION_CLASS = "clean_engineering:OoadClass:harness/annotations/annotation.py:Annotation"
+_CDD_PACKAGE = "harness"
 
 
 class CddToolOverlay(GraphOverlay):
@@ -106,9 +113,9 @@ class _ToolTyping:
                 "key": _keyword(member, "data_field", "key"),
                 "sourceFile": "SourceFile" in value_type,
                 "valueType": value_type,
-                "annotations": [f"@{name}" for name in annotated],
             })
             self._own("dataFields", typed, field)
+            self._annotations(member, field)
 
     def _operations(self, read: Node, typed: Node, toolset: str) -> None:
         """Each operation of read published as a tool, under typed, with what it publishes under toolset."""
@@ -117,13 +124,35 @@ class _ToolTyping:
                 continue
             annotated = _names(member)
             kind = "CddAgenticInstructions" if "agent_instructions" in annotated else "CddAgenticOperation"
-            facts = {"annotations": [f"@{name}" for name in annotated]}
-            if kind == "CddAgenticOperation":
-                facts["longCall"] = "long_call" in annotated
+            facts = {"longCall": "long_call" in annotated} if kind == "CddAgenticOperation" else {}
             operation = self._typed(kind, member, facts)
             self._own("operations", typed, operation)
+            self._annotations(member, operation)
             self._returns(member, operation)
             self._published(member, operation, toolset, annotated)
+
+    def _annotations(self, member: Node, typed: Node) -> None:
+        """Link typed to the CDD annotation of each annotation Clean Engineering linked member to (``annotatedWith``),
+        in the order its decorators are written; what each use wrote, its arguments and keywords, stays in member's
+        ``annotations`` fact."""
+        for annotation in self._edges_to("annotatedWith", member):
+            if self._is_cdd_annotation(annotation):
+                spelled = f"@{(annotation.get_fact('identity') or annotation.name).rpartition('.')[2]}"
+                self._link("annotations", typed, self._typed("CddAnnotation", annotation, {"spelled": spelled}, name=spelled))
+
+    def _is_cdd_annotation(self, annotation: Node) -> bool:
+        """Whether annotation is CDD's: its class derives from Annotation, or, when the graph holds no class of it, the
+        module that declares it is in CDD's harness."""
+        classes = self._edges_to("hasType", annotation)
+        if classes:
+            return any(self._derives_from_annotation(each, set()) for each in classes)
+        return (annotation.get_fact("identity") or "").split(".")[0] == _CDD_PACKAGE
+
+    def _derives_from_annotation(self, cls: Node, seen: set[int]) -> bool:
+        if cls.node_id == _ANNOTATION_CLASS:
+            return True
+        seen.add(id(cls))
+        return any(self._derives_from_annotation(base, seen) for base in self._edges_to("baseClass", cls) if id(base) not in seen)
 
     def _returns(self, member: Node, operation: Node) -> None:
         """The domain class operation answers, else the class Clean Engineering joined its return type to."""
