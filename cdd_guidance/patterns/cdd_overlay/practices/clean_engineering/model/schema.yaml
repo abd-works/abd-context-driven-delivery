@@ -33,8 +33,8 @@ cddOverlay:
   - document: string
   - patternClass: cddOverlayPatternClass [0..1]    # owns: the class a graph applies the overlay by, written only for extras; without one, Pattern finds the reading and rules by convention
   - reading: cddOverlayReading [0..1]    # owns: the class that types the practice's nodes as the overlay's; none for an overlay that only adds rules
-  - schemas: cddOverlaySchema [1..*]    # owns: one schema for each practice the overlay refines
-  - sharedRules: cddOverlayRule [0..*]    # owns: the rules it shares across practices, in its rules/
+  - practiceOverlays: cddPracticeOverlay [1..*]    # owns: one for each practice it lays node types over
+  - sharedRules: cddOverlayRule [0..*]    # owns: the rules it shares across practices, in its rules/; a practice's own rules are under its practice overlay
   - buildsOn: cddOverlay [0..*]    # link: the overlays it builds on, such as cdd_guidance_tool on cdd_tool
   where:
     - name is the folder's name, the name a graph applies it by
@@ -67,15 +67,17 @@ cddOverlayReading:
     - it types practice nodes as the overlay's, each linked to the practice node it stands on by refines, joined by identity
     - it reads no file the practice has not read, and parses no code again
 
-cddOverlaySchema:
-  # recognised by: a practices/<practice>/model/schema.yaml file of an overlay's folder
-  - path: "cdd_guidance/patterns/{overlay}/practices/{practice}/model/schema.yaml"    # the file it is: a constraint, not a node
+cddPracticeOverlay:
+  # recognised by: a practices/<practice>/ folder of an overlay's folder holding model/schema.yaml
+  - path: "cdd_guidance/patterns/{overlay}/practices/{practice}/"    # the folder that holds it: a constraint, not a node
   - practice: string
+  - schema: string
   - belongsTo: cddOverlay [1]
-  - nodeTypes: cddOverlayNodeType [1..*]    # owns: its entries, in the order written
+  - nodeTypes: cddOverlayNodeType [1..*]    # owns: its schema's entries, in the order written
+  - rules: cddOverlayRule [0..*]    # owns: the rules in its rules/
   where:
-    - practice is the key of the practice it refines, such as clean_engineering
-    - it declares every node type and link the overlay's reading adds, and nothing it does not
+    - practice is the key of the practice it lays node types over, such as clean_engineering
+    - schema is its model/schema.yaml, which declares every node type and link the overlay's reading adds, and nothing it does not
 
 cddOverlayNodeType:
   # recognised by: one top-level entry of an overlay schema
@@ -86,8 +88,8 @@ cddOverlayNodeType:
   - links?: [string]
   - constraints?: [string]
   - found?: string
-  - belongsTo: cddOverlaySchema [1]
-  - template: cddOverlayTemplate [0..1]    # owns: what a new node of this type is written as
+  - belongsTo: cddPracticeOverlay [1]
+  - template: cddOverlayTemplate [0..1]    # owns: what a new node of this type is written as, found by its name; none for a type the practice node's tools write alone
   - rules: cddOverlayRule [0..*]    # link: the rules its rules: block names
   - tools: cddOverlayNodeTool [0..*]    # owns: the node tools published from it
   - runBy: cddPatternNode | cddPatternNodeSubclass [1]    # link: what runs its verbs
@@ -98,10 +100,12 @@ cddOverlayNodeType:
     - found is the pattern of where a new node of the type goes; a node already written is found by its path identity
     - an isGenerated type has no tools: the installer writes it
     - a refining type with no template is written by the practice node's own tools alone
+    - it refines its practice node, never wraps it: it holds no copy of the node and answers no call in its place; its
+      verbs go through the practice node's own tools where one stands behind it
 
 cddOverlayTemplate:
-  # recognised by: a file of {overlay}/templates/ that a node type's template: names
-  - path: "cdd_guidance/patterns/{overlay}/templates/{node_type}.{ext}"    # the file it is: a constraint, not a node
+  # recognised by: convention, the file templates/<practice>/<nodeType>.<ext> of the overlay's folder; no schema entry names it
+  - path: "cdd_guidance/patterns/{overlay}/templates/{practice}/{nodeType}.{ext}"    # the file it is: a constraint, not a node
   - name: string
   - writes: cddOverlayNodeType [1]    # the node type it writes a new node of
   where:
@@ -185,7 +189,7 @@ cddSchemaNodeTools:
   - refines: class [1]
   - path: "harness/graph/schema_node_tools.py"
   - name: string
-  - reads: cddOverlaySchema [0..*]    # link: the schemas it makes tools from
+  - reads: cddPracticeOverlay [0..*]    # link: the practice overlays whose schemas it makes tools from
   where:
     - it makes one node type's AgentTools from its schema entry, as DeclaredTools makes a practice kind's from child_kinds
     - the install and the server both use it, so what is published and what is served never differ

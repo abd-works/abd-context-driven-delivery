@@ -40,7 +40,7 @@ chat or app  →  overlay node tool (published from the schema)  →  PatternNod
 | **Hand-written subclass** | none in `cdd_tool` today | Written by hand, only when needed | A `PatternNode` subclass for a node type whose verbs need more than the generic ones. |
 | **PatternedFiles** | writes `space/session/web/guidance_panel/session-view.tsx` | Written by hand, once | Finds, writes, moves and removes the code or text of a node type by its pattern, and writes a new one from its template. |
 | **Overlay schema** | `cdd_tool/practices/clean_engineering/model/schema.yaml` | Written by hand | Every node type: `is:` (the practice type it refines), `refines:`, its fields and links with cardinality, `where:` constraints, rules, and its pattern and template. |
-| **Pattern and template** | `found: space/*/web/*/*-view.tsx`, `templates/cdd_hand_written_view.tsx` | Written by hand | Where a node type's code or text is, within a file where it is part of one, and what a new one is written as. |
+| **Pattern and template** | `found: space/*/web/*/*-view.tsx`, `templates/clean_engineering/cddHandWrittenView.tsx` | Written by hand | Where a new node of the type goes, and what it is written as; the template is found by convention, `templates/<practice>/<nodeType>.<ext>`, so no schema entry names it. |
 | **Overlay reading** | `CddToolOverlay.read` (`cdd_tool/graph_overlay.py`) | Written by hand | Types the practice's nodes as the overlay's, linked by `refines`. |
 | **Pattern class** | `CddTool` (`cdd_tool/cdd_tool.py`), registered by its folder's name | Written by hand, only for extras (build plan step 2) | The overlay as a graph applies it, by name, with its reading and its rules. |
 | **Practice** | Clean Engineering | Written by hand | The practice the overlay refines. Its node tools (`folder.new_class`, `ooad-class.rename`, …) are what a refining overlay node's verbs go through. |
@@ -81,7 +81,6 @@ cddHandWrittenView:
   - uses: cddGeneratedViewState [0..1]
   - shows: cddGeneratedClient | cddHandWrittenClient [1]
   - found: "{module}/web/{app}/{object}-view.tsx"   # proposed: the pattern that finds its file
-  - template: templates/cdd_hand_written_view.tsx   # proposed: what a new one is written as
   where:
     - it has a wraps or a uses, exactly one of the two
 ```
@@ -89,7 +88,7 @@ cddHandWrittenView:
 A React component is a function, so the node type refines an `operation`: Clean Engineering already reads a
 top-level function or an exported arrow function of a TypeScript file as an operation of that file
 (`c_family_parse.py`), so `refines` holds for every component. cdd_tool's schema still says `is: class` for this node
-type and changes to `operation` in the build plan. `found:` and `template:` are the proposed keys.
+type and changes to `operation` in the build plan. `found:` is the proposed key; the template needs none, since it is `templates/clean_engineering/cddHandWrittenView.tsx` by convention.
 
 #### The example, published: the node type's tools
 
@@ -239,7 +238,7 @@ panel's view of a session in one batch.
 // a person writes the node type in the overlay's schema, with its pattern and template
 cddHandWrittenView                                   // cdd_tool/practices/clean_engineering/model/schema.yaml
   found: "{module}/web/{app}/{object}-view.tsx"
-  template: templates/cdd_hand_written_view.tsx
+  // its template: templates/clean_engineering/cddHandWrittenView.tsx, by convention
 
 // a person runs the install
 installer.install()
