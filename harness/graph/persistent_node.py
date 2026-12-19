@@ -21,7 +21,7 @@ from harness.agent_tools.agent_tools import tool_subject
 from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall
 from harness.annotations.annotation import hosted_only
 from harness.annotations.name import Name
-from harness.graph.change_log import ChangeSource, FidelityFormat, NodeChange
+from harness.graph.change_log import HAND_EDITS_MAKING, ChangeSource, FidelityFormat, NodeChange
 from harness.graph.declared_tools import AddedBy, DeclaredTools, Needed
 from harness.graph.edit_write import EditWrite
 from harness.graph.field_text import FieldText
@@ -1988,6 +1988,8 @@ class PersistentNode(ModelNode):
         """The change operation makes on this node with arguments, made by whoever the call answering it serves."""
         call = CALLS_BEING_ANSWERED.current
         source = ChangeSource.UI if call is not None and (call.request.from_a_view or not call.request.answers_a_chat) else ChangeSource.CHAT
+        if HAND_EDITS_MAKING.is_on:
+            source = ChangeSource.HAND_EDIT
         kind = type(self)
         return NodeChange(f"{kind.__module__}.{kind.__qualname__}", self.change_path, self.change_file, operation, arguments, source, node_name=self.name, practice=self._practice_key)
 

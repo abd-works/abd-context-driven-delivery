@@ -3329,6 +3329,25 @@ class Graph(GraphExplorer):
             return []
         return [FidelityFormat.of(fidelity, written.format) for fidelity in fidelities if fidelity is not own and declared <= set(fidelity.declared.paths_in(written.format))]
 
+    def change_written_in_every_format(self, change: NodeChange, call: ToolCall) -> None:
+        """Write change, kept in the log already, in each active format but the drawings that has not written it, as
+        graph.synch writes a format behind on it, and none of the other changes waiting; the drawings take it from the
+        next graph.synch, as they take an edit's after its answer. A hand edit found as the graph reads a file again is
+        written so (*HandEdits*)."""
+        # The persistent node is a model node, whose module imports this one.
+        from harness.graph.persistent_node import DRAWN_FORMATS
+
+        synch = GraphSynch(self, call, None)
+        # A format whose files another fidelity's take in passes a change that one holds (``_left_unwritten_where_shared``),
+        # so it comes after the formats that write their files alone.
+        formats = sorted((each for each in self.active_fidelity_formats if each.format not in DRAWN_FORMATS and each.writes(change)), key=lambda each: bool(self._writing_its_files(each)))
+        for each in formats:
+            if self.changes.holds(each, change.position) or not self._left_unwritten_where_shared(each, [change]):
+                continue
+            self.files_reached_by(change, each)
+            with self.changes.writing(change.position):
+                self._synched_change(each, change, synch)
+
     def files_reached_by(self, change: NodeChange, written: FidelityFormat) -> None:
         """On a graph opened by names, read what change reaches before a fidelity's format (written) has it written, as
         the edit that made it did: the files it was made in, then the files toward its node, by each name it has had since,
