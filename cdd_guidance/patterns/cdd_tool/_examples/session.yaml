@@ -8,6 +8,10 @@
 # Every node says its overlay type (type:) and, where it sub-types one, the Clean Engineering type it is (is:) and the
 # one Clean Engineering node it refines (refines:), joined by identity. The id, path, parameters and return type are
 # kept on that Clean Engineering node alone, and read through refines.
+# Each CDD annotation is a node of its own (cddAnnotation), written once under the annotations root below and refining
+# the one Clean Engineering annotation it types. An operation or a data field names its annotations by link
+# (annotations: [-> "@mcp", ...]), in the order the decorators are written; what each use wrote, such as the key of
+# @data_field(key=...) or the name of @command("close-session"), stays on the Clean Engineering node the use is on.
 # Session has 12 data fields and over 40 operations; the example follows one field and four operations.
 # The app's part is the pattern, not today's code (Backlog: "Check guidance panel app against CDD tool pattern").
 
@@ -36,7 +40,7 @@ space.session:
               type: cddAgenticOperation
               is: operation
               refines: -> Clean Engineering operation mark_loop
-              annotations: ["@mcp", "@command", "@agent_tool"]
+              annotations: [-> "@mcp", -> "@command", -> "@agent_tool"]
               publishes:
                 session.mark_loop: {type: cddMcpTool, publishedBy: McpInstallation}
                 /mark-loop: {type: cddCommand, publishedBy: CommandInstallation, path: .claude/commands/space/session/mark-loop.md}
@@ -48,7 +52,7 @@ space.session:
           type: cddDataField
           is: property
           refines: -> Clean Engineering property title
-          annotations: ["@property", "@data_field"]
+          annotations: [-> "@data_field"]          # @property is no CDD annotation: the Clean Engineering property is annotatedWith builtins.property
           valueType: str
 
       operations:
@@ -56,21 +60,21 @@ space.session:
           type: cddAgenticOperation
           is: operation
           refines: -> Clean Engineering operation show
-          annotations: ["@idempotent", "@mcp", "@agent_tool", "@noSessionLog"]
+          annotations: [-> "@idempotent", -> "@mcp", -> "@agent_tool", -> "@noSessionLog"]
           publishes:
             session.show: {type: cddMcpTool, publishedBy: McpInstallation}
         choose_workpath:
           type: cddAgenticOperation
           is: operation
           refines: -> Clean Engineering operation choose_workpath
-          annotations: ["@mcp", "@agent_tool", "@noSessionLog"]
+          annotations: [-> "@mcp", -> "@agent_tool", -> "@noSessionLog"]
           publishes:
             session.choose_workpath: {type: cddMcpTool, publishedBy: McpInstallation}
         close:
           type: cddAgenticOperation
           is: operation
           refines: -> Clean Engineering operation close
-          annotations: ["@mcp", "@command", "@agent_tool"]
+          annotations: [-> "@mcp", -> "@command", -> "@agent_tool"]
           publishes:
             session.close: {type: cddMcpTool, publishedBy: McpInstallation}
             /close-session: {type: cddCommand, publishedBy: CommandInstallation, path: .claude/commands/space/session/close-session.md}
@@ -136,6 +140,60 @@ space.session:
                   wrappedBy: {}               # cddHandWrittenView: none for a session
 
                   drawnBy: -> panel.apps.guidance_panel.GuidancePage    # a link to the app's own hierarchy, below
+
+# The CDD annotations are a root of their own: no node owns them. Each is written once, refining the one Clean
+# Engineering annotation it types, which keeps its identity (the declaring module's dotted path and its name), its file
+# and its line, and every class, operation and property annotatedWith it. The six below are the ones the nodes above
+# use; the load of session.py holds eleven. readBy names the installer classes that act on it, by link; the installer
+# is typed on card 70268cfcb72f, so no load holds these links yet.
+
+"@mcp":
+  type: cddAnnotation
+  is: annotation
+  refines: -> Clean Engineering annotation harness.mcp.mcp_annotations.mcp, in harness/mcp/mcp_annotations.py
+  spelled: "@mcp"
+  kind: mcp
+  readBy: [-> McpInstallation]
+
+"@agent_tool":
+  type: cddAnnotation
+  is: annotation
+  refines: -> Clean Engineering annotation harness.agent_tools.agent_tools.agent_tool, in harness/agent_tools/agent_tools.py
+  spelled: "@agent_tool"
+  kind: python
+  readBy: [-> Installer, -> McpInstallation]
+
+"@command":
+  type: cddAnnotation
+  is: annotation
+  refines: -> Clean Engineering annotation harness.installation.files.command, in harness/installation/files.py
+  spelled: "@command"
+  kind: ide-files
+  readBy: [-> CommandInstallation]
+
+"@idempotent":
+  type: cddAnnotation
+  is: annotation
+  refines: -> Clean Engineering annotation harness.mcp.mcp_annotations.idempotent, in harness/mcp/mcp_annotations.py
+  spelled: "@idempotent"
+  kind: mcp
+  readBy: []          # none: the cdd server reads it at each call (ProjectToolsets.is_idempotent), no installer; an open point against readBy [1..*]
+
+"@noSessionLog":
+  type: cddAnnotation
+  is: annotation
+  refines: -> Clean Engineering annotation harness.agent_tools.agent_tools.noSessionLog, in harness/agent_tools/agent_tools.py
+  spelled: "@noSessionLog"
+  kind: python
+  readBy: []          # none: the agent tool reads it at each call (AgentTool.should_log_session_invocation), no installer; the same open point
+
+"@data_field":
+  type: cddAnnotation
+  is: annotation
+  refines: -> Clean Engineering annotation harness.installation.data_class.data_field, in harness/installation/data_class.py
+  spelled: "@data_field"
+  kind: typescript
+  readBy: [-> LanguageAdapters, -> TypeScriptToolset]
 
 # The app is a root of its own, in the app's area of the graph. It is joined to the tool's hierarchy by links only:
 # its root instantiates the generated client, its page draws the generated view; its server serves the generated routes.
