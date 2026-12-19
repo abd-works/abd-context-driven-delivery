@@ -96,13 +96,29 @@ class _LiveGraphRules:
         return [SimpleNamespace(rule=self._rule, node_id="Ticket.settings_of", practice=practice)] if practice == self._practice and self._rule in slugs else []
 
 
-def _selection_choosing(practice, stages: list[str], chosen: _LiveGraphRules) -> GuidanceSelection:
-    """The guidance selection of a session working on practice alone in stages, its rules chosen by chosen."""
+def _selection_choosing(practice, stages: list[str], chosen: _LiveGraphRules, overlays: tuple[str, ...] = ()) -> GuidanceSelection:
+    """The guidance selection of a session working on practice alone in stages, its rules chosen by chosen, overlaying
+    the patterns named in overlays."""
     practice.session = SimpleNamespace(rules_chosen=chosen)
     record = _Record()
     record.fields.guidance.stages = stages
     output = SimpleNamespace(name=practice.key, enabled=True, guidance=practice)
-    return GuidanceSelection(SimpleNamespace(record=record, answer=ANSWER, rules_chosen=chosen, own_practices={practice.key: output}, session_graph=SimpleNamespace(checkout_graph=None)))
+    session = SimpleNamespace(record=record, answer=ANSWER, rules_chosen=chosen, own_practices={practice.key: output}, session_graph=SimpleNamespace(checkout_graph=None), overlays=list(overlays))
+    session.pattern_overlays = lambda: _PatternsMade.of(tuple(session.overlays))
+    return GuidanceSelection(session)
+
+
+class _PatternsMade:
+    """The pattern overlays a session made for the overlays it names, counting how often one is made."""
+
+    made = 0
+
+    @classmethod
+    def of(cls, overlays: tuple[str, ...]):
+        from harness.graph.pattern_overlays import PatternOverlays
+
+        cls.made += 1
+        return PatternOverlays(list(overlays))
 
 
 # Count Violations, 'A violation of a rule two chosen fidelities carry counts once on its practice'.
@@ -267,6 +283,56 @@ with description("the node types a guidance selection narrows every view to") as
 
         with it("should name no file a node must be written in"):
             expect("written_in" in self.selection.graph_filter).to(equal(False))
+
+
+# The cdd_tool overlay's nodes in the Knowledge Graph (card c966afbaeaa2): the page keeps its trees to the node types the
+# selection shows, by name, so a node type an overlay adds is shown with the type its is: refines.
+with description("the node types a guidance selection shows of an overlay chosen for the session") as self:
+    with before.all:
+        import cdd_guidance.patterns  # noqa: F401  registers the patterns CDD ships
+
+        self.clean_engineering = CleanEngineering()
+
+    with context("with Implementation alone chosen on Clean Engineering and the cdd_tool overlay chosen"):
+        with before.each:
+            self.selection = _selection_choosing(self.clean_engineering, ["implementation"], _LiveGraphRules("clean_engineering", "refuse-unreadable-input"), ("cdd_tool",))
+            self.types = self.selection.node_types_shown
+
+        with it("should show the domain module, as the module it refines shows"):
+            expect("CddDomainModule" in self.types).to(equal(True))
+
+        with it("should show the domain class, its data fields and its operations, as the class, property and operation they refine show"):
+            expect([node_type in self.types for node_type in ("CddDomainClass", "CddDataField", "CddAgenticOperation")]).to(equal([True, True, True]))
+
+        with it("should show the CDD annotations, as the annotation they refine shows"):
+            expect("CddAnnotation" in self.types).to(equal(True))
+
+        with it("should show what an operation publishes, which refines no type and no fidelity makes, with any of its practice's types"):
+            expect([node_type in self.types for node_type in ("CddMcpTool", "CddSkill", "CddGeneratedRoutes")]).to(equal([True, True, True]))
+
+        with it("should narrow every view of the graph to them too"):
+            self.selection._session.record.fields.guidance.files_shown = "all"
+            expect("CddDomainClass" in self.selection.graph_filter["types"]).to(equal(True))
+
+        with it("should make the session's pattern overlays once however often it is asked"):
+            _PatternsMade.made = 0
+            [self.selection.node_types_shown for _ in range(3)]
+            expect(_PatternsMade.made).to(be_below(2))
+
+    with context("with Discovery alone chosen on Clean Engineering and the cdd_tool overlay chosen"):
+        with before.each:
+            self.types = _selection_choosing(self.clean_engineering, ["discovery"], _LiveGraphRules("clean_engineering", "refuse-unreadable-input"), ("cdd_tool",)).node_types_shown
+
+        with it("should show the domain module, as the module it refines shows"):
+            expect("CddDomainModule" in self.types).to(equal(True))
+
+        with it("should leave the domain class out, as the class it refines does not show"):
+            expect("CddDomainClass" in self.types).to(equal(False))
+
+    with context("with no overlay chosen"):
+        with it("should show no node type of an overlay"):
+            types = _selection_choosing(self.clean_engineering, ["implementation"], _LiveGraphRules("clean_engineering", "refuse-unreadable-input")).node_types_shown
+            expect([node_type for node_type in types if node_type.startswith("Cdd")]).to(equal([]))
 
 
 # Card 1fdf43015170, the judge's fault 1: whether the stages chosen show a story's scenarios is the selection's answer,

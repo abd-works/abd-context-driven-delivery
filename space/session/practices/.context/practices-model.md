@@ -95,7 +95,7 @@ The guidance one session shows in every pane: the stages chosen, the practices a
 + formats_shown: list[str]
 	// the format groups every pane shows, by label, once a person pressed a chip off; empty, so every format shows, until then and while no chip is on
 + node_types_shown: list[str]
-	// the node types those fidelities write, as each practice's schema declares them, with those of the fidelities below; empty while every one shows
+	// The node types the fidelities covered write, as each practice's schema declares them: those a fidelity creates and those of a lower one, which it builds out, so Discovery shows stories without their scenarios. A type whose schema names no fidelity, such as a context mapping, shows with any of its practice's. With them, the types each pattern the session overlays adds that refine a type shown, or that refine none and that no fidelity creates (SchemaOverlays.node_types_shown_with), so a view kept to these types by name keeps an overlay's nodes, such as the cdd_tool overlay's domain module. Empty, so every type shows, while every fidelity of the practices selected is covered.
 + files_shown: str
 	// which files every pane shows, one at a time: all, session (those of the stages, practices and formats chosen, the start) or changes (those changed since the last commit)
 + change_count: int

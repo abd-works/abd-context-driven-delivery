@@ -16,7 +16,9 @@ from typing import TYPE_CHECKING, Callable, ClassVar, Iterable, Literal
 from harness.agent_tools.progress import report_progress
 from harness.agent_tools.thread_waits import THREAD_WAITS
 from harness.graph.change_log import FidelityFormat, FormatState
+from harness.graph.pattern_overlays import GraphOverlay
 from harness.graph.schema_edges import SchemaKey
+from harness.graph.schema_rules import SchemaOverlays
 from harness.graph.violation import Violation
 from harness.guidance.action_catalogue import ACTION_CATALOGUE
 from harness.guidance.rule import HeldViolation, RulesCollection
@@ -265,6 +267,8 @@ class GuidanceSelection:
 
     def __init__(self, session: Session) -> None:
         self._session = session
+        # The session's overlays last named, with what each pattern gives the graph (``_overlays_chosen``).
+        self._overlays_made: tuple[tuple[str, ...], tuple[GraphOverlay, ...]] | None = None
         # The ticket's stage, read once for each answer: reading it reads the board.
         self._ticket_stage_read: HeldForAnswer[str] = HeldForAnswer()
         # The violations counted on each practice, by its key, asked of the live graph once for each answer: every
@@ -514,9 +518,12 @@ class GuidanceSelection:
     @property
     def node_types_shown(self) -> list[str]:
         """The node types the fidelities covered write, as each practice's schema declares them: those a fidelity
-        creates and those of a lower one, which it builds out, so Discovery shows stories without their scenarios. A type
-        whose schema names no fidelity, such as a context mapping, shows with any of its practice's. Empty, so every type
-        shows, while every fidelity of the practices selected is covered."""
+        creates and those of a lower one, which it builds out, so Discovery shows stories without their scenarios. A
+        type whose schema names no fidelity, such as a context mapping, shows with any of its practice's. With them, the
+        types each pattern the session overlays adds that refine a type shown, or that refine none and that no fidelity
+        creates (SchemaOverlays.node_types_shown_with), so a view kept to these types by name keeps an overlay's nodes,
+        such as the cdd_tool overlay's domain module. Empty, so every type shows, while every fidelity of the practices
+        selected is covered."""
         covered = self.covered
         if len(covered) == len(self._of_practices_in(STAGES.names)):
             return []
@@ -524,10 +531,23 @@ class GuidanceSelection:
         for fidelity in covered:
             selected.setdefault(fidelity.practice_guidance.key, set()).add(fidelity.name)
         shown: set[str] = set()
+        overlays = self._overlays_chosen()
         for practice in {fidelity.practice_guidance.key: fidelity.practice_guidance for fidelity in covered}.values():
             writing = practice.schema.node_fidelities(list(practice.fidelities.entries))
-            shown.update(node_type for key in practice.schema.types if key not in writing or selected[practice.key].intersection(writing[key]) for node_type in SchemaKey(key).node_types)
+            keys = {key for key in practice.schema.types if key not in writing or selected[practice.key].intersection(writing[key])}
+            shown.update(node_type for key in keys for node_type in SchemaKey(key).node_types)
+            if overlays:
+                shown.update(SchemaOverlays(practice.key, overlays).node_types_shown_with(practice.schema, keys))
         return sorted(shown)
+
+    def _overlays_chosen(self) -> tuple[GraphOverlay, ...]:
+        """What each pattern the session overlays on its graph gives it, made once for each choice of overlays, since
+        every view of the graph asks for the node types shown."""
+        named = tuple(self._session.overlays)
+        if self._overlays_made is None or self._overlays_made[0] != named:
+            patterns = self._session.pattern_overlays().patterns if named else []
+            self._overlays_made = (named, tuple(pattern.graph_overlay for pattern in patterns))
+        return self._overlays_made[1]
 
     @property
     @data_field

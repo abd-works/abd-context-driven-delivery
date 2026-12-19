@@ -471,6 +471,41 @@ class SchemaOverlays:
         """The relationship fields the patterns' schemas give the practice's types, such as ``route``."""
         return frozenset(relationship.name for schema in self.schemas for kind in schema.types.values() for relationship in kind.relationships)
 
+    def node_types_shown_with(self, base: Schema, shown_keys: set[str]) -> set[str]:
+        """The node types the patterns' schemas add that a view shows beside the practice's own types of shown_keys, the
+        practice's schema keys shown, base being its schema: each whose ``is:`` chain, through the patterns' schemas and
+        base, reaches a key shown, as a domain module is a module and shows where modules do; and each that refines no
+        type and that no fidelity creates, such as a published MCP tool, which shows with any of its practice's types,
+        as a type of the practice's own that no fidelity creates does. A view keeps its nodes to the types shown by
+        name, so a type left out of them hides its nodes and everything below them."""
+        added = {key: kind for schema in self.schemas for key, kind in schema.types.items() if key not in base.types}
+        known = {**base.types, **added}
+        found: set[str] = set()
+        for key, kind in added.items():
+            if not kind.supertype:
+                if not kind.fidelity:
+                    found.update(SchemaKey(key).node_types)
+                continue
+            if self._reaches(key, known, shown_keys):
+                found.update(SchemaKey(key).node_types)
+        return found
+
+    def _reaches(self, key: str, known: dict[str, SchemaType], shown_keys: set[str]) -> bool:
+        """Whether the ``is:`` chain of key, each link of which may name several types (``class | operation``), reaches
+        one of shown_keys."""
+        waiting, seen = [key], {key}
+        while waiting:
+            kind = known.get(waiting.pop())
+            for named in (part.strip() for part in (kind.supertype if kind is not None else "").split("|")):
+                prefix, _, supertype = named.rpartition(".")
+                if not supertype or prefix not in ("", self._key) or supertype in seen:
+                    continue
+                if supertype in shown_keys:
+                    return True
+                seen.add(supertype)
+                waiting.append(supertype)
+        return False
+
     def pattern_adding(self, node_type: str, slug: str, base_types: frozenset[str]) -> str | None:
         """The name of the applied pattern whose schema declares the rule on this type, or declares a type the
         practice's own schema, whose types are base_types, lacks."""
