@@ -61,8 +61,9 @@ _LINEAGE_EDGES = ("baseClass", "realizes")
 # The facts that write the class a member answers or holds: a practice whose code calls a member on what another member
 # answers declares them, so a refresh that changed one reads it again (``ChangedDeclarations.reaches_retyped``). A
 # member that writes no type, or one whose type names another class through an import the file changed, changes none
-# of them, so only code Clean Engineering reads itself is linked again for it.
-ANSWERING_FACTS = frozenset({"return_type", "value_type"})
+# of them, so only code Clean Engineering reads itself is linked again for it. A property that writes no type holds what
+# its class's constructor assigns it (``held_fields``, ``CodeAnswers.held_in``), so that fact writes it too.
+ANSWERING_FACTS = frozenset({"return_type", "value_type", "held_fields"})
 RELINKING_FACTS = frozenset({"owner", "bases", LOOKED_UP_UNREACHED_FACT, MODULE_LOOKED_UP_UNREACHED_FACT, *ANSWERING_FACTS})
 RELINKING_EDGE_KINDS = frozenset({_INVOKES, *_LINEAGE_EDGES})
 # What a member answered before a refresh, when the text its file was parsed from is not kept: no class it answers now

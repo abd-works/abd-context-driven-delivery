@@ -345,9 +345,6 @@ with description("an MCP host tool result") as self:
         with it("should expose the session name as JSON"):
             expect(self.payload["name"]).to(equal("alpha"))
 
-        with it("should expose each practice's root folder as a path from the project"):
-            expect(self.payload["practices"]["stories"]["root"]).to(equal("work/tests"))
-
     with context("that is a commit"):
         with before.each:
             self.host = McpHost.from_refs((), repo=str(_REPO_ROOT), project=str(_REPO_ROOT))

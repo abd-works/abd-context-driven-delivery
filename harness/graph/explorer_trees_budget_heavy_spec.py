@@ -68,6 +68,10 @@ _READ_WHEN_OPENED = [
 ]
 # The filters whose answer is compared with the whole tree kept by the filter, as the trees were answered before.
 _COMPARED = ["one code file", "Clean Engineering"]
+# A file read with its rules run before any view is answered, as a person with Rules on has opened one: the trees
+# read no file (card 9b39e3b56078), so a graph restored by names holds no violation until a read runs the rules, and
+# the timed calls would add up none. Not a file of _READ_WHEN_OPENED.
+_CHECKED_BEFORE_TREES = "harness/graph/graph_reads.py"
 
 # Each run keeps the saved graph in a folder named by its process; a run stopped before it
 # removed its folder leaves it, and the next run removes it once that process has ended.
@@ -93,12 +97,14 @@ def _folders_of_ended_runs() -> list[Path]:
 
 
 def _without_unread_left_out(found):
-    """found with the count of entries left out taken off each entry of a node not read yet."""
+    """found with the count of entries left out taken off each entry of a node not read yet, and what lies below each
+    entry (``below``, *EntriesBelow*) taken off every entry: the answer names there the types and files the unread
+    files under it may hold, which the whole tree, written out of the nodes the graph holds, cannot know of."""
     if isinstance(found, list):
         return [_without_unread_left_out(each) for each in found]
     if not isinstance(found, dict):
         return found
-    return {key: _without_unread_left_out(value) for key, value in found.items() if not (key == "children_left_out" and found.get("is_unread"))}
+    return {key: _without_unread_left_out(value) for key, value in found.items() if key != "below" and not (key == "children_left_out" and found.get("is_unread"))}
 
 
 class _SessionShowingEverything:
@@ -160,6 +166,7 @@ class _TreesAnswered:
             self.graph.load_json(_REPOSITORY)
             self.graph.reads.list_every_name()
             self.graph.practices.place_each_tree()
+            self.graph.reads.refresh([str(_REPOSITORY / _CHECKED_BEFORE_TREES)])
             # The first view of a node after a restart asks once of every file the graph lists whether each practice
             # reads it (*FilesNotRead* ``is_read_by``, for *FilesSinceCheck*): 1.5-2.3 s of 3.1 s profiled, 0.2 s
             # when asked again; a first read the person leaves out of a call's time (mcp-fail-loud).
