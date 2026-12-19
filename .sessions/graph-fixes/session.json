@@ -103,7 +103,7 @@
     }
   },
   "guidance": {
-    "version": 394,
+    "version": 395,
     "stages": [
       "discovery",
       "specification"
@@ -115,7 +115,7 @@
     },
     "files_shown": "all",
     "rules_on": [],
-    "master_format": "",
+    "master_format": "code",
     "cross_file": false,
     "rules_counted": false
   },
