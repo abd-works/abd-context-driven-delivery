@@ -13,7 +13,8 @@
             "markdown",
             "drawio",
             "claude_artifact"
-          ]
+          ],
+          "drawn_from": "diagram"
         },
         "scenarios": {
           "formats": [
@@ -89,7 +90,7 @@
     }
   },
   "guidance": {
-    "version": 293,
+    "version": 294,
     "stages": [
       "discovery",
       "implementation"
@@ -105,7 +106,7 @@
       "stories/scenarios",
       "stories"
     ],
-    "master_format": "",
+    "master_format": "markdown",
     "cross_file": false,
     "rules_counted": false
   },
