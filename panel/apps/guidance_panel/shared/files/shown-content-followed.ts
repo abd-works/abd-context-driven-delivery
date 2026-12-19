@@ -1,5 +1,5 @@
 import type { BatchAnsweredData } from '@cdd/harness/graph/graph'
-import { ChangesMadeHere, changesAtOrUnder, type PaneReadAgain, type ShownWhole } from '@cdd/harness/graph/graph-changes-followed'
+import { ChangesMadeHere, type PaneReadAgain, type ShownWhole } from '@cdd/harness/graph/graph-changes-followed'
 import type { ChangedNodeData, SessionFileData } from '@cdd/space/session/session'
 
 import type { FilesPage } from './files-page'
@@ -25,10 +25,11 @@ export class ShownContentFollowed implements PaneReadAgain<ChangedNodeData> {
     return this.page.nodes.chosen.isSaving
   }
 
-  // Whether changed is a chosen node, or a node under one, or a node held in a file shown.
+  // Whether changed is a node held in a file shown, or a chosen node or the node the Node Editor edits, or a node under
+  // one (ChosenNodes.isChangedBy).
   shows(changed: ChangedNodeData): boolean {
     if ((changed.files ?? []).some(file => isShown(file, this.page.shownFiles))) return true
-    return this.page.nodes.chosen.all.some(node => !!node.nodePath && !!node.source && changesAtOrUnder(changed, node.source.node.practice, node.nodePath))
+    return this.page.nodes.chosen.isChangedBy(changed)
   }
 
   // Read again what the edits told changed, a chosen node a chat renamed, moved or removed first followed to where they

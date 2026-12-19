@@ -8,7 +8,7 @@ import type { CddApi } from '../../cdd-shared';
 import { ReadAgainOnAnswer, type PageSending, type SaidSending } from './drawn-edits';
 import { ExplorerTrees } from './explorer-trees';
 import { GraphClientGenerated, blankExplorerEntryData, type BatchAnsweredData, type ExplorerEntryData, type NodeData, type NodeSourceData, type RuleOnNodeData } from './graph';
-import { ShownNodesFollowed } from './graph-changes-followed';
+import { ShownNodesFollowed, changesAtOrUnder } from './graph-changes-followed';
 import type { NodeChanged } from './tree-reading';
 
 const NO_SOURCE = 'The graph holds no source for this node. Load the graph again if it should.';
@@ -268,6 +268,15 @@ export class ChosenNodes<File> {
     const edited = this.edited;
     const shown = [...this.all.map((node) => ({ nodeId: node.nodeId, practice: node.source?.node.practice ?? '', path: node.nodePath })), ...(edited?.node ? [{ nodeId: edited.nodeId, practice: edited.node.practice, path: edited.node.path }] : [])];
     await this.#following.followed(shown, changed, placesUnsure);
+  }
+
+  // Whether changed, an edit the change log tells, is of a chosen node or a node under one, or of the node the Node
+  // Editor edits or a node under it, before the edit or after it, so the page follows them through it. The edited node
+  // counts on its own: one chosen by its id as it was renamed holds no lines to say where it is (card db4eb3ba1918).
+  isChangedBy(changed: NodeChanged): boolean {
+    const edited = this.edited?.node;
+    if (edited && changesAtOrUnder(changed, edited.practice, edited.path)) return true;
+    return this.all.some((node) => !!node.nodePath && !!node.source && changesAtOrUnder(changed, node.source.node.practice, node.nodePath));
   }
 
   // The files that hold the nodes nodeIds, as the page lists them: each node's own file, or, for a node of no lines of

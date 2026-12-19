@@ -16,7 +16,7 @@ function pageShowing(shownFiles: string[]) {
     readShownAgain: async () => void (page.readsAgain += 1),
     state: { file: null, moreFiles: [], linked: null },
     followings: [] as { changed: ChangedNodeData[]; placesUnsure: boolean }[],
-    nodes: { chosen: { all: [], isSaving: false, followed: async (changed: ChangedNodeData[], placesUnsure = false) => void page.followings.push({ changed, placesUnsure }) } },
+    nodes: { chosen: { all: [], isSaving: false, isChangedBy: () => false, followed: async (changed: ChangedNodeData[], placesUnsure = false) => void page.followings.push({ changed, placesUnsure }) } },
   }
   return page
 }

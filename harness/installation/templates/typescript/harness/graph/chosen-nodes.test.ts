@@ -204,6 +204,12 @@ describe('A node handed to the Node Editor by its id alone', () => {
 describe('The node the Node Editor edits, when the change log could not say which nodes changed', () => {
   const editing = (nodes: ChosenNodes<string>) => nodes.chooseToEdit({ nodeId: 'browse-books', name: 'Browse Books', rules: [], node: { ...sourceOf('browse-books').node, path: 'browse-books' } });
 
+  it('should be changed by a rename of it the change log tells, with no node chosen in the Content Viewer', () => {
+    const nodes = new ChosenNodes(pageOf([]), NO_API, new SessionReads());
+    editing(nodes);
+    expect([nodes.isChangedBy({ practice: 'stories', path: 'browse-books', path_after: 'browse-many-books' }), nodes.isChangedBy({ practice: 'stories', path: 'browse-books-later', path_after: null })]).toEqual([true, false]);
+  });
+
   it('should be let go when the graph holds no node where it was', async () => {
     const nodes = new ChosenNodes(pageOf([]), { post: async () => null } as unknown as CddApi, new SessionReads());
     editing(nodes);
