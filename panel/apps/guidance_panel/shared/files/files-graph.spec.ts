@@ -292,7 +292,8 @@ class FakeFilesServer implements CddApi {
     const rules = node.rules ?? []
     const metrics = node.metrics ?? []
     const label = node.label ?? node.name
-    const sent = { node_id, name: node.name, type: node.type, type_label: node.typeLabel ?? node.type, practice: '', path: '', source: null }
+    // A practice's root carries the practice's key, as the graph answers it, which a pane keeps its trees to.
+    const sent = { node_id, name: node.name, type: node.type, type_label: node.typeLabel ?? node.type, practice: node.type === 'Practice' ? node.id : '', path: '', source: null }
     const edge = node.edge ? { kind: node.edge, display: 'relationship', parent: node.parent, child: node_id, facts: {} } : null
     const violation_total = node.violationTotal ?? 0
     if (!isOpened) return { node: sent, label, children: [], rules, rule_texts: {}, metrics, warnings: [], edge, children_left_out: below.length, is_unread: false, violation_total } as unknown as ExplorerEntryData
@@ -696,6 +697,32 @@ describe('Read The Graph Again For Its Patterns', () => {
       await settled()
       stop()
       expect(server.posted('/graph-trees')).toHaveLength(before + 1)
+    })
+  })
+})
+
+// story_tests/interact-with-generated-content-using-guidance-panel/filter-all-uis-by-practice-and-pattern/show-only-chosen-practices-and-patterns-in-every-open-ui:
+// a practice the guidance panel turns off leaves the File Explorer's graph as it leaves the Knowledge Graph's tree, from the
+// trees held and with no read; walked on the live app 2026-12-19, where DDD turned off stayed in the File Explorer's graph.
+describe('Show Only Chosen Practices And Patterns In Every Open UI', () => {
+  describe("with checkout-flow's graph shown, Stories and Clean Engineering on", () => {
+    it('should show no tree of a practice the guidance panel turned off, with no read', async () => {
+      const { page, server, stop } = await showingGraph()
+      page.graph.practicesShown('stories,clean_engineering')
+      const before = server.posted('/graph-trees').length
+      page.graph.practicesShown('stories')
+      await settled()
+      stop()
+      expect([treeNames(page), server.posted('/graph-trees').length]).toEqual([['Stories'], before])
+    })
+
+    it('should show the practice again once the guidance panel turns it back on', async () => {
+      const { page, stop } = await showingGraph()
+      page.graph.practicesShown('stories')
+      page.graph.practicesShown('stories,clean_engineering')
+      await settled()
+      stop()
+      expect(treeNames(page)).toEqual(['Stories', 'Clean Engineering'])
     })
   })
 })

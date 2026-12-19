@@ -42,6 +42,9 @@ export function useSessionFiles(panel: GuidancePanel): FilesPage | null {
   const patternsOn = panel.patterns.shown?.on ?? '';
   page?.graph.patternsShown(patternsOn);
   useEffect(() => page?.graph.checked(), [page, patternsOn]);
+  // The File Explorer's graph keeps to the practices the panel has on, as the Knowledge Graph's tree does.
+  const { practicesOn } = panel.selection;
+  useEffect(() => page?.graph.practicesShown(practicesOn), [page, practicesOn]);
   const isReady = isShown && guidance !== null;
   useEffect(() => (page && isReady ? page.start() : undefined), [page, isReady]);
   return page;

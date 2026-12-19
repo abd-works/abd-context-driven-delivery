@@ -18,7 +18,7 @@ import { ChosenRules } from '@cdd/harness/graph/node-rules'
 
 import type { FileBar } from './file-bar'
 import type { FilesNotices } from './files-notices'
-import { ExplorerTrees } from '@cdd/harness/graph/explorer-trees'
+import { ExplorerTrees, TreesKept } from '@cdd/harness/graph/explorer-trees'
 import type { ChosenInPanes } from './chosen-nodes'
 import type { FilesStore, SelectedNode } from './files-state'
 import type { SourceCallout } from '../source/source-callouts'
@@ -48,6 +48,11 @@ export class FilesGraph {
   // The patterns the panel has on, which the session lays over its graph, set as the page draws them, so the list wants
   // them at the same check as the Knowledge Graph does.
   private patterns = ''
+  // The practices the panel has on, as one text, and the trees the list shows kept to them (TreesKept), as the Knowledge
+  // Graph keeps its own: a practice turned off leaves the list from the trees held, with no read; null, every practice,
+  // until the page says.
+  private practicesOn: string | null = null
+  private readonly kept = new TreesKept()
   // The list's own tree, which it shows while what it wants differs from what the Knowledge Graph's tree wants beside node
   // types, such as while not every file shows, whose filter names formats and files the list does not (NodeTree.sharedBy);
   // it is read the one way every app reads its trees: whole when the list's files or patterns change, a branch when
@@ -154,7 +159,8 @@ export class FilesGraph {
   }
 
   private showTrees(trees: ExplorerTrees, saving: Saving): void {
-    this.store.change(({ graph }) => ({ graph: { ...graph, trees: trees.entries, saving } }))
+    const practices = this.practicesOn === null ? null : this.practicesOn.split(',').filter(Boolean)
+    this.store.change(({ graph }) => ({ graph: { ...graph, trees: this.kept.of(trees, [], practices).entries, saving } }))
   }
 
   // The list moved to the tree it shows now: the trees that tree holds show at once.
@@ -204,6 +210,15 @@ export class FilesGraph {
   // name the same patterns at the same check; the page then checks the list (checked).
   patternsShown(patterns: string): void {
     this.patterns = patterns
+  }
+
+  // The practices the guidance panel has on, by key, as one text, set as the page draws them: a change shows the trees the
+  // list holds kept to them at once, with no read, as the Knowledge Graph's tree is (ExplorerTrees.keptTo).
+  practicesShown(practicesOn: string | null): void {
+    if (practicesOn === this.practicesOn) return
+    this.practicesOn = practicesOn
+    // Before the first read the list shows no trees, not an empty graph.
+    if (this.store.state.graph.trees !== null) this.showTrees(this.tree.trees, this.store.state.graph.saving)
   }
 
   // The entries below entry, as read with it or, once a person opened it, as its branch was read into the trees.

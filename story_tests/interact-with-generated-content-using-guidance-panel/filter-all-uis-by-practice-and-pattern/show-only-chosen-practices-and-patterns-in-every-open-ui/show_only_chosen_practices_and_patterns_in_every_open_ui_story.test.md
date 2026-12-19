@@ -82,3 +82,11 @@ Each term links to its class in the model, [editor-apps-model.md](../../../../ha
 | billing-report's graph widget | Stories, DDD |
 | checkout-flow's graph widget | Stories, UX, Clean Engineering |
 | the board header | Stories, DDD, UX, Clean Engineering, BDD |
+
+#### Scenario: A practice turned off leaves every open pane
+
+*Given* the guidance page is open on ++checkout-flow++ with DDD turned on beside its practices and every file shown  
+  *And* the Knowledge Graph app and the File Explorer's graph both show the DDD tree  
+*When* the Person turns DDD off in the guidance panel  
+*Then* the Knowledge Graph app shows no DDD tree  
+  *And* the File Explorer's graph shows no DDD tree
