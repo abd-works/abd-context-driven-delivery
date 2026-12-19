@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TicketClientGenerated } from '@cdd/space/kanban/ticket';
 import { SessionClientGenerated } from '@cdd/space/session/session';
 
-import type { PageApi } from './page-api';
+import type { PageApi } from '@cdd/cdd-page-api';
 import { SessionPatterns } from './session-patterns';
 
 const PATTERNS = ['cdd_architecture', 'lern_domain_driven'];

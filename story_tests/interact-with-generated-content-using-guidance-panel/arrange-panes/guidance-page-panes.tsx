@@ -17,7 +17,7 @@ import { PaneTogglesView } from '@panes-app/pane-toggles-view'
 import { FailureIconView } from '../../../panel/apps/guidance_panel/failure-icon-view'
 import { GuidancePanel } from '../../../panel/apps/guidance_panel/guidance-panel'
 import { GraphFailures } from '../../../panel/apps/guidance_panel/shared/graph-failures'
-import type { PageApi } from '../../../panel/apps/guidance_panel/page-api'
+import type { PageApi } from '@cdd/cdd-page-api'
 import { PageLink } from '../../../panel/apps/guidance_panel/page-link'
 
 export const REPO = 'C:/dev/abd-cdd'

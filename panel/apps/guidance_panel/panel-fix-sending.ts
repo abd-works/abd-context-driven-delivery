@@ -1,7 +1,7 @@
 import { ReadInTurn } from '@cdd/cdd-browser-api';
 import { FixSendingClientGenerated } from '@cdd/space/session/fix-sending';
 
-import type { PageApi } from './page-api';
+import type { PageApi } from '@cdd/cdd-page-api';
 import type { PanelCalls } from './panel-calls';
 
 // How often the panel reads where messages go again, as the CDD Kanban reads its chats.

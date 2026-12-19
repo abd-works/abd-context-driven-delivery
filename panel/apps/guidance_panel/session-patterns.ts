@@ -1,7 +1,7 @@
 import { TicketClientGenerated, type OverlayChoiceData } from '@cdd/space/kanban/ticket';
 import { SessionClientGenerated } from '@cdd/space/session/session';
 
-import type { PageApi } from './page-api';
+import type { PageApi } from '@cdd/cdd-page-api';
 
 // The patterns of the session open in the page, such as LERN: every pattern its project works with, each laid over the
 // session's graph or not. The session keeps the choice, which the chat bar shows and changes too.

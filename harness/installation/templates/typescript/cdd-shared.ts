@@ -20,6 +20,15 @@ export type BatchEdit = { tool: string; arguments: Record<string, unknown> }
 export const PROJECT_QUERY = 'project'
 export const PROJECT_HEADER = 'x-cdd-project'
 
+// What a page's web server says of each answer beyond its body, in headers the page's api reads (cdd-page-api.ts).
+// BUILD_HEADER names the build of the server: the folder it runs from, such as a lane's runtime-6e4857dd1c6a, which
+// app.open moves to when it starts the server again from newer code, so a page left open across that restart learns it
+// runs older code. CUT_OFF_HEADER marks an answer to a call the cdd server cut off before it finished, as when it
+// restarts for a repin or an install (ToolCallStopped), or that it stopped answering: the web server answers it as such
+// (HTTP 503) rather than leaving the page with no answer, and the page sends a read again once the server is back.
+export const BUILD_HEADER = 'X-CDD-Build'
+export const CUT_OFF_HEADER = 'X-CDD-Cut-Off'
+
 // The folder the page's ?project= link names; empty for a page opened without one, which shows the server's own project.
 export const projectOfPage = (search: string = (globalThis as { location?: { search: string } }).location?.search ?? ''): string => new URLSearchParams(search).get(PROJECT_QUERY) ?? ''
 

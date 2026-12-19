@@ -53,12 +53,13 @@ The *GuidancePage* is the page of the master app (`panel/apps/guidance_panel`), 
 
 ## PageApi : BrowserApi
 
-The page's one way to its server: every call names the checkout the page is open on; a read with no answer, or one the cdd server cut off by restarting, is sent again through the few seconds a restart takes; and once a newer build of the server answers, the page is told once that it must be reloaded.
+The page's one way to its server, a class of the base every app holds (`harness/installation/templates/typescript/cdd-page-api.ts`, `@cdd/cdd-page-api`), never extends: the guidance page makes its one `pageApi` (`page-api.ts`) with its app's label, the build it was served from and the reads its own server answers, through the options. Every call names the checkout the page is open on; a read with no answer, or one the cdd server cut off by restarting, is sent again through the few seconds a restart takes; and once a newer build of the server answers, the page is told once that it must be reloaded.
 
 ------
 ----
 + onServerUpdated(listener: (notice: string) => void): () => void
 + post(path: string, body: Record<string, unknown>): Result
++ openOn(project: string): void
 
 ## GuidancePanel
 

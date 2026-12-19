@@ -19,7 +19,7 @@ import type { SessionData } from '@cdd/space/session/session'
 import { GuidancePanel } from '../../../panel/apps/guidance_panel/guidance-panel'
 import { GuidancePanelView } from '../../../panel/apps/guidance_panel/guidance-panel-view'
 import { GraphFailures } from '../../../panel/apps/guidance_panel/shared/graph-failures'
-import type { PageApi } from '../../../panel/apps/guidance_panel/page-api'
+import type { PageApi } from '@cdd/cdd-page-api'
 import { PageLink } from '../../../panel/apps/guidance_panel/page-link'
 import { PageLook } from '../../../panel/apps/guidance_panel/shared/page-look'
 

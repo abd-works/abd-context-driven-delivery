@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import express, { type NextFunction, type Request, type Response } from 'express';
 
 import { CddConnection, ProjectConnections } from '@cdd/cdd-connection';
-import { CddCallRefused, CddRequestError, cddProgressRoutes, type CddRoute } from '@cdd/cdd-shared';
+import { BUILD_HEADER, CddCallRefused, CddRequestError, CUT_OFF_HEADER, cddProgressRoutes, type CddRoute } from '@cdd/cdd-shared';
 import { chatRoutes } from '@cdd/harness/chat/chat';
 import { graphRoutes } from '@cdd/harness/graph/graph';
 import { paneRoutes } from '@cdd/harness/panes/pane';
@@ -22,7 +22,6 @@ import { ProjectFolderMissingError, connectionOf, filesRoutes, serveFiles, textO
 import { PageFiles } from './server/page-files';
 import { SERVER_BUILD } from './server/server-build';
 import { catchingUpKindOf, cutOffKindOf } from './server/cut-off';
-import { BUILD_HEADER, CUT_OFF_HEADER } from './answer-headers';
 import { keepConnectionsOpen } from './server/keep-alive';
 import { isFromThisMachine } from './server/this-machine';
 import { DRAWIO_PORT } from './shared/files/files-paths';
@@ -93,7 +92,7 @@ function onlyThisMachinesPage(request: Request, response: Response, next: NextFu
 }
 
 // Every answer names the build of this server, so a page left open while app.open started it again from newer code
-// learns that it runs the older build and says to reload (page-api.ts).
+// learns that it runs the older build and says to reload (cdd-page-api.ts).
 function namingTheBuild(_request: Request, response: Response, next: NextFunction): void {
   response.setHeader(BUILD_HEADER, SERVER_BUILD);
   next();

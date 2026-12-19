@@ -3,7 +3,7 @@ import type { SessionData } from '@cdd/space/session/session';
 import { SessionClientGenerated } from '@cdd/space/session/session';
 import { SessionsClientGenerated } from '@cdd/space/session/sessions';
 
-import type { PageApi } from './page-api';
+import type { PageApi } from '@cdd/cdd-page-api';
 import type { PageLink } from './page-link';
 import { PanelCalls } from './panel-calls';
 import { PanelFixSending } from './panel-fix-sending';

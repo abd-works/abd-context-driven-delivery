@@ -79,7 +79,7 @@ function onlyThisMachine(): Plugin {
 export default defineConfig({
   plugins: [onlyThisMachine(), react(), ping(), wholePageReload()],
   resolve: { alias: aliases },
-  // The build the page is served from, which page-api.ts holds each answer's build to (answer-headers.ts).
+  // The build the page is served from, which the page api holds each answer's build to (page-api.ts, BUILD_HEADER in cdd-shared.ts).
   define: { __CDD_PAGE_BUILD__: JSON.stringify(SERVER_BUILD) },
   test: {
     // The page's own specs, its panes', and the UI story tests in story_tests that its stories hold (*.story.ui.test.tsx; the

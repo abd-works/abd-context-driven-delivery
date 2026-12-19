@@ -1,4 +1,4 @@
-import type { PageApi } from './page-api';
+import type { PageApi } from '@cdd/cdd-page-api';
 import type { PanelCalls } from './panel-calls';
 import { SessionPatterns } from './session-patterns';
 

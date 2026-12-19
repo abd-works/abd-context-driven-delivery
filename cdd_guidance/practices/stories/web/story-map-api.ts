@@ -1,4 +1,4 @@
-import { BrowserApi, CallingAgain, isUnanswered, namesARestart, type Reached, type Send } from '@cdd/cdd-browser-api'
+import { BrowserApi, CallingAgain, isUnanswered, namesARestart, routePattern, type Reached, type Send } from '@cdd/cdd-browser-api'
 import { projectOfPage } from '@cdd/cdd-shared'
 import { storyMapPaths } from '@practices/stories/web/generated/model/story-map'
 
@@ -26,9 +26,7 @@ export const RESTART_MS = 120_000
 // read by its file (/story-map/<file>/show) shows a server that is down at once, and the page's own reading reads it again
 // after growing waits, so calling it again here too would hold the failure back for as long as a restart takes.
 const SESSION_MAP_READ = storyMapPaths.openInSession
-// The path of a call to route, whatever node or session its :names name.
-const routeOf = (route: string) => new RegExp(`^${route.replace(/:[^/]+/g, '[^/]+')}$`)
-const MAP_READ_BY_FILE = routeOf(storyMapPaths.show)
+const MAP_READ_BY_FILE = routePattern(storyMapPaths.show)
 // The page's own two reads of the story map, which its ReadInTurn read makes again by itself: the map of the session
 // open in the project, and a map read by its file; each named by the generated operation it calls, never by a path
 // written here.

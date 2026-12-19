@@ -15,7 +15,7 @@ import type { GuidanceSelectionData, SessionData } from '@cdd/space/session/sess
 import { GuidanceSelectionView } from '@session-practices/guidance-selection-view'
 
 import { GuidancePanel } from '../../../../panel/apps/guidance_panel/guidance-panel'
-import type { PageApi } from '../../../../panel/apps/guidance_panel/page-api'
+import type { PageApi } from '@cdd/cdd-page-api'
 import { PageLink } from '../../../../panel/apps/guidance_panel/page-link'
 
 const REPO = 'C:/dev/abd-cdd'

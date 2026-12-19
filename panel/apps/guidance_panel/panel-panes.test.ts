@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import type { PaneData } from '@cdd/harness/panes/pane';
 
-import type { PageApi } from './page-api';
+import type { PageApi } from '@cdd/cdd-page-api';
 import { PanelCalls } from './panel-calls';
 import { PanelPanes } from './panel-panes';
 

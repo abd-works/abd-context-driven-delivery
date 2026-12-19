@@ -23,10 +23,13 @@ export const CDD_NOT_CONNECTED = 'CddNotConnected'
 export const READ_NOT_ANSWERED = 'NotAnswering'
 const CUT_OFF_KINDS = [...RESTARTING_KINDS, CDD_NOT_CONNECTED]
 
+// The paths of a call to route, whatever node or session its :names name.
+export const routePattern = (route: string): RegExp => new RegExp(`^${route.replace(/:[^/]+/g, '[^/]+')}$`)
+
 // Whether a call to path is a read, which changes nothing and can be made again with the same outcome: the route of a
 // tool the cdd server marks @idempotent, as the install writes them (cdd-repeatable-routes.ts), whatever node or
 // session its path names.
-const READ_ROUTES = REPEATABLE_ROUTES.map(route => new RegExp(`^${route.replace(/:[^/]+/g, '[^/]+')}$`))
+const READ_ROUTES = REPEATABLE_ROUTES.map(routePattern)
 export const isReadRoute = (path: string): boolean => READ_ROUTES.some(read => read.test(path))
 
 // A read the cdd server's restart failed: it cut the read off (ToolCallStopped), refused it as it stopped

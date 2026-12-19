@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { ChatData } from '@cdd/harness/chat/chat';
 
-import type { PageApi } from './page-api';
+import type { PageApi } from '@cdd/cdd-page-api';
 import { PanelCalls } from './panel-calls';
 import { PanelFixSending } from './panel-fix-sending';
 
