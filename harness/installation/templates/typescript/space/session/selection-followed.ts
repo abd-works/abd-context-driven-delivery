@@ -106,7 +106,7 @@ export class SelectionFollowed {
   private readStages(generation: number): Promise<boolean> {
     const reading = this.calls.attempt(STAGES_READ, async () => {
       const session = this.sessionClient();
-      this.accept(this.guidance ? await session.guidanceSelectionAfter(this.guidance.version, undefined, this.guidance.changes_at) : await session.guidanceSelection(), generation);
+      this.accept(this.guidance ? await session.guidanceSelectionAfter(this.guidance.version, this.guidance.changes_mark, this.guidance.changes_at) : await session.guidanceSelection(), generation);
     }).finally(() => {
       if (this.stagesReading === reading) this.stagesReading = null;
     });
@@ -114,16 +114,18 @@ export class SelectionFollowed {
     return reading;
   }
 
-  // An answer older than the selection drawn is one a press has already moved past; one of the same version tells only
-  // how far each format has written after an edit, so it is drawn and the graph filter, which it leaves as it was, is not
-  // read again.
+  // An answer older than the selection drawn is one a press has already moved past; one of the same version tells how
+  // far each format has written after an edit, or which files changed since the last commit, so it is drawn. The graph
+  // filter is read again for another version, or for other changed files while only the changes show, since it names
+  // them; an edit alone leaves it as it was.
   private accept(answer: GuidanceSelectionData | null, generation: number): void {
     if (!answer || generation !== this.generation) return;
     const drawn = this.guidance;
-    if (drawn && (answer.version < drawn.version || (answer.version === drawn.version && answer.changes_at === drawn.changes_at))) return;
+    if (drawn && (answer.version < drawn.version || (answer.version === drawn.version && answer.changes_at === drawn.changes_at && answer.changes_mark === drawn.changes_mark))) return;
     this.guidance = answer;
     this.calls.changed();
-    if (!drawn || answer.version !== drawn.version) void this.readGraphFilter(answer.version, generation);
+    const isChangesOther = drawn !== null && answer.changes_mark !== drawn.changes_mark && answer.files_shown === 'changes';
+    if (!drawn || answer.version !== drawn.version || isChangesOther) void this.readGraphFilter(answer.version, generation);
   }
 
   // Reads what the selection of version narrows the graph to; working it out lists the session's files, so it is asked

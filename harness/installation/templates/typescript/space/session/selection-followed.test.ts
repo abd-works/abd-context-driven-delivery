@@ -50,6 +50,27 @@ describe("The guidance panel's selection", () => {
     });
   });
 
+  // View Changes In Panel, "The count follows each new change": a file written since the last commit leaves the
+  // selection's version as it was, so the wait names the changes drawn (changes_mark) and an answer whose changes differ
+  // is drawn, its count with it (card 693e8979e4f3, walked on the live page: the count stayed until a reload).
+  describe('with a file changed since the last commit and the selection as it was', () => {
+    it('should draw the count of changed files the session answers', async () => {
+      const drawn = { ...selection(2), change_count: 13, changes_mark: 'before', changes_at: 5 } as GuidanceSelectionData;
+      const changed = { ...selection(2), change_count: 14, changes_mark: 'after', changes_at: 5 } as GuidanceSelectionData;
+      const waits: unknown[] = [];
+      const post = vi.fn(async (path: string, body: unknown) => {
+        if (path.endsWith('/graph-filter')) return { practices: ['stories'] };
+        if (path.endsWith('/guidance-selection')) return drawn;
+        waits.push(body);
+        return waits.length === 1 ? changed : new Promise(() => undefined);
+      });
+      const followed = new SelectionFollowed({ post } as unknown as CddApi, new PanelCalls(() => undefined));
+      followed.follow({ name: 'graph-fixes' } as never);
+      await vi.waitFor(() => expect(waits.length).toBe(2));
+      expect([followed.guidance?.change_count, (waits[0] as { changes_mark?: string }).changes_mark]).toEqual([14, 'before']);
+    });
+  });
+
   // The judge of card 17d7688e8ff0, F5: a failed read was made again every second while the server was down; the
   // selection is followed through the base's ReadInTurn, which waits longer after each read that fails.
   describe('with the session not answering', () => {

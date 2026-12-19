@@ -452,6 +452,26 @@ describe('Review All Session Files Or This Session', () => {
     })
   })
 
+  // View Changes In Panel, "The count follows each new change": a file written since the last commit leaves the
+  // selection's version as it was and changes only which files changed (changes_mark), so the page lists Changes again
+  // (card 693e8979e4f3: on the live page the list kept a file put back as it was until a reload).
+  describe('that lists Changes when another file changes since the last commit', () => {
+    it('should list the file changed', async () => {
+      const server = new FakeFilesServer()
+      server.stages = ['discovery']
+      server.practices = ['stories', 'ddd']
+      server.workpathFiles = WORKPATH_FILES
+      const { page, stop } = await following(server)
+      stop()
+      page.showScope('changes')
+      await settled()
+      server.workpathFiles = [...WORKPATH_FILES, rootFile('.context/story-notes.md', 'markdown', ['stories-story-map'], true)]
+      await page.guidance.accept({ ...server.selection(), files_shown: 'changes', changes_mark: 'after' })
+      await settled()
+      expect(page.fileBar.entries.map(each => each.path)).toEqual(['.context/story-flow.md', '.context/story-notes.md'])
+    })
+  })
+
   describe('with a file renamed on disk since the page listed it', () => {
     async function renamed(): Promise<FilesPage> {
       const server = new FakeFilesServer()
