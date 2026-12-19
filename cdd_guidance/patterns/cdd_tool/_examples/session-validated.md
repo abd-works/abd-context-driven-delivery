@@ -27,7 +27,57 @@ holds `harness`, as the load of [session-as-loaded.md](session-as-loaded.md) and
 follows the package's `from .agent_tools import *` and holds one (difference 15; `annotation_links_spec`, "passed on by
 a star import of its package").
 
-## Schema violations: 117
+## Schema violations after card 70268cfcb72f: 74
+
+Card 70268cfcb72f, 2026-12-18, typed the installers, the generated TypeScript of each domain class annotated
+`@language_adapter(language="typescript")` and the hand-written TypeScript that imports it, and the person had
+`publishedBy` taken out of the five published types. To count what each did, the same files were read three times,
+with only the code and the schema changed between them:
+
+**How it was read.** The 118 Python files of `space/session` read before, without the heavy specs, its
+`.context/module-context.md`, and 17 more files: `harness/installation/{installer,destination,files,language_adapter,data_class}.py`,
+`harness/mcp/{mcp_server,mcp_annotations}.py`, `harness/hooks/{hook_installation,hooks}.py`,
+`harness/annotations/annotation.py`, `harness/agent_tools/agent_tools.py`, their packages' `__init__.py`, and
+`panel/apps/guidance_panel/`'s `guidance-panel.ts`, `guidance-page.tsx`, `server.ts` and `server/files-routes.ts`: 135
+files, copied into a folder of their own and read whole by Clean Engineering at the code fidelity with Stories open and
+the cdd_tool overlay applied, then `conforms-to-schema` run. The rules were not run again.
+
+| Read | Code | Schema | Schema violations | Read time | Overlay's own read |
+|---|---|---|---|---|---|
+| Before | before the card (ab3641f40) | with `publishedBy` | 109 | 5.85 s | 0.006 s |
+| The line taken out | before the card | without `publishedBy` | 8 | 5.92 s | 0.006 s |
+| After | the card's (afabc9aaa) | without `publishedBy` | 74 | 5.89 s | 0.015 s |
+
+**Which part of the change is which.** All of the drop from 109 is the removed line: 101 `publishedBy` findings (83 MCP
+tools, 9 skills, 9 commands) go with it, leaving the 8 `testedBy`. The links the card made, each installer's `publishes`,
+`reads` and `generates`, the generated side's links and the app's, remove none of those 101, since what they say is now
+said from the installer's side, which no published type requires. They add 66 findings instead, all on nodes the
+overlay types for the first time, so each is either a link the code really lacks or a line of the schema no code can
+meet. The read takes the same time; the overlay's own read grows by 0.009 s, well within the second the card allows.
+
+| Count | Finding | Which point |
+|---|---|---|
+| 39 | A generated node has no `refines` relationship to a Clean Engineering node: 7 models, 7 adapters, 7 clients, 4 edits, 7 view states, 7 views | Open point 6 of [session-as-loaded.md](session-as-loaded.md): the schema and the code disagree |
+| 10 | `CddInstaller` has no `reads` relationship to `CddAnnotation`: every installer but `McpInstallation`, `SkillInstallation` and `CommandInstallation` | Open point 9 of session-as-loaded.md: the schema and the code disagree |
+| 7 | `CddGeneratedAdapter` has no `through` relationship to `CddBaseComponent` | Difference 5: the base components are not typed |
+| 7 | `CddGeneratedView` has no `composes` relationship to `CddBaseComponent` | Difference 5 |
+| 1 | `CddAppServer` has no `through` relationship to `CddBaseComponent` | Difference 5 |
+| 1 | `CddAppServer` has no `instantiates` relationship to an adapter | Open point 7 of session-as-loaded.md: the schema and the code disagree |
+| 1 | `CddApp` `panel.apps.guidance_panel` has no `page` relationship to `CddAppPage` | Difference 6: a real finding, `GuidancePage` draws no generated view |
+| 8 | `CddDomainClass` has no `testedBy` relationship to `CddDomainStory`: the seven of before and `Installer` | Difference 4 |
+
+**What the overlay typed:** 4 domain modules, 8 domain classes (`Installer` beside the seven of before), 7 shared bases,
+82 agentic operations, 4 agentic instructions, 37 data fields, 83 MCP tools, 9 skills, 9 commands and 11 CDD
+annotations; 13 installers; 7 each of generated models, adapters, routes, clients, view states and views, and 4
+generated edits, one for each of the seven domain classes annotated `@language_adapter(language="typescript")`, edits
+only for the four with an identity; 1 app with its root and its server. `@agent_tool` is one annotation here, since
+`harness` is in the read.
+
+## Schema violations before card 70268cfcb72f: 117
+
+On 2026-12-18 the person had `publishedBy` taken out of the published types, after this run, as `readBy` came out of
+`cddAnnotation` before it: the first three lines of the table below are no longer reported. The figures are left as
+they were measured.
 
 What `conforms-to-schema` finds: a node that lacks a relationship its schema type requires, leads to too few or too many
 nodes by one, or leads by one to a node of a type the schema does not name. Before annotations were nodes it found 225;
@@ -95,12 +145,12 @@ none of them; card 70268cfcb72f writes them.
 | Open point 3 | Rule findings land on the Clean Engineering node only | Yes: 628 rule violations, none on an overlay node |
 | Open point 4 | `readBy` on annotations no installer reads | Closed: `readBy` is out of the schema |
 | 1 | `SessionExplorer` missing | Gone: the whole folder was read |
-| 2 | No `publishedBy`, no `readBy` | Yes: 98 schema violations for `publishedBy`; `readBy` is out of the schema |
+| 2 | No `publishedBy`, no `readBy` | Closed: both are out of the schema; the 98 `publishedBy` violations this run found are no longer reported |
 | 3 | No installed command file | No: a path is no relationship |
 | 4 | No `testedBy` | Yes: 7 schema violations |
 | 5 | No `generates` | No: `[0..*]` requires none, and its `where:` constraint (generates is empty unless languageAdapter is given) is not checked |
 | 6 | No app, no Stories or UX part | No: nothing requires a link from the Python side to them |
-| 7 | Nine skills the example lacks | No violation; their `publishedBy` is in the 9 above |
+| 7 | Nine skills the example lacks | No violation; their `publishedBy`, in the 9 above, is out of the schema |
 | 8 | Four agentic instructions the example lacks | No violation; each links to its CDD annotations |
 | 9 | Five CDD annotations the example draws none of | No violation |
 | 10 | `returns` the example does not write | No: `returns` is `[0..1]` |

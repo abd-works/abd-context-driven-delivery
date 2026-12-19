@@ -4,7 +4,13 @@ What a load of `space/session/session.py` gives with the Clean Engineering pract
 one tree so it can be laid beside [session.yaml](session.yaml) and [session-tree.md](session-tree.md). It was made on
 2026-12-18 by `graph.load_files` of that one file from the repository's root, with practice `clean_engineering` and
 overlay `cdd_tool` (card 0e747122864a, made again on card 264895ac17ed once annotations became nodes; the load took
-3.0 s). It is a record of that load: the overlay's code is `graph_overlay.py` beside `cdd_tool.py`, and nothing here is
+3.0 s). Card 70268cfcb72f loaded it again on 2026-12-18 with the installer's files and the guidance panel's beside it:
+`session.py`, `harness/installation/{installer,destination,files,language_adapter,data_class}.py`,
+`harness/mcp/{mcp_server,mcp_annotations}.py`, `harness/hooks/{hook_installation,hooks}.py`,
+`harness/annotations/annotation.py`, `harness/agent_tools/agent_tools.py`, and `panel/apps/guidance_panel/`'s
+`guidance-panel.ts`, `guidance-page.tsx`, `server.ts` and `server/files-routes.ts`. That load took 5.3 s, the 2.3 s more
+being Clean Engineering reading 15 more files; the overlay's own read takes 0.009 s of it, against 0.003 s before the
+card. It is a record of that load: the overlay's code is `graph_overlay.py` beside `cdd_tool.py`, and nothing here is
 read back.
 
 Each node is one the overlay adds, of the type in brackets, linked by a `refines` edge to the one class, operation,
@@ -14,8 +20,13 @@ under its owner; `belongsTo`, `returns`, `publishedFrom` and `annotations` name 
 CDD annotations an operation or a data field links to, in the order its decorators are written; the annotations are
 drawn once each, at the end, as a root of their own.
 
-The load holds 1 domain module, 1 domain class, 6 shared bases, 40 agentic operations, 4 agentic instructions, 12 data
-fields, 44 MCP tools, 4 commands, 9 skills and 11 CDD annotations, linked by 169 `annotations` links. Clean Engineering
+The load of `session.py` alone holds 1 domain module, 1 domain class, 6 shared bases, 40 agentic operations, 4 agentic
+instructions, 12 data fields, 44 MCP tools, 4 commands, 9 skills and 11 CDD annotations, linked by 169 `annotations`
+links. The load of card 70268cfcb72f adds what the tree below draws after Session's operations: the generated
+TypeScript of Session (1 each of model, adapter, routes, client, edits, view state and view), 13 installers, and the app
+`panel.apps.guidance_panel` with its root and server. It also holds a second domain module and domain class, `Installer`
+in `harness.installation`, which is annotated `@agent_toolset`, with its 3 operations and 3 commands (`/install`,
+`/clean`, `/install-latest`); the tree leaves them out, as they are not Session's. Clean Engineering
 holds 19 annotation nodes for the decorators `session.py` uses, linked by 239 `annotatedWith` edges from its classes,
 operations and properties; the 8 that are not CDD's, such as `builtins.property` and `builtins.classmethod`, have no
 overlay node.
@@ -193,6 +204,49 @@ space.session  (CddDomainModule)  moduleContext: space/session/.context/module-c
             returns -> Session (CddDomainClass)
             belongsTo -> Session (CddDomainClass)
             publishes session.show  (CddMcpTool)  publishedFrom -> show
+      generates (1)
+         Session  (CddGeneratedModel)  path: {install}/language-adapters/typescript/space/session/session.ts; dataType: SessionData; isGenerated: True
+            generatedFrom -> Session; mirrors -> Session; fields -> [the 12 data fields, name to latest_handoff]
+            extendedBy (2)
+               SessionAdapter  (CddGeneratedAdapter)  path: .../space/session/session.ts; isGenerated: True
+                  baseClass -> Session (CddGeneratedModel); generatedFrom -> Session
+                  calls -> [44 MCP tools: the shared bases' first, session.all_files to session.record_decisions_session, then session.close, session.choose_workpath, session.show]
+                  runBy (1)
+                     sessionRoutes  (CddGeneratedRoutes)  path: .../space/session/session.ts; isGenerated: True
+                        runs -> SessionAdapter; generatedFrom -> Session; servedBy -> answer (CddAppServer)
+               SessionClientGenerated  (CddGeneratedClient)  path: .../space/session/session.ts; isGenerated: True
+                  baseClass -> Session (CddGeneratedModel); generatedFrom -> Session; postsTo -> sessionRoutes
+                  (GuidancePanel, the app root, instantiates it)
+                  dependsOn (1)
+                     SessionEdits  (CddGeneratedEdits)  path: .../space/session/session.ts; isGenerated: True
+                        generatedFrom -> Session
+                        names -> [40 MCP tools, those of the agentic operations; not the 4 of the agentic instructions]
+                  readBy (1)
+                     useSession  (CddGeneratedViewState)  path: .../space/session/session-views.tsx; isGenerated: True
+                        reads -> SessionClientGenerated; generatedFrom -> Session
+                  shownBy (1)
+                     SessionViewGenerated  (CddGeneratedView)  path: .../space/session/session-views.tsx; isGenerated: True
+                        shows -> SessionClientGenerated; uses -> useSession; generatedFrom -> Session
+installers (13)
+   McpInstallation  (CddInstaller)  refines -> OoadClass harness/mcp/mcp_server.py
+      reads -> [@mcp]; publishes -> [the 44 MCP tools]
+   SkillInstallation  (CddInstaller)  refines -> OoadClass harness/installation/files.py
+      reads -> [@skill]; publishes -> [the 9 skills]
+   CommandInstallation  (CddInstaller)  refines -> OoadClass harness/installation/files.py
+      reads -> [@command]; publishes -> [the 4 commands of Session and the 3 of Installer]
+   TypeScriptToolset  (CddInstaller)  refines -> OoadClass harness/installation/language_adapter.py
+      generates -> [Session (model), SessionAdapter, sessionRoutes, SessionClientGenerated, SessionEdits]
+   TypeScriptViews  (CddInstaller)  refines -> OoadClass harness/installation/language_adapter.py
+      generates -> [useSession, SessionViewGenerated]
+   Installer, GeneratedPlaces, LanguageAdapters, Installation, RegisteredChannel, FileInstallation, RulesInstallation,
+   HookInstallation  (CddInstaller)  each refines its OoadClass; no reads, publishes or generates
+panel.apps.guidance_panel  (CddApp)  refines -> Package panel/apps/guidance_panel
+   root (1)
+      GuidancePanel  (CddAppRoot)  refines -> OoadClass panel/apps/guidance_panel/guidance-panel.ts
+         belongsTo -> panel.apps.guidance_panel; instantiates -> SessionClientGenerated
+   server (1)
+      answer  (CddAppServer)  refines -> Operation panel/apps/guidance_panel/server.ts:answer
+         belongsTo -> panel.apps.guidance_panel; serves -> sessionRoutes
 annotations (11)
    @agent_instructions  (CddAnnotation)  spelled: @agent_instructions  refines -> Annotation harness.agent_tools.agent_tools.agent_instructions (harness/agent_tools/agent_tools.py:1503)
       used by 4
@@ -230,17 +284,22 @@ on the overlay's node, and annotations kept as words.
 1. The shared base `SessionExplorer`, one of the seven the example names. It is written in
    `space/session/files/session_explorer.py`, which a load of `session.py` alone does not read, so the Clean Engineering
    reading holds no class for it and the overlay types six shared bases.
-2. `publishedBy` on each MCP tool and command (`McpInstallation`, `CommandInstallation`). The schema makes it a link
-   to `cddInstaller` nodes, and no installer is typed until card 70268cfcb72f, so no tool or command has it.
+2. Closed on 2026-12-18: `publishedBy` was taken out of the published types, in the schema and in the example, as the
+   person asked on card 70268cfcb72f. Which installer publishes a tool is said once, by the installer's `publishes`,
+   which this load makes (see the installers in the tree).
 3. The command's installed file, `.claude/commands/space/session/close-session.md`. The load names the command,
    `/close-session`, and not the file the installer writes for it.
 4. `testedBy`, the link to the story "Switch Session". It goes to the Stories overlay's nodes, which this load does not
    read.
-5. `generates`: the generated model `Session`, `SessionAdapter`, `sessionRoutes`, `SessionClientGenerated`,
-   `SessionEdits`, `useSession`, `SessionViewGenerated`, and the base components `CddConnection`, `ReadOnlyField` and
-   `OperationForm`. The overlay types the Python side only; the generated TypeScript is not typed yet.
-6. The app `panel.apps.guidance_panel` with its root, page and server, and the Stories and UX parts of the example. They
-   are outside this load.
+5. The base components `CddConnection`, `ReadOnlyField` and `OperationForm`, and the links to them (`through` from the
+   adapter and the server, `composes` from the view). They are written by the templates of
+   `harness/installation/templates/typescript/`, which the scan does not read and which hold no domain class to derive
+   them from. Card 70268cfcb72f typed the rest of `generates`: the model `Session`, `SessionAdapter`, `sessionRoutes`,
+   `SessionClientGenerated`, `SessionEdits`, `useSession` and `SessionViewGenerated`.
+6. The app's page, `GuidancePage`, and the Stories and UX parts of the example. The page is not typed because it draws
+   no generated or hand-written view: `SessionViewGenerated` is drawn nowhere, so the schema's "draws a view" finds no
+   function, and the validated load reports the app without its page (a real finding, see
+   [session-validated.md](session-validated.md)). The Stories and UX parts are outside this load.
 
 **Nodes the load has and the example lacks**
 
@@ -275,6 +334,18 @@ on the overlay's node, and annotations kept as words.
     [session-validated.md](session-validated.md)).
 16. `longCall: True` on the operations annotated `@long_call`, such as `all_files`. The schema declares it; the example
     writes it on no operation, and none of its four is annotated `@long_call`.
+17. `SessionEdits` names 40 MCP tools, every agentic operation's; the example names only `choose_workpath`. The
+    generator writes one edit for every tool of the class's agentic operations, so the load follows the generator.
+18. The generated nodes refine no Clean Engineering node. The installer writes them into the install folder, which git
+    ignores and the scan never enters, so they are derived from `Session` and the generator's names, and each is
+    identified by its install file and name, such as `space/session/session.ts:SessionClientGenerated`. The example
+    writes no `refines` for them either; the schema asks for one (open point 6).
+19. The installers. The example has no installers root, now that `publishedBy` is out; the load has 13. Only
+    `McpInstallation`, `SkillInstallation` and `CommandInstallation` read an annotation and publish, and only
+    `TypeScriptToolset` and `TypeScriptViews` generate. The example could add the installers root (open point 5).
+20. The app's server is `answer` in `server.ts`, which runs a route; it serves `sessionRoutes` because
+    `server/files-routes.ts`, a file of the app's server, imports it. The example names the server and its routes the
+    same way; it also has the server `instantiates` `SessionAdapter`, which the load does not make (open point 7).
 
 ## Open points for the person
 
@@ -285,3 +356,32 @@ on the overlay's node, and annotations kept as words.
 3. Rule findings land on the Clean Engineering node only, never on the overlay's node that refines it, though its
    `is:` type carries the same rules.
 4. Closed on 2026-12-18: `readBy` was taken out of `cddAnnotation`.
+5. `session.yaml` has no installers root since `publishedBy` came out. Recommended: add one with `McpInstallation`,
+   `CommandInstallation`, `SkillInstallation`, `TypeScriptToolset` and `TypeScriptViews` and their `publishes`,
+   `reads` and `generates`, so the example still shows which installer publishes a tool and which generates a client.
+6. The generated types say `is: class` (or `operation`) and `refines: ... [1]`, and no Clean Engineering node exists
+   for them, so each of the 39 generated nodes of the validated load is reported for a missing `refines`. Recommended:
+   take `is` and `refines` out of the seven generated types, since the overlay derives them and says so by `generatedFrom`;
+   the other way, having Clean Engineering read the install folder, puts install output into the graph of every project.
+7. `cddAppServer.instantiates: cddGeneratedAdapter [1..*]`. The guidance panel's `answer` makes no adapter: it runs a
+   route, and the generated route makes the adapter. `files-routes.ts` makes `SessionAdapter` itself in
+   `sessionPressedIn`, which is a route of its own written by hand. Recommended: take `instantiates` off the server and
+   let the routes' `runs` say which adapter answers, or make it `[0..*]`.
+8. The generated names (`{Name}ClientGenerated`, `use{Name}`, `{camel(slug)}Routes` and the rest) are copied from the
+   generator's inline names in `harness/installation/language_adapter.py` into `generated_typing.py`. Recommended: one
+   class of names in `harness/installation` that both use, so a rename in the generator cannot leave the overlay behind.
+9. `cddInstaller.reads: cddAnnotation [1..*]`. Ten of the 13 installers read no annotation: `Installer` runs the
+   others, `GeneratedPlaces`, `LanguageAdapters`, `TypeScriptToolset` and `TypeScriptViews` read the domain class and
+   its `@language_adapter` through `data_class.py` without naming the annotation's class in their class statements,
+   and the bases `Installation`, `RegisteredChannel`, `FileInstallation`, `RulesInstallation` and `HookInstallation`
+   name none. Recommended: make it `[0..*]`; the installers that read one are found and linked.
+10. The schema recognises an installer by its class in `harness/installation` or `harness/mcp`, but `HookInstallation`
+    is written in `harness/hooks`. The overlay recognises every subclass of `InstallPlace`, `Installation` or
+    `RegisteredChannel` wherever it is written, beside `Installer` and the generator's four classes. Recommended: say so
+    in the schema's "recognised by".
+11. The hand-written side of the schema has `cddHandWrittenAdapter`, `cddHandWrittenClient` and `cddHandWrittenView`;
+    the card spoke of a hand-written sub-type. The overlay types `cddHandWrittenClient`, a class outside every app whose
+    base is a generated client its file imports, such as Kanban's `BacklogItemClient`; Session has none. It does not
+    yet type a hand-written adapter or view, or the `wraps` and `usedBy` links, since no file of this load holds one.
+    Recommended: type them on the card that loads Kanban, which holds them.
+
