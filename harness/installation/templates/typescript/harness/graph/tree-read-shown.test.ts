@@ -100,6 +100,10 @@ describe("the guidance panel's filter, as its one text", () => {
     expect({ chosen: filter.chosen, types: filter.types, isNothingChosen: filter.isNothingChosen }).toEqual({ chosen: null, types: [], isNothingChosen: true });
   });
 
+  it('should show no practice while nothing is chosen, and the practices on otherwise', () => {
+    expect([new PanelFilter('null').practicesShown(['stories']), new PanelFilter('{"types":["Epic"]}').practicesShown(['stories'])]).toEqual([[], ['stories']]);
+  });
+
   it('should refuse a text that is no filter, naming it', () => {
     expect(() => new PanelFilter('{types').chosen).toThrow(/\{types/);
   });

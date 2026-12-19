@@ -27,7 +27,7 @@ const SHOWN = { filter: { stories: ['sell-books'] }, paths: ['.context/story-map
 // The pane's filter over trees, whose session reads each branch with read, and the whole trees with readTrees; drawn
 // keeps the edits drawn on them. shown is what the trees on the page were read with, null while no read has answered,
 // and chosen what the guidance panel has chosen, null when nothing is.
-function filterReading(read: (nodeId: string) => Promise<ExplorerEntryData | null>, drawn = new DrawnEdits(TREES, () => undefined, carryFirstIds), readTrees: () => Promise<unknown> = async () => null, trees = TREES, { shown = SHOWN as typeof SHOWN | null, chosen = SHOWN.filter as Record<string, string[]> | null } = {}): ExplorerFilter {
+function filterReading(read: (nodeId: string) => Promise<ExplorerEntryData | null>, drawn = new DrawnEdits(TREES, () => undefined, carryFirstIds), readTrees: () => Promise<unknown> = async () => null, trees = TREES, { shown = SHOWN as typeof SHOWN | null, chosen = SHOWN.filter as Record<string, string[]> | null, practices = [] as string[] | null } = {}): ExplorerFilter {
   const session = { graphBranch: read, graphTrees: readTrees } as unknown as SessionClientGenerated;
   const treesNow = { current: trees };
   const tree = new NodeTree<ChangedNodeData>(drawn, () => treesNow.current, () => session, (reason, doing) => failures.fail(reason, doing), "the Graph app's tree", shown);
@@ -36,7 +36,7 @@ function filterReading(read: (nodeId: string) => Promise<ExplorerEntryData | nul
     tree,
     panelFilter: { current: JSON.stringify(chosen) },
     source: { current: { session, paths: SHOWN.paths } },
-    practicesOn: { current: [] },
+    practicesOn: { current: practices },
     patternsOn: { current: '' },
     rulesCounted: { current: '' },
     kept: new TreesKept(),
@@ -198,6 +198,13 @@ describe('a Knowledge Graph with nothing chosen in the guidance panel', () => {
     const filter = filterReading(async () => null, undefined, async () => { treesRead += 1; return null; }, ExplorerTrees.NONE, { shown: null, chosen: null });
     await filter.tree.changedAt(REMOVED);
     expect(treesRead).toBe(0);
+  });
+
+  // Walk of Show Only Chosen Stages And Fidelities In Every Open UI, 2026-12-19: Changes chosen with no node in the
+  // changed files drew the trees read before beside "Nothing is in the chosen stages, practices and formats."
+  it('should draw no tree, though it keeps the trees read before for when something is chosen again', () => {
+    const filter = filterReading(async () => null, undefined, undefined, TREES, { chosen: null, practices: ['stories'] });
+    expect(filter.shownTrees.entries).toEqual([]);
   });
 });
 

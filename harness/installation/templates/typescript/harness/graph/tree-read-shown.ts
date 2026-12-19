@@ -88,6 +88,12 @@ export class PanelFilter {
   get isNothingChosen(): boolean {
     return this.chosen === null;
   }
+
+  // The practices whose trees a pane draws of practicesOn, those the panel has on: none while nothing is chosen, so
+  // the trees read before are kept for when something is chosen again but never drawn beside the word that nothing is.
+  practicesShown(practicesOn: string[] | null): string[] | null {
+    return this.isNothingChosen ? [] : practicesOn;
+  }
 }
 
 // What the trees are wanted read with: the filter chosen, for the files listed, with the patterns the session's answer

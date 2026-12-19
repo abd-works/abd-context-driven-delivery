@@ -73,9 +73,10 @@ export class ExplorerFilter {
   }
 
   // The trees as the tree draws them: those held, kept to the node types the guidance panel shows and the practices it
-  // has on, in the page, with no read (ExplorerTrees.keptTo).
+  // has on, in the page, with no read (ExplorerTrees.keptTo); none while nothing is chosen (PanelFilter.practicesShown).
   get shownTrees(): ExplorerTrees {
-    return this.state.kept.of(this.trees, this.#panelFilter.types, this.state.practicesOn.current);
+    const panel = this.#panelFilter;
+    return this.state.kept.of(this.trees, panel.types, panel.practicesShown(this.state.practicesOn.current));
   }
 
   get #panelFilter(): PanelFilter {
