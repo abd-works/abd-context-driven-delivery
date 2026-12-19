@@ -60,6 +60,18 @@ class GraphLetGo(Exception):
         super().__init__(f"The graph of {folder} was let go of, so no read or change of it is made: ask for the graph held now")
 
 
+class GraphHeldElsewhere(Exception):
+    """An edit that waited for the graph longer than its limit (``GraphReads.unchanging`` within): another call, named
+    by holder, held the Change Log's turn or the graph's reads all that time, so the edit is not made and says so, where
+    it waited on with no end: a rename in the Knowledge Graph said Saving for minutes and never answered (card
+    d0a4d2f67de2)."""
+
+    def __init__(self, holder: str, seconds: float) -> None:
+        self.holder = holder or "another call"
+        self.seconds = seconds
+        super().__init__(f"The graph was held by {self.holder} for longer than {seconds:g} s, so the edit was not made: try it again once that is done.")
+
+
 class JoinedRefresh:
     """The after-edit refreshes waiting for one graph, carried out as one: the first of them to
     take the graph refreshes the files of every check that joined it (checks) in one build and answers each, so the
@@ -262,6 +274,25 @@ class GraphReads:
         with self.changing, self._graph.files_waiting.read_here():
             self.refused_once_let_go()
             yield
+
+    @contextmanager
+    def _taken_by(self, wait: _WaitLimit | None) -> Iterator[None]:
+        """The graph's reads, as ``taken``, waited for no longer than wait leaves, when one is given: past it the call
+        stops with *GraphHeldElsewhere*, naming what holds them."""
+        if wait is None:
+            with self.taken():
+                yield
+            return
+        with self.changing.waiting_in_line():
+            taken = self.changing.take_within(wait.left)
+        if not taken:
+            raise GraphHeldElsewhere(self.changing.held_by, wait.seconds)
+        try:
+            with self._graph.files_waiting.read_here():
+                self.refused_once_let_go()
+                yield
+        finally:
+            self.changing.release()
 
     def refused_once_let_go(self) -> None:
         """Stop the call with *GraphLetGo* when the graph's holder let go of it (``let_go``): also asked by a thread
@@ -897,7 +928,7 @@ class GraphReads:
             graph.practices.choose(every)
 
     @contextmanager
-    def unchanging(self, practices: list[str] | None) -> Iterator[None]:
+    def unchanging(self, practices: list[str] | None, within: float | None = None) -> Iterator[None]:
         """Keep every other call from changing what the graph holds while the block runs: the Change Log's turn, which
         each edit takes, then the graph's reads, which a refresh holds while it drops a file's nodes and reads them
         again, always taken in this order. A node tool finds its node, and an edit is made
@@ -905,7 +936,11 @@ class GraphReads:
         thread read again a story test changed since, found the story with none of its scenarios, and was told the story
         is on no story map (card a8f3f31312ab). The links owed to practices, the keys of the practices the block edits,
         are made before it takes the turn. A thread that holds the reads already, as an after-edit check does, waits for
-        no turn: no edit is being made while it holds them, and an edit waiting for them may have the turn."""
+        no turn: no edit is being made while it holds them, and an edit waiting for them may have the turn. within, when
+        given, is how many seconds the block waits for the turn and the reads together: past it, it stops with
+        *GraphHeldElsewhere* having changed nothing, as a page's edit does, which would otherwise say Saving with no end
+        while a long read holds the graph (card d0a4d2f67de2)."""
+        wait = _WaitLimit(within) if within is not None else None
         if self.changing.is_held_here:
             with self.taken():
                 yield
@@ -914,7 +949,7 @@ class GraphReads:
         while True:
             if not turn_held_before:
                 self._owed_links_made_holding_no_turn(practices)
-            with self._graph.changes.taking_turns, self.taken():
+            with self._turn_taken(wait), self._taken_by(wait):
                 if not turn_held_before and self._owes_links_to_named(practices):
                     # A read left links owed while this thread waited for the turn: the turn is let go for the links too.
                     continue
@@ -924,6 +959,18 @@ class GraphReads:
                     self._owed_links_made_for(practices)
                 yield
                 return
+
+    @contextmanager
+    def _turn_taken(self, wait: _WaitLimit | None) -> Iterator[None]:
+        """The Change Log's turn, waited for no longer than wait leaves, when one is given: past it the call stops with
+        *GraphHeldElsewhere*, naming the call that holds it."""
+        turns = self._graph.changes.taking_turns
+        if not turns.acquire(timeout=wait.left if wait is not None else -1):
+            raise GraphHeldElsewhere(turns.held_by, wait.seconds if wait is not None else 0)
+        try:
+            yield
+        finally:
+            turns.release()
 
     @contextmanager
     def unchanging_after_answer(self, practices: list[str] | None) -> Iterator[None]:
@@ -1545,3 +1592,16 @@ class GraphReads:
         practice that builds one tree from several files, read from only some of them, would leave a different graph
         than the load that read them all."""
         return [path for practice in self._graph.practices.chosen for path in practice.reading.read_with(files)]
+
+
+class _WaitLimit:
+    """How long a call waits for the graph at most, counted from when it began to wait (``GraphReads.unchanging``)."""
+
+    def __init__(self, seconds: float) -> None:
+        self.seconds = seconds
+        self._ends = time.monotonic() + seconds
+
+    @property
+    def left(self) -> float:
+        """The seconds of the wait still left, none once it is over."""
+        return max(0.0, self._ends - time.monotonic())

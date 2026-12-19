@@ -56,6 +56,32 @@ export const DRAWS_NOTHING = <Shown>(shown: Shown): Shown => shown;
 // another, so a renamed node the person had open stays open; a read of another view keeps nothing.
 export type CarriedOnRead<Shown> = (read: Shown, drawn: Shown) => Shown;
 
+// How long a page waits for the graph's answer to an edit, from when the edit is sent, before it says the edit is not
+// saved: a call of 10 s or more is a failure, and a graph.batch waits for the graph no longer than 6 s, then answers that
+// it was held (BATCH_WAITS_FOR_GRAPH in node_batch.py), so an edit still unanswered here never reached the graph's answer.
+// The person's rename of a sub-epic said Saving for minutes and never answered (card d0a4d2f67de2).
+export const EDIT_ANSWER_WAIT_MS = 10_000;
+
+// An edit the cdd server did not answer within EDIT_ANSWER_WAIT_MS: no refusal, so the page shows it on its error icon
+// as well as Not saved beside the edit. The server may still make it once it is free, and the page's next read shows it.
+export class EditNotAnswered extends Error {
+  constructor() {
+    super(`The cdd server did not answer the edit within ${EDIT_ANSWER_WAIT_MS / 1000} s, so it is not saved yet: the server may still make it once it is free, so read the node again before you edit it again.`);
+    this.name = 'EditNotAnswered';
+  }
+}
+
+// send's answer, or EditNotAnswered once EDIT_ANSWER_WAIT_MS passed with none; an answer after that is dropped.
+function answeredInTime<T>(send: () => Promise<T>): Promise<T> {
+  return new Promise<T>((answer, fail) => {
+    const waited = setTimeout(() => fail(new EditNotAnswered()), EDIT_ANSWER_WAIT_MS);
+    send().then(
+      (answered) => { clearTimeout(waited); answer(answered); },
+      (failure: unknown) => { clearTimeout(waited); fail(failure); },
+    );
+  });
+}
+
 // When an edit is sent: at once, as the Knowledge Graph sends its edits, each answered on its own; or in order, each only
 // once the one before it has answered, as the Story UI sends its edits, since an edit made on a node still being added
 // goes out under the path the add's answer gives it. A failed edit does not stop the next. Either way an edit is drawn
@@ -180,10 +206,11 @@ export class PageSending<Shown> {
     }
   }
 
-  // send sent now, or, in order, once every edit sent before it has answered.
+  // send sent now, or, in order, once every edit sent before it has answered; failed with EditNotAnswered once it is
+  // left unanswered for EDIT_ANSWER_WAIT_MS from when it was sent, so no pane says Saving with no end.
   #inTurn<T>(send: () => Promise<T>): Promise<T> {
-    if (this.order === 'at once') return send();
-    const sent = this.#sending.then(send);
+    if (this.order === 'at once') return answeredInTime(send);
+    const sent = this.#sending.then(() => answeredInTime(send));
     this.#sending = sent.catch(() => null);
     return sent;
   }

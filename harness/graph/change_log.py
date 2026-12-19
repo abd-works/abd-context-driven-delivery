@@ -463,6 +463,12 @@ class EditTurn:
         """Whether this thread holds the turn now."""
         return self._lock.is_held_here
 
+    @property
+    def held_by(self) -> str:
+        """What holds the turn: the tool whose call holds it, else the run in the background or the thread that does;
+        empty when none does (*WaitedLock* ``held_by``)."""
+        return self._lock.held_by
+
     def give_way(self) -> None:
         """Wait until each edit waiting now for the turn has taken it, as a synch does between its turns
         (*GraphSynch*)."""

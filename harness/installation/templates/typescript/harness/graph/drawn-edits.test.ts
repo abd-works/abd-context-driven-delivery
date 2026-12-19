@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ExplorerEntryData, NodeData } from '@cdd/harness/graph/graph';
-import { DrawnEdits, PageSending, type Saving } from '@cdd/harness/graph/drawn-edits';
+import { DrawnEdits, EDIT_ANSWER_WAIT_MS, EditNotAnswered, PageSending, type Saving } from '@cdd/harness/graph/drawn-edits';
 import { ExplorerTrees } from '@cdd/harness/graph/explorer-trees';
 
 // Card a3baa9fdbf12, from the review of card 283f5dc7c4af: every edit sent reads the trees again, and a read takes
@@ -273,6 +273,47 @@ describe('Edits drawn on the Knowledge Graph trees', () => {
       await drawn.sent((trees) => trees.withMoved('ship', { before: 'sell' }), async () => { throw new Error('refused'); }).catch(() => undefined);
       expect(epics()).toEqual(['sell', 'ship']);
     });
+  });
+});
+
+// Card d0a4d2f67de2, 2026-12-19: the person's rename of a sub-epic in the Knowledge Graph said Saving for minutes, its
+// graph.batch never answering, until the page was reloaded. An edit the server does not answer within its wait is told
+// as a failure, never left saying Saving.
+describe('Edits the server does not answer', () => {
+  beforeEach(() => { vi.useFakeTimers(); });
+  afterEach(() => { vi.useRealTimers(); });
+
+  function unanswered() {
+    const { drawn, shown, epics } = editsOnTwoEpics();
+    const failure = drawn.sent((trees) => trees.withRemoved('sell'), held<null>().send).catch((thrown: unknown) => thrown);
+    return { shown, epics, failure };
+  }
+
+  it('should say Saving until the wait is over', async () => {
+    const { shown } = unanswered();
+    await vi.advanceTimersByTimeAsync(EDIT_ANSWER_WAIT_MS - 1);
+    expect(shown.saving).toEqual({ state: 'saving' });
+  });
+
+  it('should fail, saying the edit was not saved, once the wait is over', async () => {
+    const { failure } = unanswered();
+    await vi.advanceTimersByTimeAsync(EDIT_ANSWER_WAIT_MS);
+    const thrown = await failure;
+    expect({ isNotAnswered: thrown instanceof EditNotAnswered, said: (thrown as Error).message }).toEqual({ isNotAnswered: true, said: `The cdd server did not answer the edit within ${EDIT_ANSWER_WAIT_MS / 1000} s, so it is not saved yet: the server may still make it once it is free, so read the node again before you edit it again.` });
+  });
+
+  it('should say Not saved in place of Saving', async () => {
+    const { shown, failure } = unanswered();
+    await vi.advanceTimersByTimeAsync(EDIT_ANSWER_WAIT_MS);
+    await failure;
+    expect(shown.saving.state).toEqual('failed');
+  });
+
+  it('should take the edit back off the trees', async () => {
+    const { epics, failure } = unanswered();
+    await vi.advanceTimersByTimeAsync(EDIT_ANSWER_WAIT_MS);
+    await failure;
+    expect(epics()).toEqual(['sell', 'ship']);
   });
 });
 

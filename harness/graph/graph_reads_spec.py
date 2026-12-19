@@ -17,7 +17,7 @@ from mamba import _it, after, before, context, description, it
 from harness.graph.file_texts import FileChangedOutside
 from harness.graph.graph import Graph, PracticeRuleRun
 from harness.graph.graph_build import BuildStep, GraphBuild
-from harness.graph.graph_reads import GraphReads, RefreshedFiles
+from harness.graph.graph_reads import GraphHeldElsewhere, GraphReads, RefreshedFiles
 from harness.graph.load_scope import LoadScope
 from harness.graph.render_stamps import RenderedBy
 from harness.graph.rules_not_run import RulesNotRun
@@ -1034,7 +1034,7 @@ class ReadsHeld:
     def __init__(self, graph: Graph) -> None:
         self._holding = threading.Event()
         self._let_go = threading.Event()
-        self._thread = threading.Thread(target=self._held, args=(graph,), daemon=True)
+        self._thread = threading.Thread(target=self._held, args=(graph,), name="spec-reads-held", daemon=True)
         self._thread.start()
         self._holding.wait(10)
 
@@ -1442,3 +1442,38 @@ with description("the files a page lists, read for every file and read for thems
     with it("should read a story's scenarios that the Files app opens for themselves"):
         self.graph.reads.open_files([self.folder / SCENARIOS])
         expect(self.graph.reads.has_read(self.folder / SCENARIOS)).to(be(True))
+
+
+def edit_within(graph: Graph, seconds: float) -> tuple[bool, GraphHeldElsewhere | None]:
+    """Whether an edit that waits for the graph no longer than seconds was made, and why it was not."""
+    unchanging = graph.reads.unchanging(["clean_engineering"], within=seconds)
+    try:
+        unchanging.__enter__()
+    except GraphHeldElsewhere as failure:
+        return False, failure
+    unchanging.__exit__(None, None, None)
+    return True, None
+
+
+# Card d0a4d2f67de2, 2026-12-19: the person's rename of a sub-epic in the Knowledge Graph said Saving for minutes and
+# never answered, its graph.batch waiting for the graph's reads behind another call's read of it.
+with description("an edit that waits for the graph no longer than its limit, while another call holds the graph's reads") as self:
+    with before.all:
+        self.folder = Path(SPEC_FOLDERS.made(prefix="held-past-limit-"))
+        graph = shop(self.folder)
+        check = ReadsHeld(graph)
+        self.entered, self.failure = edit_within(graph, 0.05)
+        check.released()
+        self.edit_took_turn = edit_took_turn(graph, 2)
+
+    with after.all:
+        shutil.rmtree(self.folder, ignore_errors=True)
+
+    with it("should make no change"):
+        expect(self.entered).to(equal(False))
+
+    with it("should name what held the graph and how long the edit waited"):
+        expect(str(self.failure)).to(equal("The graph was held by the thread spec-reads-held for longer than 0.05 s, so the edit was not made: try it again once that is done."))
+
+    with it("should let go of the change log's turn, so the next edit takes it"):
+        expect(self.edit_took_turn).to(equal(True))

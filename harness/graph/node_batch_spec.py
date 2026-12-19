@@ -17,7 +17,8 @@ from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall, ToolRe
 from harness.graph.change_log import ChangeLog, ChangeSource, FidelityFormat, NodeChange
 from harness.graph.file_texts import FileTexts
 from harness.graph.graph_practices import GraphPractices
-from harness.graph.node_batch import EditAnswered, NodeBatch
+from harness.graph.graph_reads import GraphHeldElsewhere
+from harness.graph.node_batch import BATCH_WAITS_FOR_GRAPH, EditAnswered, NodeBatch
 from harness.graph.persistent_node import PersistentNode
 from harness.graph.refused_writes_spec_support import NoFilesWait, NothingTakenOut
 from harness.process.file_swap import FileSwap
@@ -59,10 +60,16 @@ class _Reads:
     def __init__(self, changes: ChangeLog) -> None:
         self._changes = changes
         self.named: list[list[str] | None] = []
+        # How long each block waited for the graph at most, and what holds the graph past that, when another call does.
+        self.waited_within: list[float | None] = []
+        self.held_by = ""
 
     @contextmanager
-    def unchanging(self, practices):
+    def unchanging(self, practices, within=None):
         self.named.append(practices)
+        self.waited_within.append(within)
+        if self.held_by:
+            raise GraphHeldElsewhere(self.held_by, within)
         turns = self._changes.taking_turns
         turns.acquire()
         try:
@@ -293,6 +300,25 @@ with description("a batch of node edits made in one call"):
 
         with it("should tell with each edit what its node tells"):
             expect([edit.told for edit in self.answer.edits]).to(equal([{"lines_left": ["One"]}, {}]))
+
+    # Card d0a4d2f67de2, 2026-12-19: the person's rename of a sub-epic in the Knowledge Graph said Saving for minutes and
+    # never answered, its graph.batch waiting for the graph behind another call's read of it.
+    with context("while another call holds the graph past the batch's wait"):
+        with before.each:
+            self.graph.reads.held_by = "session.graph_branch"
+            self.answer = NodeBatch(self.graph, self.call).answered([_edit("One"), _edit("Two")])
+
+        with it("should wait for the graph no longer than a page waits for an edit's answer"):
+            expect(self.graph.reads.waited_within).to(equal([BATCH_WAITS_FOR_GRAPH]))
+
+        with it("should make no edit"):
+            expect(self.toolsets.answered).to(equal([]))
+
+        with it("should answer its first edit failed, naming what held the graph, so the page shows it as a failure"):
+            expect([(edit.tool, edit.failure, edit.refusal) for edit in self.answer.edits]).to(equal([("story.rename", f"GraphHeldElsewhere: The graph was held by session.graph_branch for longer than {BATCH_WAITS_FOR_GRAPH:g} s, so the edit was not made: try it again once that is done.", "")]))
+
+        with it("should keep no position"):
+            expect((self.answer.first_position, self.answer.last_position)).to(equal((0, 0)))
 
     with context("that an edit fails part way"):
         with before.each:

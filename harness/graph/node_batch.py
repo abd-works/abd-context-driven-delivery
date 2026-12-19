@@ -14,6 +14,7 @@ from harness.graph.explorer import MadeInTree
 from harness.graph.file_lines import SearchedTexts
 from harness.graph.file_texts import FileChangedOutside
 from harness.graph.files_of_edit import edit_whole
+from harness.graph.graph_reads import GraphHeldElsewhere
 from harness.graph.refused_for_the_person import RefusedForThePerson
 from harness.graph.write_failures import FailedWrite, HandEdit
 
@@ -29,6 +30,12 @@ class NoServerToAnswer(LookupError):
 
     def __init__(self) -> None:
         super().__init__("graph.batch answers its edits through the cdd server, and this call names no server to answer them")
+
+
+# How many seconds a batch waits for the graph at most, for the Change Log's turn and the graph's reads together, before
+# it answers that the graph was held and makes no edit: under the 10 s a page waits for an edit's answer (*PageSending*),
+# so the page hears why, and a call of 10 s or more is a failure (card d0a4d2f67de2).
+BATCH_WAITS_FOR_GRAPH = 6.0
 
 
 def _meant_for_the_person(failure: Exception) -> str:
@@ -226,10 +233,21 @@ class NodeBatch:
         drawn apart, each while holding the turn the batch holds until its writes are in their files, so none is written
         inside the batch, which names only the files its own edits wrote (GitHub #193). The batch is one edit in the
         change log (``edit_whole``), so a server killed in the middle of it leaves none of its edits made."""
+        try:
+            return self._answered_holding_the_graph(edits)
+        except GraphHeldElsewhere as held:
+            # No edit was made: the first is answered failed, a failure and no refusal, so the page shows it on its
+            # error icon and says Not saved beside the edit (card d0a4d2f67de2).
+            first = edits[0]["tool"] if edits else ""
+            return BatchAnswered([EditAnswered(first, self._graph.changes.last_position, failure=f"{type(held).__name__}: {held}")], [], [], 0, 0)
+
+    def _answered_holding_the_graph(self, edits: list[BatchEdit]) -> BatchAnswered:
+        """``answered``, holding the graph unchanging from the first edit to the last write, the graph waited for no
+        longer than ``BATCH_WAITS_FOR_GRAPH``."""
         log, taken = self._graph.changes, _WritesTaken()
         # Nothing else changes the graph until the batch's writes are in their files: a read of a file whose write the
         # batch still holds would take the batch's edits off the graph.
-        with self._graph.reads.unchanging(self._practices_edited(edits)), edit_whole(self._graph), SearchedTexts():
+        with self._graph.reads.unchanging(self._practices_edited(edits), within=BATCH_WAITS_FOR_GRAPH), edit_whole(self._graph), SearchedTexts():
             before = log.last_position
             with log.passes_held(taken.passed) as passes:
                 with self._graph.file_texts.held(taken.wrote) as writes:
