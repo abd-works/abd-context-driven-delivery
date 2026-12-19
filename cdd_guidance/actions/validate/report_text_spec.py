@@ -115,6 +115,45 @@ with description("a validation report"):
             with it("should head the candidate's rule with its candidates, not with graph violations"):
                 expect(self.report).to(contain("**Candidates for the judge to read:** 1\n"))
 
+        # The person, 2026-12-18 (card 264895ac17ed): what breaks the schema is listed apart from what breaks a rule.
+        with context("with a node that breaks its schema beside a rule's violation"):
+            with before.each:
+                session = Sessions(self.root).named("main")
+                session.workpath = self.root
+                session.work_folder = self.session_dir
+                schema = Violation(
+                    FoundBy("conforms-to-schema", found_on=FoundOn(subject="CddMcpTool `session.show`")),
+                    "CddMcpTool 'session.show' has no publishedBy relationship to CddInstaller, which the cdd_tool pattern schema requires.",
+                    Location("src/customer/account/account.ts", 5),
+                )
+                self.report = ReportText([], _CheckedGraph(session, [*self.violations, schema])).for_saving()
+                self.answer = ReportText([], _CheckedGraph(session, [*self.violations, schema])).for_judge()
+
+            with it("should count the schema violations apart"):
+                expect(self.report).to(contain("**Schema violations:** 1. Nodes that break what their schema asks of them (`conforms-to-schema`)."))
+
+            with it("should count the rule violations apart"):
+                expect(self.report).to(contain("**Rule violations:** 1, of 1 rule."))
+
+            with it("should list the schema violation under its own heading, before the rules"):
+                report = self.report
+                expect(report.index("## Schema violations") < report.index("has no publishedBy") < report.index("## Rules")).to(equal(True))
+
+            with it("should list the rule's violation under the rules"):
+                expect(self.report.index("takes 4 parameters.") > self.report.index("## Rules")).to(equal(True))
+
+            with it("should list them apart in the judge's answer too"):
+                answer = self.answer
+                expect(answer.index("## Schema violations") < answer.index("has no publishedBy") < answer.index("## Rules") < answer.index("takes 4 parameters.")).to(equal(True))
+
+        with context("with no node that breaks its schema"):
+            with it("should say that every node conforms to its schema"):
+                session = Sessions(self.root).named("main")
+                session.workpath = self.root
+                session.work_folder = self.session_dir
+                report = ReportText([], _CheckedGraph(session, self.violations)).for_saving()
+                expect(report).to(contain("**Schema violations:** none. Every node the graph checked has what its schema asks of it."))
+
         # A rule of scope all runs over the whole working copy, so what it finds outside the paths given is reported too.
         with context("with a violation of a rule that runs over the whole working copy, outside the paths it was given"):
             with before.each:

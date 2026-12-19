@@ -31,6 +31,15 @@ _RULES_SAVED = [
     f"after the rules, in the shape the Validate action gives (`cdd_guidance/actions/validate/validate.md`, step 6). {_CANDIDATES_NOTE}",
     "",
 ]
+# The heading the schema violations are listed under, apart from and before the rules: what breaks the schema a node's
+# type has is the shape of the content, which a rule's judgment stands on (the person, 2026-12-18, card 264895ac17ed).
+_SCHEMA_HEADING = [
+    "## Schema violations",
+    "",
+    "Each node that breaks what its schema asks of it: a relationship it lacks, leads to too few or too many nodes by, "
+    "or leads by to a node of a type the schema does not name. The rules' own findings follow under Rules.",
+    "",
+]
 # What a hit of a rule that runs over the whole working copy says when it is outside the paths a validate was given.
 _OUTSIDE_PATHS = " *(outside the paths this validate was given)*"
 # How many graph hits the judge is answered in full, violations before candidates; the saved report lists every one. An
@@ -74,8 +83,13 @@ class ReportText:
         holds others."""
         sections = self._sections()
         answered = self._answered(sections)
-        lines = [*self._header_lines(), *self._summary_lines(), *self._counted_lines(sections, answered), *_RULES_FOR_JUDGE]
-        for slug, rule, hits in sections:
+        lines = [*self._header_lines(), *self._summary_lines(), *self._counted_lines(sections, answered)]
+        schema, rules = _apart(sections)
+        if schema:
+            lines.extend(_SCHEMA_HEADING)
+            lines.extend(line for _, _, hits in schema for line in self._hit_lines(hits, answered))
+        lines.extend(_RULES_FOR_JUDGE)
+        for slug, rule, hits in rules:
             body = (rule.body or "").strip() if rule is not None else ""
             lines.extend([f"### `{slug}`", "", *([body, ""] if body else []), *self._hit_lines(hits, answered)])
             lines.extend([f"Evaluate the current context against this rule ({slug}):", ""])
@@ -85,8 +99,13 @@ class ReportText:
         """The report as the session keeps it: its header, summary, and one section per rule with where the rule's text
         is kept and its graph hits, for the judge to append its judgment to. The rule texts and how to judge are in the
         guidance, so no saved report copies them."""
-        lines = [*self._header_lines(), *self._summary_lines(), *_RULES_SAVED]
-        for slug, _, hits in self._sections():
+        lines = [*self._header_lines(), *self._summary_lines()]
+        schema, rules = _apart(self._sections())
+        if schema:
+            lines.extend(_SCHEMA_HEADING)
+            lines.extend(line for _, _, hits in schema for line in self._hit_lines(hits))
+        lines.extend(_RULES_SAVED)
+        for slug, _, hits in rules:
             lines.extend([f"### `{slug}`", "", f"Rule text: {self._places.place_of(slug)}", "", *self._hit_lines(hits)])
         return "\n".join(lines)
 
@@ -151,9 +170,9 @@ class ReportText:
         if not self._checked.files:
             return ["**No graph checked.** The judgment covers the checked files."]
         if violations:
-            return [f"**Total graph violations:** {len(violations)}", f"**Rules with graph hits:** {len(Violation.by_rule(violations))}"]
+            return [f"**Total graph violations:** {len(violations)}", f"**Rules with graph hits:** {len(Violation.by_rule(violations))}", *_apart_lines(violations)]
         if len(unread) < len(self._checked.files_built_from) or not unread:
-            return ["**No graph rule violations.** All scanned graph rules passed."]
+            return ["**No graph rule violations.** All scanned graph rules passed.", *_apart_lines(violations)]
         return []
 
     def _accepted_line(self, accepted: list[Violation]) -> str:
@@ -299,6 +318,25 @@ class ReportText:
             return path.relative_to(self._root).as_posix()
         except ValueError:
             return path.name
+
+
+def _apart(sections: list[tuple[str, Rule | None, list[Violation]]]) -> tuple[list, list]:
+    """The sections of the schema check, which have hits, apart from the rules' sections."""
+    schema = [section for section in sections if section[0] in FRAMEWORK_RULES and section[2]]
+    return schema, [section for section in sections if section[0] not in FRAMEWORK_RULES]
+
+
+def _apart_lines(violations: list[Violation]) -> list[str]:
+    """How many violations break the schema and how many break a rule, across how many rules."""
+    schema = [violation for violation in violations if violation.rule in FRAMEWORK_RULES]
+    broken = [violation for violation in violations if violation.rule not in FRAMEWORK_RULES]
+    rules = len(Violation.by_rule(broken))
+    slugs = ", ".join(f"`{slug}`" for slug in FRAMEWORK_RULES)
+    said = (
+        f"**Schema violations:** {len(schema)}. Nodes that break what their schema asks of them ({slugs})."
+        if schema else "**Schema violations:** none. Every node the graph checked has what its schema asks of it."
+    )
+    return [said, f"**Rule violations:** {len(broken)}, of {rules} {'rule' if rules == 1 else 'rules'}."]
 
 
 def _by_place(hits: list[Violation]) -> list[Violation]:
