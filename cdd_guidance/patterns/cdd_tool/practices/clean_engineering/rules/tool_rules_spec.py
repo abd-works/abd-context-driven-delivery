@@ -74,7 +74,14 @@ export function ShopPage(props: {{ client: string, api: {{ post: (path: string, 
 }}
 '''
 _FAULTY_ROOT = _ROOT.format(field="private readonly cdd = new CddConnection()\n  private readonly books = new Map<string, string>()", body="this.cdd.call('shelf.show', {})")
-_REPAIRED_ROOT = _ROOT.format(field="", body="")
+# A root that holds the generated clients it makes, one in a field it sets, as PanelPanes holds its layout, and one in a
+# parameter given a default, as FilesPage holds its fix sending: each field's type is a client the file imports.
+_REPAIRED_ROOT = _ROOT.format(field=(
+    "private readonly front: ShelfClientGenerated;\n"
+    "  constructor(api: string, private readonly back: ShelfClientGenerated = new ShelfClientGenerated(api)) {\n"
+    "    this.front = new ShelfClientGenerated(api);\n"
+    "  }"
+), body="")
 _FAULTY_PAGE = _PAGE.format(body=(
     "const [books, setBooks] = useState([])\n"
     "  if (props.client) { props.api.post('/shelf/front/show', {}) }\n"

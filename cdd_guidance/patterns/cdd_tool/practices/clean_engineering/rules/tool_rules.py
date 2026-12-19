@@ -25,6 +25,8 @@ _NAMED_CALL = re.compile(r"""\.(call|post)(?:<[^>]*>)?\(\s*['"`]([^'"`]+)['"`]""
 # What a function component calls to keep state of its own.
 _PAGE_STATE = frozenset({"useState", "useReducer", "createStore"})
 _CLIENT_TYPES = ("CddGeneratedClient", "CddHandWrittenClient")
+# Each name a field's type writes, such as the client of `FixSendingClientGenerated | null`.
+_TYPE_NAMES = re.compile(r"[A-Za-z_]\w*")
 # What makes an object, which a tool may call to answer one or to raise a failure without deciding anything.
 _CONSTRUCTORS = frozenset({"__init__", "constructor"})
 
@@ -167,12 +169,20 @@ class StateLivesBehindTheTool(PracticeGraphRule):
         read = refined(node, context)
         if read is None:
             return []
-        clients = {id(refined(each, context)) for client_type in _CLIENT_TYPES for each in context.nodes(client_type)}
         return [
             Finding(node, f"`{node.name}.{field.name}` holds a {field.get_fact('value_type') or 'value'}, not a client; read whether it keeps a domain object's data.", candidate=True)
-            for field in context.targets(read, "properties")
-            if not any(id(each) in clients for each in context.targets(field, "hasType"))
+            for field in context.targets(read, "properties") if not self._holds_a_client(node, field, context)
         ]
+
+    def _holds_a_client(self, root: Node, field: Node, context: RuleCheckContext) -> bool:
+        """Whether field holds a client: a hand-written client class it is typed with, or a generated client the root
+        instantiates, which AppTyping joined through the root file's import of it from @cdd/, so the field's type names
+        it there. Generated TypeScript is in the install folder no graph reads, so a field has no hasType to it."""
+        written = {id(refined(each, context)) for client_type in _CLIENT_TYPES for each in context.nodes(client_type)}
+        if any(id(each) in written for each in context.targets(field, "hasType")):
+            return True
+        made = {each.name for each in context.targets(root, "instantiates")}
+        return not made.isdisjoint(_TYPE_NAMES.findall(field.get_fact("value_type") or ""))
 
 
 class EditsGoThroughOperations(PracticeGraphRule):
