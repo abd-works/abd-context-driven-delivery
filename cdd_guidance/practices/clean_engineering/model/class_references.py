@@ -697,10 +697,25 @@ class ClassReferences:
         another name. A file that only uses the class, as every story test of it does, is left unread: a story test read
         makes Stories read it and the story map beside it, 9 s of an ooad-class.new_member of 10 s (card 6016e7e26b03).
         A heading written in a string of Python, as a test's example code is, declares no class, so it is left unread
-        too: a story test whose example code extends ChangeLog was read for a new_member of ChangeLog, 18 s of 19 s."""
+        too: a story test whose example code extends ChangeLog was read for a new_member of ChangeLog, 18 s of 19 s.
+        Each file such a class imports it through, such as a package's `__init__.py`, is read as well, since the class is
+        linked to it only once that file is (card 51bc5006f2d4)."""
         declaring = {self._root / place.file for format, place in declared.places.items() if Format(format).is_code}
         may_extend = _may_extend(declared.name)
-        return [path for path in self.files_bringing_in(declared) if path in declaring or self._may_extend_in(path, may_extend)]
+        extending = [path for path in self.files_bringing_in(declared) if path in declaring or self._may_extend_in(path, may_extend)]
+        return [*extending, *self._passed_through([path for path in extending if path not in declaring], declared.name)]
+
+    def _passed_through(self, files: list[Path], name: str) -> list[Path]:
+        """Each file not read yet that one of files imports the class called name through, and each that one imports it
+        through in turn."""
+        found: list[Path] = []
+        asked = list(files)
+        while asked:
+            for path in self.files_followed(asked.pop(), {name}):
+                if path not in found and path not in files:
+                    found.append(path)
+                    asked.append(path)
+        return found
 
     def _may_extend_in(self, path: Path, may_extend: Callable[[str], bool]) -> bool:
         """Whether the code of the file at path may declare a class extending the one may_extend looks for: its text,
