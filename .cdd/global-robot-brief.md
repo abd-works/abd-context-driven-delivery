@@ -30,6 +30,8 @@ A judge is a robot that built none of the work and checks it against written cri
 - **Review the recommendation and the rubric with the person before the first card is handed out**, in one message: whether a judge is used and why, what it checks, how often (each card, each theme, or only work other work stands on), and what a fail does. Use what the person answers. When the person has said to ask nothing, decide it, and say what was decided in the next report.
 - **Put the agreed rubric and how often in the session's robot brief**, so the builders and the judge read the same checks.
 
+**When no judge is used for the goal, skip the rest of this section and do not read it.**
+
 **The judge:**
 
 - Reads only and changes no file. The lead gives it the card's words, its commits and the rubric, never the builder's account of the work.
