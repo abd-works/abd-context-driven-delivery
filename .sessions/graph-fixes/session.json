@@ -10,9 +10,7 @@
       "fidelities": {
         "story_map": {
           "formats": [
-            "markdown",
-            "drawio",
-            "claude_artifact"
+            "markdown"
           ],
           "drawn_from": "diagram"
         },
@@ -105,19 +103,19 @@
     }
   },
   "guidance": {
-    "version": 368,
+    "version": 369,
     "stages": [
       "discovery",
       "specification"
     ],
     "chips": {
-      "diagram": true,
+      "diagram": false,
       "markdown": true,
       "code": false
     },
     "files_shown": "all",
     "rules_on": [],
-    "master_format": "diagram",
+    "master_format": "",
     "cross_file": false,
     "rules_counted": false
   },
