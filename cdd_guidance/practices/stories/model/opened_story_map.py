@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING, Callable, Iterable, NamedTuple, NoReturn, Sequ
 
 from harness.annotations.name import Name
 from harness.graph.file_lines import bytes_on_disk, long_path, searched_text, text_at
+from harness.graph.file_node import FILE_NODE_TYPE
 from harness.graph.location import Location
 from harness.graph.drawn_again import DrawnAgain, DrawnBefore
 from harness.graph.held_still import HeldStill
@@ -1614,13 +1615,16 @@ class OpenedStoryMap(OpenedSections):
         file, with each domain term, Examples table and Background no other story there links (*StorySectionMoved*
         ``taken_out``), through the lines the graph keeps of the file, so its nodes below move with it and nothing is
         read again; a file that heads no other story is left with nothing in it, which
-        ``_scenarios_files_emptied_taken_away`` takes away once the removal is saved. Whether it was taken out."""
+        ``_scenarios_files_emptied_taken_away`` takes away once the removal is saved. Whether it was taken out. The file
+        is written through its File node, made when the graph holds none: a file whose only scenario moved under
+        another story keeps the story's heading, a place of the story's node, but no node of its own, so the graph had
+        dropped its File node and the removal failed (issue 298)."""
         in_graph, texts = self._practice.reading.in_graph, self._session.graph.file_texts
         lines = list(texts.of(Path(in_graph.source_root) / heading[0]))
         section = StorySectionMoved("".join(lines), heading[1], (story.read_path.rpartition("/")[0], story.read_path, story.read_path), ("", ""), self._shared_examples(heading[0]))
         for first, last in [] if section.is_only_story else section.taken_out:
             lines = lines[:first - 1] + lines[last:]
-        NodeLines(in_graph.file_node(heading[0]), texts).rewrite_file("".join(lines) if not section.is_only_story else "")
+        NodeLines(in_graph.add_file(FILE_NODE_TYPE, heading[0], Path(heading[0]).name), texts).rewrite_file("".join(lines) if not section.is_only_story else "")
         return True
 
     def _scenarios_files_emptied_taken_away(self, files: Iterable[str]) -> None:

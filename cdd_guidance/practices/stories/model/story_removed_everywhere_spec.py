@@ -49,6 +49,20 @@ with description("a story removed from its story map") as self:
         with it("should be written in every format with no failure"):
             expect([format for format in ("drawio", "python", "typescript") if self.shop.graph.changes.failure_of(format)]).to(be_empty)
 
+    # Issue 298: the story's scenarios file held no node of its own once its only scenario moved, and the removal
+    # failed with AttributeError: 'NoneType' object has no attribute 'practice'.
+    with context("whose only scenario was moved under another story, its scenarios file still heading it"):
+        with before.all:
+            self.shop = Shop({**FILES, PAYING_SCENARIOS: PAYING_FILES[PAYING_SCENARIOS]})
+            self.shop.answer("scenario.move_under", file=PAYING_SCENARIOS, read_path=f"{PAYING}/pay-by-card", parent={"file": MAP, "read_path": STORY})
+            _removed(self.shop, PAYING)
+
+        with it("should leave the story map"):
+            expect(self.shop.text(MAP)).not_to(contain("Pay For Cart"))
+
+        with it("should take away its scenarios file, which holds nothing else"):
+            expect(self.shop.text(PAYING_SCENARIOS)).to(equal(""))
+
     with context("whose scenarios its sub-epic's scenarios file writes beside another story's"):
         with before.all:
             self.shop = Shop(FILES)
