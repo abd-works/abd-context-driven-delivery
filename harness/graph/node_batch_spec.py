@@ -19,6 +19,7 @@ from harness.graph.file_texts import FileTexts
 from harness.graph.graph_practices import GraphPractices
 from harness.graph.graph_reads import GraphHeldElsewhere
 from harness.graph.node_batch import BATCH_WAITS_FOR_GRAPH, EditAnswered, NodeBatch
+from harness.graph.node_batch import logger as node_batch_logger
 from harness.graph.persistent_node import PersistentNode
 from harness.graph.refused_writes_spec_support import NoFilesWait, NothingTakenOut
 from harness.process.file_swap import FileSwap
@@ -322,7 +323,8 @@ with description("a batch of node edits made in one call"):
 
     with context("that an edit fails part way"):
         with before.each:
-            self.answer = NodeBatch(self.graph, self.call).answered([_edit("One"), _edit("Lost", "missing"), _edit("Two")])
+            with patch.object(node_batch_logger, "error") as self.logged:
+                self.answer = NodeBatch(self.graph, self.call).answered([_edit("One"), _edit("Lost", "missing"), _edit("Two")])
 
         with it("should make no edit after it"):
             expect(self.toolsets.answered).to(equal(["story.rename", "missing"]))
@@ -335,6 +337,11 @@ with description("a batch of node edits made in one call"):
 
         with it("should say the batch failed"):
             expect(self.answer.failed).to(equal(True))
+
+        # Card c03d9fe96bb4: a batch's failed edit left nothing in the server's log, so an AttributeError a chat saw
+        # (issue 302) could not be followed to the line that raised it.
+        with it("should log its failure in the server's log with where it was raised"):
+            expect([(call.args[1], type(call.kwargs.get("exc_info")).__name__) for call in self.logged.call_args_list]).to(equal([("MCP tool graph.batch failed at missing: LookupError: no node at that path", "LookupError")]))
 
         with it("should keep the edits before it in their files"):
             expect((self.root / "map.md").read_text(encoding="utf-8")).to(equal("One\n"))

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, TypedDict
 
@@ -17,6 +18,7 @@ from harness.graph.files_of_edit import edit_whole
 from harness.graph.graph_reads import GraphHeldElsewhere
 from harness.graph.refused_for_the_person import RefusedForThePerson
 from harness.graph.write_failures import FailedWrite, HandEdit
+from harness.mcp.tool_calls import failed_line
 
 if TYPE_CHECKING:
     from harness.agent_tools.tool_call import ToolCall
@@ -36,6 +38,9 @@ class NoServerToAnswer(LookupError):
 # it answers that the graph was held and makes no edit: under the 10 s a page waits for an edit's answer (*PageSending*),
 # so the page hears why, and a call of 10 s or more is a failure (card d0a4d2f67de2).
 BATCH_WAITS_FOR_GRAPH = 6.0
+
+
+logger = logging.getLogger(__name__)
 
 
 def _meant_for_the_person(failure: Exception) -> str:
@@ -331,6 +336,16 @@ class NodeBatch:
         root = self._call.project
         return [(str(path.relative_to(root)) if root is not None and path.is_relative_to(root) else str(path)).replace("\\", "/") for path in paths]
 
+    def _logged(self, tool: str, failure: Exception) -> None:
+        """Log the failure that stopped the batch at the edit tool names in the server's log: a refusal written for the
+        person on one line, as the server logs a refused call, any other failure with where it was raised, since the
+        batch answers it by name and a fault such as an AttributeError (issue 302) is otherwise found in no log."""
+        line = failed_line("graph.batch", failure, f" at {tool}")
+        if _meant_for_the_person(failure):
+            logger.warning("%s", line)
+            return
+        logger.error("%s", line, exc_info=failure)
+
     def _made(self, tool: str, arguments: dict[str, Any]) -> EditAnswered:
         """The edit tool names made with arguments, answered as the tool answers it, or the failure it raised named."""
         # The call a tool answers imports nothing of the graph, but the graph's module is read before it at start.
@@ -349,6 +364,7 @@ class NodeBatch:
                 with self._graph.changes.appends_told(held.marked):
                     answer = host.checkout_toolsets.answer(tool, ToolCall(arguments, self._call.project, request))
         except Exception as failure:  # noqa: BLE001 - every failure of an edit stops the batch and is answered by name
+            self._logged(tool, failure)
             return EditAnswered(tool, self._graph.changes.last_position, failure=f"{type(failure).__name__}: {failure}", refusal=_meant_for_the_person(failure))
         edited = self._call.edited
         # Taken as the edit is made, since a later edit of the same node leaves it telling its own.
