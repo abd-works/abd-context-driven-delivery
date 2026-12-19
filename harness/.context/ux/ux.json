@@ -5999,7 +5999,8 @@
             "thens": [
               "[View Changes In Panel \u203a Show only the changes in every pane \u203a the File Explorer lists only *src/order.py* and *.context/story-map.md*](#interact-with-generated-content-using-guidance-panel/track-and-sync-changes-in-git/view-changes-in-panel/show-only-the-changes-in-every-pane/step-2)",
               "[View Changes In Panel \u203a Show only the changes in every pane \u203a the Story UI and the Story Explorer show only the stories whose lines changed](#interact-with-generated-content-using-guidance-panel/track-and-sync-changes-in-git/view-changes-in-panel/show-only-the-changes-in-every-pane/step-2/step-1)",
-              "[View Changes In Panel \u203a Show only the changes in every pane \u203a the Changes button shows it is on](#interact-with-generated-content-using-guidance-panel/track-and-sync-changes-in-git/view-changes-in-panel/show-only-the-changes-in-every-pane/step-2/step-2)"
+              "[View Changes In Panel \u203a Show only the changes in every pane \u203a the Changes button shows it is on](#interact-with-generated-content-using-guidance-panel/track-and-sync-changes-in-git/view-changes-in-panel/show-only-the-changes-in-every-pane/step-2/step-2)",
+              "[View Changes In Panel \u203a Show only the changes in every pane \u203a the Knowledge Graph app shows only the nodes of the changed files](#interact-with-generated-content-using-guidance-panel/track-and-sync-changes-in-git/view-changes-in-panel/show-only-the-changes-in-every-pane/step-2/step-3)"
             ]
           },
           "state": {
