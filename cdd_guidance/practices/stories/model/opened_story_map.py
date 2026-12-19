@@ -1700,6 +1700,13 @@ class OpenedStoryMap(OpenedSections):
         root = Path(self._practice.reading.in_graph.source_root)
         return sorted(root / file for file in found)
 
+    def story_tests_under(self, part: StoryNode, format: str) -> list[Path]:
+        """The story tests of format the knowledge graph read the nodes under part from (``files_under``): only the
+        files a story test reader of the practice reads (``ProjectStoryFiles.reader_of``), never another file of the
+        language a pattern overlay reads under the story, such as the browser test the CDD tool overlay reads as its
+        e2e story (``*.story.ui_e2e_spec.py``), which CDD writes nothing in (card f082be60da69)."""
+        return [file for file in self.files_under(part, frozenset({Format(format).extension})) if self._story_files.reader_of(file) is not None]
+
     def holds_at(self, path: str) -> bool:
         """Whether the knowledge graph holds a node at path."""
         return bool(self._practice.reading.in_graph.nodes_at_path(path))
@@ -1921,8 +1928,9 @@ class OpenedStoryMap(OpenedSections):
         sub-epic; every other line left as it was. The knowledge graph takes the addition on its nodes (*MovedInGraph*
         ``added_at``) and answers the map as it then holds it. A new node is delivered by no increment and has no scenarios
         file, so neither is written. A scenario added to a story of this map goes in the scenarios file that holds the
-        story's scenarios (``_scenarios_file_holding``), else starts the story's own (``_save_first_scenarios_file``). Refused (``_refused_off_own_lines``) when this file is not a markdown outline, or no
-        node above it is read from this file, as for the first epic of a map."""
+        story's scenarios (``_scenarios_file_holding``), else starts the story's own (``_save_first_scenarios_file``). The first epic of a map that holds none goes after every line the map
+        holds (``_save_first_epic``). Refused (``_refused_off_own_lines``) when this file is not a markdown outline, or no
+        node above it is read from this file."""
         if self.refusal:
             raise StoryMapEditRefused(self._model, "save", self.refusal)
         if added in self._model.increments:
@@ -1945,13 +1953,16 @@ class OpenedStoryMap(OpenedSections):
 
     def _save_added_to_map(self, added: StoryNode, parent: StoryNode) -> StoryMap:
         """Put in added's heading, an epic or story, just before the heading of the sibling it was added before
-        (``_save_added_before``), else after the lines of the node written just above it on the story map; refused
+        (``_save_added_before``), else after the lines of the node written just above it on the story map, or, for the
+        first epic of a map that holds none, after every line the map holds (``_save_first_epic``); refused
         (``_refused_off_own_lines``) when no node beside or above it is read from this file."""
         siblings = parent.holding(added)
         place = next(at for at, each in enumerate(siblings) if each is added)
         if place + 1 < len(siblings):
             return self._save_added_before(added, siblings[place + 1])
         above = siblings[place - 1] if place else (None if parent is self._model else parent)
+        if above is None and is_story_map_file(self._path):
+            return self._save_first_epic(added)
         nodes = self._nodes_read_here(above) if above is not None else []
         if not nodes or not is_story_map_file(self._path):
             self._refused_off_own_lines()
@@ -1966,6 +1977,26 @@ class OpenedStoryMap(OpenedSections):
             return True
 
         return self._save_on_own_lines(LinesEdit(added, nodes, put, lambda in_graph: self._took(added, in_graph.added_at(put_on[0], under)), kind=EditKind.ADDITION))
+
+    def _save_first_epic(self, epic: StoryNode) -> StoryMap:
+        """Put in the heading of epic, the first epic of a map that holds none, such as a new map holding only its title,
+        after every line the map holds, parted from them by a blank line, and have the knowledge graph take it under the
+        practice's own node, as a read records an epic of the map; no node of the map is there to write it after."""
+        # The markdown story map's module imports this one.
+        from cdd_guidance.practices.stories.model.markdown.outline_node_lines import outline_heading
+
+        texts, put_on = self._session.graph.file_texts, []
+
+        def put() -> bool:
+            above = "".join(texts.of(self._path))
+            above += "" if not above or above.endswith("\n") else "\n"
+            above += "\n" if above.strip() and not above.endswith("\n\n") else ""
+            put_on.append(above.count("\n") + 1)
+            self._file_rewritten(self._path, f"{above}{outline_heading(epic, 1)}\n")
+            return True
+
+        root = self._practice.reading.in_graph.root
+        return self._save_on_own_lines(LinesEdit(epic, [], lambda lines, node: True, lambda in_graph: self._took(epic, in_graph.added_at(put_on[0], root)), (self._path, put), kind=EditKind.ADDITION))
 
     def _save_added_before(self, added: StoryNode, sibling: StoryNode) -> StoryMap:
         """Put in added's heading, an epic or story added before sibling in one edit, just before sibling's heading at

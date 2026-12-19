@@ -65,7 +65,7 @@ _CALLS = EdgeType("calls", 3, "related")
 
 def _index_of_calls(*children: _Node) -> tuple[EdgeIndex, _Node]:
     """An index holding a call from one caller to each of children, in their order, each with its line as a fact."""
-    index = EdgeIndex(lambda: None, lambda node: None)
+    index = EdgeIndex(lambda: None, lambda node: None, lambda node: None)
     caller = _Node("caller")
     for line, child in enumerate(children, start=1):
         index.record(_CALLS, caller, child, {"named_on": [line]})
@@ -177,7 +177,7 @@ _MANY = 10_000
 def _parent_of_many(count: int) -> tuple[EdgeIndex, _Node, list[_Node], list]:
     """An index holding a parent's count parts, the nodes each change of a part's place was told of, and the parent."""
     placed: list = []
-    index = EdgeIndex(lambda: None, placed.append)
+    index = EdgeIndex(lambda: None, placed.append, placed.append)
     parent = _Node("parent")
     parts = [_Node(f"part{at}") for at in range(count)]
     for part in parts:
@@ -205,7 +205,7 @@ with description("an edge index dropping many edges at once"):
 
     with context("given a node that thousands of callers call, every call dropped"):
         with before.all:
-            self.index = EdgeIndex(lambda: None, lambda node: None)
+            self.index = EdgeIndex(lambda: None, lambda node: None, lambda node: None)
             self.called = _Node("called")
             for at in range(_MANY):
                 self.index.record(_CALLS, _Node(f"caller{at}"), self.called)

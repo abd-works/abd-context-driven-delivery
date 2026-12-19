@@ -52,6 +52,8 @@ _TWO_SCENARIOS = _SCENARIOS + (
     "*When* the Customer pays\n"
     "*Then* the order is paid\n"
 )
+# A story map that holds only its title, as a new project's does before its first epic.
+_TITLE_ONLY = "# Story Map — Pattern Overlays\n"
 _UNMAPPED_FILE ="story_tests/sell-books/ship-orders/ship_orders_story.test.md"
 _UNMAPPED = (
     "# Sub-epic: Ship Orders\n"
@@ -555,6 +557,24 @@ with description("a story map opened in a session, an edit of one of its nodes s
 
         with it("should leave the story map as it was"):
             expect(self.project.text(_MAP_FILE)).to(equal(_STORY_MAP))
+
+    with context("of the first epic added to a story map that holds only its title"):
+        with before.all:
+            self.project = _Project()
+            self.project.write(_MAP_FILE, _TITLE_ONLY)
+            self.answered = StoryMap.load(_MAP_FILE, call=self.project.call).new_epic("Lay Patterns Over Practices")
+
+        with after.all:
+            self.project.removed()
+
+        with it("should write the epic's heading on the map's own lines, after its title"):
+            expect(self.project.text(_MAP_FILE)).to(equal(_TITLE_ONLY + "\n# (E) Lay Patterns Over Practices\n"))
+
+        with it("should hold the epic in the graph at its path"):
+            expect([(epic.name, epic.read_path) for epic in self.project.map_held().epics]).to(equal([("Lay Patterns Over Practices", "lay-patterns-over-practices")]))
+
+        with it("should hold the parts a read of the story map gives"):
+            expect(_headed(self.project.map_held())).to(equal(_headed(_map_read_again(self.project))))
 
     with context("of a step whose words are changed"):
         with before.all:

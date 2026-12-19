@@ -70,6 +70,10 @@ class MemberCallers:
         for file, lines in self.overrides.lines_not_told.items():
             self._left_lines.setdefault(file, set()).update(lines)
 
+    def is_of(self, member: "Node") -> bool:
+        """Whether member is the one these are the callers of, as its code declares it."""
+        return member is self._member or (member.name, member.source.file) == (self._member.name, self._member.source.file)
+
     @property
     def code_index(self) -> "CodeIndex":
         """The classes and members of the code read to find the callers."""
@@ -96,18 +100,23 @@ class MemberCallers:
         return [file for file in files if file not in self._passed]
 
     def _follow_types(self) -> None:
-        """Read where the types an object not told names are declared, and what they name in turn, then each such place
-        again."""
+        """Read where the types an object not told names are declared, and what they name in turn, then each place of a
+        file that led to one again. A file whose imports lead to no file not read yet is not read again: what it names is
+        declared where it was already read, and reading again a spec's setups took 4.3 s of a 12 s rename (card
+        6016e7e26b03)."""
         waiting = {file: reads.names_not_told for file, reads in self._reads.items() if reads.names_not_told}
         followed: dict[Path, None] = {}
+        leading: list[Path] = []
         for file, names in waiting.items():
             asked = [file]
             for _deep in range(_MOST_DEEP):
                 asked = [path for each in asked for path in self._references.files_followed(each, names | _GIVING_UNNAMED, self._code.has_read)]
+                if asked and file not in leading:
+                    leading.append(file)
                 followed.update(dict.fromkeys(asked))
         if not self._code.read(followed):
             return
-        for file in waiting:
+        for file in leading:
             del self._reads[file]
             self._find_again(file)
 

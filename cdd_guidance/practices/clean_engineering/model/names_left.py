@@ -382,7 +382,7 @@ class TextOfCode:
     @classmethod
     def of(cls, suffix: str, lines: list[str]) -> "TextOfCode":
         if suffix in (".py", ".pyi"):
-            return PythonText(lines, _python_code(lines))
+            return PythonText(lines, python_code(lines))
         if suffix in _SCRIPTS:
             from cdd_guidance.practices.clean_engineering.model.code_names import CodeNames
 
@@ -476,7 +476,7 @@ def _declares(statement: ast.stmt, name: str) -> bool:
     return any(isinstance(target, ast.Name) and target.id == name for target in targets)
 
 
-def _python_code(lines: list[str]) -> list[str]:
+def python_code(lines: list[str]) -> list[str]:
     """lines of Python with each string and comment blanked; the lines as they are when they cannot be read."""
     code = [list(line) for line in lines]
     try:

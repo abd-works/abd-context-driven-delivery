@@ -261,7 +261,7 @@ class GraphReading(HoldsProjectTestCode, PracticeReading):
         limited = [(measure, chosen.limit(measure)) for measure in MEASURES if node.type in NODE_TYPES[measure.of]]
         waiting = self._waiting_for_files(node)
         held = [(measure, limit, None if measure.name in waiting else measure.value_on(node)) for measure, limit in limited if limit is not None or measure in SHOWN_WITHOUT_LIMIT]
-        untaken = waiting | self._not_measured_yet(node) if any(value is None for _measure, _limit, value in held) else set()
+        untaken = waiting | self._not_measured_yet(node) | self._left_waiting(node) if any(value is None for _measure, _limit, value in held) else set()
         return [
             NotMeasuredYet(measure.name, measure.label, None, limit, measure.least) if value is None else NodeMetric(measure.name, measure.label, value, limit, measure.least)
             for measure, limit, value in held
@@ -285,6 +285,13 @@ class GraphReading(HoldsProjectTestCode, PracticeReading):
         if self.not_read_yet(node):
             waiting |= {MODULES_IMPORTED.name, INSTABILITY.name}
         return waiting
+
+    def _left_waiting(self, node: Node) -> set[str]:
+        """The names of the measures of node a read that ran no rules left to the next run of the rules, as it left its
+        file's (*MeasuresWaiting*): a class read with Rules off showed no measure at all, as if it had none to take."""
+        if node.source is None or not MeasuresWaiting(self).holds(node.source.file):
+            return set()
+        return {measure.name for measure in MEASURES if node.type in NODE_TYPES[measure.of]}
 
     def _not_measured_yet(self, node: Node) -> set[str]:
         """The names of the measures of the module node that nobody has taken since its files last changed

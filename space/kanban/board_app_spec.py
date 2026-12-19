@@ -3,8 +3,8 @@ from expects import contain, equal, expect
 
 from mamba import description, it
 
-from harness.apps.app import APPS, LANGUAGE_ADAPTER_FOLDER
-from space.kanban.board_app import APP_FOLDER, BOARD_APP_PORTS, BOARD_SERVER, KANBAN_APP, STORY_UI_APP, STORY_UI_FOLDER
+from harness.apps.app import APPS, CHECKOUT
+from space.kanban.board_app import APP_FOLDER, BOARD_SERVER_IMPORTS, BOARD_APP_PORTS, BOARD_SERVER, KANBAN_APP, STORY_UI_APP, STORY_UI_FOLDER
 
 
 with description("the session board's apps"):
@@ -28,8 +28,11 @@ with description("the session board's apps"):
     with it("should keep the Story UI editor in the panel's apps, apart from the Stories practice it draws"):
         expect(STORY_UI_FOLDER.relative_to(APP_FOLDER.parents[2]).as_posix()).to(equal("panel/apps/story_ui"))
 
-    # The Story UI page imports the base node view and its sending from the install (@cdd/harness/graph), where the
-    # installer writes them beside the graph's client, so an install builds the page again when they change; else the
-    # page installed keeps the base it was first built with.
-    with it("should build the Story UI page again when the base node view it imports from the install changes, and from nowhere else"):
-        expect(STORY_UI_APP.package.imports).to(equal((LANGUAGE_ADAPTER_FOLDER,)))
+    # A deploy writes the language adapters (the generated routes the board's server serves) and the practices' web
+    # packages (the generated classes and presentations the Story UI draws) outside the app folders, so app.open builds
+    # the page again and restarts the board when they change; else the page and the server keep what they started with.
+    with it("should build the Story UI page again when the language adapters or the practices it imports change"):
+        expect(STORY_UI_APP.package.sources.imported).to(equal((CHECKOUT / ".claude" / "language-adapters" / "typescript", CHECKOUT / "cdd_guidance" / "practices")))
+
+    with it("should restart the board's server when what it imports from the guidance panel by a relative path changes"):
+        expect(KANBAN_APP.package.sources.imported).to(contain(*BOARD_SERVER_IMPORTS))

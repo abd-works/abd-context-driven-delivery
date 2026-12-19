@@ -386,6 +386,16 @@ with description("a graph"):
                         returned = {node_sent(node)["type"] for node in data_of(self.graph.return_nodes(self.request))}
                         expect("OoadClass" in returned).to(equal(False))
 
+                    with it("should name each rule on a returned operation by its slug, its status and its violations alone"):
+                        returned = data_of(self.graph.return_nodes(self.request))
+                        expect({key for node in returned for rule in node["rules"] for key in rule}).to(equal({"slug", "status", "violations"}))
+
+                    with it("should send each rule's text once, on the first returned node that names it"):
+                        returned = data_of(self.graph.return_nodes(self.request))
+                        sent = [slug for node in returned for slug in node["rule_texts"]]
+                        first_named = list(dict.fromkeys(rule["slug"] for node in returned for rule in node["rules"]))
+                        expect(sent).to(equal(first_named))
+
                     with it("should attach the parameter rule to the operation that fails it"):
                         failure = tree_named(self.clean_tree, _OVER_LIMIT, "Operation")
                         rule = rule_on(failure, "limit-operation-parameters")

@@ -66,9 +66,6 @@ LOCK_SUFFIX = ".lock"
 RESTART_CHECK_SECONDS = 0.25
 # The checkout this module is in, whose app folders an app server finds again in the code its lane's cdd server serves.
 CHECKOUT = Path(__file__).resolve().parents[2]
-# The TypeScript language adapter the install writes into the checkout, which every app's page imports as @cdd (each
-# vite.config.ts names it), so an app lists it among the folders its build reads.
-LANGUAGE_ADAPTER_FOLDER = Path(__file__).resolve().parents[2] / ".claude" / "language-adapters" / "typescript"
 
 
 class AppStatus(str, Enum):
@@ -96,15 +93,32 @@ class AppNotStarted(Exception):
         self.reason = reason
 
 
+class AppSourcesUnreadable(JsonFileUnreadable):
+    """An app's ``tsconfig.json`` holds something other than a JSON object, so the folders outside it that its build
+    imports are not known, and whether it changed since its last install cannot be told."""
+
+    def message(self, path: Path, cause: Exception) -> str:
+        return (f"{path}, which names the folders outside the app its build imports, cannot be read ({cause}); write it "
+                "as plain JSON, with no comments or trailing commas, and open the app again")
+
+
 class AppSources:
-    """What an app's install reads: the package files npm installs from, and every file its build reads, which is its
-    folder but for what npm, the build, and its tests write, plus the folders outside it the build imports, such as the
-    language adapters. Each fingerprint is taken over the files' contents, so an install that writes the same adapters
-    again leaves it as it was, and an app whose fingerprints match the ones its last install kept needs no npm."""
+    """What an app's install reads: the package files npm installs from, and every file its build and its server read,
+    which is its folder but for what npm, the build, and its tests write, plus what they import from outside it: each
+    folder its ``tsconfig.json`` names in its paths, such as the language adapters (``@cdd``, the generated routes its
+    server serves) and the practices' web packages (``@practices``), and each file or folder its registration names
+    besides, such as one a server imports by a relative path. Outside its folder only the script, style and JSON files a
+    build reads are read, never one in a folder whose name starts with a dot or an underscore (a practice's
+    ``_examples``): a practice's guidance and Python sit beside its web package, and a change to them rebuilds no page.
+    Each fingerprint is taken over the files' contents, so an install that writes the same adapters again leaves it as
+    it was, and an app whose fingerprints match the ones its last install kept needs no npm."""
 
     PACKAGE_FILES = ("package.json", "package-lock.json")
     # Folders in an app's folder its build does not read: what npm, the build, and its tests write.
     WRITTEN_FOLDERS = frozenset({"node_modules", "dist", "test-results", "playwright-report"})
+    # The files outside an app's folder its build and its server can import.
+    IMPORTED_SUFFIXES = frozenset({".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".json", ".css"})
+    TSCONFIG = "tsconfig.json"
 
     def __init__(self, folder: Path, imports: tuple[Path, ...] = ()) -> None:
         self._folder = Path(folder)
@@ -117,15 +131,41 @@ class AppSources:
 
     @property
     def build(self) -> str:
-        """The fingerprint of every file the build reads, the package files among them."""
-        read = [path for folder in (self._folder, *self._imports) for path in self._files_in(folder)]
-        return self._fingerprint_of(read)
+        """The fingerprint of every file the build and the server read, the package files among them."""
+        imported = [path for place in self.imported for path in self._imported_files_in(place)]
+        return self._fingerprint_of([*self._files_in(self._folder), *imported])
+
+    @property
+    def imported(self) -> tuple[Path, ...]:
+        """Each file and folder outside the app its build and its server import: the folders its tsconfig's paths name,
+        then those its registration names, each once."""
+        return tuple(dict.fromkeys((*self._aliased_folders(), *self._imports)))
+
+    def _aliased_folders(self) -> list[Path]:
+        """The folders outside the app, and outside any node_modules, that its tsconfig's paths name, each read from its
+        base folder (``baseUrl``), with its trailing wildcard left off."""
+        options = JsonFile(self._folder / self.TSCONFIG, AppSourcesUnreadable).read().get("compilerOptions", {})
+        base = self._folder / options.get("baseUrl", ".")
+        targets = [target for targets in options.get("paths", {}).values() for target in targets]
+        named = [(base / target.removesuffix("*").rstrip("/")).resolve() for target in targets]
+        inside = self._folder.resolve()
+        return [folder for folder in named if not folder.is_relative_to(inside) and "node_modules" not in folder.parts]
 
     def _files_in(self, folder: Path) -> list[Path]:
         found = []
         for parent, folders, files in os.walk(folder):
             folders[:] = [name for name in folders if name not in self.WRITTEN_FOLDERS and not name.startswith(".")]
             found.extend(Path(parent) / name for name in files)
+        return found
+
+    def _imported_files_in(self, place: Path) -> list[Path]:
+        """The files a build can import in place, a file or a folder outside the app."""
+        if place.is_file():
+            return [place]
+        found = []
+        for parent, folders, files in os.walk(place):
+            folders[:] = [name for name in folders if name not in self.WRITTEN_FOLDERS and not name.startswith((".", "_"))]
+            found.extend(Path(parent) / name for name in files if Path(name).suffix in self.IMPORTED_SUFFIXES)
         return found
 
     def _fingerprint_of(self, paths: list[Path]) -> str:

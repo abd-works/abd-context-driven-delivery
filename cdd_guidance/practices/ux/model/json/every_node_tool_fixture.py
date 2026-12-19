@@ -251,7 +251,8 @@ class ShopProject:
     session offers active, whose tools run on a ProjectToolsets as the cdd server answers a chat."""
 
     def __init__(self, drawing: str = "", ux_map: str = FILES[MAP_FILE], beside: dict | None = None, files: dict | None = None) -> None:
-        self.root = ThrowawayProject().root
+        self._throwaway = ThrowawayProject()
+        self.root = self._throwaway.root
         (self.root / ".git").mkdir()
         files = {**FILES, MAP_FILE: ux_map, **(files or {}), **(BESIDE if beside is None else beside), **({DRAWING_FILE: drawing} if drawing else {})}
         for file, text in {".sessions/shop/session.json": json.dumps({"name": "shop"}), **files}.items():
@@ -295,6 +296,11 @@ class ShopProject:
         WRITES_AFTER_ANSWER.of(call.session.graph.changes).write_waiting()
         return answer
 
+    def close(self) -> None:
+        """Remove the project and let go of its sessions, so a run that builds a project for each call keeps none
+        of them to its end."""
+        self._throwaway.close()
+
     def failures(self) -> dict:
         """Each active format's failure, by format; none for a format that failed nothing."""
         graph = self.graph
@@ -323,6 +329,7 @@ class ToolRun:
         self.changed_map = project.map_text != before
         self.failures = project.failures()
         self.behind = project.behind()
+        project.close()
 
 
 def drawn_shop_map() -> str:

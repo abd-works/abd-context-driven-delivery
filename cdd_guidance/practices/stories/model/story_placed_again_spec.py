@@ -1,5 +1,6 @@
-"""A story renamed, moved or taken off the story map by hand is read again from its own files alone, with the story tests
-beside it whose stories the map does not hold: every other story keeps the scenarios the graph holds for it, and the
+"""A story renamed, moved or taken off the story map by hand is read again from its own files alone, and from the story
+tests at the path of a story the map adds; a story only a story test holds is drawn nowhere once a map holds stories
+(issue 291), so its story test is not read with them: every other story keeps the scenarios the graph holds for it, and the
 graph holds what a whole read of the same files holds. Every story file was read again for the one story, 163 files and
 17.2 to 17.7 s on this repository (card 55f0218e9885). ``story_placed_again_heavy_spec`` holds the time it takes."""
 
@@ -80,8 +81,8 @@ with description("a Bookshop working copy whose story map places a story again b
         with before.all:
             self.placed = _PlacedAgain(self.project, {"Customer --> Submit Order": "Customer --> Send Order"})
 
-        with it("should read its story test and the one beside it the map does not hold"):
-            expect(self.placed.read).to(equal([_GIFT_CARD, _SUBMIT]))
+        with it("should read its story test alone, not the one beside it the map does not hold"):
+            expect(self.placed.read).to(equal([_SUBMIT]))
 
         with it("should hold what a whole read of the same files holds"):
             expect((self.placed.differences, self.placed.out_of_order)).to(equal(({}, {})))
@@ -90,8 +91,8 @@ with description("a Bookshop working copy whose story map places a story again b
         with before.all:
             self.placed = _PlacedAgain(self.project, {"Customer --> Send Order": "Customer --> Submit Order"})
 
-        with it("should read those two story tests"):
-            expect(self.placed.read).to(equal([_GIFT_CARD, _SUBMIT]))
+        with it("should read its story test again, which holds the story at the path the map gives it back"):
+            expect(self.placed.read).to(equal([_SUBMIT]))
 
         with it("should hold what a whole read of the same files holds"):
             expect((self.placed.differences, self.placed.out_of_order)).to(equal(({}, {})))
@@ -120,8 +121,8 @@ with description("a Bookshop working copy whose story map places a story again b
         with before.all:
             self.placed = _PlacedAgain(self.project, {"## (S) Customer --> Track Shipment\n": "## (S) Customer --> Track Shipment\n\n## (E) Handle Returns\n\n### (S) Customer --> Take Book Back\n"})
 
-        with it("should read the two story tests of that sub-epic"):
-            expect(self.placed.read).to(equal([_REFUND, _TAKE_BACK]))
+        with it("should read the story test of the story added alone, not the one beside it the map does not hold"):
+            expect(self.placed.read).to(equal([_TAKE_BACK]))
 
         with it("should hold what a whole read of the same files holds"):
             expect((self.placed.differences, self.placed.out_of_order)).to(equal(({}, {})))
@@ -130,8 +131,8 @@ with description("a Bookshop working copy whose story map places a story again b
         with before.all:
             self.placed = _PlacedAgain(self.project, {"## (E) Place Order": "## (E) Order Books"})
 
-        with it("should read the story tests of that sub-epic"):
-            expect(self.placed.read).to(equal([_AUTHORIZE, _GIFT_CARD, _SUBMIT]))
+        with it("should read the story tests of the stories the map holds in that sub-epic"):
+            expect(self.placed.read).to(equal([_AUTHORIZE, _SUBMIT]))
 
         with it("should hold what a whole read of the same files holds"):
             expect((self.placed.differences, self.placed.out_of_order)).to(equal(({}, {})))
@@ -140,8 +141,8 @@ with description("a Bookshop working copy whose story map places a story again b
         with before.all:
             self.placed = _PlacedAgain(self.project, {"### (S:system) Payment Provider --> Authorize Payment\n": ""})
 
-        with it("should read its story test and those beside it"):
-            expect(self.placed.read).to(equal([_AUTHORIZE, _GIFT_CARD, _SUBMIT]))
+        with it("should read no story file, its story test now joining no story of the map"):
+            expect(self.placed.read).to(equal([]))
 
         with it("should hold what a whole read of the same files holds"):
             expect((self.placed.differences, self.placed.out_of_order)).to(equal(({}, {})))

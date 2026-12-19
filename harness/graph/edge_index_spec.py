@@ -21,7 +21,7 @@ def _children(index: EdgeIndex, parent: _Node) -> list[str]:
 def _index_of(parents: dict[str, list[str]]) -> tuple[EdgeIndex, dict[str, _Node]]:
     """An index holding each parent's children in the order given, every node by its name."""
     nodes: dict[str, _Node] = {}
-    index = EdgeIndex(lambda: None, lambda node: None)
+    index = EdgeIndex(lambda: None, lambda node: None, lambda node: None)
     kind = EdgeType("decomposedInto", 2, "direct")
     for parent, children in parents.items():
         held = nodes.setdefault(parent, _Node(parent))
@@ -67,7 +67,7 @@ with description("a practice's edges with a node moved before another"):
 
 with description("a practice's edges leaving one node"):
     with before.all:
-        self.index = EdgeIndex(lambda: None, lambda node: None)
+        self.index = EdgeIndex(lambda: None, lambda node: None, lambda node: None)
         self.ledger, self.post, self.total, self.entry = _Node("Ledger"), _Node("post"), _Node("total"), _Node("Entry")
         self.index.record(EdgeType("owns", 2, "direct"), self.ledger, self.post)
         self.index.record(EdgeType("properties", 3, "grouped"), self.ledger, self.total)
@@ -92,7 +92,7 @@ def _many_children() -> tuple[EdgeIndex, dict[str, _Node], list[object], list[ob
     """An index of ten parents holding two thousand children between them, the places it forgot and the whole-index
     reads it made, each kept from then on."""
     placed: list[object] = []
-    index = EdgeIndex(lambda: None, placed.append)
+    index = EdgeIndex(lambda: None, placed.append, placed.append)
     kind = EdgeType("decomposedInto", 2, "direct")
     nodes: dict[str, _Node] = {}
     for at in range(_MANY):

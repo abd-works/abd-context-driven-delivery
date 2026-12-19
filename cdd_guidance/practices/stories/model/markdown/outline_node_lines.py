@@ -150,7 +150,7 @@ class OutlineNodeLines(HeadingNodeLines):
             self._estimate_set_apart()
         lines = self._stripped
         end = self._span_with_under[1] if under else self._span[1]
-        heading = self._heading_of(part, level)
+        heading = outline_heading(part, level)
         start = self._node.source.start_line
         if under and start > 1 and lines[start - 2].strip() and not without_blank_end(lines[start:end]):
             # Its heading alone, listed on the line after the node above it: the new heading joins that list.
@@ -166,13 +166,14 @@ class OutlineNodeLines(HeadingNodeLines):
         line the heading is put on."""
         if self._is_story:
             self._estimate_set_apart()
-        return self.put_before([self._heading_of(part, self.level_of(self.text[0]))])
+        return self.put_before([outline_heading(part, self.level_of(self.text[0]))])
 
-    def _heading_of(self, part: StoryNode, level: int) -> str:
-        """The heading of part, an epic or story, at level: a story's points from its actor, or from no one when it names
-        none (``--> name``)."""
-        mark = "(E)" if isinstance(part, Epic) else " ".join([part.story_type.outline_mark, *([part.actor] if part.actors else []), "-->"])
-        return f"{'#' * min(level, MARKED_LEVELS)} {mark} {part.name}"
+
+def outline_heading(part: StoryNode, level: int) -> str:
+    """The heading an outline story map writes part, an epic or story, at level with: a story's points from its actor,
+    or from no one when it names none (``--> name``)."""
+    mark = "(E)" if isinstance(part, Epic) else " ".join([part.story_type.outline_mark, *([part.actor] if part.actors else []), "-->"])
+    return f"{'#' * min(level, MARKED_LEVELS)} {mark} {part.name}"
 
 
 def heading_lines(node: Node, texts: FileTexts, place: Optional[Location]) -> HeadingNodeLines:

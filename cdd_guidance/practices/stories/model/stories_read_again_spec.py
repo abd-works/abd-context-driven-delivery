@@ -12,6 +12,7 @@ from mamba import before, context, description, it
 
 import cdd_guidance.practices  # noqa: F401 - registers the practices a graph holds
 from cdd_guidance.practices.stories.model.fixtures.bookshop_project import _BOOKSHOP, PRACTICES, BookshopWorkingCopy, StoryFilesRead
+from cdd_guidance.practices.stories.model.project_story_files import ProjectStoryFiles
 from cdd_guidance.practices.stories.model.stories_read_again import StoriesReadAgain
 from harness.graph.edge import EdgeIndex
 from harness.graph.graph import Graph, PracticeNodes
@@ -239,6 +240,77 @@ with description("a Bookshop working copy whose story map and one code file chan
 
     with it("should hold what a whole read of the same files holds"):
         expect(self.differences).to(equal({}))
+
+
+class _StoryFilesParsed:
+    """How many times Stories parses the project's story files, its maps or its story tests, while the count runs."""
+
+    _READS = ("story_map_of", "stories_read_again", "story_map_in")
+
+    def __init__(self) -> None:
+        self.times = 0
+        self._originals = {name: getattr(ProjectStoryFiles, name) for name in self._READS}
+
+    def __enter__(self) -> "_StoryFilesParsed":
+        for name, original in self._originals.items():
+            setattr(ProjectStoryFiles, name, self._counted(original))
+        return self
+
+    def _counted(self, original):
+        counted = self
+
+        def parsing(files, *arguments):
+            counted.times += 1
+            return original(files, *arguments)
+
+        return parsing
+
+    def __exit__(self, *_exc) -> None:
+        for name, original in self._originals.items():
+            setattr(ProjectStoryFiles, name, original)
+
+
+def _code_changed(project: BookshopWorkingCopy, old: str, new: str) -> int:
+    """Replace old with new in the order code of project and refresh the graph with that file alone; answer how many
+    times Stories parsed the story files for it."""
+    code = project.root / _ORDER_CODE
+    text = code.read_text(encoding="utf-8")
+    assert old in text, f"{_ORDER_CODE} no longer holds {old!r}"
+    code.write_text(text.replace(old, new, 1), encoding="utf-8")
+    with _StoryFilesParsed() as parsed:
+        project.graph.refresh([_ORDER_CODE])
+    return parsed.times
+
+
+# Card 6016e7e26b03: a Clean Engineering edit that opened code files read Stories again over every story file to link
+# it, 9 s of an ooad-class.new_member of 10 s on this repository (ProjectStoryFiles.story_map_of under
+# StoriesReading.read_working_copy), and the links owed after an edit's answer held the graph's reads for seconds. A code
+# file Stories took nothing from changes only what its steps and examples reach, so Stories links again and parses
+# no story file.
+with description("a Bookshop working copy whose code file alone changes") as self:
+    with context("that adds an operation to the Order"):
+        with before.all:
+            self.project = BookshopWorkingCopy(written=_WRITTEN)
+            self.parsed = _code_changed(self.project, "    def pack(self) -> None:", "    def refund(self) -> None:\n        self.status = \"refunded\"\n\n    def pack(self) -> None:")
+            self.differences = state_differences(graph_state(self.project.graph), _whole_read(self.project))
+
+        with it("should parse no story file"):
+            expect(self.parsed).to(equal(0))
+
+        with it("should hold what a whole read of the same files holds"):
+            expect(self.differences).to(equal({}))
+
+    with context("that renames the operation a step loads its Order with"):
+        with before.all:
+            self.project = BookshopWorkingCopy(written=_WRITTEN)
+            self.parsed = _code_changed(self.project, "    def load(self, number: str) -> Order:", "    def load_order(self, number: str) -> Order:")
+            self.differences = state_differences(graph_state(self.project.graph), _whole_read(self.project))
+
+        with it("should parse no story file"):
+            expect(self.parsed).to(equal(0))
+
+        with it("should hold what a whole read of the same files holds"):
+            expect(self.differences).to(equal({}))
 
 
 _VIEW_BOOK = "story_tests/browse-books/view_book_story.test.md"

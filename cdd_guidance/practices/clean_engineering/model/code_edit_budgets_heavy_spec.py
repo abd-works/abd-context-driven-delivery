@@ -1,5 +1,6 @@
-"""The person's budget for a method body changed by hand: its file refreshed under 300 ms with no rules run, the first
-time after a start as every time after it (card 4cf85933af2c). Held on a slice of this repository: the graph's code and
+"""The person's budget for a method body changed by hand: its file refreshed under 300 ms with no rules run, and the
+first time after a start under 3 s, since the person takes slowness only after a restart as Backlog (2026-12-19, card
+bb1570d6fada closed; it was 300 ms from card 4cf85933af2c). Held on a slice of this repository: the graph's code and
 the markdown helpers it uses, with their module cards, read by Clean Engineering alone, saved, and opened again from
 the saved graph as a start opens it.
 
@@ -8,7 +9,7 @@ before the card, with lizard and radon measuring every file of the module and ev
 documentation; 0.62 s once only the changed file was measured and what each file documents was saved with the graph
 (e6e3814de); 0.31 s once a refresh that runs no rules left to the next check the facts only a rule reads, and compared
 with the protocols only the classes of the files it links (bb7000ef6, card 5dcbb392c0a9). Of that, about 0.09 s is a
-full garbage collection. Each refresh after the first took 0.14 s. checked_measures, compared_facts_spec and
+full garbage collection. Each refresh after the first took 0.14 s. From 78adac17b the first took 2.1 to 2.6 s again. checked_measures, compared_facts_spec and
 graph_reading_spec hold which files are measured, which parts run and which files are parsed, on a few files."""
 
 import shutil
@@ -46,6 +47,9 @@ _BODY, _CHANGED_BODY = "    return ", "    _changed = 1\n    return "
 _CELL = "clean_engineering/code/change-a-method-body-by-hand/editor/first-after-a-start"
 _DATASET = "cdd-harness-graph-slice"
 _BUDGET_SECONDS = 0.3
+# The first change after an open: slowness only just after a restart is Backlog, the person said.
+_FIRST_BUDGET_SECONDS = 3.0
+_RAISED_BY = "the person, 2026-12-19: slowness only after a restart is Backlog (card bb1570d6fada)"
 
 
 class _GraphCodeCopied:
@@ -77,9 +81,9 @@ class _GraphCodeCopied:
 def _meets(took: float) -> bool:
     """Whether took, recorded as the measured fact of the cell on the commit checked out, keeps to the budget. One figure
     for each commit is kept, so a second run on a commit is only judged."""
-    target = Target(_CELL, SPEED, _BUDGET_SECONDS, _DATASET)
+    target = Target(_CELL, SPEED, _FIRST_BUDGET_SECONDS, _DATASET)
     try:
-        Measurements(_REPOSITORY).record(target, took)
+        Measurements(_REPOSITORY).record(target, took, raised_by=_RAISED_BY)
     except FactAlreadyRecorded:
         pass
     return target.met_by(took)
@@ -96,7 +100,7 @@ with description("a graph of the graph's own code, opened from its saved file as
         with before.all:
             self.took = self.copied.refreshed_after_changing_a_body()
 
-        with it("should refresh the file within its budget"):
+        with it("should refresh the file within the budget of a first change after a start"):
             expect(_meets(self.took)).to(be_true)
 
     with context("with the same body changed back by hand"):

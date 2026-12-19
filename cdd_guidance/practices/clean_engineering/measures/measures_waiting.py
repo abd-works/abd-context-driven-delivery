@@ -41,6 +41,11 @@ class MeasuresWaiting:
         self._keep(set())
         self._reading.keep_code_measures([path for name in sorted(named) if (path := root / name).is_file()])
 
+    def holds(self, file: str) -> bool:
+        """Whether the measures of file, by its path from the practice's source root, wait for the next run of the
+        rules."""
+        return file in self._named
+
     @property
     def _source_root(self) -> Path:
         return Path(self._reading.in_graph.source_root)

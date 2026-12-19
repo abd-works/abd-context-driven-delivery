@@ -42,6 +42,8 @@ export function GuidancePage() {
     void panel.open();
     return panel.panelFixSending.watch();
   }, []);
+  // A failure the page met while no chat was chosen for messages goes to the chat a person then chooses.
+  useEffect(() => failures.followChosenChat(panel.panelFixSending.client), []);
   useUncaughtFailures();
   // While another session opens no UI is drawn, so each leaves the session before on the checkout it worked in.
   const session = panel.opening ? null : panel.session;

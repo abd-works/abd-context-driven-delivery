@@ -271,11 +271,14 @@ class EdgeIndex:
     indexes change with them, and each change is counted through changed, the count of changes to what the graph
     holds. A change to a direct edge also calls placed, since a direct edge places a node in its tree and so gives it
     its path: with the child a new edge places, or with none when an edge dropped or moved may have changed any node's
-    place. A practice's part of the graph makes one and keeps it (``in_graph.edge_index``)."""
+    place; and moved_among_siblings with each node whose parent stays but whose place among its siblings changed, as
+    the siblings after one let go of, whose path changes only when it is named by its place. A practice's part of the
+    graph makes one and keeps it (``in_graph.edge_index``)."""
 
-    def __init__(self, changed: Callable[[], None], placed: Callable[[Node | None], None]) -> None:
+    def __init__(self, changed: Callable[[], None], placed: Callable[[Node | None], None], moved_among_siblings: Callable[[Node], None]) -> None:
         self._changed = changed
         self._placed = placed
+        self._moved_among_siblings = moved_among_siblings
         self._edges: dict[str, EdgesOfKind] = {}
         self.types: dict[str, EdgeType] = {}
         self._from_parent: dict[str, dict[int, list[Edge]]] = {}
@@ -483,10 +486,13 @@ class EdgeIndex:
         direct_children = {id(edge.child): edge.child for edge in removed if edge.display == "direct"}
         for child in direct_children.values():
             self._direct_edge_found_again(child)
-        moved_places.update(direct_children)
-        moved_places.update({id(edge.child): edge.child for edge in removed if edge.display in _PLACING})
-        for node in moved_places.values():
-            self._placed(node)
+        placed = {**direct_children, **{id(edge.child): edge.child for edge in removed if edge.display in _PLACING}}
+        moved_places.update(placed)
+        for key, node in moved_places.items():
+            if key in placed:
+                self._placed(node)
+            else:
+                self._moved_among_siblings(node)
 
     def _unindexed(self, removed: list[Edge]) -> dict[int, Node]:
         """Take removed out of their kinds' lists, the parents' and the children's edges; the nodes whose
@@ -623,7 +629,10 @@ class EdgeIndex:
         if edge.display == "direct":
             self._direct_edge_found_again(child)
             for node in {id(node): node for node in [*changed, *(held.child for held in siblings)]}.values():
-                self._placed(node)
+                if node is child:
+                    self._placed(node)
+                else:
+                    self._moved_among_siblings(node)
         elif edge.display in _PLACING:
             self._placed(child)
         self._changed()

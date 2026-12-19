@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ChatToldFailures, FailuresShown, MOST_FAILURES_SHOWN, MOST_REPEATS_COUNTED, PageFailureList, type FailureMet, type PageFailureListing } from '@cdd/cdd-page-failures';
-import { chatOfPage, type CddApi } from '@cdd/cdd-shared';
+import { CddCallRefused, chatOfPage, type CddApi } from '@cdd/cdd-shared';
 
 // Card b4ff53a63098, step 14: every page held the failures it tells the chat of by extending ChatToldFailures, the
 // guidance page's failure list and the Kanban's toasts each overriding how it shows, tells and tells again. The base is
@@ -13,6 +13,26 @@ const TELL_FAILURE = '/fix-sending/tell-failure';
 const DIAGNOSIS = 'I just encountered an error doing load_files on C:/work. Please diagnose and fix.\n\nno such folder';
 const CONTEXT = 'Loading the graph of C:/work';
 const ONE_MINUTE = 60_000;
+// What FixSending.tell_failure refuses with while no chat is chosen for messages (ChatNotChosenRefused).
+const PICK_A_CHAT = 'Pick the chat to send to in the chat list first.';
+
+// The chat chosen for messages as a page follows it (FixSending): which chat it is, and a listener told each time it
+// changes, as the panel's held call on fix-sending.show_after tells it.
+class FakeChosenChat {
+  isRead = true;
+  chat: { id: string; name: string; is_busy: boolean; folder: string } | null = null;
+  private readonly listeners = new Set<() => void>();
+
+  onChanged(listener: () => void): () => void {
+    this.listeners.add(listener);
+    return () => void this.listeners.delete(listener);
+  }
+
+  choose(id: string): void {
+    this.chat = { id, name: id, is_busy: false, folder: 'C:/work' };
+    this.listeners.forEach((listener) => listener());
+  }
+}
 
 // A page's server as the page reaches it: each post is kept in order; the chat takes each failure it is told unless
 // telling it is made to fail, and every other call answers nothing.
@@ -20,10 +40,13 @@ class FakePageServer implements CddApi {
   readonly posts: { path: string; body: Record<string, unknown> }[] = [];
   isChatDown = false;
   isChatTaking = false;
+  // Whether a chat is chosen for messages; none refuses telling a failure, as FixSending.tell_failure does.
+  isChatChosen = true;
 
   async post<Result>(path: string, body: Record<string, unknown> = {}): Promise<Result | null> {
     this.posts.push({ path, body });
     if (this.isChatDown) throw new Error('the cdd server is not running');
+    if (path === TELL_FAILURE && !this.isChatChosen) throw new CddCallRefused(PICK_A_CHAT);
     if (path === TELL_FAILURE && this.isChatTaking) return { message: '1', kind: 'failure', text: '', sent_at: 0, state: 'waiting', reason: '' } as Result;
     return null;
   }
@@ -342,6 +365,58 @@ describe('the failure list of a page', () => {
       const server = new FakePageServer();
       new PageFailureList(listing(server, '')).fail(DIAGNOSIS, CONTEXT);
       expect(server.sent()).toEqual([{ failure: DIAGNOSIS, context: CONTEXT, opened_from: '' }]);
+    });
+  });
+
+  // Card 2daa359eb482: while no chat was chosen for messages, a page's failure was refused by every chat and kept by
+  // none, so choosing a chat afterwards sent it nothing.
+  describe('with no chat chosen for messages', () => {
+    function unchosen() {
+      const server = new FakePageServer();
+      server.isChatChosen = false;
+      server.isChatTaking = true;
+      const chosen = new FakeChosenChat();
+      const failures = new PageFailureList(listing(server, ''));
+      failures.followChosenChat(chosen);
+      failures.fail(DIAGNOSIS, CONTEXT);
+      return { server, chosen, failures };
+    }
+
+    it('should show the failure, and that the chat was not told with how to choose one', async () => {
+      const { failures } = unchosen();
+      await answered();
+      expect(said(failures)).toEqual([DIAGNOSIS, `The chat was not told: ${PICK_A_CHAT}`]);
+    });
+
+    describe('that a chat is then chosen for', () => {
+      async function chosenAfter() {
+        const page = unchosen();
+        await answered();
+        page.server.isChatChosen = true;
+        page.chosen.choose('chat-2');
+        await answered();
+        return page;
+      }
+
+      it('should send the failure to it', async () => {
+        const { server } = await chosenAfter();
+        expect(server.sent()).toEqual([
+          { failure: DIAGNOSIS, context: CONTEXT, opened_from: '' },
+          { failure: DIAGNOSIS, context: CONTEXT, opened_from: '' },
+        ]);
+      });
+
+      it('should take off that the chat was not told', async () => {
+        const { failures } = await chosenAfter();
+        expect(said(failures)).toEqual([DIAGNOSIS]);
+      });
+
+      it('should send it no more when the chat chosen changes again', async () => {
+        const { server, chosen } = await chosenAfter();
+        chosen.choose('chat-3');
+        await answered();
+        expect(server.sent()).toHaveLength(2);
+      });
     });
   });
 });

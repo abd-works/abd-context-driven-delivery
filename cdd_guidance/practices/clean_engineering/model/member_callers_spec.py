@@ -1,16 +1,28 @@
 """Where code names a renamed member: on an object of the class, of another class with a member of that name, or of a class
 the code does not say, which the rename leaves alone and names (card e8ba6f4fecb3)."""
 
+from unittest.mock import patch
+
 from expects import equal, expect
 from mamba import before, context, description, it
 
 from cdd_guidance.practices.clean_engineering.model.base_class_model import OoadClass
 from cdd_guidance.practices.clean_engineering.model.class_facts_spec_support import ShopOnGraph
+from cdd_guidance.practices.clean_engineering.model import member_callers
+from cdd_guidance.practices.clean_engineering.model.class_references import ClassReferences
+from cdd_guidance.practices.clean_engineering.model.edited_project_spec_support import EditedProject, projects_closed
 
 _JOB = "class Job:\n    price: int = 0\n\n    def run(self) -> None:\n        pass\n"
 _TRIP = "class Trip:\n    def run(self) -> None:\n        pass\n"
 _CARD = "# work\n\n## Job\n\n------\n+ price: int\n----\n+ run(): None\n\n## Trip\n\n----\n+ run(): None\n"
 _HEAD = "from work.job import Job\nfrom work.trip import Trip\n\n\n"
+# A call on what a function of a file not read yet answers, and one on a parameter with no type hint, which imports nothing.
+_FOLLOWED = {
+    "work/job.py": _JOB,
+    "work/far.py": "def made():\n    return None\n",
+    "work/other.py": "from work.far import made\n\n\ndef used() -> None:\n    made().run()\n",
+    "work/use.py": "def used(job) -> None:\n    job.run()\n",
+}
 
 
 def _function(body: str, parameters: str = "flag: bool") -> str:
@@ -154,6 +166,50 @@ with description("a member renamed where code names one of its name"):
 
         with it("should name the call in the answer of that rename only"):
             expect((self.left, self.after)).to(equal((_left_in(_PYTHON["a parameter with no type hint"], "work/use.py"), [])))
+
+    # Card 6016e7e26b03: a rename by the card searched the code for the callers, then searched it again to write the
+    # code, 6 s of a 13 s rename of EditsLeftHalfway.settled.
+    with context("by its class's card, its code written once the card is"):
+        with before.all:
+            self.searched = []
+            found = ClassReferences.callers_of
+
+            def counted(references: ClassReferences, member, name: str = ""):
+                self.searched.append(member.name)
+                return found(references, member, name)
+
+            with patch.object(ClassReferences, "callers_of", counted):
+                shop = ShopOnGraph({"work/job.py": _JOB, "work/trip.py": _TRIP, "work/use.py": _written(_PYTHON["a parameter of each class"]), "work/.context/work-model.md": _CARD})
+                self.text = shop.edited(OoadClass, "work/job", "work/.context/work-model.md", "rename_member", {"member": "work/job/run", "name": "run_all"}) and shop.text_of("work/use.py")
+                shop.removed()
+
+        with it("should search the code for the member's callers once"):
+            expect(self.searched).to(equal(["run"]))
+
+        with it("should write the new name where the code calls it"):
+            expect(self.text).to(equal(_written(_PYTHON["a parameter of each class"], "job")))
+
+    # Card 6016e7e26b03: once the types another file's calls name were read, every file with a call the code does not
+    # tell was read for its calls again, a spec's setups among them, 4.3 s of a 12 s rename of EditsLeftHalfway.settled.
+    with context("on a graph opened by names, beside a file whose calls name a type from a file not read yet"):
+        with before.all:
+            self.reads = []
+            made = member_callers.MemberReads
+
+            def counted(names, relative, *rest):
+                self.reads.append(relative)
+                return made(names, relative, *rest)
+
+            with patch.object(member_callers, "MemberReads", counted):
+                project = EditedProject(_FOLLOWED, is_read=False)
+                self.left = project.call("ooad-class.rename_member", file="work/job.py", read_path="work/job", member="work/job/run", name="run_all")["calls_left_alone"]
+                projects_closed()
+
+        with it("should read the calls of a file whose imports lead to no file read for it once"):
+            expect(self.reads.count("work/use.py")).to(equal(1))
+
+        with it("should name the calls the code does not tell"):
+            expect(self.left).to(equal(["work/other.py line 5: made().run()", "work/use.py line 2: job.run()"]))
 
     with context("in a file that does not parse"):
         with before.all:

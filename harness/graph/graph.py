@@ -61,7 +61,7 @@ from harness.graph.practice_node_types import NODE_TYPE_TABLES
 from harness.graph.rule_context import RuleCheckContext
 from harness.graph.rules_not_run import EVERY_RULE_NOT_YET_RUN, RulesBatchNotYetRun, RulesNotRun
 from harness.graph.schema_edges import SchemaEdges
-from harness.graph.schema_rules import PracticeSchema
+from harness.graph.schema_rules import PracticeSchema, SchemaType
 from harness.graph.document_files import DocumentFiles
 from harness.graph.file_node import FILE_NODE_TYPE, HOLDS
 from harness.graph.nodes_by_file import NodesByFile
@@ -611,10 +611,21 @@ class Node:
         path = self.path
         return path[: len(path) - len(self.local_name_by(schema))] + self._local_name_of(name, schema)
 
+    def named_by_place(self) -> bool:
+        """Whether the node's local name is its type and its place among its siblings (``local_name_by``), so its path
+        changes when a sibling before it comes, goes or moves; a node of no practice is named by its name."""
+        return self.__dict__.get("practice") is not None and self._named_by_place_in(self.schema) is not None
+
+    def _named_by_place_in(self, schema: PracticeSchema | None) -> SchemaType | None:
+        """The kind of schema declaring the node's type named by its place (``named_by: place``); none when it is named
+        by its name."""
+        named_by = schema.declaring(self.type, "named_by") if schema is not None else None
+        return named_by if named_by is not None and named_by.field("named_by") == "place" else None
+
     def _local_name_of(self, name: str, schema: PracticeSchema | None) -> str:
         """What names the node among its siblings while it is named name (``local_name_by``)."""
-        named_by = schema.declaring(self.type, "named_by") if schema is not None else None
-        if named_by is None or named_by.field("named_by") != "place":
+        named_by = self._named_by_place_in(schema)
+        if named_by is None:
             return Name(name).kebab
         place = next((index for index, sibling in enumerate(self._place_in_tree()[1], 1) if sibling is self), 1)
         return f"{named_by.key}-{place}"
@@ -1736,7 +1747,7 @@ class PracticeNodes:
         # The relationship groups the explorer tree puts edges under, such as an operation's invokes; no node of the
         # practice, so the practice's nodes and rules leave them out, but an explorer opens them by id.
         self._groups: dict[str, Node] = {}
-        self.edge_index = EdgeIndex(graph.build.changed, graph.paths.placed)
+        self.edge_index = EdgeIndex(graph.build.changed, graph.paths.placed, graph.paths.moved_among_siblings)
         # Each node held and let go of since a refresh's rule reach began the log (``keep_node_log``), in order, with
         # whether it came or went; none while no log is kept, or once the log could no longer say, as when every node is
         # forgotten.
@@ -2814,6 +2825,16 @@ class HeldPaths:
             self._generation += 1
             return
         node.forget_paths()
+
+    def moved_among_siblings(self, node: Node) -> None:
+        """Forget the paths of node and every node under it when its place among its siblings changed, as a sibling
+        before it was let go of or moved, and its type is named by its place (``Node.named_by_place``): a node named by
+        its name keeps its path. A refresh lets go of the edge from a module to each class of the file it reads again,
+        and forgetting the path of every class after it, and of every member under them, took 0.2 s of the first body
+        changed after a start on 98 files of harness/graph (card bb1570d6fada)."""
+        self._revision += 1
+        if node.named_by_place():
+            node.forget_paths()
 
 
 class GraphEdges:

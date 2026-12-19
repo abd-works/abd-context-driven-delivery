@@ -19,7 +19,7 @@ from expects import be_a, be_none, contain, contain_exactly, equal, expect, rais
 from mamba import after, before, context, description, it
 
 import harness.apps.app as app_module
-from harness.apps.app import APPS, CHECKOUT, PROBE_KEPT_SECONDS, App, AppServerBusy, AppNotRegistered, AppNotStarted, AppPackage, AppPage, AppServer, AppServerNotRestarted, AppServerStartsUnreadable, Apps, AppStatus, NodeScript, Npm, NpmRun, PortProbe, SharedPackages
+from harness.apps.app import APPS, CHECKOUT, PROBE_KEPT_SECONDS, App, AppServerBusy, AppNotRegistered, AppNotStarted, AppPackage, AppPage, AppServer, AppServerNotRestarted, AppServerStartsUnreadable, AppSourcesUnreadable, Apps, AppStatus, NodeScript, Npm, NpmRun, PortProbe, SharedPackages
 from harness.git.folder_deletion import FolderDeletion
 from harness.agent_tools.chat_pointer import ChatPointer
 from harness.agent_tools.tool_call import ToolCall, ToolRequest
@@ -416,6 +416,64 @@ with description("an app installed again") as self:
             shutil.rmtree(self.folder / "dist")
             self.app.install()
             expect(self.npm_calls()).to(equal(["run", "build"]))
+
+
+# A deploy writes the language adapters (the generated routes a server serves) and the practices' web packages (the
+# generated classes and presentations a page draws) outside each app's folder. An app's registration named only some
+# of them, so app.open read the Graph app and the Story UI as current after a deploy: the Graph app's server kept its
+# old routes, and the Story UI's built page was never built again (card e4e461902b97).
+with description("an app whose tsconfig names a folder outside it") as self:
+    with before.each:
+        self.folder = Path(SPEC_FOLDERS.made(prefix="app-"))
+        self.aliased = Path(SPEC_FOLDERS.made(prefix="aliased-"))
+        self.npm = RecordingNpm()
+        package_in(self.folder, {"build": "vite build"})
+        (self.folder / "main.tsx").write_text("export {}", encoding="utf-8")
+        aliased = Path(os.path.relpath(self.aliased, self.folder)).as_posix()
+        tsconfig = {"compilerOptions": {"baseUrl": ".", "paths": {"@cdd/*": [f"{aliased}/*"], "react": ["./node_modules/@types/react"]}}}
+        (self.folder / "tsconfig.json").write_text(json.dumps(tsconfig), encoding="utf-8")
+        (self.aliased / "routes.ts").write_text("export {}", encoding="utf-8")
+        (self.aliased / "README.md").write_text("routes", encoding="utf-8")
+        self.server = RunningServer(free_port())
+        self.app = App("Throwaway", AppPackage(self.folder, npm=self.npm), AppPage(self.server))
+        self.app.install()
+        self.npm.calls.clear()
+
+    with after.each:
+        for folder in (self.folder, self.aliased):
+            shutil.rmtree(folder, ignore_errors=True)
+
+    with context("whose script file there changed"):
+        with before.each:
+            (self.aliased / "routes.ts").write_text("export const changed = 1", encoding="utf-8")
+
+        with it("should build its page again when opened"):
+            self.app.open(call=ToolCall())
+            expect(self.npm.calls).to(equal(["run", "build"]))
+
+        with it("should restart its server when opened"):
+            self.app.open(call=ToolCall())
+            expect(self.server.starts).to(equal(1))
+
+    # A practice's guidance and Python sit beside its web package, and no build reads them.
+    with context("whose markdown file there changed"):
+        with it("should run no npm when opened"):
+            (self.aliased / "README.md").write_text("routes changed", encoding="utf-8")
+            self.app.open(call=ToolCall())
+            expect(self.npm.calls).to(equal([]))
+
+    # A practice's examples and fixtures (_examples) hold TypeScript no page imports.
+    with context("whose script file in a folder starting with an underscore changed"):
+        with it("should run no npm when opened"):
+            (self.aliased / "_examples").mkdir()
+            (self.aliased / "_examples" / "example.ts").write_text("export {}", encoding="utf-8")
+            self.app.open(call=ToolCall())
+            expect(self.npm.calls).to(equal([]))
+
+    with context("whose tsconfig cannot be read"):
+        with it("should refuse, naming the file"):
+            (self.folder / "tsconfig.json").write_text("{ not json", encoding="utf-8")
+            expect(lambda: self.app.package.is_current).to(raise_error(AppSourcesUnreadable, contain("tsconfig.json")))
 
 
 with description("an app's server"):

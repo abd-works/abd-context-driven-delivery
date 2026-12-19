@@ -1074,15 +1074,19 @@ class Overlay:
 
 class FilteredNode(NodeAnswer):
     """One node a filter matches, with the ids of the nodes above and below it, by which a view finds each, its rules
-    and its metrics, the figures measured of it among them."""
+    and its metrics, the figures measured of it among them. Each rule is named by its slug, its status and its
+    violations (*RuleOnNode*), and its text comes once in an answer, on the first node that names it (``rule_texts``):
+    sent on every node, the texts made 630 KB of a 970 KB answer for the 68 nodes of one story's folder (card
+    6016e7e26b03)."""
 
-    def __init__(self, node: Node, ancestors: list[Node], rules: list[GraphRule], metrics: list[NodeMetric] | None = None, unchecked: str = "", not_read: str = "") -> None:
+    def __init__(self, node: Node, ancestors: list[Node], rules: list[GraphRule], metrics: list[NodeMetric] | None = None, unchecked: str = "", not_read: str = "", rule_texts: dict[str, str] | None = None) -> None:
         super().__init__(node)
         self._unchecked = unchecked
         self._not_read = not_read
         self._metrics = list(metrics or [])
         self._ancestors = list(ancestors)
         self._rules = list(rules)
+        self._rule_texts = dict(rule_texts or {})
 
     @property
     @data_field
@@ -1115,8 +1119,23 @@ class FilteredNode(NodeAnswer):
 
     @property
     @data_field
-    def rules(self) -> list[GraphRule]:
-        return list(self._rules)
+    def rules(self) -> list[RuleOnNode]:
+        """The rules of its node the filter keeps, each named by its slug with its status and violations; their texts
+        are in the ``rule_texts`` of the first node of the answer that names them."""
+        return [RuleOnNode(rule) for rule in self._rules]
+
+    @property
+    @data_field
+    def outdated_rules(self) -> list[str]:
+        """The slug of each of its ``rules`` whose violations here may no longer be so (``GraphRule.may_be_outdated``)."""
+        return [rule.slug for rule in self._rules if rule.may_be_outdated]
+
+    @property
+    @data_field
+    def rule_texts(self) -> dict[str, str]:
+        """What each rule it is the first node of its answer to name asks for, by the rule's slug; empty when every rule
+        it names came on a node before it."""
+        return dict(self._rule_texts)
 
     @property
     @data_field
