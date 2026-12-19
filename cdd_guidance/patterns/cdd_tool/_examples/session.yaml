@@ -5,22 +5,23 @@
 # generated node sits what extends, wraps, runs or shows it. The app is a second root, joined by links. A node is written once, where it is
 # owned; anywhere else it is named by a reference (-> Name).
 #
-# Every node says its overlay type (type:) and, where it sub-types one, the Clean Engineering node it refines (is:).
+# Every node says its overlay type (type:) and, where it sub-types one, the Clean Engineering type it is (is:) and the
+# one Clean Engineering node it refines (refines:), joined by identity. The id, path, parameters and return type are
+# kept on that Clean Engineering node alone, and read through refines.
 # Session has 12 data fields and over 40 operations; the example follows one field and four operations.
 # The app's part is the pattern, not today's code (Backlog: "Check guidance panel app against CDD tool pattern").
 
 space.session:
   type: cddDomainModule
   is: module
-  path: space/session/
+  refines: -> Clean Engineering module space.session, in space/session/
   moduleContext: space/session/.context/module-context.md
   domainClasses:
 
     Session:
       type: cddDomainClass
       is: class
-      id: space.session.Session
-      path: space/session/session.py
+      refines: -> Clean Engineering class Session, in space/session/session.py
       toolset: session
       languageAdapter: typescript
       identity: [session_file]
@@ -29,14 +30,13 @@ space.session:
         SessionLogTools:
           type: cddSharedBase
           is: class
-          id: space.session.SessionLogTools
+          refines: -> Clean Engineering class SessionLogTools
           operations:
             mark_loop:
               type: cddAgenticOperation
               is: operation
+              refines: -> Clean Engineering operation mark_loop
               annotations: ["@mcp", "@command", "@agent_tool"]
-              parameters: ["call: ToolCall"]
-              returnType: str
               publishes:
                 session.mark_loop: {type: cddMcpTool, publishedBy: McpInstallation}
                 /mark-loop: {type: cddCommand, publishedBy: CommandInstallation, path: .claude/commands/space/session/mark-loop.md}
@@ -47,6 +47,7 @@ space.session:
         title:
           type: cddDataField
           is: property
+          refines: -> Clean Engineering property title
           annotations: ["@property", "@data_field"]
           valueType: str
 
@@ -54,24 +55,22 @@ space.session:
         show:
           type: cddAgenticOperation
           is: operation
+          refines: -> Clean Engineering operation show
           annotations: ["@idempotent", "@mcp", "@agent_tool", "@noSessionLog"]
-          returnType: Session
           publishes:
             session.show: {type: cddMcpTool, publishedBy: McpInstallation}
         choose_workpath:
           type: cddAgenticOperation
           is: operation
+          refines: -> Clean Engineering operation choose_workpath
           annotations: ["@mcp", "@agent_tool", "@noSessionLog"]
-          parameters: ["path: str = ''"]
-          returnType: Session
           publishes:
             session.choose_workpath: {type: cddMcpTool, publishedBy: McpInstallation}
         close:
           type: cddAgenticOperation
           is: operation
+          refines: -> Clean Engineering operation close
           annotations: ["@mcp", "@command", "@agent_tool"]
-          parameters: ["call: ToolCall"]
-          returnType: None
           publishes:
             session.close: {type: cddMcpTool, publishedBy: McpInstallation}
             /close-session: {type: cddCommand, publishedBy: CommandInstallation, path: .claude/commands/space/session/close-session.md}
@@ -82,8 +81,8 @@ space.session:
         Session:                              # the TypeScript class of the same name
           type: cddGeneratedModel
           is: class
+          refines: -> Clean Engineering class Session, in {install}/language-adapters/typescript/space/session/session.ts
           isGenerated: true
-          path: "{install}/language-adapters/typescript/space/session/session.ts"
           dataType: SessionData
           mirrors: -> space.session.Session
           fields: [title]
@@ -92,10 +91,11 @@ space.session:
             SessionAdapter:
               type: cddGeneratedAdapter
               is: class
+              refines: -> Clean Engineering class SessionAdapter
               isGenerated: true
               calls: [-> session.show, -> session.choose_workpath, -> session.mark_loop, -> session.close]
               through:
-                CddConnection: {type: cddBaseComponent, is: class, installedAs: "@cdd/cdd-connection"}
+                CddConnection: {type: cddBaseComponent, is: class, refines: "-> Clean Engineering class CddConnection", installedAs: "@cdd/cdd-connection"}
               runBy:
                 sessionRoutes:
                   type: cddGeneratedRoutes    # a constant, CddRoute[]
@@ -105,12 +105,14 @@ space.session:
             SessionClientGenerated:
               type: cddGeneratedClient
               is: class
+              refines: -> Clean Engineering class SessionClientGenerated
               isGenerated: true
               postsTo: -> sessionRoutes
               dependsOn:
                 SessionEdits:
                   type: cddGeneratedEdits
                   is: class
+                  refines: -> Clean Engineering class SessionEdits
                   isGenerated: true
                   names: [-> session.choose_workpath]
               extendedBy: {}                  # cddHandWrittenClient: none for a session
@@ -119,18 +121,18 @@ space.session:
                 useSession:
                   type: cddGeneratedViewState
                   is: operation
+                  refines: -> Clean Engineering operation useSession, in {install}/language-adapters/typescript/space/session/session-views.tsx
                   isGenerated: true
-                  path: "{install}/language-adapters/typescript/space/session/session-views.tsx"
               shownBy:
                 SessionViewGenerated:
                   type: cddGeneratedView
                   is: operation
+                  refines: -> Clean Engineering operation SessionViewGenerated, in {install}/language-adapters/typescript/space/session/session-views.tsx
                   isGenerated: true
-                  path: "{install}/language-adapters/typescript/space/session/session-views.tsx"
                   uses: -> useSession
                   composes:
-                    ReadOnlyField: {type: cddBaseComponent, is: operation, installedAs: "@cdd/cdd-views"}    # one for each data field
-                    OperationForm: {type: cddBaseComponent, is: operation, installedAs: "@cdd/cdd-views"}    # one for each operation
+                    ReadOnlyField: {type: cddBaseComponent, is: operation, refines: "-> Clean Engineering operation ReadOnlyField", installedAs: "@cdd/cdd-views"}    # one for each data field
+                    OperationForm: {type: cddBaseComponent, is: operation, refines: "-> Clean Engineering operation OperationForm", installedAs: "@cdd/cdd-views"}    # one for each operation
                   wrappedBy: {}               # cddHandWrittenView: none for a session
 
                   drawnBy: -> panel.apps.guidance_panel.GuidancePage    # a link to the app's own hierarchy, below
@@ -141,25 +143,25 @@ space.session:
 panel.apps.guidance_panel:
   type: cddApp
   is: module
-  path: panel/apps/guidance_panel/
+  refines: -> Clean Engineering module panel.apps.guidance_panel, in panel/apps/guidance_panel/
   panes: [knowledge_graph, file_explorer, content_viewer, story_ui]    # apps with no server of their own
   root:
     GuidancePanel:
       type: cddAppRoot
       is: class
-      path: panel/apps/guidance_panel/guidance-panel.ts
+      refines: -> Clean Engineering class GuidancePanel, in panel/apps/guidance_panel/guidance-panel.ts
       instantiates: -> space.session.Session / SessionClientGenerated    # SessionClientGenerated.named(api, name)
   page:
     GuidancePage:
       type: cddAppPage
       is: operation
-      path: panel/apps/guidance_panel/guidance-page.tsx
+      refines: -> Clean Engineering operation GuidancePage, in panel/apps/guidance_panel/guidance-page.tsx
       draws: -> space.session.Session / SessionViewGenerated
   server:
     answer:
       type: cddAppServer
       is: operation
-      path: panel/apps/guidance_panel/server.ts
+      refines: -> Clean Engineering operation answer, in panel/apps/guidance_panel/server.ts
       serves: -> space.session.Session / sessionRoutes
       through: -> CddConnection
 

@@ -424,7 +424,7 @@ globs: "**/*.py,**/*-views.tsx,**/*-adapter.ts,**/*-routes.ts,**/cdd-connection*
 
 Whenever you create, alter, or delete a Python domain class, an operation an agent or an app calls, or TypeScript that reaches a domain class through its MCP tools. Follow these rules.
 
-These rules are the ones a judge, a scan of the code or the running system decides. What a node holds and links to, such as a toolset named after its domain class, one MCP tool for each published operation, and generated classes nobody writes by hand, is stated once in the pattern's schemas (`practices/*/model/schema.yaml`) and checked there, so it is not repeated as a rule. Each rule below is listed in the schema under the node types it judges.
+These rules are the ones a judge, a scan of the code or the running system decides. What a node holds and links to, such as a toolset named after its domain class, one MCP tool for each published operation, and generated classes nobody writes by hand, is stated once in the pattern's schemas (`practices/*/model/schema.yaml`) and checked there, so it is not repeated as a rule. Each rule below is listed in the schema under the node types it judges. A node of the pattern that refines a Clean Engineering node is linked to it by `refines`, exactly one, and reaches that node's id, path, parameters and return type through the link, so each is kept once, on the Clean Engineering node.
 
 ### The domain class
 

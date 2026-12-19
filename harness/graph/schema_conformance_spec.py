@@ -264,6 +264,10 @@ with description("conforms to schema"):
                 self.graph.edges.relate("baseClass", self.shelf, _node(self.practice, "CddSharedBase", "ShelfLogTools"))
                 expect(self._of("baseClass")).to(be_empty)
 
+        with context("that refines no Clean Engineering node"):
+            with it("should fail naming the refines it lacks"):
+                expect([gap for gap in self._of("refines") if gap.startswith("CddDomainClass 'ShelfTools' has no refines relationship to OoadClass")]).to(have_len(1))
+
         with context("of a practice whose schema writes no cardinality"):
             with it("should not judge the type of a node its relationship leads to"):
                 lines = _node(self.practice, "Relationship", "lines")

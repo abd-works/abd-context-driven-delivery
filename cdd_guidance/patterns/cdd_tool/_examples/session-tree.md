@@ -1,59 +1,59 @@
 # Session example as one hierarchy
 
-`session.yaml` drawn as a single tree. The root is the domain module; it holds the domain class, the Python class every other node comes from. Under the class sit what it has and what is generated from it, and under each generated node what extends, runs or shows it. The app is a second root in its own area, joined to the tool only by links, each written at both ends. A node appears once, where it is owned; `→ Name` is a reference to a node drawn elsewhere in the tree.
+`session.yaml` drawn as a single tree. The root is the domain module; it holds the domain class, the Python class every other node comes from. Under the class sit what it has and what is generated from it, and under each generated node what extends, runs or shows it. The app is a second root in its own area, joined to the tool only by links, each written at both ends. A node appears once, where it is owned; `→ Name` is a reference to a node drawn elsewhere in the tree. Each node of a type that refines a Clean Engineering type ends with `refines →` the one Clean Engineering node it types, of the same name and place; that node keeps the id, path, parameters and return type, and the overlay's node reads them through refines.
 
 ```
-space.session  (cddDomainModule)  space/session/
-└─ Session  (cddDomainClass)  toolset "session"
+space.session  (cddDomainModule)  refines → package space.session
+└─ Session  (cddDomainClass)  toolset "session"  refines → class Session
    │
    ├─ baseClass
-   │  └─ SessionLogTools  (cddSharedBase)   …and six more shared bases
-   │     └─ mark_loop  (cddAgenticOperation)  @mcp @command @agent_tool
+   │  └─ SessionLogTools  (cddSharedBase)   …and six more shared bases  refines → class SessionLogTools
+   │     └─ mark_loop  (cddAgenticOperation)  @mcp @command @agent_tool  refines → operation mark_loop
    │        ├─ publishes  session.mark_loop  (cddMcpTool)
    │        └─ publishes  /mark-loop  (cddCommand)
    │
    ├─ dataFields
-   │  └─ title  (cddDataField)  @property @data_field
+   │  └─ title  (cddDataField)  @property @data_field  refines → property title
    │
    ├─ operations
-   │  ├─ show  (cddAgenticOperation)  @idempotent @mcp @agent_tool
+   │  ├─ show  (cddAgenticOperation)  @idempotent @mcp @agent_tool  refines → operation show
    │  │  └─ publishes  session.show  (cddMcpTool)
-   │  ├─ choose_workpath  (cddAgenticOperation)  @mcp @agent_tool
+   │  ├─ choose_workpath  (cddAgenticOperation)  @mcp @agent_tool  refines → operation choose_workpath
    │  │  └─ publishes  session.choose_workpath  (cddMcpTool)
-   │  └─ close  (cddAgenticOperation)  @mcp @command @agent_tool
+   │  └─ close  (cddAgenticOperation)  @mcp @command @agent_tool  refines → operation close
    │     ├─ publishes  session.close  (cddMcpTool)
    │     └─ publishes  /close-session  (cddCommand)
    │
    ├─ testedBy  → story "Switch Session" / domainStory   (link into the Stories practice)
    │
    └─ generates
-      └─ Session  (cddGeneratedModel)  mirrors → space.session.Session
+      └─ Session  (cddGeneratedModel)  mirrors → space.session.Session  refines → class Session
          │
-         ├─ extendedBy  SessionAdapter  (cddGeneratedAdapter)
+         ├─ extendedBy  SessionAdapter  (cddGeneratedAdapter)  refines → class SessionAdapter
          │  ├─ calls  → session.show, → session.choose_workpath, → session.mark_loop, → session.close
          │  ├─ through  CddConnection  (cddBaseComponent)
          │  └─ runBy  sessionRoutes  (cddGeneratedRoutes)
          │     └─ servedBy  → answer   (link into the app's hierarchy)
          │
-         └─ extendedBy  SessionClientGenerated  (cddGeneratedClient)
+         └─ extendedBy  SessionClientGenerated  (cddGeneratedClient)  refines → class SessionClientGenerated
             ├─ postsTo  → sessionRoutes
-            ├─ dependsOn  SessionEdits  (cddGeneratedEdits)
+            ├─ dependsOn  SessionEdits  (cddGeneratedEdits)  refines → class SessionEdits
             │  └─ names  → session.choose_workpath
             ├─ extendedBy  (cddHandWrittenClient)  none for a session
-            ├─ readBy  useSession  (cddGeneratedViewState)
-            └─ shownBy  SessionViewGenerated  (cddGeneratedView)
+            ├─ readBy  useSession  (cddGeneratedViewState)  refines → operation useSession
+            └─ shownBy  SessionViewGenerated  (cddGeneratedView)  refines → operation SessionViewGenerated
                ├─ uses  → useSession
                ├─ composes  ReadOnlyField, OperationForm  (cddBaseComponent)
                ├─ wrappedBy  (cddHandWrittenView)  none for a session
                └─ drawnBy  → GuidancePage   (link into the app's hierarchy)
 
-panel.apps.guidance_panel  (cddApp)  a root of its own, in the app's area
+panel.apps.guidance_panel  (cddApp)  a root of its own, in the app's area  refines → module panel.apps.guidance_panel
 ├─ panes  knowledge_graph, file_explorer, content_viewer, story_ui
-├─ root  GuidancePanel  (cddAppRoot)  a class
+├─ root  GuidancePanel  (cddAppRoot)  a class  refines → class GuidancePanel
 │  └─ instantiates  → SessionClientGenerated   (link into the tool's hierarchy)
-├─ page  GuidancePage  (cddAppPage)  a function component
+├─ page  GuidancePage  (cddAppPage)  a function component  refines → operation GuidancePage
 │  └─ draws  → SessionViewGenerated   (link into the tool's hierarchy)
-├─ server  answer  (cddAppServer)
+├─ server  answer  (cddAppServer)  refines → operation answer
 │  ├─ serves  → sessionRoutes
 │  └─ through  → CddConnection
 └─ testedBy  → story "Switch Session" / sharedStory   (link into the Stories practice)
