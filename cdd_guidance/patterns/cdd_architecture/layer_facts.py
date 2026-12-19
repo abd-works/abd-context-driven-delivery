@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import functools
 import re
-from pathlib import PurePosixPath
+from pathlib import Path, PurePosixPath
 
 from cdd_guidance.patterns.cdd_architecture import fact_names
 from cdd_guidance.patterns.fact_file import FactFile
@@ -47,11 +47,27 @@ APP_READ_AGAIN = re.compile(
 # operation; an app's server that serves a route (``app.post(...)``) is left alone.
 ROUTE_POSTED = re.compile(r"(?<![\w$])(?:\w+\.)*api\.post(?:<[^>]*>)?\(|\bfetch\(|\bsendBeacon\(")
 # The answers of the session's reads that carry nodes, kept in an app only as a store of nodes.
-SESSION_NODE_DATA = r"\w*Node\w*Data|ExplorerEntryData|FileEntryData|FolderEntryData|RangeData"
 # A class field of an app declared as a node, a list of nodes, or a map, set or record of them; a field holding a base
 # component made for a type of node, such as `NodeTree<ChangedNodeData>`, is the base held, not a store.
 _FIELD = r"^\s*(?:(?:private|protected|public|readonly|static)\s+)+\w+\??\s*:\s*(?:readonly\s+)?"
 _COLLECTION = r"(?:Map|Set|WeakMap|ReadonlyMap|ReadonlySet|Record|Array|ReadonlyArray)"
+# A member of a type a page keeps, such as its store's state, declared as a node, a list of nodes, or a map, set or record
+# of them; a member typed as a function, such as `onOpen: (source: NodeSourceData) => void`, keeps none.
+_MEMBER = r"^\s*\w+\??\s*:\s*(?:readonly\s+)?"
+# A type the file declares, such as its store's state: its name, and its members on the same line when it is declared on
+# one, else on the lines after it as far as the brace at the start of a line.
+DECLARED_TYPE = re.compile(
+    r"^(?:export\s+)?(?:type\s+(?P<type>\w+)(?:<[^=]*>)?\s*=\s*\{|interface\s+(?P<interface>\w+)(?:<[^{]*>)?(?:\s+extends\s[^{]*)?\s*\{)"
+    r"(?P<inline>.*?)(?:\}\s*;?)?\s*$"
+)
+# A function that takes its arguments as a type the file declares, such as `useSourceComments({ editor, file }:
+# CommentedSource)`: that type is the function's arguments, passed in, not a store.
+_ARGUMENTS_OF = r"\}}\s*:\s*{name}\s*\)"
+# Where an install writes the generated models every page compiles against, from the working copy's root: the shared
+# ones under each IDE's install folder, and each practice's in its web package.
+GENERATED_MODELS = ("*/language-adapters/typescript/**/*.ts", "cdd_guidance/practices/*/web/generated/**/*.ts")
+# One data type a generated model declares, with its body, closed by the brace at the start of a line.
+DATA_TYPE = re.compile(r"^export type (?P<name>\w+) = \{\n(?P<body>.*?)^\}", re.MULTILINE | re.DOTALL)
 # The extends clause of a class: what it is a sub-type of, as far as its body or the interfaces it implements.
 SUB_TYPED = re.compile(r"\bclass\s+\w+(?:<[^{]*?>)?\s+extends\s+(?P<bases>[^{]*?)(?:\bimplements\b|\{|$)")
 GENERATED_CLASS = re.compile(r"\b\w+Generated\b")
@@ -107,6 +123,45 @@ class NodeToolsets:
 NODE_TOOLSETS = NodeToolsets()
 
 
+class NodeDataTypes:
+    """The data types of a working copy that carry nodes, read from the generated models its pages compile against: the
+    graph's node and each node toolset's data, read from the Python classes, and every type the models declare with a
+    field that carries one of those, however deep. A list of names kept by hand, or a match on how a name ends, missed
+    the members a page kept of each file (``NodeSourceData``, card 48669ed1404d), so a store of nodes went unreported."""
+
+    def __init__(self, root: Path) -> None:
+        self._root = root
+
+    @functools.cached_property
+    def names(self) -> frozenset[str]:
+        """Each data type that carries a node, such as NodeData, StoryData and NodeSourceData."""
+        from harness.graph.graph import Node
+
+        carrying = {f"{Node.__name__}Data", *NODE_TOOLSETS.data_names}
+        bodies = self._bodies
+        while True:
+            more = {name for name, body in bodies.items() if name not in carrying and carrying & set(re.findall(r"\b\w+\b", body))}
+            if not more:
+                return frozenset(carrying)
+            carrying |= more
+
+    @property
+    def _bodies(self) -> dict[str, str]:
+        bodies: dict[str, str] = {}
+        for pattern in GENERATED_MODELS:
+            for model in self._root.glob(pattern):
+                for declared in DATA_TYPE.finditer(model.read_text(encoding="utf-8", errors="replace")):
+                    bodies[declared["name"]] = bodies.get(declared["name"], "") + declared["body"]
+        return bodies
+
+
+@functools.cache
+def node_data_types(root: Path) -> frozenset[str]:
+    """The data types that carry nodes in the working copy at root, read once for each working copy: an install that
+    changes the models is read again when the cdd server starts again, as it does after every install."""
+    return NodeDataTypes(root).names
+
+
 @functools.cache
 def tool_name() -> re.Pattern[str]:
     """The name of a cdd tool written as text, alone or inside a longer string or template, such as
@@ -121,13 +176,17 @@ def tool_name() -> re.Pattern[str]:
 
 
 @functools.cache
-def node_store() -> re.Pattern[str]:
-    """A class field, a map, a set or a React state declared to hold nodes: a node toolset's generated data, or an answer
-    of the session's reads that carries nodes."""
-    types = "|".join([*NODE_TOOLSETS.data_names, SESSION_NODE_DATA])
-    return re.compile(
-        rf"{_FIELD}(?:{_COLLECTION}<[^;=]*?\b(?:{types})\b|(?:{types})\b)"
-        rf"|\bnew\s+(?:Map|Set|WeakMap)<[^;]*?\b(?:{types})\b|\buse(?:State|Ref)<[^;]*?\b(?:{types})\b"
+def node_store(root: Path) -> tuple[re.Pattern[str], re.Pattern[str]]:
+    """Two patterns of a store of nodes, each naming a data type the generated models of the working copy at root say
+    carries a node (*NodeDataTypes*): a class field, a map, a set or a React state declared to hold them, on any line;
+    and a member declared as a collection of them, on a line of a type the file declares (``LayerFile.node_stores``)."""
+    types = "|".join(sorted(node_data_types(root)))
+    return (
+        re.compile(
+            rf"{_FIELD}(?:{_COLLECTION}<[^;=]*?\b(?:{types})\b|(?:{types})\b)"
+            rf"|\bnew\s+(?:Map|Set|WeakMap)<[^;]*?\b(?:{types})\b|\buse(?:State|Ref)<[^;]*?\b(?:{types})\b"
+        ),
+        re.compile(rf"{_MEMBER}(?:{_COLLECTION}<[^;=]*?\b(?:{types})\b|(?:{types})\b)"),
     )
 
 
@@ -147,7 +206,12 @@ _PRACTICE_WEB = re.compile(r"^cdd_guidance/practices/[^/]+/web/(?P<inside>.+)$")
 
 class LayerFile(FactFile):
     """One TypeScript file of a practice's web package or an app, read once: the node type of its layer, with the lines it
-    holds that belong to another layer; any other file, and a test, becomes no node."""
+    holds that belong to another layer; any other file, and a test, becomes no node. root is the working copy's, whose
+    generated models say which data types carry nodes."""
+
+    def __init__(self, relative: str, text: str, root: Path) -> None:
+        super().__init__(relative, text)
+        self._root = root
 
     @property
     def node_type(self) -> str:
@@ -182,7 +246,7 @@ class LayerFile(FactFile):
                 fact_names.NODE_LOGIC: self.lines_matching(NODE_READ, tool_name()),
                 fact_names.GENERATED_IMPORTS: self.lines_matching(GENERATED_IMPORT),
                 fact_names.NODE_CLIENT_CALLS: self.node_client_calls(),
-                fact_names.NODE_STORES: self.lines_matching(node_store()),
+                fact_names.NODE_STORES: self.node_stores(),
                 fact_names.READS_AGAIN: self.lines_matching(APP_READ_AGAIN),
                 fact_names.ROUTES_POSTED: self.lines_matching(ROUTE_POSTED),
             }
@@ -211,6 +275,29 @@ class LayerFile(FactFile):
             for found in SUB_TYPED.finditer(line)
             for generated in dict.fromkeys(GENERATED_CLASS.findall(found["bases"]))
         ]
+
+    def node_stores(self) -> list[list]:
+        """[line, code] of each line that declares a store of nodes: a field, a map, a set or a React state anywhere, and a
+        member holding nodes in a type the file declares, unless a function of the file takes that type as its
+        arguments."""
+        anywhere, member = node_store(self._root)
+        found, declaring = [], False
+        for number, line in enumerate(self._source.text.splitlines(), 1):
+            if declaring and line.startswith("}"):
+                declaring = False
+            if COMMENT_LINE.match(line):
+                continue
+            declared = DECLARED_TYPE.match(line)
+            members = declared["inline"].split(";") if declared and self._kept(declared["type"] or declared["interface"]) else []
+            if anywhere.search(line) or (declaring and member.search(line)) or any(member.search(each) for each in members):
+                found.append([number, line.strip()])
+            if declared and not declared["inline"].strip():
+                declaring = self._kept(declared["type"] or declared["interface"])
+        return found
+
+    def _kept(self, name: str) -> bool:
+        """Whether the type the file declares as name may be kept: no function of the file takes it as its arguments."""
+        return re.search(_ARGUMENTS_OF.format(name=re.escape(name)), self._source.text) is None
 
     def lines_matching(self, *patterns: re.Pattern[str]) -> list[list]:
         """[line, code] of each line any of patterns finds, a line that is only a comment left out."""

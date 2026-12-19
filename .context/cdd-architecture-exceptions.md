@@ -19,18 +19,18 @@ Paths below are from the repository root. `app/` means `panel/apps/guidance_pane
 | App | (a) | (b) | (c) | (d) | (e) | (f) | (g) | Total |
 |---|---|---|---|---|---|---|---|---|
 | Knowledge Graph | 1 | 0 | 1 | 0 | 2 | 1 | 0 | 5 |
-| File Explorer | 1 | 0 | 1 | 1 | 2 | 0 | 0 | 5 |
+| File Explorer | 1 | 0 | 2 | 1 | 2 | 1 | 0 | 7 |
 | Content Viewer | 1 | 1 | 1 | 0 | 1 | 1 | 0 | 5 |
 | Story UI | 0 | 1 | 1 | 1 | 1 | 0 | 1 | 5 |
 | Guidance panel's own functions | 1 | 1 | 2 | 1 | 1 | 1 | 10 | 17 |
-| **All** | **4** | **3** | **6** | **3** | **7** | **3** | **11** | **37** |
+| **All** | **4** | **3** | **7** | **3** | **7** | **4** | **11** | **39** |
 
 (g) counts story folders, one each, not files. Four gaps in the architecture document itself are listed at the end.
 
 ## The causes most exceptions share
 
 1. **Python does not answer the filters and the counts.** The trees kept to the chosen types, when counts are read again, which files a file bar lists, whether a card shows its scenarios and a practice's fidelities are worked out in TypeScript (Knowledge Graph e1 and e2, File Explorer e1, Story UI e1, panel e1). Certain.
-2. **State kept beside the tool's answer, or read again on a timer.** The chosen nodes, the File Explorer's store, the source view's reached nodes, where fixes are sent and the windows hub (File Explorer e2, Content Viewer c1 and e1, panel c1 and c2). Certain.
+2. **State kept beside the tool's answer, or read again on a timer.** The chosen nodes, the File Explorer's store and the nodes it keeps, the source view's reached nodes, where fixes are sent and the windows hub (File Explorer c2 and e2, Content Viewer c1 and e1, panel c1 and c2). Certain.
 3. **The old three-file story test layout** in the guidance panel's ten story folders (panel g1-g10). Certain.
 
 ## Knowledge Graph (`panel/apps/knowledge_graph`)
@@ -53,9 +53,11 @@ Also: the story *Generate Base UI Components For Knowledge Graph Nodes* (`.conte
 |---|---|---|---|---|---|
 | a1 | The file list is drawn by its own view, not built from `FileListViewGenerated`, and the model does not say it started from it | `panel/apps/file_explorer/file-list-view.tsx` | `read-files-through-the-file-manager`; `views-are-kept-source` | medium | likely |
 | c1 | Draws its own loading words ("Reading the session's graph…", waiting for files), beside the base's own for a tree read | `panel/apps/file_explorer/files-graph-view.tsx` 263-264; `base/tree-read-shown.ts` 36 | gap G1 | small | certain |
+| c2 | The Files store keeps nodes the session read, in five members of its state: a linked file, the graph view's trees, the open file, the files open beside it, and the members each file reaches, filled by `FileMembers.read` (`file-members.ts` 38). An open file holds nodes because each step's callout carries the node it calls (`SessionFileData.steps`, `StepCalloutData.target`) | `app/shared/files/files-state.ts` 18, 25, 66, 86, 90 | `state-lives-behind-the-tool`; `app-holds-page-and-layout-only` (a store of nodes) | large | certain |
 | d1 | A node's remove is sent through the graph's generated client in the app (`FilesGraph.removed`), not by the base | `app/shared/files/files-graph.ts` 214-223 | `app-holds-page-and-layout-only` (a call of a node's generated client in an app) | small | certain |
 | e1 | Which files each "files shown" choice lists (All, Changes) is picked in the page from the flags Python answers | `app/shared/files/file-bar.ts` 105-109 | `domain-lives-in-python` | small | likely |
 | e2 | The page keeps a store of what is chosen, pressed, followed and filtered (`FilesState`). Presentation state is allowed there; chosen nodes and the filter are not presentation | `app/shared/files/files-state.ts` | `view-state-lives-in-the-domain` | large | likely |
+| f1 | A second rule of telling the chat of a failure once: `FilesNotices.tellChat` sends a failure each time `FailureFixes.show` says the page shows it anew, beside the base's `ChatToldFailures`, which every other page holds. It stays because `ChatToldFailures` also watches how the chat's fix comes along (`FailureFixWatch`) and tells a failure met again once each `tellAgainAfterMs`; the Files pane draws no fix stages, and its failures stay told while they show, so holding the base would read fix stages nobody draws. It comes off when the base splits telling once from watching the fix | `app/shared/files/files-notices.ts` 30, 44 | `one-class-per-object` (one rule of telling the chat once) | medium | certain |
 
 ## Content Viewer (`panel/apps/content_viewer`, `app/shared/files/chosen-nodes.ts`, `app/shared/source`)
 
@@ -111,7 +113,7 @@ These are not exceptions in the code: the document says too little for the code 
 
 1. **Write the missing part of the architecture** (G1, G3-G5) and the scenarios of *Generate Base UI Components For Knowledge Graph Nodes*, so the rest has something to be checked against. No code.
 2. **The Knowledge Graph's tree entries on their practice's base view**, with the Node Editor's Rename on the base's field edit. Clears Knowledge Graph a1, panel d1.
-3. **Node logic out of the apps**: the File Explorer's remove, the page-files route and the source view's reached nodes go to the base or a generated client. Clears File Explorer d1, Content Viewer b1 and c1.
+3. **Node logic out of the apps**: the File Explorer's remove, the page-files route and the source view's reached nodes go to the base or a generated client. Clears File Explorer d1, Content Viewer b1 and c1. The Files store's nodes (File Explorer c2) follow them, a large move of its own: the base keeps what it reads and the store keeps the paths.
 4. **Loading words on the node**: the base's words for a node and a tree that is read. Clears Knowledge Graph c1, File Explorer c1, Story UI c1.
 5. **No read on a timer**: where fixes are sent and the windows hub follow the page's one held call. Clears panel c1 and c2.
 6. **Python answers the filters and the counts.** Clears the (e) lines.

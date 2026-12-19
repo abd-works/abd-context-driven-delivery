@@ -83,9 +83,9 @@ class ParsedFile:
     each read, with the practice it builds on and its parts looked for beside it, since those can be added or removed
     without the module changing."""
 
-    def __init__(self, relative: str, text: str) -> None:
+    def __init__(self, relative: str, text: str, root: Path) -> None:
         self.relative = relative
-        made_of = (AccessFile(relative, text), ModelParseFile(relative, text), LayerFile(relative, text))
+        made_of = (AccessFile(relative, text), ModelParseFile(relative, text), LayerFile(relative, text, root))
         self.facts = [(made.node_type, made.facts) for made in made_of if made.node_type]
         self.practice_text = text if PracticeFile(relative, text, Path(".")).is_module else None
 
@@ -118,7 +118,7 @@ class ParsedFiles:
             self.passed_over.add(relative)
             LOG.warning("the architecture overlay passed over %s, which it could not read: %s", relative, unreadable)
             return None
-        parsed = ParsedFile(relative, text)
+        parsed = ParsedFile(relative, text, Path(str(file)[: len(str(file)) - len(relative)]))
         self._kept[file] = (stamp, parsed)
         return parsed
 

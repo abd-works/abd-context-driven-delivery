@@ -276,9 +276,10 @@ with story("Edit Node In Practice Explorer"):
             expect([file in told for file in (PYTHON, TYPESCRIPT, JAVASCRIPT)]).to(equal([False, True, True]))
             self.page.leave()
     # The page's side, the Node Editor and every pane's marks letting the removed node and the nodes under it go, by the
-    # path each was pressed with, once graph.batch answers, is proven in node-graph-view.test.tsx ("should tell the
-    # node removed") and chosen-nodes.test.tsx ("with a node removed while nodes under it are chosen"); here the remove
-    # as the tree sends it, and the paths the page clears by.
+    # path each was pressed with, once graph.batch answers, is proven in
+    # cdd_guidance/practices/stories/web/knowledge-graph-entries.spec.tsx ("should tell the node removed") and
+    # chosen-nodes.test.tsx ("with a node removed while nodes under it are chosen"); here the remove as the tree sends
+    # it, and the paths the page clears by.
     with scenario("A node removed leaves the Node Editor and the marks of every pane"):
         with given("the Knowledge Graph Explorer shows the scenario *Add one book* of the story *Add Book To Cart*, with its steps"):
             self.page = KnowledgeGraphPage()
@@ -302,7 +303,8 @@ with story("Edit Node In Practice Explorer"):
             expect([name for name in ("Add one book", *ONE_BOOK_STEPS[1:]) if name in self.page.names()]).to(equal([]))
             self.page.leave()
     # The page's side, the class drawn back where it was and the Node Editor still editing it, is proven in
-    # node-graph-view.test.tsx ("should tell nothing of a remove the graph refused"); here the refusal graph.batch answers.
+    # cdd_guidance/practices/stories/web/knowledge-graph-entries.spec.tsx ("should tell nothing of a remove the graph
+    # refused"); here the refusal graph.batch answers.
     with scenario("A remove the graph refuses leaves the node in the Node Editor"):
         with given("the domain model holds the aggregate *Cart*, whose only root, the class *Cart*, holds other classes"):
             self.page = KnowledgeGraphPage()
@@ -328,7 +330,9 @@ with story("Edit Node In Practice Explorer"):
         # outline-examples: {"screen": {"example": "screen", "practice": "UX", "kind": "screen", "node": "Cart", "renamed": "Shopping Cart", "tool": "screen"}, "aggregate": {"example": "aggregate", "practice": "DDD", "kind": "aggregate", "node": "Cart", "renamed": "Basket", "tool": "aggregate"}, "class": {"example": "class", "practice": "Clean Engineering", "kind": "class", "node": "Shelf", "renamed": "Bookshelf", "tool": "ooad-class"}, "context": {"example": "context", "practice": "BDD", "kind": "context", "node": "with an empty cart", "renamed": "with no books in the cart", "tool": "context"}, "background": {"example": "background", "practice": "Stories", "kind": "background", "node": "A full cart", "renamed": "A cart of two books", "tool": "background"}, "step": {"example": "step", "practice": "Stories", "kind": "Then step", "node": "the cart holds one book", "renamed": "the cart holds a single book", "tool": "step"}}
         with given("the Knowledge Graph Explorer shows the <kind> *<node>* of the <practice> practice"):
             # The Knowledge Graph registers each practice's node types with their generated client and view
-            # (practice-node-views.ts, proven drawn and renamed in node-graph-view.test.tsx); here the installer writes them.
+            # (practice-node-views.ts, proven drawn in cdd_guidance/practices/stories/web/knowledge-graph-entries.spec.tsx
+            # and renamed in the Node Editor in panel/apps/node_editor/node-editor-view.test.tsx); here the installer
+            # writes them.
             self.written = _practice_node_adapters()
         with when("the Person opens *<node>* in the Node Editor and renames it to *<renamed>*"):
             # client = XClientGenerated.named(api, node.file_named_by_tools, node.path); client.rename(renamed)
