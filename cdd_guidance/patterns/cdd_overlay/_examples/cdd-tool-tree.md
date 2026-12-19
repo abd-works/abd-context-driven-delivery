@@ -7,6 +7,9 @@ cddOverlay                                         an overlay's folder under cdd
 ├─ ◆ reading       cddOverlayReading [1]            the GraphOverlay subclass in graph_overlay.py
 ├─ ◆ patternClass  cddOverlayPatternClass [0..1]    only for extras; Pattern finds the reading and rules by convention
 ├─ ◆ sharedRules   cddOverlayRule [0..*]
+├─ ◆ document  cddOverlayDocument [1]  «PatternNode»  {overlay}.md, from templates/cdd_overlay/cddOverlayDocument.md
+│  └─ ◆ sections  cddOverlaySection  «PatternNode»   Overview, Participants, Guidance, Shared rules
+│        → describes  a node type (one Participants entry each) or a rule (one Shared rules bullet each)
 └─ ◆ practiceOverlays  cddPracticeOverlay           clean_engineering and stories always, ux optional
    │  schema  practices/<practice>/model/schema.yaml
    ├─ ◆ rules  cddOverlayRule [0..*]
@@ -60,6 +63,10 @@ class). `cddHandWrittenView` also shows its template and tools, as the worked ex
 ```
 cdd_tool  (cddOverlay)  cdd_guidance/patterns/cdd_tool/   refines → package cdd_guidance.patterns.cdd_tool
 │  reading  CddToolOverlay  graph_overlay.py
+│  ◆ document  cdd_tool.md «PatternNode»
+│     ├─ ## Overview → ### Participants: one ### per node type, such as Session, SessionAdapter, Installer «PatternNode»
+│     ├─ ## Guidance
+│     └─ ## Shared rules: one bullet per rule, such as views-start-from-the-generated-view «PatternNode»
 │  pattern class  CddTool  cdd_tool.py  (goes)
 │
 └─ ◆ practiceOverlays  cddPracticeOverlay       clean_engineering and stories always, ux optional

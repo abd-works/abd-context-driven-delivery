@@ -30,7 +30,7 @@ cddOverlay:
   - refinedBy: package [1]    # the way back, from the package; the explorer shows the overlay under it
   - path: "cdd_guidance/patterns/{overlay}/"    # the folder that holds it: a constraint, not a node
   - name: string
-  - document: string
+  - document: cddOverlayDocument [1]    # owns: {overlay}.md, written from its template
   - patternClass: cddOverlayPatternClass [0..1]    # owns: the class a graph applies the overlay by, written only for extras; without one, Pattern finds the reading and rules by convention
   - reading: cddOverlayReading [0..1]    # owns: the class that types the practice's nodes as the overlay's; none for an overlay that only adds rules
   - practiceOverlays: cddPracticeOverlay [1..*]    # owns: one for each practice it lays node types over
@@ -38,7 +38,30 @@ cddOverlay:
   - buildsOn: cddOverlay [0..*]    # link: the overlays it builds on, such as cdd_guidance_tool on cdd_tool
   where:
     - name is the folder's name, the name a graph applies it by
-    - document is {overlay}/{overlay}.md, with Overview, Guidance and Shared rules
+
+cddOverlayDocument:
+  # recognised by: {overlay}/{overlay}.md; a PatternNode, written from templates/cdd_overlay/cddOverlayDocument.md
+  # refines nothing: no practice reads a guidance document's sections into the graph yet; PracticeGuidance reads them
+  # by heading (harness/guidance). Its section tools are proposed, made by the overlay's own code
+  - path: "cdd_guidance/patterns/{overlay}/{overlay}.md"    # the file it is: a constraint, not a node
+  - belongsTo: cddOverlay [1]
+  - overview: cddOverlaySection [1]    # owns: ## Overview, written from the template
+  - participants: cddOverlaySection [1]    # owns: ### Participants under Overview, one #### per node type
+  - guidance: cddOverlaySection [1]    # owns: ## Guidance
+  - sharedRules: cddOverlaySection [1]    # owns: ## Shared rules, one bullet per cddOverlayRule
+  where:
+    - a new overlay's document is written whole from the template, each section with its heading and a line saying what goes there
+    - its sections are edited one at a time by their own node tools (proposed), never by rewriting the file
+
+cddOverlaySection:
+  # recognised by: a heading of an overlay's document; a PatternNode, each kind of section with its own template
+  - heading: string
+  - belongsTo: cddOverlayDocument [1]
+  - describes: cddOverlayNodeType | cddOverlayRule [0..1]    # link: the node type a Participants entry describes, or the rule a Shared rules bullet states
+  where:
+    - a new node type adds its entry under Participants, written from templates/cdd_overlay/participant.md; a new
+      rule adds its bullet under Shared rules, written from templates/cdd_overlay/rule.md
+    - an entry is removed or renamed with the node type or rule it describes
 
 cddOverlayPatternClass:
   # recognised by: the class in {overlay}/{overlay}.py whose base class is Pattern
