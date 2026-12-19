@@ -1,4 +1,4 @@
-import type { ExplorerEntryData, NodeData, RuleOnNodeData } from './graph';
+import type { EntriesBelowData, ExplorerEntryData, NodeData, RuleOnNodeData } from './graph';
 import { pathMoved, type CarriedOnRead, type Drawing, type EditSending, type MovedDrawing } from './drawn-edits';
 
 // What an edit draws on the Knowledge Graph's trees (Drawing, of the base node's sending).
@@ -148,11 +148,13 @@ export class ExplorerTrees {
   // once, whole, and a stage or a format pressed reads nothing).
   keptTo(chosen: TreesChoice, practices: string[] | null): ExplorerTrees {
     const isChosen = choiceOf(chosen);
+    const mayHold = belowChosen(chosen, practices);
     const kept = (entry: ExplorerEntryData): ExplorerEntryData | null => {
       const children = entry.children.map(kept).filter((child): child is ExplorerEntryData => child !== null);
       const isWay = WAY_TYPES.has(entry.node.type);
-      const stays = entry.node.type === 'Practice' || (!isWay && isChosen(entry)) || children.length > 0 || (entry.children.length === 0 && entry.children_left_out > 0);
-      return stays ? { ...entry, children } : null;
+      const leftOut = entry.children.length === 0 && entry.children_left_out > 0 && mayHold(entry.below) ? entry.children_left_out : 0;
+      const stays = (entry.node.type === 'Practice' && !chosen.written_in?.length) || (!isWay && isChosen(entry)) || children.length > 0 || leftOut > 0;
+      return stays ? { ...entry, children, children_left_out: leftOut } : null;
     };
     const roots = this.entries.filter((root) => practices === null || !root.node.practice || practices.includes(root.node.practice));
     return new ExplorerTrees(roots.map(kept).filter((root): root is ExplorerEntryData => root !== null), this.firstRead, this.firstIds);
@@ -276,6 +278,24 @@ function choiceOf({ types = [], written_in = [], formats = [] }: TreesChoice): (
   const groups = new Set(formats);
   const isAmong = (named: Set<string>, held: string[] | undefined): boolean => named.size === 0 || (held ?? []).some((each) => named.has(each));
   return (entry) => (shownTypes.size === 0 || shownTypes.has(typeWords(entry.node.type))) && isAmong(files, entry.files) && isAmong(groups, entry.format_groups);
+}
+
+// Whether the entries a closed entry left out may hold one in choice, from what the server says lies below it
+// (EntriesBelow): of a node type it names, of a practice on, and, while that is all that lies below, in a format group
+// and a file it names. Past the few files it names, the files below are not known, so a files choice keeps the entry,
+// which may then open to nothing. An entry that says nothing of what lies below may hold anything.
+function belowChosen({ types = [], formats = [], written_in = [] }: TreesChoice, practices: string[] | null): (below: EntriesBelowData | null | undefined) => boolean {
+  const shownTypes = new Set(types.map(typeWords));
+  const groups = new Set(formats);
+  const files = new Set(written_in);
+  return (below) => {
+    if (!below) return true;
+    if (practices !== null && below.practices.length > 0 && !below.practices.some((practice) => practices.includes(practice))) return false;
+    if (shownTypes.size > 0 && !below.types.some((type) => shownTypes.has(typeWords(type)))) return false;
+    if (!below.is_whole) return true;
+    if (groups.size > 0 && below.format_groups.length > 0 && !below.format_groups.some((group) => groups.has(group))) return false;
+    return files.size === 0 || !below.are_files_named || below.files.some((file) => files.has(file));
+  };
 }
 
 // A node type in the words a filter names it by, in any case: OoadClass, ooad-class and ooad_class are one type, as the

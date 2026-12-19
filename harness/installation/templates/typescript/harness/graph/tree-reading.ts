@@ -183,11 +183,12 @@ export class TreeReading {
   }
 
   // Whether the trees held already have every node of wanted: read for the same answer, and holding, or read for, each
-  // practice wanted.
+  // practice wanted; trees read for every practice, as the File Explorer's list reads them, hold every practice.
   holds(wanted: TreeReadWith | null): boolean {
     const held = this.#shown;
     if (!held || !wanted || this.#answersShown !== this.#answers || held.answeredFor !== wanted.answeredFor) return false;
-    const turnedOn = (wanted.practices ?? []).filter((practice) => !(held.practices ?? []).includes(practice));
+    if (!held.practices) return true;
+    const turnedOn = (wanted.practices ?? []).filter((practice) => !held.practices!.includes(practice));
     return this.holdsPractices(turnedOn);
   }
 
@@ -225,7 +226,7 @@ export class TreeReading {
         const wanted = this.held.wanted();
         const asked = this.#keyOf(wanted);
         this.#readKey = asked;
-        const said = await this.read(wanted, () => !this.held.hasPanes() || asked === this.#keyOf(this.held.wanted()));
+        const said = await this.read(wanted, () => !this.held.hasPanes() || asked === this.#keyOf(this.held.wanted()) || isAnsweredBy(wanted, this.held.wanted()));
         if (said) return said;
       }
     } finally {
@@ -558,6 +559,14 @@ function parentOf(path: string): string {
 // Whether one read serves two wants: the same answer of the session.
 export function isSharedWith(one: TreeReadWith, other: TreeReadWith): boolean {
   return (one.answeredFor ?? '') === (other.answeredFor ?? '');
+}
+
+// Whether a read for read answers wanted as well: for the same answer of the session, holding each practice wanted, a
+// want of no practice taking the practices the session has on, which any read answers, since the practices are never
+// sent (TreeReadWith), so a pane that joins while the trees are read for another reads them no second time.
+function isAnsweredBy(read: TreeReadWith | null, wanted: TreeReadWith | null): boolean {
+  if (!read || !wanted || (read.answeredFor ?? '') !== (wanted.answeredFor ?? '')) return false;
+  return !wanted.practices || !read.practices || wanted.practices.every((practice) => read.practices!.includes(practice));
 }
 
 // The want one read of two that share it reads: the practices of both, every practice when either names none.

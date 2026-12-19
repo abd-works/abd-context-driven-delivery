@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import os
 from collections import defaultdict
+from functools import lru_cache
 from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING, Callable, Iterable, Iterator
 
@@ -266,8 +267,9 @@ class ExplorerEntry(NodeAnswer):
     is not the node. An entry a relationship puts at its place carries that relationship's edge, which a view groups the
     entries beside it by."""
 
-    def __init__(self, node: Node, children: list[ExplorerEntry] | None = None, children_left_out: int = 0, label: str = "", rules: list[GraphRule] | None = None, metrics: list[NodeMetric] | None = None, edge: Edge | None = None, is_answer: bool = False, warnings: list[FidelityWarning] | None = None) -> None:
+    def __init__(self, node: Node, children: list[ExplorerEntry] | None = None, children_left_out: int = 0, label: str = "", rules: list[GraphRule] | None = None, metrics: list[NodeMetric] | None = None, edge: Edge | None = None, is_answer: bool = False, warnings: list[FidelityWarning] | None = None, below: EntriesBelow | None = None) -> None:
         super().__init__(node)
+        self._below = below if children_left_out else None
         self._warnings = list(warnings or [])
         self._is_answer = is_answer
         self._children = list(children or [])
@@ -396,6 +398,14 @@ class ExplorerEntry(NodeAnswer):
         """How many entries below this one an answer left out; ``graph.explorer_branch`` answers them."""
         return self._children_left_out
 
+    @property
+    @data_field
+    def below(self) -> EntriesBelow | None:
+        """What the entries this one left out are, every level down (*EntriesBelow*): their node types, practices and format
+        groups, so a page keeping the trees it holds to what the guidance panel chose leaves out a closed entry nothing
+        below can match, with no read (card 9b39e3b56078); none while it leaves none out."""
+        return self._below
+
     def opened(self) -> ExplorerEntry:
         """This entry with the entries below it, each closed. A whole repository's tree runs to hundreds of megabytes,
         so an answer sends one level and a person opens the next."""
@@ -404,7 +414,8 @@ class ExplorerEntry(NodeAnswer):
     def closed(self) -> ExplorerEntry:
         """This entry with its rules, which mark it and show when it is picked, its metrics, and the entries below it
         left out."""
-        return ExplorerEntry(self._node, children_left_out=len(self._children), label=self._label, rules=self._rules, metrics=self._metrics, edge=self._edge, warnings=self._warnings)
+        below = EntriesBelow.of_entries(self._children)
+        return ExplorerEntry(self._node, children_left_out=len(self._children), label=self._label, rules=self._rules, metrics=self._metrics, edge=self._edge, warnings=self._warnings, below=below)
 
     def kept_by(self, wanted: Filter) -> ExplorerEntry | None:
         """This entry with only what the filter keeps below it: a node the filter matches keeps its rules, a practice's
@@ -417,7 +428,7 @@ class ExplorerEntry(NodeAnswer):
 
     def placed_by(self, edge: Edge) -> ExplorerEntry:
         """This entry as the relationship edge puts it at its place."""
-        return ExplorerEntry(self._node, self._children, self._children_left_out, self._label, self._rules, self._metrics, edge, warnings=self._warnings)
+        return ExplorerEntry(self._node, self._children, self._children_left_out, self._label, self._rules, self._metrics, edge, warnings=self._warnings, below=self._below)
 
     @property
     @data_field
@@ -461,6 +472,107 @@ class ExplorerEntry(NodeAnswer):
         return [RuleOnNode(rule) for rule in self._rules if rule.violations]
 
 
+class EntriesBelow:
+    """What lies below a closed entry of the explorer tree, every level down: the node types, the practices and the format
+    groups and, while they are few, the files of the nodes there, each once, and whether that is all of it (``is_whole``), which it is not while
+    a file below is one the graph has not read yet. A page holding the trees read whole keeps a closed entry the guidance
+    panel did not choose only while something below may be chosen: of a type it chose and, while ``is_whole``, in a
+    format group and a file it chose. A file not read yet may hold any node type of its practice, so its practice's types count, and
+    no format group is known of it."""
+
+    # The most files below an entry it names; past it, it names none, since a sub-epic of many story tests would send
+    # each of their names with every closed entry above it.
+    FILES_NAMED_AT_MOST = 24
+
+    def __init__(self) -> None:
+        self._types: dict[str, None] = {}
+        self._practices: dict[str, None] = {}
+        self._format_groups: dict[str, None] = {}
+        self._files: dict[str, None] = {}
+        self._is_whole = True
+
+    @classmethod
+    def of_entries(cls, entries: Iterable[ExplorerEntry]) -> EntriesBelow | None:
+        """What lies below an entry whose entries below are entries: each entry and what each of them leaves out."""
+        below = cls()
+        for entry in entries:
+            below.holding(entry.node)
+            if entry._below is not None:
+                below.joined(entry._below)
+            for child in entry._children:
+                below.joined(EntriesBelow.of_entries([child]) or cls())
+        return below
+
+    def holding(self, node: Node) -> None:
+        """Counts node as below."""
+        if node.is_group:
+            return
+        self._types[node.type] = None
+        if node.practice is not None:
+            self._practices[node.practice.key] = None
+        files = _NodeFiles(node)
+        for group in files.suffix_groups:
+            self._format_groups[group] = None
+        if len(self._files) <= self.FILES_NAMED_AT_MOST:
+            self._files.update(dict.fromkeys(files.named))
+
+    def unread_under(self, node: Node) -> None:
+        """Counts what files the graph has not read yet may hold under node: any node type of its practice, in no known
+        format group."""
+        self._is_whole = False
+        if node.practice is None:
+            return
+        self._practices[node.practice.key] = None
+        for node_type in node.practice.reading.in_graph.node_types:
+            self._types[node_type] = None
+
+    def joined(self, other: EntriesBelow) -> None:
+        """Counts what other holds as below too."""
+        self._types.update(other._types)
+        self._practices.update(other._practices)
+        self._format_groups.update(other._format_groups)
+        if len(self._files) <= self.FILES_NAMED_AT_MOST:
+            self._files.update(other._files)
+        self._is_whole = self._is_whole and other._is_whole
+
+    @property
+    @data_field
+    def types(self) -> list[str]:
+        """The node type of each node below, each once, as the graph names it (Story, OoadClass)."""
+        return list(self._types)
+
+    @property
+    @data_field
+    def practices(self) -> list[str]:
+        """The practice of each node below, each once."""
+        return list(self._practices)
+
+    @property
+    @data_field
+    def format_groups(self) -> list[str]:
+        """The format group of each file a node below is read from or written in, each once (markdown, code, diagram)."""
+        return list(self._format_groups)
+
+    @property
+    @data_field
+    def files(self) -> list[str]:
+        """Each file a node below is read from or written in, named as ``ExplorerEntry.files`` names them, while there are
+        no more than ``FILES_NAMED_AT_MOST``; none past it, when ``are_files_named`` is false."""
+        return list(self._files) if self.are_files_named else []
+
+    @property
+    @data_field
+    def are_files_named(self) -> bool:
+        """Whether ``files`` names every file below: no more of them than ``FILES_NAMED_AT_MOST``."""
+        return len(self._files) <= self.FILES_NAMED_AT_MOST
+
+    @property
+    @data_field
+    def is_whole(self) -> bool:
+        """Whether these are all that lies below, every file there read; false while a file below is not read yet."""
+        return self._is_whole
+
+
 class _NodeFiles:
     """The files one node is read from and written in, named as a node filter compares them with the files it is told a
     node must be written in (*Filter* ``_is_written_in_named``): its own file as the node names it and from the graph's
@@ -479,15 +591,44 @@ class _NodeFiles:
         files = [_posix(source.file)]
         folder = node.practice.reading.graph.folder if node.practice is not None else ""
         if folder and source.root:
-            files.append(_posix(os.path.relpath(os.path.normpath(Path(source.root, source.file)), folder)))
+            files.append(_from_folder(str(source.root), str(source.file), str(folder)))
         files.extend(_posix(place.file) for place in node.other_places)
         return [file for file in dict.fromkeys(files) if file]
 
     @property
     def format_groups(self) -> list[str]:
+        return list(dict.fromkeys(_group_of(PurePosixPath(file).suffix) for file in self.named if PurePosixPath(file).suffix))
+
+    @property
+    def suffix_groups(self) -> list[str]:
+        """The format groups of ``format_groups``, told from the files' extensions alone, with no path made from the graph's
+        folder: what a walk of every node below an entry asks of each."""
+        node = self._node
+        source = node.source
+        if node.type == "Practice" or node.is_group or source is None or not source.file:
+            return []
+        files = [source.file, *(place.file for place in node.other_places)]
+        return list(dict.fromkeys(_group_of(PurePosixPath(str(file)).suffix) for file in files if file and PurePosixPath(str(file)).suffix))
+
+
+_GROUPS_BY_SUFFIX: dict[str, str] = {}
+
+
+def _group_of(suffix: str) -> str:
+    """The format group of a file with suffix, such as markdown for .md, worked out once for each suffix."""
+    group = _GROUPS_BY_SUFFIX.get(suffix)
+    if group is None:
         from harness.markdown.format import Format
 
-        return list(dict.fromkeys(Format.from_extension(PurePosixPath(file).suffix).group for file in self.named if PurePosixPath(file).suffix))
+        group = _GROUPS_BY_SUFFIX[suffix] = Format.from_extension(suffix).group
+    return group
+
+
+@lru_cache(maxsize=65536)
+def _from_folder(root: str, file: str, folder: str) -> str:
+    """file, read from under root, named from folder, worked out once for each: a walk of every node below an entry asks
+    it of every node, and most nodes share a file."""
+    return _posix(os.path.relpath(os.path.normpath(Path(root, file)), folder))
 
 
 def _posix(path: str | None) -> str:
@@ -515,6 +656,8 @@ class _Placed:
         self.kept_below = 0
         # Whether files not read yet may hold an entry the filter keeps below it.
         self.may_hold = False
+        # What lies below it, every level down.
+        self.below: EntriesBelow | None = None
 
     @property
     def kept(self) -> bool:
@@ -553,7 +696,7 @@ class _KeptWalk:
     def _walked(self, top: Node) -> int:
         """How many of top's entries the filter keeps, each of top's entries placed in ``first_level`` on the way."""
         seen, on_the_way = {top.node_id}, {top.node_id}
-        frames: list[list] = [[top, _written_at_home(top), 0, None]]
+        frames: list[list] = [[top, _written_at_home(top), 0, None, EntriesBelow()]]
         while True:
             frame = frames[-1]
             entered = self._entered(frame, seen, on_the_way, len(frames) == 1)
@@ -563,12 +706,18 @@ class _KeptWalk:
             frames.pop()
             if not frames:
                 return frame[2]
-            node, below, placed = frame[0], frame[2], frame[3]
+            node, below, placed, lies_below = frame[0], frame[2], frame[3], frame[4]
             on_the_way.discard(node.node_id)
             may_hold = not below and (placed is not None or not self._keeps(node)) and self._wanted.may_keep_below(node)
+            if may_hold or (not below and self._wanted.may_keep_below(node)):
+                lies_below.unread_under(node)
+            is_kept = below > 0 or may_hold or self._keeps(node)
             if placed is not None:
-                placed.kept_below, placed.may_hold = below, may_hold
-            frames[-1][2] += below > 0 or may_hold or self._keeps(node)
+                placed.kept_below, placed.may_hold, placed.below = below, may_hold, lies_below
+            elif is_kept:
+                frames[-1][4].holding(node)
+                frames[-1][4].joined(lies_below)
+            frames[-1][2] += is_kept
 
     def _entered(self, frame: list, seen: set[str], on_the_way: set[str], at_top: bool) -> list | None:
         """Count each of frame's entries the filter keeps until one is at its node's home, then the frame that walks it;
@@ -584,7 +733,9 @@ class _KeptWalk:
             if at_home:
                 seen.add(node_id)
                 on_the_way.add(node_id)
-                return [child, _written_at_home(child), 0, placed]
+                return [child, _written_at_home(child), 0, placed, EntriesBelow()]
+            if not at_top and keeps(child):
+                frame[4].holding(child)
             frame[2] += keeps(child)
         return None
 
@@ -651,8 +802,8 @@ class ExplorerLevel:
         if not placed.at_home:
             return ExplorerEntry(node, label=label, edge=edge)
         if not placed.matched:
-            return ExplorerEntry(node, children_left_out=placed.left_out, label=label, edge=edge)
-        return ExplorerEntry(node, children_left_out=placed.left_out, label=label, rules=self._rules(node), metrics=node.practice.reading.metrics_of(node), edge=edge, warnings=FidelitiesDisagree(node).warnings)
+            return ExplorerEntry(node, children_left_out=placed.left_out, label=label, edge=edge, below=placed.below)
+        return ExplorerEntry(node, children_left_out=placed.left_out, label=label, rules=self._rules(node), metrics=node.practice.reading.metrics_of(node), edge=edge, warnings=FidelitiesDisagree(node).warnings, below=placed.below)
 
     def _rules(self, node: Node) -> list[GraphRule]:
         """The rules of node the filter shows at its home place; none for a practice's root or a group."""

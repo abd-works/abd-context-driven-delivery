@@ -58,9 +58,10 @@ export class TreeReadsShown {
 }
 
 // What the guidance panel has chosen for a pane's trees that a read depends on: the patterns laid over the graph and the
-// practices on, each null until the panel has read them, the practices left out by a pane that holds every practice.
-// What it chose of stages, formats and files is kept to in the page (TreesKept), never read for.
-export type TreesChosen = { patterns: string | null; practices?: string[] | null };
+// practices on, each null until the panel has read them, the practices left out by a pane that holds every practice; and
+// whether nothing is chosen, when no node is shown and nothing is read. What it chose of stages, formats and files is
+// kept to in the page (TreesKept), never read for.
+export type TreesChosen = { patterns: string | null; practices?: string[] | null; isNothingChosen?: boolean };
 
 // What the guidance panel has chosen, from the one text it keeps it as (SelectionFollowed.graphFilter), so a pane
 // compares the text to tell a change and never reads the filter out of it itself: the filter, null when no node is in
@@ -87,8 +88,9 @@ export class PanelFilter {
 
 // What the trees are wanted read for: the patterns the session's answer depends on and the practices on, so a change of
 // either reads them again; none before the panel has answered its practices and patterns, so nothing is read before it
-// does.
-export function treesWantedWith({ patterns, practices }: TreesChosen): TreeReadWith | null {
+// does. Nothing chosen keeps the trees as they were read (held), reading none, since no node of them is shown.
+export function treesWantedWith({ patterns, practices, isNothingChosen = false }: TreesChosen, held: TreeReadWith | null = null): TreeReadWith | null {
   if (patterns === null || practices === null) return null;
+  if (isNothingChosen) return held;
   return practices ? { answeredFor: patterns, practices } : { answeredFor: patterns };
 }

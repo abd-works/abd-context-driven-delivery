@@ -59,10 +59,12 @@ export class ExplorerFilter {
   }
 
   // What the trees are wanted read for: the practices the panel has on, with the patterns it lays over the graph; none
-  // until the panel has read its practices and patterns, so nothing is read before it answers. What it chose of stages,
-  // formats and files is kept to in the page (shownTrees), so pressing one reads nothing (card 9b39e3b56078).
+  // until the panel has read its practices and patterns, so nothing is read before it answers, and the trees as they
+  // were read while nothing is chosen. What it chose of stages, formats and files is kept to in the page (shownTrees),
+  // so pressing one reads nothing (card 9b39e3b56078).
   get wanted(): TreeReadWith | null {
-    return treesWantedWith({ patterns: this.state.patternsOn.current, practices: this.state.kept.practices });
+    const chosen = { patterns: this.state.patternsOn.current, practices: this.state.kept.practices, isNothingChosen: this.#panelFilter.isNothingChosen };
+    return treesWantedWith(chosen, this.state.tree.shown);
   }
 
   // The trees held: those last read, with the widest node types read since, and every edit sent since drawn on them.

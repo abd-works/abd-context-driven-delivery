@@ -141,6 +141,53 @@ describe('the explorer trees kept to what the guidance panel shows', () => {
     });
   });
 
+  // Card 9b39e3b56078: a closed entry says what lies below it (ExplorerEntry.below), so an entry nothing below can match
+  // is left out with no read, where it stood in the tree opening to nothing.
+  describe('with what lies below each closed entry', () => {
+    const below = (types: string[], groups: string[], isWhole = true, files: string[] = ['.context/story-map.md'], areFilesNamed = true) => ({ types, practices: ['stories'], format_groups: groups, files, are_files_named: areFilesNamed, is_whole: isWhole });
+    const closed = (nodeId: string, type: string, lies: ReturnType<typeof below>): ExplorerEntryData =>
+      ({ ...node(nodeId, type, 'stories', [], 2), below: lies }) as unknown as ExplorerEntryData;
+    const held = (lies: ReturnType<typeof below>) => new ExplorerTrees([node('stories', 'Practice', 'stories', [closed('ship-books', 'Epic', lies)])]);
+
+    it('should leave out an entry not chosen when no node type below it is chosen', () => {
+      expect(names(held(below(['Story'], ['markdown'])).keptTo({ types: ['Scenario'] }, null))).toEqual(['stories']);
+    });
+
+    it('should keep an entry not chosen while a node type below it is chosen', () => {
+      expect(names(held(below(['Story', 'Scenario'], ['markdown'])).keptTo({ types: ['Scenario'] }, null))).toEqual(['stories', 'ship-books']);
+    });
+
+    it('should leave out an entry not chosen when every file below it is read and none is in a format chosen', () => {
+      expect(names(held(below(['Story'], ['markdown'])).keptTo({ types: ['Scenario', 'Story'], formats: ['diagram'] }, null))).toEqual(['stories']);
+    });
+
+    it('should keep an entry not chosen while a file below it is not read yet, whose format is not known', () => {
+      expect(names(held(below(['Story'], ['markdown'], false)).keptTo({ types: ['Story'], formats: ['diagram'] }, null))).toEqual(['stories', 'ship-books']);
+    });
+
+    it('should leave out an entry not chosen when every file below it is named and none is chosen, and its practice with it', () => {
+      expect(names(held(below(['Story'], ['markdown'])).keptTo({ types: ['Story'], written_in: ['other.md'] }, null))).toEqual([]);
+    });
+
+    it('should keep an entry not chosen while a file below it is chosen', () => {
+      expect(names(held(below(['Story'], ['markdown'])).keptTo({ types: ['Story'], written_in: ['.context/story-map.md'] }, null))).toEqual(['stories', 'ship-books']);
+    });
+
+    it('should keep an entry not chosen for a choice of files when too many files lie below it to be named, so it may open to nothing', () => {
+      expect(names(held(below(['Story'], ['markdown'], true, [], false)).keptTo({ types: ['Story'], written_in: ['other.md'] }, null))).toEqual(['stories', 'ship-books']);
+    });
+
+    it('should leave out an entry whose nodes below are all of a practice not on', () => {
+      const lies = { ...below(['Scenario'], ['markdown']), practices: ['ux'] };
+      expect(names(held(lies).keptTo({ types: ['Scenario'] }, ['stories']))).toEqual(['stories']);
+    });
+
+    it('should draw an entry chosen with nothing left out when nothing below it can be chosen, so it does not open to nothing', () => {
+      const kept = held(below(['Story'], ['markdown'])).keptTo({ types: ['Epic'] }, null);
+      expect(kept.entries[0].children.map((entry) => [entry.node.node_id, entry.children_left_out])).toEqual([['ship-books', 0]]);
+    });
+  });
+
   it('should keep the trees held as they are, so a stage shown again finds its entries', () => {
     trees.keptTo({ types: ['Epic'] }, ['stories']);
     expect(names(trees)).toEqual(['stories', 'sell-books', 'add-book', 'add-one', 'ship-books', 'clean_engineering', 'shop', 'Cart']);

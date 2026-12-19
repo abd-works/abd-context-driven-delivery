@@ -114,9 +114,10 @@ export class FilesGraph {
   }
 
   // What the trees are wanted read for: the patterns the session's answer depends on, so a change of them reads them
-  // again; the trees are read whole and kept to the files listed in the page (showTrees).
+  // again; none while the bar lists no file, when the list shows no tree. The trees are read whole and kept to the files
+  // listed in the page (showTrees).
   private get wanted(): TreeReadWith | null {
-    return treesWantedWith({ patterns: this.patterns })
+    return this.paths.length ? treesWantedWith({ patterns: this.patterns }) : null
   }
 
   // The page changed the session's areas, which the session narrows its graph's trees to: the trees of both the list's

@@ -1232,7 +1232,7 @@ function answer(operation: string, body: Record<string, unknown>, url = ''): unk
     return { node_types: [], offered_node_types: [], relationships: ['contains', 'invokes'], rules: [] };
   }
   if (operation === 'graph_trees') {
-    const trees = treesSent(treesFor((body.node_filter as { types?: string[] }).types ?? []).map(opened).map((tree) => sent(tree)));
+    const trees = treesSent(treesFor().map(opened).map((tree) => sent(tree)));
     return body.page ? { ...trees, open_node_ids: [...openOn(String(body.page))] } : trees;
   }
   if (operation === 'graph_nodes_shown') {
@@ -1243,7 +1243,7 @@ function answer(operation: string, body: Record<string, unknown>, url = ''): unk
   }
   if (operation === 'graph_branch') {
     if (body.opened_on) openOn(String(body.opened_on)).add(String(body.node_id));
-    const trees = treesFor((body.node_filter as { types?: string[] }).types ?? []);
+    const trees = treesFor();
     const home = trees.flatMap((tree) => [...walked(tree)]).find((entry) => entry.node_id === body.node_id && entry.children.length > 0);
     return home ? sent(opened(home)) : null;
   }
@@ -1288,9 +1288,9 @@ function answer(operation: string, body: Record<string, unknown>, url = ''): unk
   return 'ok';
 }
 
-// The trees as session.graph_trees answers them: every file listed read, and the graph not read whole again.
-function treesSent(trees: unknown[], filesWaiting: string[] = []) {
-  return { trees, files_waiting: filesWaiting, rebuilt_because: '' };
+// The trees as session.graph_trees answers them: read whole, and the graph not read whole again.
+function treesSent(trees: unknown[]) {
+  return { trees, rebuilt_because: '' };
 }
 
 // A rule as the fixtures write it: its slug and status, and the violations it found.
@@ -1298,7 +1298,10 @@ type FixtureRule = { slug: string; status: string; violations?: { rule: string; 
 
 // An explorer entry as the fixtures write it: the node, the entries below it, the rules its node runs, and the kind of
 // the relationship edge that places it, when one does.
-type Entry = { type: string; name: string; node_id: string; children: Entry[]; rules?: FixtureRule[]; edge?: string; children_left_out?: number; path?: string };
+type Entry = { type: string; name: string; node_id: string; children: Entry[]; rules?: FixtureRule[]; edge?: string; children_left_out?: number; path?: string; below?: Below };
+
+// What lies below a closed entry, as Python's explorer answers say it (EntriesBelow): every file of the fixtures read.
+type Below = { types: string[]; practices: string[]; format_groups: string[]; is_whole: boolean };
 
 // An entry as Python's explorer answers send it: the entries below it, each closed, keeping its rules and counting the
 // entries it left out, which graph_branch answers.
@@ -1312,10 +1315,17 @@ const TYPE_LABELS: Record<string, string> = { OoadClass: 'Class' };
 // An entry as the explorer sends it: the node, as every view is sent a node, with its label, the entries below it and
 // the rules its node runs.
 function sent(entry: Entry, parent = ''): unknown {
-  const { type, name, node_id, children, rules, edge, children_left_out, path } = entry;
+  const { type, name, node_id, children, rules, edge, children_left_out, path, below } = entry;
   const placedBy = edge ? { kind: edge, display: 'grouped', parent, child: node_id, facts: {} } : null;
   const sentRules = (rules ?? []).map((rule) => ({ violations: [], ...rule }));
-  return { node: { node_id, name, type, type_label: TYPE_LABELS[type] ?? type, practice: '', source: null, ...(path === undefined ? {} : { path }) }, label: name, children: children.map((child) => sent(child, node_id)), rules: sentRules, rule_texts: {}, metrics: [], warnings: [], edge: placedBy, children_left_out: children_left_out ?? 0 };
+  return { node: { node_id, name, type, type_label: TYPE_LABELS[type] ?? type, practice: '', source: null, ...(path === undefined ? {} : { path }) }, label: name, children: children.map((child) => sent(child, node_id)), rules: sentRules, rule_texts: {}, metrics: [], warnings: [], edge: placedBy, children_left_out: children_left_out ?? 0, files: [], format_groups: formatGroupsOf(type), ...(below ? { below } : {}) };
+}
+
+// The format group of the files a node of type is read from, as Python's explorer names it (ExplorerEntry.format_groups):
+// the Stories practice's in markdown, a folder or a practice's root in none, every other node in code.
+function formatGroupsOf(type: string): string[] {
+  if (['Practice', 'Area', 'Module', 'Package'].includes(type)) return [];
+  return ['Epic', 'SubEpic', 'Story', 'Scenario', 'Given', 'When', 'Then'].includes(type) ? ['markdown'] : ['code'];
 }
 
 // A node as the graph sends it, at its place in a file.
@@ -1324,7 +1334,11 @@ function graphNode({ file, start_line, end_line, ...named }: { node_id: string; 
 }
 
 function closed(entry: Entry): Entry {
-  return { ...entry, children: [], children_left_out: entry.children.length };
+  if (!entry.children.length) return { ...entry, children: [], children_left_out: 0 };
+  const below = entry.children.flatMap((child) => [...walked(child)]);
+  const types = [...new Set(below.map((each) => each.type))];
+  const groups = [...new Set(below.flatMap((each) => formatGroupsOf(each.type)))];
+  return { ...entry, children: [], children_left_out: entry.children.length, below: { types, practices: [], format_groups: groups, is_whole: true } };
 }
 
 function* walked(entry: Entry): Generator<Entry> {
@@ -1332,16 +1346,10 @@ function* walked(entry: Entry): Generator<Entry> {
   for (const child of entry.children) yield* walked(child);
 }
 
-// The trees session.graph_trees answers: each practice's tree, keeping its root, the nodes of the types asked for with
-// their rules, and the nodes on the way to them.
-function treesFor(types: string[]): Entry[] {
-  return Object.values(practiceTrees).map((tree) => keptBy(tree, (entry) => !types.length || types.includes(entry.type))).filter((tree): tree is Entry => tree !== null);
-}
-
-function keptBy(node: Entry, matches: (entry: Entry) => boolean): Entry | null {
-  const entries = node.children.map((child) => keptBy(child, matches)).filter((child): child is Entry => child !== null);
-  if (node.type === 'Practice' || matches(node)) return { ...node, children: entries };
-  return entries.length > 0 ? { ...node, children: entries, rules: [] } : null;
+// The trees session.graph_trees answers: each practice's tree whole, every node of every type with its rules, which the
+// page keeps to what the guidance panel chose (card 9b39e3b56078).
+function treesFor(): Entry[] {
+  return Object.values(practiceTrees);
 }
 
 // B10: a node whose source the graph cannot give, or a source read that fails, says so in the Content Viewer.
@@ -1483,11 +1491,11 @@ describe('the Knowledge Graph while the graph has not read everything', () => {
     expect((await screen.findByText('one-way-dependencies')).closest('button')?.textContent).toContain('not checked yet');
   });
 
-  it('should show what the load said of the files it has not read', async () => {
+  it('should show what the load said of why it read the graph whole again', async () => {
     const user = userEvent.setup();
-    answeredInstead.set('graph_trees', (body) => ({ ...(answer('graph_trees', body) as object), files_waiting: Array.from({ length: 12 }, (_, at) => `src/file${at}.ts`) }));
+    answeredInstead.set('graph_trees', (body) => ({ ...(answer('graph_trees', body) as object), rebuilt_because: 'the cdd server started' }));
     await openPane(user);
-    expect((await screen.findByText('12 files are not read yet')).className).toBe('load-said');
+    expect((await screen.findByText("The session's graph was read whole again: the cdd server started")).className).toBe('load-said');
   });
 
   it('should keep the place of what the load said when it said nothing, so the tree under it does not move', async () => {
@@ -1609,13 +1617,13 @@ describe('the Knowledge Graph reading when the base decides', () => {
 
 // Card 17d7688e8ff0, step 6 part (2b): the File Explorer's graph list shares the page's tree while one read serves both.
 describe("the File Explorer's graph list beside the Knowledge Graph", () => {
-  const treesRead = () => calls.filter((call) => call.operation === 'graph_trees').map((call) => call.body.node_filter);
+  const treesRead = () => calls.filter((call) => call.operation === 'graph_trees').length;
 
-  it('should read the trees once for both when they want the same files and filter but for node types', async () => {
+  it('should read the trees once for both, whatever node types the Knowledge Graph keeps to', async () => {
     render(<PanesOfPage practicesOn="stories" nodeFilter='{"types":["Epic"]}' isListShown />);
     await screen.findByRole('button', { name: 'Expand stories' });
     await new Promise((settled) => setTimeout(settled, 20));
-    expect(treesRead()).toEqual([{}]);
+    expect(treesRead()).toBe(1);
   });
 
   it('should read the trees once for both when the patterns laid over the graph change', async () => {
@@ -1624,40 +1632,41 @@ describe("the File Explorer's graph list beside the Knowledge Graph", () => {
     await new Promise((settled) => setTimeout(settled, 20));
     rerender(<PanesOfPage practicesOn="stories" patternsOn="cdd_architecture" nodeFilter='{"types":["Epic"]}' isListShown />);
     await new Promise((settled) => setTimeout(settled, 20));
-    expect(treesRead()).toEqual([{}, {}]);
+    expect(treesRead()).toBe(2);
   });
 
-  it('should keep a read of its own when the Knowledge Graph wants formats the list does not', async () => {
+  it('should read the trees once for both when the Knowledge Graph keeps to formats the list does not', async () => {
     render(<PanesOfPage practicesOn="stories" nodeFilter='{"types":["Epic"],"formats":["markdown"]}' isListShown />);
     await screen.findByRole('button', { name: 'Expand stories' });
     await new Promise((settled) => setTimeout(settled, 20));
-    expect(treesRead().map((filter) => JSON.stringify(filter)).sort()).toEqual([JSON.stringify({}), JSON.stringify({ types: ['Epic'], formats: ['markdown'] })].sort());
+    expect(treesRead()).toBe(1);
   });
 });
 
 describe('the Knowledge Graph of the page\'s own session', () => {
-  it('should read the trees of the session open in the page, for the files the page lists', async () => {
+  it('should read the trees of the session open in the page whole, naming no file the page lists', async () => {
     render(<PanesOfPage practicesOn="clean_engineering" paths={['src/account.ts', 'docs']} />);
     await screen.findByRole('button', { name: 'Expand clean_engineering' });
     const read = calls.find((call) => call.operation === 'graph_trees');
-    expect([decodeURIComponent(read?.url ?? ''), read?.body.paths]).toEqual(['/api/session/.sessions/checkout-flow/session.json/graph-trees', ['src/account.ts', 'docs']]);
+    expect([decodeURIComponent(read?.url ?? ''), read?.body.paths, read?.body.node_filter]).toEqual(['/api/session/.sessions/checkout-flow/session.json/graph-trees', undefined, undefined]);
   });
 
-  it('should read the trees again when the page lists other files', async () => {
+  it('should read no tree again when the page lists other files', async () => {
     const { rerender } = render(<PanesOfPage practicesOn="clean_engineering" paths={['src/account.ts']} />);
     await screen.findByRole('button', { name: 'Expand clean_engineering' });
     rerender(<PanesOfPage practicesOn="clean_engineering" paths={['src/token.ts']} />);
-    await waitFor(() => expect(calls.filter((call) => call.operation === 'graph_trees').at(-1)?.body.paths).toEqual(['src/token.ts']));
+    await act(async () => new Promise((settled) => setTimeout(settled, 20)));
+    expect(calls.filter((call) => call.operation === 'graph_trees')).toHaveLength(1);
   });
 
-  it('should open a branch in the session open in the page, for the files its tree was read for', async () => {
+  it('should open a branch in the session open in the page, naming no file', async () => {
     const user = userEvent.setup();
     render(<PanesOfPage practicesOn="clean_engineering" paths={['src/account.ts']} />);
     await screen.findByRole('button', { name: 'Expand clean_engineering' });
     await expand(user, 'clean_engineering');
     await expand(user, 'account');
     const opened = calls.find((call) => call.operation === 'graph_branch');
-    expect([decodeURIComponent(opened?.url ?? ''), opened?.body.paths]).toEqual(['/api/session/.sessions/checkout-flow/session.json/graph-branch', ['src/account.ts']]);
+    expect([decodeURIComponent(opened?.url ?? ''), opened?.body.paths, opened?.body.node_filter]).toEqual(['/api/session/.sessions/checkout-flow/session.json/graph-branch', undefined, undefined]);
   });
 });
 
@@ -1705,12 +1714,13 @@ describe('the Knowledge Graph with a branch open', () => {
     return shown;
   };
 
-  it('should keep the branch open once the page lists files again after All files is pressed', async () => {
+  it('should keep the branch open, reading no tree, while the page lists files again after All files is pressed', async () => {
     const { rerender } = await openAccount();
+    const before = calls.filter((call) => call.operation === 'graph_trees' || call.operation === 'graph_branch').length;
     rerender(<PanesOfPage practicesOn="clean_engineering" paths={[]} />);
-    await waitFor(() => expect(screen.queryByText('AccountCredentials')).toBeNull());
     rerender(<PanesOfPage practicesOn="clean_engineering" paths={['src', 'docs']} />);
-    expect(await screen.findByText('AccountCredentials')).toBeTruthy();
+    await act(async () => new Promise((settled) => setTimeout(settled, 20)));
+    expect([screen.queryByText('AccountCredentials') !== null, calls.filter((call) => call.operation === 'graph_trees' || call.operation === 'graph_branch').length - before]).toEqual([true, 0]);
   });
 
   it('should keep the branch open when the guidance panel turns its rules on', async () => {
@@ -1745,30 +1755,6 @@ describe('the Knowledge Graph with a branch open', () => {
     expect([screen.queryByText('lines in a function: 62, limit 50, past the limit'), screen.queryByText('code still keeps total in src/old'), screen.queryByText('limit-operation-parameters')].map(Boolean)).toEqual([true, true, true]);
   });
 
-  // From the review of card bb0bf9742c04: a branch read is dropped when the trees were read with another filter
-  // since it started, as well as when it started before the trees shown now.
-  it('should leave out the children of a branch read with the filter the trees had before, answering after the trees were read with another', async () => {
-    const user = userEvent.setup();
-    const code = { formats: ['code'] };
-    const isCode = (body: Record<string, unknown>) => JSON.stringify(body.node_filter) === JSON.stringify(code);
-    const { rerender } = render(<PanesOfPage practicesOn="clean_engineering" paths={['src']} />);
-    await screen.findByRole('button', { name: 'Expand clean_engineering' });
-    await expand(user, 'clean_engineering');
-    let treesRead = () => undefined as void;
-    answeredInstead.set('graph_trees', (body) => (isCode(body) ? new Promise((done) => (treesRead = () => done(answer('graph_trees', body)))) : answer('graph_trees', body)));
-    rerender(<PanesOfPage practicesOn="clean_engineering" paths={['src']} nodeFilter={JSON.stringify(code)} />);
-    await waitFor(() => expect(calls.filter((call) => call.operation === 'graph_trees').at(-1)?.body.node_filter).toEqual(code));
-    let staleRead = () => undefined as void;
-    const stale = sent({ type: 'Module', name: 'account', node_id: 'module-1', children: [{ type: 'OoadClass', name: 'OldFilterOnly', node_id: 'class-old', children: [] }], children_left_out: 0 });
-    // The branch the tree asks again with the new filter is still being read when the old one answers.
-    answeredInstead.set('graph_branch', (body) => new Promise((done) => (isCode(body) ? undefined : (staleRead = () => done(stale)))));
-    await user.click(screen.getByRole('button', { name: 'Expand account' }));
-    await act(async () => treesRead());
-    await act(async () => staleRead());
-    await act(async () => new Promise((settled) => setTimeout(settled, 0)));
-    expect(screen.queryByText('OldFilterOnly')).toBeNull();
-  });
-
   it('should draw both branches opened together, each answering after the other was asked', async () => {
     const user = userEvent.setup();
     render(<PanesOfPage practicesOn="clean_engineering" paths={['src']} />);
@@ -1784,11 +1770,12 @@ describe('the Knowledge Graph with a branch open', () => {
     expect([screen.queryByText('AccountCredentials') !== null, screen.queryByText('customer') !== null]).toEqual([true, true]);
   });
 
-  it('should keep the branch open when the guidance panel changes the formats shown', async () => {
+  it('should keep the branch open, reading no tree, when the guidance panel changes the formats shown', async () => {
     const { rerender } = await openAccount();
+    const before = calls.filter((call) => call.operation === 'graph_trees').length;
     rerender(<PanesOfPage practicesOn="clean_engineering" paths={['src']} nodeFilter={JSON.stringify({ formats: ['code'] })} />);
-    await waitFor(() => expect(calls.filter((call) => call.operation === 'graph_trees').at(-1)?.body.node_filter).toEqual({ formats: ['code'] }));
     expect(await screen.findByText('AccountCredentials')).toBeTruthy();
+    expect(calls.filter((call) => call.operation === 'graph_trees').length).toBe(before);
   });
 });
 
@@ -1857,14 +1844,14 @@ describe('the Knowledge Graph keeping its tree while the guidance panel changes 
   };
   const epicTotal = () => within(screen.getByRole('button', { name: /^(Collapse|Expand) Onboard$/ }).closest('.tree-row') as HTMLElement).queryByTestId('tree-violation-total');
 
-  it('should count again once the trees land, when Rules is turned on while they are read for another filter', async () => {
+  it('should count again once the trees land, when Rules is turned on while they are read for other patterns', async () => {
     answeredInstead.set('graph_violation_totals', EPIC_COUNTED);
     const { rerender } = await openCreateAccount(userEvent.setup());
     const held = heldReads();
-    const MARKDOWN = JSON.stringify({ ...WITH_SCENARIOS, formats: ['markdown'] });
-    rerender(<PanesOfPage practicesOn="stories" nodeFilter={MARKDOWN} />);
+    const FILTER = JSON.stringify(WITH_SCENARIOS);
+    rerender(<PanesOfPage practicesOn="stories" patternsOn="cdd_architecture" nodeFilter={FILTER} />);
     await waitFor(() => expect(held.length).toBeGreaterThan(0));
-    rerender(<PanesOfPage practicesOn="stories" nodeFilter={MARKDOWN} rulesCounted="stories/story_map:3" />);
+    rerender(<PanesOfPage practicesOn="stories" patternsOn="cdd_architecture" nodeFilter={FILTER} rulesCounted="stories/story_map:3" />);
     await act(async () => new Promise((settled) => setTimeout(settled, 0)));
     await answeredAll(held);
     await waitFor(() => expect(epicTotal()).not.toBeNull());
@@ -1900,45 +1887,32 @@ describe('the Knowledge Graph keeping its tree while the guidance panel changes 
     expect(treeReads()).toBe(before);
   });
 
-  it('should show the tree kept to a stage turned off while the trees were read for another filter', async () => {
+  it('should show the tree kept to a stage turned off while the trees were read for other patterns', async () => {
     const { rerender } = await openCreateAccount(userEvent.setup());
     const held = heldReads();
-    rerender(<PanesOfPage practicesOn="stories" nodeFilter={JSON.stringify({ ...WITH_SCENARIOS, formats: ['markdown'] })} />);
+    rerender(<PanesOfPage practicesOn="stories" patternsOn="cdd_architecture" nodeFilter={JSON.stringify(WITH_SCENARIOS)} />);
     await waitFor(() => expect(held.length).toBeGreaterThan(0));
-    rerender(<PanesOfPage practicesOn="stories" nodeFilter={JSON.stringify({ types: STORY_TYPES, formats: ['markdown'] })} />);
+    rerender(<PanesOfPage practicesOn="stories" patternsOn="cdd_architecture" nodeFilter={JSON.stringify({ types: STORY_TYPES })} />);
     await act(async () => new Promise((settled) => setTimeout(settled, 0)));
     await answeredAll(held);
     await waitFor(() => expect(screen.queryByText('Create account')).toBeNull());
     expect([screen.queryByText('Create Account') !== null, screen.queryByTestId('tree-opening')]).toEqual([true, null]);
   });
 
-  it('should show the scenarios of a branch opened while their stage was hidden once the stage is shown again, reading no tree', async () => {
+  // Card 9b39e3b56078: a closed entry says what lies below it, so a story whose scenarios are of a stage hidden opens
+  // to nothing and is drawn with nothing to open.
+  it('should draw a story with nothing to open while the stage of its scenarios is hidden, and with them once it is shown again, reading no tree', async () => {
     const user = userEvent.setup();
     const { rerender } = render(<PanesOfPage practicesOn="stories" nodeFilter={JSON.stringify(WITH_SCENARIOS)} />);
     await screen.findByRole('button', { name: 'Expand stories' });
     rerender(<PanesOfPage practicesOn="stories" nodeFilter={JSON.stringify({ types: STORY_TYPES })} />);
-    for (const name of ['stories', 'Onboard', 'Create Account']) await expand(user, name);
-    expect(screen.queryByText('Create account')).toBeNull();
-    const before = treeReads();
+    for (const name of ['stories', 'Onboard']) await expand(user, name);
+    const hidden = screen.queryByRole('button', { name: 'Expand Create Account' });
     rerender(<PanesOfPage practicesOn="stories" nodeFilter={JSON.stringify(WITH_SCENARIOS)} />);
-    expect(await screen.findByText('Create account')).toBeTruthy();
-    expect(treeReads()).toBe(before);
+    await expand(user, 'Create Account');
+    expect([hidden, await screen.findByText('Create account') !== null, calls.filter((call) => call.operation === 'graph_trees').length]).toEqual([null, true, 1]);
   });
 
-  it('should keep the tree drawn, its open entries open, until the branches it holds are read with the new formats', async () => {
-    const user = userEvent.setup();
-    const { rerender } = render(<PanesOfPage practicesOn="clean_engineering" paths={['src']} />);
-    await screen.findByRole('button', { name: 'Expand clean_engineering' });
-    await expand(user, 'clean_engineering');
-    await expand(user, 'account');
-    const held: (() => void)[] = [];
-    answeredInstead.set('graph_branch', (body) => new Promise((done) => held.push(() => done(answer('graph_branch', body)))));
-    rerender(<PanesOfPage practicesOn="clean_engineering" paths={['src']} nodeFilter={JSON.stringify({ formats: ['code'] })} />);
-    await waitFor(() => expect(calls.filter((call) => call.operation === 'graph_trees').at(-1)?.body.node_filter).toEqual({ formats: ['code'] }));
-    await act(async () => new Promise((settled) => setTimeout(settled, 0)));
-    expect([screen.queryByText('AccountCredentials') !== null, screen.queryByTestId('tree-opening')]).toEqual([true, null]);
-    await act(async () => held.forEach((each) => each()));
-  });
 });
 
 // Card 17d7688e8ff0, B3: the session keeps the nodes the Knowledge Graph's page shows open, and answers them with the
@@ -1955,30 +1929,33 @@ describe('the Knowledge Graph opened again on a session that keeps its open node
   });
 });
 
-describe('the Knowledge Graph narrowed by the guidance panel', () => {
+// Card 9b39e3b56078: the trees are read once whole and kept to what the guidance panel chose in the page.
+describe('the Knowledge Graph kept to what the guidance panel chose', () => {
   const filters = () => calls.filter((call) => call.operation === 'graph_trees').map((call) => call.body.node_filter);
   const MODULES = { types: ['Package', 'Module'] };
 
-  it('should ask for the nodes the panel shows alone, as it opens', async () => {
+  it('should read the trees whole once as it opens, naming no filter', async () => {
     render(<PanesOfPage practicesOn="clean_engineering" nodeFilter={JSON.stringify(MODULES)} />);
     await screen.findByRole('button', { name: 'Expand clean_engineering' });
-    expect(filters()).toEqual([MODULES]);
+    expect(filters()).toEqual([undefined]);
   });
 
-  it('should read the trees again when what the panel shows changes', async () => {
+  it('should read no tree again when what the panel shows changes', async () => {
     const { rerender } = render(<PanesOfPage practicesOn="stories" nodeFilter={JSON.stringify(MODULES)} />);
     await screen.findByRole('button', { name: 'Expand clean_engineering' });
     rerender(<PanesOfPage practicesOn="stories" nodeFilter={JSON.stringify({ formats: ['markdown'] })} />);
-    await waitFor(() => expect(filters().at(-1)).toEqual({ formats: ['markdown'] }));
+    await act(async () => new Promise((settled) => setTimeout(settled, 20)));
+    expect(filters()).toHaveLength(1);
   });
 
-  it('should open a branch with the filter its tree was read with', async () => {
+  it('should open a branch naming no filter', async () => {
     const user = userEvent.setup();
-    render(<PanesOfPage practicesOn="clean_engineering" nodeFilter={JSON.stringify({ formats: ['python'] })} />);
+    render(<PanesOfPage practicesOn="clean_engineering" nodeFilter={JSON.stringify({ formats: ['code'] })} />);
     await screen.findByRole('button', { name: 'Expand clean_engineering' });
     await expand(user, 'clean_engineering');
     await expand(user, 'account');
-    await waitFor(() => expect(calls.filter((call) => call.operation === 'graph_branch').at(-1)?.body.node_filter).toEqual({ formats: ['python'] }));
+    await waitFor(() => expect(calls.filter((call) => call.operation === 'graph_branch')).not.toHaveLength(0));
+    expect(calls.filter((call) => call.operation === 'graph_branch').at(-1)?.body.node_filter).toBeUndefined();
   });
 
   it('should show an opened entry again with the new filter once what the panel shows changes', async () => {
@@ -1993,53 +1970,6 @@ describe('the Knowledge Graph narrowed by the guidance panel', () => {
     expect(screen.getByText('account')).toBeTruthy();
   });
 
-  it('should leave out the entries of the filter before when they arrive after it changed', async () => {
-    const user = userEvent.setup();
-    const held: (() => void)[] = [];
-    answeredInstead.set('graph_branch', async (body) => {
-      if (!held.length) await new Promise<void>((resolve) => held.push(resolve));
-      return answer('graph_branch', body);
-    });
-    const { rerender } = render(<PanesOfPage practicesOn="clean_engineering" nodeFilter={JSON.stringify({ types: ['Module', 'OoadClass'] })} />);
-    await screen.findByRole('button', { name: 'Expand clean_engineering' });
-    await expand(user, 'clean_engineering');
-    await expand(user, 'account');
-    rerender(<PanesOfPage practicesOn="clean_engineering" nodeFilter={JSON.stringify({ types: ['Module', 'OoadClass', 'Operation'] })} />);
-    await waitFor(() => expect(filters()).toHaveLength(2));
-    await act(async () => held[0]!());
-    await waitFor(() => expect(calls.filter((call) => call.operation === 'graph_branch' && call.body.node_id === 'module-1').at(-1)?.body.node_filter).toEqual({ types: ['Module', 'OoadClass', 'Operation'] }));
-    expect(screen.getByText('AccountCredentials')).toBeTruthy();
-  });
-
-  it('should read an entry opened as the filter changes with the new filter, its first answer arriving with the new trees', async () => {
-    const user = userEvent.setup();
-    const held: Record<string, () => void> = {};
-    const hold = (name: string) => new Promise<void>((resolve) => (held[name] = resolve));
-    answeredInstead.set('graph_branch', async (body) => {
-      if (body.node_id === 'module-1' && !held.branch) await hold('branch');
-      return answer('graph_branch', body);
-    });
-    answeredInstead.set('graph_trees', async (body) => {
-      if (filters().length === 2) await hold('trees');
-      return answer('graph_trees', body);
-    });
-    const CLASSES = { types: ['Module', 'OoadClass'] };
-    const WITH_OPERATIONS = { types: ['Module', 'OoadClass', 'Operation'] };
-    const { rerender } = render(<PanesOfPage practicesOn="clean_engineering" nodeFilter={JSON.stringify(CLASSES)} />);
-    await screen.findByRole('button', { name: 'Expand clean_engineering' });
-    await expand(user, 'clean_engineering');
-    rerender(<PanesOfPage practicesOn="clean_engineering" nodeFilter={JSON.stringify(WITH_OPERATIONS)} />);
-    await waitFor(() => expect(held.trees).toBeTruthy());
-    await expand(user, 'account');
-    await act(async () => {
-      held.branch!();
-      held.trees!();
-    });
-    expect(await screen.findByText('AccountCredentials')).toBeTruthy();
-    expect(calls.filter((call) => call.operation === 'graph_branch').at(-1)?.body.node_filter).toEqual(WITH_OPERATIONS);
-    expect(screen.queryByTestId('tree-opening')).toBeNull();
-  });
-
   it('should show no tree, say why, and ask for none while nothing is in what the panel has chosen', async () => {
     render(<PanesOfPage practicesOn="stories" nodeFilter="null" />);
     expect(await screen.findByText('Nothing is in the chosen stages, practices and formats.')).toBeTruthy();
@@ -2051,12 +1981,6 @@ describe('the Knowledge Graph narrowed by the guidance panel', () => {
     await waitFor(() => expect(screen.queryByText(/Loading the graph/)).toBeNull());
     rerender(<PanesOfPage practicesOn="clean_engineering" nodeFilter={JSON.stringify(MODULES)} />);
     expect(await screen.findByRole('button', { name: 'Expand clean_engineering' })).toBeTruthy();
-  });
-
-  it("should read the trees with the panel's filter alone", async () => {
-    render(<PanesOfPage nodeFilter={JSON.stringify(MODULES)} />);
-    await screen.findByRole('button', { name: 'Expand clean_engineering' });
-    expect(filters().at(-1)).toEqual(MODULES);
   });
 
   // The person, 2026-12-17, of the tree read again on every return to the window (card e7d15976627e): it is read again

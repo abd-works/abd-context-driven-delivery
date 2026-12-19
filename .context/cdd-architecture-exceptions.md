@@ -31,7 +31,7 @@ Paths below are from the repository root. `app/` means `panel/apps/guidance_pane
 
 1. **Python does not answer the filters and the counts.** The trees kept to the chosen types, when counts are read again, which files a file bar lists, whether a card shows its scenarios and a practice's fidelities are worked out in TypeScript (Knowledge Graph e1 and e2, File Explorer e1, Story UI e1, panel e1). Certain.
 2. **State kept beside the tool's answer, or read again on a timer.** The chosen nodes, the File Explorer's store and the nodes it keeps, the source view's reached nodes, where fixes are sent and the windows hub (File Explorer c2 and e2, Content Viewer c1 and e1, panel c1 and c2). Certain.
-3. **The old three-file story test layout** in the guidance panel's eight story folders left (panel g1-g10). Certain.
+3. **The old three-file story test layout** in the guidance panel's five story folders left (panel g1-g10). Certain.
 
 ## Knowledge Graph (`panel/apps/knowledge_graph`)
 
@@ -98,7 +98,7 @@ The panel reaches every object through its generated client (`app/guidance-panel
 | d1 | The Node Editor's Rename is a field of its own beside the generated whole view it draws; its Add Child is the base's `NodeAddView` | `panel/apps/node_editor/node-editor-view.tsx` 37-56 | Generated views: the base holds a field's edit | small | certain |
 | e1 | Splits rule keys in the page to find a practice's fidelities | `harness/installation/templates/typescript/space/session/selection-followed.ts` 61 | `domain-lives-in-python` | small | likely |
 | f1 | The right panel draws "The report was not read" and the report's problems in the pane | `app/right-panel-view.tsx` 42 | failures on the panel's error icon only | small | certain |
-| g1-g10 | Eight story folders still have the three-file layout (18 files): Comment On Any Window, Show Only Chosen Practices And Patterns In Every Open UI, Toggle Practices And Patterns, Count Violations, Open Violations Window, Toggle Rules And Violations, Send Work To Chat, Work In A Session (Open Any UI moved to one open_any_ui_story.test.py, and Show Only Chosen Stages And Fidelities In Every Open UI to one show_only_chosen_stages_and_fidelities_in_every_open_ui_story.test.py, on 2026-12-19) | `story_tests/interact-with-generated-content-using-guidance-panel/...` | `AGENTS.md` story test layout | small each | certain |
+| g1-g10 | Five story folders still have the three-file layout (11 files): Comment On Any Window, Count Violations, Open Violations Window, Send Work To Chat, Work In A Session (Open Any UI, Show Only Chosen Stages And Fidelities In Every Open UI, Show Only Chosen Practices And Patterns In Every Open UI, Toggle Practices And Patterns and Toggle Rules And Violations each moved to one `*_story.test.py` on 2026-12-19) | `story_tests/interact-with-generated-content-using-guidance-panel/...` | `AGENTS.md` story test layout | small each | certain |
 
 ## Gaps in the architecture document itself
 

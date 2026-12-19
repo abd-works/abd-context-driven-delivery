@@ -98,4 +98,4 @@ export function treeWanting(reads: FakeReads, want: { current: TreeReadWith | nu
   return { tree, whole, shownPane };
 }
 
-export const STORIES = { filter: { types: ['Story'], stages: ['scenarios'] }, paths: ['story-map.md'] };
+export const STORIES = { answeredFor: '', practices: ['stories'] };
