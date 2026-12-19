@@ -116,16 +116,16 @@ export class SelectionFollowed {
 
   // An answer older than the selection drawn is one a press has already moved past; one of the same version tells how
   // far each format has written after an edit, or which files changed since the last commit, so it is drawn. The graph
-  // filter is read again for another version, or for other changed files while only the changes show, since it names
-  // them; an edit alone leaves it as it was.
+  // filter is read again for another version, or for other files named: other changed files while only the changes
+  // show, or a file made or removed while the session's files show, since the filter names them, so a scenario added in
+  // a new scenarios file is among the files shown (card e7d17b341253); an edit of a file already counted leaves it.
   private accept(answer: GuidanceSelectionData | null, generation: number): void {
     if (!answer || generation !== this.generation) return;
     const drawn = this.guidance;
     if (drawn && (answer.version < drawn.version || (answer.version === drawn.version && answer.changes_at === drawn.changes_at && answer.changes_mark === drawn.changes_mark))) return;
     this.guidance = answer;
     this.calls.changed();
-    const isChangesOther = drawn !== null && answer.changes_mark !== drawn.changes_mark && answer.files_shown === 'changes';
-    if (!drawn || answer.version !== drawn.version || isChangesOther) void this.readGraphFilter(answer.version, generation);
+    if (!drawn || answer.version !== drawn.version || namesOtherFiles(drawn, answer)) void this.readGraphFilter(answer.version, generation);
   }
 
   // Reads what the selection of version narrows the graph to; working it out lists the session's files, so it is asked
@@ -148,4 +148,12 @@ export class SelectionFollowed {
       this.graphCounted = (this.guidance?.rules ?? []).map((rules) => `${rules.key}:${rules.violation_count}`).join('\n');
     });
   }
+}
+
+// Whether the files the graph filter names may differ between the selection drawn and answer, of one version: while
+// only the changes show, any other changed file; while the session's files show, a file made or removed since, which
+// moves the count of files changed since the last commit; never while every file shows, since the filter names none.
+function namesOtherFiles(drawn: GuidanceSelectionData, answer: GuidanceSelectionData): boolean {
+  if (answer.files_shown === 'changes') return answer.changes_mark !== drawn.changes_mark;
+  return answer.files_shown === 'session' && answer.change_count !== drawn.change_count;
 }

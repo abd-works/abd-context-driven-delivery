@@ -71,6 +71,43 @@ describe("The guidance panel's selection", () => {
     });
   });
 
+  // Edit Node In Practice Explorer: a scenario added in the Knowledge Graph to a story that had none is written in a new
+  // scenarios file, which the graph filter names among the session's files only once it is read again; read as it was, the
+  // trees kept the new scenario out until a reload (card e7d17b341253, walked on the live page).
+  describe('with a file made since the filter was read and Session files shown', () => {
+    it('should read the graph filter again, so the new file is among the files shown', async () => {
+      const drawn = { ...selection(2), files_shown: 'session', change_count: 13, changes_mark: 'before', changes_at: 5 } as GuidanceSelectionData;
+      const made = { ...selection(2), files_shown: 'session', change_count: 14, changes_mark: 'after', changes_at: 5 } as GuidanceSelectionData;
+      const filters = [{ written_in: ['.context/story-map.md'] }, { written_in: ['.context/story-map.md', 'story_tests/sell-books/gift-a-book/gift_a_book_story.test.md'] }];
+      const waits: unknown[] = [];
+      const post = vi.fn(async (path: string, body: unknown) => {
+        if (path.endsWith('/graph-filter')) return filters.shift() ?? null;
+        if (path.endsWith('/guidance-selection')) return drawn;
+        waits.push(body);
+        return waits.length === 1 ? made : new Promise(() => undefined);
+      });
+      const followed = new SelectionFollowed({ post } as unknown as CddApi, new PanelCalls(() => undefined));
+      followed.follow({ name: 'graph-fixes' } as never);
+      await vi.waitFor(() => expect(followed.graphFilter).toContain('gift_a_book_story.test.md'));
+    });
+
+    it('should leave the graph filter as it was while an edit changes no file of the count', async () => {
+      const drawn = { ...selection(2), files_shown: 'session', change_count: 13, changes_mark: 'before', changes_at: 5 } as GuidanceSelectionData;
+      const edited = { ...selection(2), files_shown: 'session', change_count: 13, changes_mark: 'after', changes_at: 5 } as GuidanceSelectionData;
+      const waits: unknown[] = [];
+      const post = vi.fn(async (path: string, body: unknown) => {
+        if (path.endsWith('/graph-filter')) return { written_in: ['.context/story-map.md'] };
+        if (path.endsWith('/guidance-selection')) return drawn;
+        waits.push(body);
+        return waits.length === 1 ? edited : new Promise(() => undefined);
+      });
+      const followed = new SelectionFollowed({ post } as unknown as CddApi, new PanelCalls(() => undefined));
+      followed.follow({ name: 'graph-fixes' } as never);
+      await vi.waitFor(() => expect(waits.length).toBe(2));
+      expect(post.mock.calls.filter(([path]) => String(path).endsWith('/graph-filter')).length).toBe(1);
+    });
+  });
+
   // The judge of card 17d7688e8ff0, F5: a failed read was made again every second while the server was down; the
   // selection is followed through the base's ReadInTurn, which waits longer after each read that fails.
   describe('with the session not answering', () => {
