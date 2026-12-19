@@ -135,8 +135,12 @@ class GraphStoryMap:
         finds. A sub-epic emptied of its stories on the map was otherwise an epic made for the folder, standing on no
         node, at a path of its name alone, which every remove, move and comment of it then missed (issue 296). An epic
         named for the folder, from no node, when the graph holds none there."""
-        for path in _folder_paths(self._files[0]):
-            held = [node for node in self._tree.stories.in_graph.nodes_at_path(path) if self._tree.is_epic(node)]
+        in_graph = self._tree.stories.in_graph
+        paths = _folder_paths(self._files[0])
+        # The folder above is the epic's only when the last folder is a story's own, which the graph holds a story at:
+        # a sub-epic's folder the map holds none of sits under its epic, which would otherwise take its stories.
+        for path in paths if any(node.type == "Story" for node in in_graph.nodes_at_path(paths[0] if paths else "")) else paths[:1]:
+            held = [node for node in in_graph.nodes_at_path(path) if self._tree.is_epic(node)]
             if held:
                 return self._epic(held[0], kept)
         folder = PurePosixPath(self._files[0]).parent.name
