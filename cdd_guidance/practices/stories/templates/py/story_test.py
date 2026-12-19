@@ -11,7 +11,8 @@
 # ```
 #
 # Stubs for `with story / background / scenario / given / when / then / and_ / but_` blocks, and `pending(reason)`, which
-# written in a scenario reports it pending and runs none of its steps.
+# written in a scenario, or in one of its Givens or Whens, reports it pending and runs none of its steps; written in a
+# Then, it reports that Then and every Then after it pending, as steps after one not built are not reached.
 # StoryNodeTransformer (below) compiles them into Mamba example groups at load time.
 #
 # A background's givens run before each scenario's own: written around scenarios, before those in its block; written beside
@@ -67,7 +68,9 @@ def given(_name: str) -> None:
 def pending(_reason: str) -> None:
     """Written first in a scenario, ``pending("Waits for card 997752a83274: ...")``: the scenario runs none of its steps
     and is reported pending, as Mamba's ``_it`` is, so a scenario whose code waits on other work stays in the story test
-    under its own words without failing the file, and the reason says what it waits for."""
+    under its own words without failing the file, and the reason says what it waits for. Written in a Given or a When,
+    it does the same, since every Then stands on them; written in a Then, that Then and each Then after it are reported
+    pending and the Thens before it run."""
 
 
 def when(_name: str) -> None:
@@ -333,9 +336,15 @@ class StoryNodeTransformer(nodetransformers.TransformToSpecsNodeTransformer):
                 thens.append((self._human_readable_context_expr(self._context_expr_for(stmt)), stmt.body))
                 last_kind = "then"
 
-        is_pending = any(isinstance(stmt, ast.Expr) and isinstance(stmt.value, ast.Call) and isinstance(stmt.value.func, ast.Name) and stmt.value.func.id == "pending" for stmt in node.body)
+        setup_blocks = (*background_givens, *scenario_givens, *whens)
+        first_pending_then = next((index for index, (_, body) in enumerate(thens) if self._calls_pending(body)), len(thens))
+        is_pending = (
+            self._calls_pending(node.body)
+            or any(self._calls_pending(block) for block in setup_blocks)
+            or first_pending_then == 0
+        )
         setup_body: list[ast.stmt] = self._fixture_statements(_ENTER_FIXTURES, node)
-        for block in (*background_givens, *scenario_givens, *whens):
+        for block in setup_blocks:
             setup_body.extend(block)
 
         class_body: list[ast.stmt] = [
@@ -347,7 +356,7 @@ class StoryNodeTransformer(nodetransformers.TransformToSpecsNodeTransformer):
             example_name = f"Then {label}" if index == 0 else label
             display_name = f"it Then {label}" if index == 0 else f"it {label}"
             class_body.append(
-                self._make_example_function(example_name, display_name, body, node)
+                self._make_example_function(example_name, display_name, body, node, index >= first_pending_then)
             )
 
         return ast.copy_location(
@@ -365,6 +374,14 @@ class StoryNodeTransformer(nodetransformers.TransformToSpecsNodeTransformer):
                 ],
             ),
             node,
+        )
+
+    def _calls_pending(self, body: list[ast.stmt]) -> bool:
+        """Whether body calls ``pending(...)`` as a statement of its own: a scenario or a step not built yet."""
+        return any(
+            isinstance(stmt, ast.Expr) and isinstance(stmt.value, ast.Call)
+            and isinstance(stmt.value.func, ast.Name) and stmt.value.func.id == "pending"
+            for stmt in body
         )
 
     def _hook(self, name: str, body: list[ast.stmt], node: ast.AST) -> ast.FunctionDef:
@@ -387,6 +404,7 @@ class StoryNodeTransformer(nodetransformers.TransformToSpecsNodeTransformer):
         example_name: str,
         body: list[ast.stmt],
         node: ast.AST,
+        is_pending: bool,
     ) -> ast.FunctionDef:
         return ast.copy_location(
             ast.FunctionDef(
@@ -397,7 +415,7 @@ class StoryNodeTransformer(nodetransformers.TransformToSpecsNodeTransformer):
                     self._set_attribute("_example", True),
                     self._set_attribute("_example_name", example_name),
                     self._set_attribute("_tags", []),
-                    self._set_attribute("_pending", False),
+                    self._set_attribute("_pending", is_pending),
                 ],
             ),
             node,

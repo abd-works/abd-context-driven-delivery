@@ -611,6 +611,85 @@ with description("a Python story test file"):
             ast.fix_missing_locations(tree)
             expect(compile(tree, "get_sim_story.test.py", "exec").co_filename).to(equal("get_sim_story.test.py"))
 
+    with context("whose Then calls pending, as a step not built yet does"):
+        with before.all:
+            self.scenario = _transformed_scenario(
+                '    with given("a cart"):\n        cart = []\n'
+                '    with when("a book is added"):\n        cart.append(1)\n'
+                '    with then("the cart holds one book"):\n        assert cart\n'
+                '    with and_("the total is shown"):\n        pending("not built")\n'
+                '    with and_("the checkout is offered"):\n        assert cart\n'
+            )
+
+        with it("should run the Thens before it"):
+            expect(_pending_of_examples(self.scenario)["Then the cart holds one book"]).to(equal(False))
+
+        with it("should report the Then that calls pending as pending, not as passed"):
+            expect(_pending_of_examples(self.scenario)["the total is shown"]).to(equal(True))
+
+        with it("should report each Then after it as pending, as the steps after a step not built are not reached"):
+            expect(_pending_of_examples(self.scenario)["the checkout is offered"]).to(equal(True))
+
+        with it("should leave the scenario itself running"):
+            expect(_pending_of(self.scenario)).to(equal(False))
+
+    with context("whose Given or When calls pending"):
+        with it("should report the whole scenario pending, since every Then stands on its setup"):
+            scenario = _transformed_scenario(
+                '    with given("a cart"):\n        pending("not built")\n'
+                '    with then("the cart holds one book"):\n        assert cart\n'
+            )
+            expect(_pending_of(scenario)).to(equal(True))
+
+    with context("whose scenario calls pending first, before its steps"):
+        with it("should report the whole scenario pending"):
+            scenario = _transformed_scenario(
+                '    pending("not built")\n'
+                '    with then("the cart holds one book"):\n        assert cart\n'
+            )
+            expect(_pending_of(scenario)).to(equal(True))
+
+
+def _story_test_loader():
+    import importlib.util
+
+    loader_path = Path(__file__).parent / "templates" / "py" / "story_test.py"
+    spec = importlib.util.spec_from_file_location("story_test_loader", loader_path)
+    loader = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(loader)
+    return loader
+
+
+def _transformed_scenario(steps: str):
+    """The class the story transform makes of one scenario whose steps are written in steps, indented by four spaces."""
+    import ast
+
+    source = 'with story("Fill Cart"):\n  with scenario("Add one book"):\n' + "".join(
+        "  " + line + "\n" for line in steps.splitlines()
+    )
+    tree = _story_test_loader().StoryNodeTransformer().visit(ast.parse(source))
+    story = next(each for each in tree.body if isinstance(each, ast.ClassDef))
+    return next(each for each in story.body if isinstance(each, ast.ClassDef))
+
+
+def _decorated(node, attribute: str):
+    import ast
+
+    call = next(each for each in node.decorator_list if each.args[0].value == attribute)
+    value = call.args[1]
+    return value.value if isinstance(value, ast.Constant) else value
+
+
+def _pending_of(node) -> bool:
+    return _decorated(node, "_pending") != ""
+
+
+def _pending_of_examples(scenario) -> dict:
+    import ast
+
+    return {_decorated(each, "_example_name").removeprefix("it "): _pending_of(each)
+            for each in scenario.body if isinstance(each, ast.FunctionDef) and each.name not in ("before_all", "after_all")}
+
 
 def _declaring(path: str) -> list:
     """The Stories fidelities that declare the file at path, named from the project's root, as one of their own."""
