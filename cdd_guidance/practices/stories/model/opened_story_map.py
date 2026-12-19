@@ -1595,10 +1595,14 @@ class OpenedStoryMap(OpenedSections):
         also = self._slice_written(lambda lines: lines.removed(on_slice), named=True) if on_slice else None
         if on_slice and also is None:
             self._refused_off_own_lines()
-        headed = sorted(self._scenarios_headings_of(removed) if removed.semantic_type() == "Story" else [], key=lambda heading: heading[1], reverse=True)
-        sections = [(Location(file, line), lambda heading=(file, line): self._story_section_taken_out(removed, heading)) for file, line in headed]
+        # The graph's story map imports this module.
+        from cdd_guidance.practices.stories.model.graph_story_map import with_parts
+
+        stories = [part for part in with_parts(removed) if part.semantic_type() == "Story"]
+        headed = sorted(((story, file, line) for story in stories for file, line in self._scenarios_headings_of(story)), key=lambda heading: heading[2], reverse=True)
+        sections = [(Location(file, line), lambda story=story, heading=(file, line): self._story_section_taken_out(story, heading)) for story, file, line in headed]
         saved = self._save_on_own_lines(LinesEdit(removed, nodes, lambda lines, node: lines.taken_out_with_under() is None, lambda in_graph: in_graph.removed(removed.read_path), also, sections, EditKind.REMOVAL))
-        self._scenarios_files_emptied_taken_away(dict.fromkeys(file for file, _line in headed))
+        self._scenarios_files_emptied_taken_away([*dict.fromkeys(file for _story, file, _line in headed)])
         return saved
 
     def _scenarios_headings_of(self, story: StoryNode) -> list[tuple[str, int]]:
@@ -1629,11 +1633,18 @@ class OpenedStoryMap(OpenedSections):
 
     def _scenarios_files_emptied_taken_away(self, files: Iterable[str]) -> None:
         """Take each of files, scenarios files named from the source root, off the disk when a story's removal left it
-        with nothing in it, and have the graph read it again, so it holds no node of a file that is gone."""
-        root = Path(self._practice.reading.in_graph.source_root)
-        emptied = [root / file for file in files if long_path(root / file).exists() and not "".join(self._session.graph.file_texts.of(root / file)).strip()]
+        with nothing in it, and each scenarios file left heading an epic or sub-epic the map no longer holds and no
+        story, with its folder left empty (*LeftoverScenariosFiles*), as an epic's removal leaves its own; have the
+        graph read them again, so it holds no node of a file that is gone."""
+        # The markdown scenarios file's reading imports the story map's module, which imports this one.
+        from cdd_guidance.practices.stories.model.leftover_scenarios_files import LeftoverScenariosFiles
+
+        reading = self._practice.reading
+        root, texts = Path(reading.in_graph.source_root), self._session.graph.file_texts
+        emptied = [root / file for file in files if long_path(root / file).exists() and not "".join(texts.of(root / file)).strip()]
         for file in emptied:
-            self._session.graph.file_texts.take_away(file)
+            texts.take_away(file)
+        emptied += LeftoverScenariosFiles(reading.in_graph, texts).taken_away()
         if emptied:
             self._session.session_graph.read_again(emptied)
 
