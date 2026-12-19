@@ -70,9 +70,8 @@
     }
   },
   "guidance": {
-    "version": 176,
+    "version": 177,
     "stages": [
-      "discovery",
       "specification",
       "implementation"
     ],
