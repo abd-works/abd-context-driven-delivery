@@ -115,7 +115,9 @@ cdd_tool  (cddOverlay)  cdd_guidance/patterns/cdd_tool/   refines → package cd
    │  │        → instantiates  cddGeneratedAdapter | cddHandWrittenAdapter [1..*]
    │  │        → through       cddBaseComponent [1]
    │  │
-   │  ├─ cddSharedBase      gap      refines → class;  ◆ operations  cddAgenticOperation | cddAgenticInstructions [1..*]
+   │  ├─ cddSharedBase      gap      a Python base class (@hosted_only) whose @mcp operations its domain classes publish,
+   │  │                               as SessionLogTools gives Session mark_loop; not a test.  refines → class
+   │  │     ◆ operations  cddAgenticOperation | cddAgenticInstructions [1..*]
    │  ├─ cddBaseComponent   gap      refines → class | operation
    │  ├─ cddInstaller       gap      refines → class
    │  │     → reads  cddAnnotation [1..*];  → publishes  the 5 published types [0..*];  → generates  the 7 generated types [0..*]
@@ -140,10 +142,11 @@ cdd_tool  (cddOverlay)  cdd_guidance/patterns/cdd_tool/   refines → package cd
    │  │  ├─ ◆ clientStory  cddClientStory [0..1]            refines → story;  → executes  cddSharedStory [1]
    │  │  │  │  → tests  cddHandWrittenClient | cddHandWrittenView [1..*]
    │  │  │  └─ ◆ scenarios  cddTierScenario [1..*]          refines → scenario;  → executes  cddSharedScenario [1]
-   │  │  └─ ◆ serverStory  cddServerStory [0..1]            refines → story;  → executes  cddSharedStory [1];  → tests  class [1..*]
+   │  │  ├─ ◆ serverStory  cddServerStory [0..1]            refines → story;  → executes  cddSharedStory [1];  → tests  class [1..*]
+   │  │  │  └─ ◆ scenarios  cddTierScenario [1..*]
+   │  │  └─ ◆ e2eStory     cddE2eStory [0..1]               refines → story;  → executes  cddSharedStory [1];  → opens  cddApp [1]
    │  │     └─ ◆ scenarios  cddTierScenario [1..*]
-   │  ├─ cddE2eStory        gap      refines → story;  → executes  cddSharedStory [1];  → opens  cddApp [1]
-   │  │     └─ ◆ scenarios  cddTierScenario [1..*]
+   │  │     where: sharedStory is there exactly when a client, server or e2e story is; e2eStory whenever sharedStory is
    │  │
    │  └─ rules  rules/__init__.py: test-the-adapter-against-real-cdd, act-on-a-throwaway-project
    │
@@ -176,10 +179,10 @@ machinery
 
 ## Gaps the tree shows
 
-Five node types have no owner in the schema, so nothing says which module or story holds them: `cddSharedBase`,
-`cddBaseComponent`, `cddInstaller`, `cddAnnotation` and `cddE2eStory`. Each needs a `belongsTo` with its owner's
+Four Clean Engineering node types have no owner in the schema, so nothing says which module holds them:
+`cddSharedBase`, `cddBaseComponent`, `cddInstaller` and `cddAnnotation`. Each needs a `belongsTo` with its owner's
 `◆` relation: a shared base, an installer and an annotation to a `cddDomainModule`, a base component to the module
-it is installed from, and an e2e story to `cddToolStory` beside its client and server stories.
+it is installed from.
 
 ## In numbers
 
