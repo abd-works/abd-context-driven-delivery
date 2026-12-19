@@ -39,6 +39,7 @@ import { OpenFiles } from './open-files'
 import { PageFrames } from './page-frames'
 import { ShownContentFollowed } from './shown-content-followed'
 import { reasonOf } from '@cdd/cdd-page-failures'
+import { ReadInTurn } from '@cdd/cdd-browser-api'
 
 // The Files app's page: the files its link names, read once, and the one open, read when opened and again when the
 // change log names a node it holds or a comment on it changes state (ShownContentFollowed). A .drawio file shows in the
@@ -104,6 +105,10 @@ export class FilesPage {
   private showsLinkedLine = true
   // Whether the open files are drawn anywhere: with none drawing them, a file pressed is marked open and not read.
   private drawsFiles = true
+  // The open file's reads, one at a time (ReadInTurn): a read asked while one is out is made once that one ends, so an
+  // older read that answers last never puts back what a newer one showed, such as a comment the chat has processed.
+  // Another file opened gets reads of its own, so it never waits behind a read of the file it replaced.
+  private openReads = { path: '', reads: new ReadInTurn(() => this.readOpenOnce(), null) }
 
   // showViewer turns the Content Viewer on, when it is off; showEditor turns the Node Editor on.
   constructor(
@@ -583,6 +588,19 @@ export class FilesPage {
   // The open file read again through the session: its text, comments, folds, violations and the chat's changes.
   private async refreshOpen(): Promise<void> {
     const path = this.state.openPath
+    if (this.openReads.path !== path) this.openReads = { path, reads: new ReadInTurn(() => this.readOpenOnce(), null) }
+    await this.openReads.reads.asked()
+  }
+
+  // One read of the open file, made by refreshOpen in turn; a failure is told by the read itself, so it answers that it
+  // was made.
+  private async readOpenOnce(): Promise<boolean> {
+    await this.readOpenFile()
+    return true
+  }
+
+  private async readOpenFile(): Promise<void> {
+    const path = this.state.openPath
     if (!path || !this.drawsFiles) return
     // A whiteboard file is only a pointer to its board in Claude, so nothing is read from it.
     if (isWhiteboard(path)) return
@@ -640,7 +658,9 @@ export class FilesPage {
       this.notices.fail(`${what}: ${reasonOf(failure)}`, 'A press on a comment in the Files app')
       return false
     } finally {
-      await this.refreshShown()
+      // The press is answered once the session has answered it, so the comment box closes then; what the page shows is
+      // read again after, which can take seconds on a busy graph, and a box left open that long invites a second press.
+      void this.refreshShown()
     }
   }
 }

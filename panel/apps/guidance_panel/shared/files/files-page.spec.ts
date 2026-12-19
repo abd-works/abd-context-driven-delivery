@@ -1492,3 +1492,83 @@ describe('Follow A Chosen Node Edited Elsewhere', () => {
     })
   })
 })
+
+// Comment On Any Window, walked on the live app on 2026-12-19 (card 693e8979e4f3): the comment box closed only once the
+// open file had been read again, 24 s after Add, so a second press on Add sent the comment again; and two reads of the
+// open file out at once answered out of order, so the older one, asked before the chat processed the comment, put its
+// marker back to sent while the guidance panel and the Knowledge Graph showed it processed.
+describe('Comment On Any Window: the open file read again after a press on a comment', () => {
+  const ORDER = 'class Order:\n    def place(self, cart):\n        return self'
+  const ANCHOR = 'src/order.py:L1-L2'
+
+  // A session with src/order.py open whose reads of the file answer only when the test lets them, each with the comment
+  // in the state it had when the read was asked, as the session answers a read that waited behind other work.
+  class HeldReadsServer extends FakeFilesServer {
+    readonly fileReads: (() => void)[] = []
+    state = 'not_sent'
+
+    override async post<Result>(path: string, body: Record<string, unknown> = {}): Promise<Result | null> {
+      if (path.endsWith('/file')) {
+        this.posts.push({ path, body })
+        const read = { path: 'src/order.py', text: ORDER, language: 'python', comments: [{ anchor: ANCHOR, range: { path: 'src/order.py', start_line: 1, end_line: 2 }, text: 'say which cart', state: this.state }], changes: [], folds: [] }
+        return new Promise(answer => this.fileReads.push(() => answer(read as Result)))
+      }
+      if (path.includes('/file-comments/') && path.endsWith('/add')) {
+        this.posts.push({ path, body })
+        return { session_file: 'release-2', comments: [], subject_comments: [] } as Result
+      }
+      return super.post<Result>(path, body)
+    }
+
+    // Lets every read of the file asked so far answer, the oldest last when asked to.
+    answerReads(oldestLast = false): void {
+      const reads = this.fileReads.splice(0)
+      for (const answer of oldestLast ? reads.reverse() : reads) answer()
+    }
+  }
+
+  // The promises a press or an answer sets going, run to their end: settled() waits out timers, each 15 ms on Windows.
+  async function answered(): Promise<void> {
+    for (let turn = 0; turn < 50; turn += 1) await Promise.resolve()
+  }
+
+  async function openedOnOrder(): Promise<{ page: FilesPage; server: HeldReadsServer }> {
+    const server = new HeldReadsServer()
+    const page = pageOf(server, 'release-2', `${STAGE_LINK}&file=src/order.py`)
+    await started(page)
+    await answeredInOrder(server)
+    return { page, server }
+  }
+
+  // Lets the file's reads answer until none is out, the oldest last when asked to.
+  async function answeredInOrder(server: HeldReadsServer, oldestLast = false): Promise<void> {
+    for (let turn = 0; turn < 5 && server.fileReads.length; turn += 1) {
+      server.answerReads(oldestLast)
+      await answered()
+    }
+  }
+
+  describe('with a comment added on lines of the open file', () => {
+    it('should answer the press once the session kept the comment, while the open file is still being read again', async () => {
+      const { page, server } = await openedOnOrder()
+      let isAnswered = false
+      void page.comments.composingOn({ start: 1, end: 2 }).add('say which cart').then(() => (isAnswered = true))
+      await answered()
+      expect({ isAnswered, readsOut: server.fileReads.length }).toEqual({ isAnswered: true, readsOut: 1 })
+    })
+  })
+
+  describe('with two reads of the open file out at once, the older answering last', () => {
+    it('should show the comment in the state of the read asked last', async () => {
+      const { page, server } = await openedOnOrder()
+      server.state = 'sent'
+      void page.readShownAgain()
+      await answered()
+      server.state = 'processed'
+      void page.readShownAgain()
+      await answered()
+      await answeredInOrder(server, true)
+      expect(page.state.file?.comments.map(comment => comment.state)).toEqual(['processed'])
+    })
+  })
+})
