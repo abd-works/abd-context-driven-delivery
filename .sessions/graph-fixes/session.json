@@ -84,8 +84,10 @@
     }
   },
   "guidance": {
-    "version": 211,
-    "stages": [],
+    "version": 212,
+    "stages": [
+      "specification"
+    ],
     "chips": {
       "diagram": false,
       "markdown": true,
