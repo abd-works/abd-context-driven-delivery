@@ -308,6 +308,14 @@ class ChangedDeclarations:
         code_file = self._index.file(file)
         return any(code_file.may_mean_one_of(name, self._read_files) for name in names)
 
+    def may_be_named_in(self, file: str, text: str) -> bool:
+        """Whether the code of file, text, may name something the read declares a different number of times: a class or
+        a module function only through its imports or its folder (``are_named_in``), and a member name written as a
+        word, which a call on a receiver of any class may mean. Every shared story file names each of its step functions
+        _, so taking the word alone weighed every step of every story test open each time one more was read (card
+        d0a4d2f67de2)."""
+        return self.are_named_in(file, text) or names_any(text, self.changed_names - self.names_found_by_word)
+
     def files_looking_up(self) -> set[str]:
         """The files whose code looks up a changed member name on a class related to one declaring it now or before:
         by an edge to a member of that name on such a class, or by a lookup of it there that reached nothing."""

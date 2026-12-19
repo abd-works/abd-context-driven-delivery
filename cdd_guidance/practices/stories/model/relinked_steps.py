@@ -92,6 +92,11 @@ class RelinkedSteps:
         or an example none of whose texts writes one, and whose code reaches no member of one, reaches what it did."""
         return set(self._declared.changed_names) if self._declared is not None else set()
 
+    def story_test_may_name(self, file: str, text: str) -> bool:
+        """Whether a story test in code, text of file as Clean Engineering names it, may name what Clean Engineering's
+        read declares a different number of times (``ChangedDeclarations.may_be_named_in``)."""
+        return self._declared is not None and self._declared.may_be_named_in(file, text)
+
     def reaches_as_before(self, unreached: Iterable[str], reached: "list[Node]", code: Callable[[], str]) -> bool:
         """Whether code that looked up each of unreached and reached none by it, and reached each of reached, reaches
         what it did before this read: Clean Engineering's read changed no name it reaches or looked up by, and code,

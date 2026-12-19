@@ -31,7 +31,7 @@ from cdd_guidance.practices.stories.model.graph_story_map import GraphStoryMap
 from cdd_guidance.practices.clean_engineering.model import CONSTRUCTOR_NAMES
 from cdd_guidance.practices.clean_engineering.reading.code_file import CodeSpan, SpanReach
 from cdd_guidance.practices.clean_engineering.reading.kept_reads import text_digest
-from cdd_guidance.practices.clean_engineering.reading.relinked_files import ANSWERING_FACTS, keep_looked_up_unreached, names_any
+from cdd_guidance.practices.clean_engineering.reading.relinked_files import ANSWERING_FACTS, keep_looked_up_unreached
 from cdd_guidance.practices.stories.model.map_read_alone import MapReadAlone, MapsParsed
 from cdd_guidance.practices.stories.model.maps_as_read import MapsAsRead
 from cdd_guidance.practices.stories.model.moved_in_graph import FileAsItReads, StoryPartsAsRead
@@ -979,7 +979,8 @@ class StoryLinks:
         names = self.relinked.changed_names
         if names:
             written = self.tree.names_written
-            for node in [*written.steps_writing(names), *written.steps_of_scenarios(self._scenarios_of_story_tests_writing(names)), *self._reaching_members_named(names)]:
+            writing = [node for node in written.steps_writing(names) if self._file_may_name(story_file_of(node))]
+            for node in [*writing, *written.steps_of_scenarios(self._scenarios_of_story_tests_naming()), *self._reaching_members_named(names)]:
                 found.setdefault(id(node), node)
         if self.relinked.retypes_members:
             # A step or an example calling a member on what a member answers that answers another class now (card
@@ -990,16 +991,32 @@ class StoryLinks:
         held = sorted(found.values(), key=lambda node: node.node_id)
         return [node for node in held if self.tree.is_step(node)], [node for node in held if node.type == EXAMPLE_TYPE]
 
-    def _scenarios_of_story_tests_writing(self, names: set[str]) -> "list[Node]":
-        """The scenarios of each story test in code whose text, as Clean Engineering's code index reads it, writes one
-        of names: the code before each of their steps is taken from that text."""
+    def _scenarios_of_story_tests_naming(self) -> "list[Node]":
+        """The scenarios of each story test in code whose text, as Clean Engineering's code index reads it, may name what
+        Clean Engineering's read declares a different number of times (``RelinkedSteps.story_test_may_name``): the code
+        before each of their steps is taken from that text."""
         in_graph = self.stories.in_graph
         scenarios: list[Node] = []
         for file in sorted(in_graph.files_read("Scenario")):
-            if is_markdown(file) or not names_any(self._story_test_text(file), names):
+            if is_markdown(file) or not self._file_may_name(file):
                 continue
             scenarios.extend(node for node in in_graph.naming_lines_of(file) if node.type == "Scenario" and node.source is not None and node.source.file == file)
         return scenarios
+
+    def _file_may_name(self, file: str) -> bool:
+        """Whether the story file at file may name what Clean Engineering's read declares a different number of times:
+        a story test in code by its imports and its folder (``RelinkedSteps.story_test_may_name``), asked once for each
+        file; a file in markdown by the words its nodes write, as before."""
+        if is_markdown(file):
+            return True
+        if file not in self._files_naming:
+            self._files_naming[file] = self.relinked.story_test_may_name(self._code_file(file).relative, self._story_test_text(file))
+        return self._files_naming[file]
+
+    @cached_property
+    def _files_naming(self) -> dict[str, bool]:
+        """Whether each story file may name what the read changed (``_file_may_name``), by the file, kept for this read."""
+        return {}
 
     def _reaching_members_named(self, names: set[str]) -> "list[Node]":
         """Each node of Stories whose code reaches a member called one of names: a step invoking it, an example reading

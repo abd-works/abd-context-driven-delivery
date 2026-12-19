@@ -29,6 +29,27 @@ _DOMAIN_MODEL = ".context/domain-model.md"
 _SUBMIT_ORDER = "story_tests/check-out/place-order/submit-order/submit_order_story.test.py"
 _PACK_ORDER = "story_tests/fulfil-order/pack-order/pack_order_story.test.py"
 _CHANGE_QUANTITY = "story_tests/fill-cart/add-books/change_cart_line_quantity_story.test.md"
+_SEARCH_SHARED = "story_tests/browse-books/search-books/search-books.story.shared.py"
+# A shared story file of Browse Books, written as Fulfil Order's is: each step function named _.
+_SEARCH_SHARED_TEXT = '''"""Browse Books: the shared scenarios the Python tiers replay."""
+
+from __future__ import annotations
+
+from story_tests.shared_stories import SharedStories
+
+shared_stories = SharedStories("Browse Books")
+
+
+@shared_stories.scenario("Search Books", "Search by a word of the title")
+def _(s):
+    @s.when("the Customer searches for Tales")
+    def _(world):
+        world.found = ["Tiny Tales"]
+
+    @s.then("the Bookshop shows Tiny Tales")
+    def _(world):
+        assert world.found == ["Tiny Tales"]
+'''
 
 
 class _CountedSteps:
@@ -365,6 +386,25 @@ with description("a Bookshop working copy whose graph is refreshed after an edit
 
         with it("should link again none of the steps that load an order from the repository"):
             expect(bool(self.loading) and set(self.loading) & set(self.counted.code)).to(equal(set()))
+
+        with it("should hold what a whole read of the same files holds"):
+            expect(self.differences).to(equal({}))
+
+    # Card d0a4d2f67de2: every shared story file names each of its step functions _, so a refresh that read one such file
+    # for the first time, as opening its story in the Knowledge Graph does, declared _ more times than before and weighed
+    # every step of every other shared story file, all of which write the word; with 300 stories open each first open of
+    # one took 0.8 s and grew with every story opened. A story test that neither imports the file nor sits beside it
+    # cannot mean a function that file declares.
+    with context("that reads a new shared story file of another sub-epic, its step functions named _ as in every shared story file"):
+        with before.all:
+            self.fulfilling = [node.node_id for kind in ("Given", "When", "Then") for node in self.project.stories.nodes(kind) if (node.source.file or "").endswith("fulfil-order.story.shared.py")]
+            (self.project.root / _SEARCH_SHARED).write_text(_SEARCH_SHARED_TEXT, encoding="utf-8")
+            with _Asked() as self.asked:
+                self.project.graph.refresh([_SEARCH_SHARED])
+            self.differences = state_differences(graph_state(self.project.graph), _whole_read(self.project))
+
+        with it("should weigh none of the steps of the shared story file of Fulfil Order"):
+            expect(bool(self.fulfilling) and set(self.fulfilling) & set(self.asked.steps)).to(equal(set()))
 
         with it("should hold what a whole read of the same files holds"):
             expect(self.differences).to(equal({}))
