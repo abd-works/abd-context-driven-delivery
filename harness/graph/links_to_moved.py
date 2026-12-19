@@ -35,20 +35,20 @@ class MovedLink(NamedTuple):
     path: str
     names: list[str]
 
-    def led_on(self, call: ToolCall, graph: Graph, now: str) -> None:
+    def led_on(self, holders: HoldersLoaded, now: str) -> None:
         """Have the holder lead the link to now, the path the edit gave its node, through its ``relink`` edit, its words
         naming each level the edit renamed by its new name (``LinkText.led_to``), when the edit changed the path and left
         the link as its holder wrote it: a link the edit wrote itself, such as a class's name in another class's
         declaration, and one the holder writes in words of its own that the graph joins (*JoinedLinks*), are no longer
         held by those words, and are left as they are, as is a holder the graph holds no more where it was. The holder
-        is loaded only for a link it still holds."""
+        is loaded only for a link it still holds, once for every link it holds (*HoldersLoaded*)."""
         if now == self.path:
             return
         standing = self.reaching.standing
         if standing is None:
             return
         led = LinkText(self.written).led_to(now, self.names, names_at(self.reaching.target, now))
-        holder = self._left_behind(standing, now, led, lambda: self.reaching.holder_named_by_tools(call, graph))
+        holder = self._left_behind(standing, now, led, lambda: holders.of(self.reaching))
         if holder is not None:
             holder.relink(relation=self.reaching.relation, old=self.written, new=led)
 
@@ -68,6 +68,31 @@ class MovedLink(NamedTuple):
         return holder if holder.writes_link_to(self.reaching.relation, self.path) else None
 
 
+class HoldersLoaded:
+    """Each holder the links a rename or a move leads on are held by, loaded as its tools load it the first time one of
+    its links is led on (``ReachingLink.holder_named_by_tools``), then taken as the graph holds it before each later one
+    (``PersistentNode.again``): a load makes the holder's practice current and reads the files toward its path, and an
+    epic rename loaded the Guidance page's screen again for each of its 79 links to the epic's stories, each load
+    working out the files of its 260 links again, 11 s of the rename under cProfile (card c03d9fe96bb4). The holders
+    stand where they were, since the edit moves no node outside what it renames or moves, and no file is read between
+    two of its relinks that a load would read."""
+
+    def __init__(self, call: ToolCall, graph: Graph) -> None:
+        self._call = call
+        self._graph = graph
+        # Each holder loaded, by its kind and the file and path its tools name it by.
+        self._loaded: dict[tuple[type, str, str], PersistentNode] = {}
+
+    def of(self, reaching: ReachingLink) -> PersistentNode:
+        """The holder of reaching, loaded once for all its links, as the graph holds it now."""
+        key = (reaching.kind, reaching.file, reaching.path)
+        held = self._loaded.get(key)
+        if held is not None:
+            return held.again()
+        held = self._loaded[key] = reaching.holder_named_by_tools(self._call, self._graph)
+        return held
+
+
 class LinksToMoved(LinksReaching):
     """*LinksToMoved* are the links that reach node, which a node tool is about to rename or move, or a node under it,
     from nodes outside them (``held``, read before the edit); ``led_on`` leads each to its node's new path once the edit
@@ -82,13 +107,15 @@ class LinksToMoved(LinksReaching):
         """Lead each link of held to its node's new path once change, the rename or the move, is made: an edit of its
         own in the change log written in every format, which may lead a link another tool of its holder puts in, as an
         interaction's screen sets its When→Then pair (``LEADING_LINKS_TO_MOVED``). Each holder is loaded just before its
-        edit, as an earlier edit may have read its file again. Whoever keeps links outside the practices' files is
+        first edit, once for all its links, and taken as the graph holds it before each later one, as an earlier edit may
+        have read its file again (*HoldersLoaded*). Whoever keeps links outside the practices' files is
         told the new paths too (*MovesTold*)."""
         call = CALLS_BEING_ANSWERED.current or ToolCall({}, Path(self._graph.scope.folder))
         now_at = self._paths_after(change)
+        holders = HoldersLoaded(call, self._graph)
         with LEADING_LINKS_TO_MOVED.editing():
             for link in held:
-                link.led_on(call, self._graph, now_at(link.path))
+                link.led_on(holders, now_at(link.path))
         self._graph.moves_told.moved(self._practice, now_at)
 
     def told(self, change: NodeChange) -> None:

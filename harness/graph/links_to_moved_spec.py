@@ -8,11 +8,13 @@ Clean Engineering class renamed or moved left links in other files naming its ol
 import json
 import re
 from pathlib import Path
+from unittest.mock import patch
 
 from expects import be_empty, contain, equal, expect
 from mamba import after, before, context, description, it
 
 from harness.agent_tools.tool_call import ToolCall
+from harness.graph.links_reaching import ReachingLink
 from harness.installation.repository_toolsets import RepositoryToolsets
 
 RepositoryToolsets(Path(__file__).resolve().parents[2]).ensure_import_path()
@@ -151,11 +153,25 @@ with description("a node a node tool renames or moves, another file linking it")
 
     with description("a Stories story a UX screen and a BDD it link, renamed"):
         with before.all:
-            self.project = _project("story.rename", file=MAP_FILE, read_path=_STORY, name="Put Book In Cart")
+            loaded: list[str] = []
+            holder_named_by_tools = ReachingLink.holder_named_by_tools
+
+            def counted(reaching: ReachingLink, call: ToolCall, graph) -> PersistentNode:
+                loaded.append(reaching.kind.__name__)
+                return holder_named_by_tools(reaching, call, graph)
+
+            with patch.object(ReachingLink, "holder_named_by_tools", counted):
+                self.project = _project("story.rename", file=MAP_FILE, read_path=_STORY, name="Put Book In Cart")
             self.ux = self.project.text_of(_UX_FILE)
+            self.screens_loaded = loaded.count("Screen")
 
         with it("should lead the screen's links to the story and its scenario to their new paths"):
             expect(_paths_linked(self.ux)).to(equal(["sell-books/fill-cart/put-book-in-cart", "sell-books/fill-cart/put-book-in-cart/add-one-book"]))
+
+        # Card c03d9fe96bb4: an epic rename loaded the Guidance page's screen again for each of its 79 links to the
+        # epic's stories, each load working out the files of its 260 links again: 11 s of the rename under cProfile.
+        with it("should load the screen once for both of its links"):
+            expect(self.screens_loaded).to(equal(1))
 
         with it("should give the screen's link to the scenario the story's new name"):
             expect(json.loads(self.ux)["screens"][0]["shows_scenarios"]).to(equal(["[Put Book In Cart › Add one book](#sell-books/fill-cart/put-book-in-cart/add-one-book)"]))
