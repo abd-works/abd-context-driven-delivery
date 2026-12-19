@@ -49,6 +49,30 @@ class ChangeSource(str, Enum):
     HAND_EDIT = "hand_edit"
 
 
+class HandEditsMaking:
+    """Whether this thread makes the node edits a person made by hand in a file (*HandEdits*), so each change it keeps
+    is said to be made by a hand edit, whichever call reads the file."""
+
+    def __init__(self) -> None:
+        self._making = threading.local()
+
+    @property
+    def is_on(self) -> bool:
+        return getattr(self._making, "on", False)
+
+    @contextmanager
+    def making(self) -> Iterator[None]:
+        before = self.is_on
+        self._making.on = True
+        try:
+            yield
+        finally:
+            self._making.on = before
+
+
+HAND_EDITS_MAKING = HandEditsMaking()
+
+
 class ChangeLogUnreadable(Exception):
     """A line of the change log that does not read as a change or a format's place, named by its file and line and the
     position of the last change read before it, so the log is never read as holding fewer changes than it does."""

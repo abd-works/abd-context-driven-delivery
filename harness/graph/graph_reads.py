@@ -20,6 +20,7 @@ from harness.graph.file_lines import long_path
 from harness.graph.graph_build import BuildStep, BuildTask, CheckedFiles, answers_a_chat
 from harness.graph.graph_manifest import FileKey, GraphManifest, ManifestCheck, content_hash, overlay_names
 from harness.graph.graph_rebuilt import GraphRebuilt
+from harness.graph.hand_edits import FileNodesHeld, HandEdits, HandEditsFound
 from harness.graph.graph_sources import GraphSources
 from harness.graph.load_scope import LoadScope
 from harness.graph.skipped_folders import WALKS
@@ -1551,16 +1552,53 @@ class GraphReads:
             if not self.opened_by_names:
                 self._loaded_named = self._loaded_named.also_naming(refreshing.named or [])
             states = RefreshedFiles.states_of(refreshing.named or [])
+            held = self._held_before_hand_edits(scope.named or [])
             self._built_reading_ahead(task, manifest if manifest is not None else self._read_again(graph.scope.named or []))
+            found = self._hand_edits_made(held, scope.named or [])
+            # The hand edits' writes read the files that hold their nodes, each read naming its own files.
+            graph.scope = refreshing
             self.changed_unsaved()
             self._refreshed.keep(states, graph.build.revision, task.checks)
             graph.edits_taken_out.were_read(refreshing.named or [])
-            return GraphLoaded(f"Refreshed {len(scope.named)} files.")
+            return GraphLoaded(" ".join([f"Refreshed {len(scope.named)} files.", *found.said]))
         if task.checked is not None:
             task.checked.write(graph)
         if scope.folder is None or not graph.practices.chosen:
             return GraphLoaded("No graph is open, so nothing was refreshed.")
         return GraphLoaded("None of those files is in the graph's folder, so nothing was refreshed.")
+
+    def _held_before_hand_edits(self, named: list[Path]) -> FileNodesHeld | None:
+        """The nodes each file a refresh names holds before it reads it, of the files changed since the graph read them,
+        to tell what a person changed in them by hand. A file CDD wrote is kept in the manifest as written
+        (``Graph._written_as_is``), so reading it again after an edit or a synch finds no hand edit in it; one a
+        format's write failed on is left out, since the graph holds there the change the file never took. None for a
+        refresh an edit makes while it runs (``ChangeLog.edit_made_here``), and for a graph that keeps no manifest of
+        what it read, such as one loaded from named files, which cannot tell a hand edit from a write."""
+        graph, log = self._graph, self._graph.changes
+        if log.edit_made_here is not None or log.is_making or graph.manifest is None:
+            return None
+        failed = {whole_path(path) for each in graph.active_fidelity_formats for path in log.failures_at(each.format).values()}
+        changed = [path for path in named if graph.manifest.file_key.changed_since_read(path) and whole_path(path) not in failed]
+        return FileNodesHeld.of(graph, changed) if changed else None
+
+    def _hand_edits_made(self, held: FileNodesHeld | None, named: list[Path]) -> HandEditsFound:
+        """Make what a person changed by hand in the files named since held as node edits (*HandEdits*), in one edit of
+        the change log, each written in every other format as graph.synch writes it."""
+        if held is None:
+            return HandEditsFound()
+        graph = self._graph
+        found = FileNodesHeld.of(graph, list(named)).edits_since(held)
+        if not found.renames:
+            return found
+        # The edit a node tool makes is kept whole in the change log; the module of edits imports the graph's reads.
+        from harness.graph.files_of_edit import edit_whole
+
+        with edit_whole(graph):
+            HandEdits(graph).made(found)
+        # What the place leaves unsettled is told of the graph the renames leave, every format holding them: while one
+        # format held a node at its new path and the others at its old, the nodes beside it were read as only the
+        # others held them.
+        return FileNodesHeld.of(graph, list(named)).edits_since(held)
 
     def _built_reading_ahead(self, task: BuildTask, manifest: GraphManifest | None) -> None:
         """Have the graph keep manifest, which keeps the files its scope names as read, then carry the refresh task out:

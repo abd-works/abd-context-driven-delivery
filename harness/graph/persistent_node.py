@@ -21,7 +21,7 @@ from harness.agent_tools.agent_tools import tool_subject
 from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall
 from harness.annotations.annotation import hosted_only
 from harness.annotations.name import Name
-from harness.graph.change_log import ChangeSource, FidelityFormat, NodeChange
+from harness.graph.change_log import HAND_EDITS_MAKING, ChangeSource, FidelityFormat, NodeChange
 from harness.graph.declared_tools import AddedBy, DeclaredTools, Needed
 from harness.graph.edit_write import EditWrite
 from harness.graph.field_text import FieldText
@@ -248,6 +248,16 @@ def _held_in(in_graph: PracticeNodes, node: ModelNode) -> bool:
 def _written_in(node: Node, file: str) -> bool:
     """Whether node is written in file: the file it was read from, or another it is written in (``Node.places``)."""
     return node.source is not None and node.place_in(file) is not None
+
+
+def _files_named(held: Path) -> list[Path]:
+    """The files a tool naming held, a file or a folder, reads to find its node: the file itself, or each file directly
+    in the folder, as a package or a module named by its folder is found once a file of it is read. Files another tool
+    wrote in a folder after the graph read the project, such as an overlay's node tools, are then taken in when the
+    folder is named, as a file is when it is named itself (card f9aae68cb36b)."""
+    if not held.is_dir():
+        return [held]
+    return sorted(each for each in held.iterdir() if each.is_file())
 
 # The formats that draw a node: a draw.io file's cells, a board's elements, each drawn again from the graph's model.
 DRAWN_FORMATS = ("drawio", "claude_artifact")
@@ -700,7 +710,7 @@ class PersistentNode(ModelNode):
         try:
             return cls._held_now(held, file, read_path, graph.graph, key, linked=linked)
         except PersistentNodeNotFound:
-            if not reads.read_changed_by_hand([held]):
+            if not reads.read_changed_by_hand(_files_named(held)):
                 raise
         return cls._held_now(held, file, read_path, graph.graph, key, opening=False)
 
@@ -1988,6 +1998,8 @@ class PersistentNode(ModelNode):
         """The change operation makes on this node with arguments, made by whoever the call answering it serves."""
         call = CALLS_BEING_ANSWERED.current
         source = ChangeSource.UI if call is not None and (call.request.from_a_view or not call.request.answers_a_chat) else ChangeSource.CHAT
+        if HAND_EDITS_MAKING.is_on:
+            source = ChangeSource.HAND_EDIT
         kind = type(self)
         return NodeChange(f"{kind.__module__}.{kind.__qualname__}", self.change_path, self.change_file, operation, arguments, source, node_name=self.name, practice=self._practice_key)
 
