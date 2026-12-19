@@ -84,7 +84,7 @@
     }
   },
   "guidance": {
-    "version": 190,
+    "version": 191,
     "stages": [
       "specification",
       "implementation"
@@ -94,7 +94,7 @@
       "markdown": true,
       "code": false
     },
-    "files_shown": "session",
+    "files_shown": "all",
     "rules_on": [
       "stories/story_map",
       "stories/scenarios",
