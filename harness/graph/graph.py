@@ -992,10 +992,16 @@ class Node:
         """Each place this node is written in besides its own file, as ``all_places`` lists them after its own; none for
         a node written only in its own file, which most are, found without working out its own file's format, so a save
         or a filter that asks it of every node in a large graph stays fast."""
-        if not self.data.get(WRITTEN_IN_FACT):
+        held = self.data.get(WRITTEN_IN_FACT)
+        if not held:
             return []
+        # Taken from the places it keeps, each format's first and then each second file of one, without working out its
+        # own file's format: asked of every node below each entry of the trees, that took a third of an answer of 300
+        # open stories (card d0a4d2f67de2).
         own = self.source_file
-        return [place for _, place in self.all_places if not own or place.file != own]
+        firsts = [Location(*place) for name, place in held.items() if place and "#" not in name]
+        seconds = [Location(*place) for name, place in held.items() if place and "#" in name]
+        return [place for place in [*firsts, *seconds] if not own or place.file != own]
 
     @property
     def written_files(self) -> list[Path]:

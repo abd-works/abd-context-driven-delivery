@@ -152,6 +152,9 @@ class PracticeReading:
         self.in_graph: PracticeNodes | None = None
         # Whether each node is not read yet, by its id, as the graph's manifest it was asked of says (``not_read_yet``).
         self._not_read: tuple[object, frozenset[str], dict[int, bool]] | None = None
+        # Whether each file a node is read from is one the graph has not read, by the file's name from the practice's
+        # root, with the manifest and the files it kept when it was asked (``is_unread``).
+        self._files_unread: tuple[object, frozenset[str], dict[str, bool]] | None = None
         # The practice's files last worked out, with the revision of the graph's nodes they were worked out at.
         self._files: tuple[int | None, PracticeFiles] | None = None
 
@@ -397,8 +400,22 @@ class PracticeReading:
             return False
         if node.type in self.types_viewed_whole:
             return self.not_read_yet(node)
-        file = Path(self.in_graph.source_root, node.source.file)
-        return not manifest.file_key.keeps(file) and file.is_file()
+        return self._file_unread(manifest, node.source.file)
+
+    def _file_unread(self, manifest: object, file: str) -> bool:
+        """Whether the file at file, from the practice's root, is there and the graph has not read it: kept for each file
+        while the graph keeps the same files, as ``not_read_yet`` keeps its answers, since the trees ask it of every node
+        below each entry, which made a path and named it from the project for each of 10,882 nodes, a quarter of an
+        answer of 300 open stories (card d0a4d2f67de2)."""
+        if self._files_unread is None or self._files_unread[0] is not manifest:
+            names = manifest.file_key.names
+            kept = {} if self._files_unread is None or self._files_unread[1] != names else self._files_unread[2]
+            self._files_unread = (manifest, names, kept)
+        held = self._files_unread[2]
+        if file not in held:
+            path = Path(self.in_graph.source_root, file)
+            held[file] = not manifest.file_key.keeps(path) and path.is_file()
+        return held[file]
 
     # The practices whose files hold the other end of links of this practice's nodes, so a file of theirs not read yet
     # may; none where every link is known once the node itself is.

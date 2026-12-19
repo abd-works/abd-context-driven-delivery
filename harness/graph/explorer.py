@@ -597,7 +597,7 @@ class _NodeFiles:
 
     @property
     def format_groups(self) -> list[str]:
-        return list(dict.fromkeys(_group_of(PurePosixPath(file).suffix) for file in self.named if PurePosixPath(file).suffix))
+        return list(dict.fromkeys(_group_of(suffix) for file in self.named if (suffix := _suffix_of(file))))
 
     @property
     def suffix_groups(self) -> list[str]:
@@ -608,10 +608,19 @@ class _NodeFiles:
         if node.type == "Practice" or node.is_group or source is None or not source.file:
             return []
         files = [source.file, *(place.file for place in node.other_places)]
-        return list(dict.fromkeys(_group_of(PurePosixPath(str(file)).suffix) for file in files if file and PurePosixPath(str(file)).suffix))
+        return list(dict.fromkeys(_group_of(suffix) for file in files if file and (suffix := _suffix_of(str(file)))))
 
 
 _GROUPS_BY_SUFFIX: dict[str, str] = {}
+
+
+def _suffix_of(file: str) -> str:
+    """The extension of the file at file, as a pure POSIX path's suffix gives it (``.md``; none for ``.gitignore``), told
+    from the text: making a path of each file of every node below each entry of the trees took a fifth of an answer of
+    300 open stories (card d0a4d2f67de2)."""
+    name = file.rpartition("/")[2]
+    dot = name.rfind(".")
+    return name[dot:] if dot > 0 and name != ".." else ""
 
 
 def _group_of(suffix: str) -> str:
