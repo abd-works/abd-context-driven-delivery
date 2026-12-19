@@ -429,29 +429,29 @@ These rules are the ones a judge, a scan of the code or the running system decid
 
 ### The domain class
 
-- **`domain-lives-in-python`** — Put every rule and decision in the Python domain class: what a state means, whether an action is allowed, what comes next. A rule written in TypeScript is lost to the agent's MCP tools, the skills, the commands and every other app.
+- **`domain-lives-in-python`** — Put every rule and decision in the Python domain class: what a state means, whether an action is allowed, what comes next. A rule written in TypeScript is lost to the agent's MCP tools, the skills, the commands and every other app. {{decided.domain_lives_in_python}}
 
 ### Publishing
 
-- **`tool-stays-thin`** — A tool finds the domain object, calls one operation, and returns the object it answers with. Logic in a tool cannot be reached by Python that calls the domain class directly.
+- **`tool-stays-thin`** — A tool finds the domain object, calls one operation, and returns the object it answers with. Logic in a tool cannot be reached by Python that calls the domain class directly. {{decided.tool_stays_thin}}
 
 ### The generated TypeScript
 
-- **`one-class-per-object`** — Reach each domain object only through its own generated client and adapter, which call only that toolset's MCP tools. Code that calls a tool by its name, or posts to a route by hand, skips the typed operation and hides which domain object owns it.
-- **`views-start-from-the-generated-view`** — Build a practice presentation or an app's view on the generated view, and never ship the generated view as the app itself. It knows the domain object's data fields and operations but nothing about the pane it is drawn in.
+- **`one-class-per-object`** — Reach each domain object only through its own generated client and adapter, which call only that toolset's MCP tools. Code that calls a tool by its name, or posts to a route by hand, skips the typed operation and hides which domain object owns it. {{decided.one_class_per_object}}
+- **`views-start-from-the-generated-view`** — Build a practice presentation or an app's view on the generated view, and never ship the generated view as the app itself. It knows the domain object's data fields and operations but nothing about the pane it is drawn in. {{decided.views_start_from_the_generated_view}}
 
 ### State and edits
 
-- **`state-lives-behind-the-tool`** — Get every fact about a domain object from its generated client, and keep no store or cache of it beside what the last call answered. The agent changes that state without telling the app, so a copy goes stale.
-- **`edits-go-through-operations`** — A view changes a field only by calling the Python operation that changes it, and shows a field no operation changes as read-only. A view that sets a field itself decides in the browser what only Python may decide.
+- **`state-lives-behind-the-tool`** — Get every fact about a domain object from its generated client, and keep no store or cache of it beside what the last call answered. The agent changes that state without telling the app, so a copy goes stale. {{decided.state_lives_behind_the_tool}}
+- **`edits-go-through-operations`** — A view changes a field only by calling the Python operation that changes it, and shows a field no operation changes as read-only. A view that sets a field itself decides in the browser what only Python may decide. {{decided.edits_go_through_operations}}
 
 ### Calls and failure
 
-- **`calls-answer-in-ten-seconds`** — Answer every call within 10 seconds, and fix one that takes longer in Python rather than waiting longer. Only an operation annotated `@long_call` may take up to ten minutes, because a call that stops somebody's work is a failure even when it ends well.
-- **`report-progress-on-long-calls`** — Call `report_progress` at each step of an operation that takes more than a few seconds. An app with no news looks the same as one that has stopped.
-- **`fail-loud-on-mcp`** — When a call fails or the cdd server is missing, show the person what failed and how to fix it. Drawing old state as if it were current misleads them into acting on it.
+- **`calls-answer-in-ten-seconds`** — Answer every call within 10 seconds, and fix one that takes longer in Python rather than waiting longer. Only an operation annotated `@long_call` may take up to ten minutes, because a call that stops somebody's work is a failure even when it ends well. {{decided.calls_answer_in_ten_seconds}}
+- **`report-progress-on-long-calls`** — Call `report_progress` at each step of an operation that takes more than a few seconds. An app with no news looks the same as one that has stopped. {{decided.report_progress_on_long_calls}}
+- **`fail-loud-on-mcp`** — When a call fails or the cdd server is missing, show the person what failed and how to fix it. Drawing old state as if it were current misleads them into acting on it. {{decided.fail_loud_on_mcp}}
 
 ### Testing
 
-- **`test-the-adapter-against-real-cdd`** — Run the tests that call a generated adapter against a real cdd server on a throwaway project. A stubbed tool still passes after the Python changed.
-- **`act-on-a-throwaway-project`** — Run any test that moves, closes or commits on a throwaway project with no real remote, because these tools really commit and push.
+- **`test-the-adapter-against-real-cdd`** — Run the tests that call a generated adapter against a real cdd server on a throwaway project. A stubbed tool still passes after the Python changed. {{decided.test_the_adapter_against_real_cdd}}
+- **`act-on-a-throwaway-project`** — Run any test that moves, closes or commits on a throwaway project with no real remote, because these tools really commit and push. {{decided.act_on_a_throwaway_project}}
