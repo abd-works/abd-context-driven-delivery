@@ -469,8 +469,12 @@ class OoadClass(OoadNode):
         names_left = self._names_to_find(references, old, callers, cards)
         # By the class that declares each, since a file read again as the callers are written replaces the nodes.
         self._overrides_left = [(callers.overrides.declaring(each).node_id, each.path) for each in overrides]
+        # The callers the code format writes once the card is (``_rendered_in``), found already, kept on the graph's node
+        # that format writes too: searching the code for them again took 6 s of a 13 s rename of a common name (card 6016e7e26b03).
+        writes_callers = Format(self.lines_format).is_code or overrides
+        self._graph_node.__dict__["_callers_found"] = None if writes_callers else callers
         renamed = self._member_rendered("rename_member", member=member, name=name)
-        if Format(self.lines_format).is_code or overrides:
+        if writes_callers:
             self._read_once_written(references.callers_renamed(callers, old, name))
         self._cards_left_naming = cards.renamed(name, self._writes_cards)
         self._read_once_written(cards.files_written)
@@ -606,7 +610,11 @@ class OoadClass(OoadNode):
             return super()._rendered_in(format, change)
         old = change.named_before["member"]
         declared = next((each for each in self._code_members() if each.name == old), None)
-        callers = self.references.callers_of(declared) if declared is not None else None
+        found = self._graph_node.__dict__.pop("_callers_found", None)
+        if found is not None and declared is not None and found.is_of(declared):
+            callers = found
+        else:
+            callers = self.references.callers_of(declared) if declared is not None else None
         files = self.references.callers_renamed(callers, old, change.arguments["name"])
         if not super()._rendered_in(format, change):
             return False
