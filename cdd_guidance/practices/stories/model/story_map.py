@@ -4656,15 +4656,17 @@ class Epic(CodeHeld):
     @property
     def recorded_id(self) -> str:
         """The graph id its node is recorded under: its kind, Epic or SubEpic, the folder it is recorded in, and its
-        name. An epic no story file is read for yet, such as a sub-epic just added, is recorded in its map's folder under
-        the path of the epics above it (``_folder_on_map``): by its folder and name alone, an empty sub-epic added under
-        one epic was the node of an empty one of its name under another, so the add was refused and the next one under
-        that epic was written under the other (card d14c73431a2e). An epic whose own heading is in a story test, one the
+        name. An epic the story map holds, and no story test, is recorded in its map's folder under the path of the
+        epics above it (``_folder_on_map``), whether its stories are on the map or it has none yet: by its folder and
+        name alone, an empty sub-epic added under one epic was the node of an empty one of its name under another, so
+        the add was refused and the next one under that epic was written under the other (card d14c73431a2e); and a
+        sub-epic just added took another id once a read found a story under it, so a page that drew it by the id its
+        add answered opened a node the graph no longer held, and its stories and scenarios were gone from the
+        Knowledge Graph (card e7d17b341253). An epic whose own heading is in a story test, one the
         map does not write, is recorded in that test's folder, as a whole read records it: the epics above it differ
         between a whole read and a read of the map alone (card e969c8dd9a52)."""
-        story_file = self._first_story_file()
-        own = file_of(self)
-        folder = self._folder_above(story_file or own) if story_file or (own and not is_story_map_file(own)) else self._folder_on_map()
+        read_from = next((file for file in (self._first_story_file(), file_of(self)) if file and not is_story_map_file(file)), "")
+        folder = self._folder_above(read_from) if read_from else self._folder_on_map()
         return f"stories:{self.recorded_type}:{folder}:{self.name}"
 
     def _folder_on_map(self) -> str:
