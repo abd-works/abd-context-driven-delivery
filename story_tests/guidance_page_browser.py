@@ -105,10 +105,11 @@ class GuidancePageStack:
         write_story_map(self.worktree, GRAPH_FIXES)
         write_graph_fixes(self.repository, self.worktree)
 
-    def open(self) -> Page:
-        """A new page on graph-fixes' checkout, once its panel shows the session open there."""
+    def open(self, checkout: Path | None = None) -> Page:
+        """A new page on checkout, graph-fixes' worktree unless another is named (such as the repository's main
+        checkout), once its panel shows the session open there."""
         page = self.browser.new_page(viewport={"width": 1500, "height": 900})
-        page.goto(f"http://localhost:{self.port}/?{urllib.parse.urlencode({'project': str(self.worktree)})}")
+        page.goto(f"http://localhost:{self.port}/?{urllib.parse.urlencode({'project': str(checkout or self.worktree)})}")
         page.get_by_label("Session", exact=True).wait_for()
         page.locator(".practice-toggle").first.wait_for()
         return page
@@ -145,7 +146,12 @@ def turn_panes(page: Page, on: list[str]) -> None:
         if (switch.get_attribute("aria-pressed") == "true") != (title in on):
             switch.click()
             page.locator(".pane-toggle", has_text=title).and_(page.locator(f'[aria-pressed="{str(title in on).lower()}"]')).wait_for()
-    if on:
-        page.locator(".pane").nth(len(on) - 1).wait_for()
-    else:
+    page.wait_for_function("count => document.querySelectorAll('section.pane').length === count", arg=len(on))
+    if not on:
         page.locator(".panes-none").wait_for()
+
+
+def panes_shown(page: Page) -> list[str]:
+    """The titles of the panes below the guidance panel, left to right as the page draws them."""
+    panes = [(pane.bounding_box()["x"], pane.get_attribute("aria-label")) for pane in page.locator("section.pane").all()]
+    return [title for _, title in sorted(panes)]
