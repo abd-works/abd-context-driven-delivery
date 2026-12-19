@@ -54,7 +54,7 @@
       }
     },
     "clean_engineering": {
-      "enabled": false,
+      "enabled": true,
       "fidelities": {
         "modules": {
           "formats": [
@@ -85,7 +85,7 @@
     }
   },
   "guidance": {
-    "version": 266,
+    "version": 267,
     "stages": [],
     "chips": {
       "diagram": false,
