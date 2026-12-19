@@ -98,6 +98,62 @@ class SingleRelationship(JudgedRelationship):
 
 
 @dataclass(frozen=True)
+class CountedRelationship(JudgedRelationship):
+    """One relationship a schema writes a cardinality for (``operations: cddAgenticOperation [1..*]``), with the count
+    it allows, the types as the schema writes them, and whether it narrows an attribute of the base type (its comment
+    starts ``from``). A node breaks it by leading to a node of a type it does not name, or, once it leads to one of
+    them, by leading to fewer or more than the count: no node at all is *RequiredRelationship*'s finding, and more than
+    one where the count allows one is *SingleRelationship*'s."""
+
+    at_least: int
+    at_most: int | None
+    written: str
+    narrowed: bool
+
+    def judged_in(self, context: RuleCheckContext) -> bool:
+        """Always: a node it leads to is in the graph, whatever practices are open."""
+        return True
+
+    def findings(self, context: RuleCheckContext) -> list[Finding]:
+        """For each node of the owner type, its count outside the cardinality, then each node it leads to of a type the
+        relationship does not name."""
+        found: list[Finding] = []
+        for node in self.owners(context):
+            counted = self.fault_of(node, context)
+            found.extend([Finding(node, counted)] if counted else [])
+            found.extend(Finding(node, self._type_fault(node, target)) for target in self._untyped(node, context))
+        return found
+
+    def fault_of(self, node: Node, context: RuleCheckContext) -> str:
+        """How many nodes node leads to when that is outside the cardinality and not another check's finding (the class
+        docstring); empty otherwise."""
+        names = [target.name for target in {target.node_id: target for target in self.led_to(node, context)}.values()]
+        count = len(names)
+        too_few = 0 < count < self.at_least
+        too_many = self.at_most is not None and self.at_most > 1 and count > self.at_most
+        if not (too_few or too_many):
+            return ""
+        led = names[0] if count == 1 else f"{', '.join(names[:-1])} and {names[-1]}"
+        return f"{node.type} '{node.name}' leads by {self.field} to {count} {'node' if count == 1 else 'nodes'}, {led}, and the {self.source} schema asks for {self._count_said}."
+
+    @property
+    def _count_said(self) -> str:
+        if self.at_most == self.at_least:
+            return str(self.at_least)
+        if self.at_most is None:
+            return f"{self.at_least} or more"
+        return f"{self.at_least} to {self.at_most}"
+
+    def _untyped(self, node: Node, context: RuleCheckContext) -> list[Node]:
+        """Each node an edge of the field leads node to that is of none of the types the relationship names."""
+        return [target for target in context.targets(node, self.field) if target.type not in self.targets]
+
+    def _type_fault(self, node: Node, target: Node) -> str:
+        allowed = f"narrows {self.field} from the base type to" if self.narrowed else f"lets {self.field} lead only to"
+        return f"{node.type} '{node.name}' leads by {self.field} to {target.type} '{target.name}', and the {self.source} schema {allowed} {self.written}."
+
+
+@dataclass(frozen=True)
 class RequiredRelationship(JudgedRelationship):
     """One relationship a schema type requires of its nodes, with the stage of the fidelity that creates the owner and
     the earliest target; a stage is none when no schema says which fidelity creates the type."""
@@ -175,7 +231,7 @@ class ConformsToSchema(PracticeGraphRule):
         if self._reads_only_named_files(context):
             return []
         schema = context.practice.reading.in_graph.rule_run.schema
-        return [finding for relationship in (*schema.requirements_due, *schema.limits) for finding in relationship.findings(context)]
+        return [finding for relationship in (*schema.requirements_due, *schema.limits, *schema.counts) for finding in relationship.findings(context)]
 
     def _checked_against(self, practice: PracticeGuidance) -> tuple:
         """What the check judges practice against beside its nodes and edges: the stage of the fidelity it works at, which

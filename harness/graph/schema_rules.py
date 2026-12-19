@@ -16,7 +16,7 @@ from typing import TYPE_CHECKING
 
 from harness.graph.pattern_overlays import GraphOverlay
 from harness.graph.practice_node_types import NODE_TYPE_TABLES
-from harness.graph.schema_conformance import FRAMEWORK_RULES, RequiredRelationship, SingleRelationship
+from harness.graph.schema_conformance import FRAMEWORK_RULES, CountedRelationship, RequiredRelationship, SingleRelationship
 from harness.graph.schema_edges import SchemaKey
 from harness.guidance.guidance import PracticeGuidance
 from harness.guidance.rule import RulesCollection
@@ -273,6 +273,22 @@ class PracticeSchema:
             for key, kind in schema.types.items()
             for relationship in kind.relationships
             if relationship.leads_to_one and relationship.name != _BACK_EDGE
+        ]
+
+    @cached_property
+    def counts(self) -> list[CountedRelationship]:
+        """Every relationship the practice's schema and each applied pattern's schema for it write a cardinality for,
+        naming other types (``baseClass: cddSharedBase [0..*]``), with the count it allows and whether it narrows the
+        base type's attribute of the same name (its comment starts ``from``)."""
+        return [
+            CountedRelationship(
+                SchemaKey(key), relationship.name, self._node_types_named(relationship.references), source,
+                relationship.at_least, relationship.at_most, relationship.written, relationship.meaning.startswith("from"),
+            )
+            for source, schema in self._sources
+            for key, kind in schema.types.items()
+            for relationship in kind.relationships
+            if relationship.cardinality and relationship.references
         ]
 
     @property

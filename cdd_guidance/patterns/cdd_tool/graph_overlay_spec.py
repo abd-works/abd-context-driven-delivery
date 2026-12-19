@@ -9,7 +9,9 @@ import cdd_guidance.practices  # noqa: F401 - registers the practices with the p
 import cdd_guidance.patterns  # noqa: F401 - registers the patterns, cdd_tool among them
 from cdd_guidance.patterns.cdd_tool.cdd_tool import CddTool
 from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngineering
+from harness.graph.rule_context import RuleCheckContext
 from harness.graph.rule_fixture import RuleFixture
+from harness.graph.schema_conformance import ConformsToSchema
 
 _SHELF = '''from harness.agent_tools.agent_tools import agent_instructions, agent_tool, agent_toolset
 from harness.annotations.annotation import hosted_only
@@ -35,7 +37,7 @@ class Plain:
 @identity("shelf_file")
 @language_adapter(language="typescript")
 @agent_toolset
-class Shelf(ShelfLogTools):
+class Shelf(ShelfLogTools, Plain):
     @property
     @data_field
     def title(self) -> str:
@@ -79,6 +81,11 @@ def _typed(fixture: RuleFixture, node_type: str) -> list:
 def _named(fixture: RuleFixture, node_type: str, name: str):
     found = [node for node in _typed(fixture, node_type) if node.name == name]
     return found[0] if len(found) == 1 else None
+
+
+def _shared_bases(fixture: RuleFixture, node) -> list[str]:
+    """The names of the shared bases node leads to by baseClass, in order."""
+    return [edge.child.name for edge in fixture.practice.reading.graph.edges.from_parent("baseClass", node) if edge.child.type == "CddSharedBase"]
 
 
 def _far_ends(fixture: RuleFixture, kind: str, node) -> list[str]:
@@ -131,7 +138,7 @@ with description("the CDD tool overlay reading a package of annotated classes") 
     with context("whose base is annotated @hosted_only and publishes a tool"):
         with it("should make the base a shared base under the domain class"):
             shelf = _named(self.fixture, "CddDomainClass", "Shelf")
-            expect(_far_ends(self.fixture, "baseClass", shelf)).to(equal(["ShelfLogTools"]))
+            expect(_shared_bases(self.fixture, shelf)).to(equal(["ShelfLogTools"]))
 
         with it("should type the shared base's operation under the shared base"):
             base = _named(self.fixture, "CddSharedBase", "ShelfLogTools")
@@ -140,6 +147,21 @@ with description("the CDD tool overlay reading a package of annotated classes") 
         with it("should publish the shared base's operation under the domain class's toolset"):
             mark = _named(self.fixture, "CddAgenticOperation", "mark")
             expect(_far_ends(self.fixture, "publishes", mark)).to(equal(["shelf.mark", "/mark-shelf"]))
+
+    with context("whose base is no shared base"):
+        with it("should link it by baseClass as Clean Engineering read it, after the shared base"):
+            shelf = _named(self.fixture, "CddDomainClass", "Shelf")
+            expect(_far_ends(self.fixture, "baseClass", shelf)).to(equal(["ShelfLogTools", "Plain"]))
+
+        with it("should leave it at its own place, not under the domain class"):
+            plain = [node for node in _typed(self.fixture, "OoadClass") if node.name == "Plain"][0]
+            expect(plain.path).to(equal("store/shop/plain"))
+
+        with it("should be reported by the schema check, which narrows a domain class's base classes to shared bases"):
+            gaps = [finding.message for finding in ConformsToSchema().check_practice(RuleCheckContext(self.fixture.practice))]
+            expect(gaps).to(contain(
+                "CddDomainClass 'Shelf' leads by baseClass to OoadClass 'Plain', and the cdd_tool pattern schema narrows baseClass from the base type to cddSharedBase."
+            ))
 
     with context("whose operations are annotated"):
         with it("should type each operation published as a tool, and no plain one"):
@@ -213,7 +235,7 @@ with description("the CDD tool overlay reading a package of annotated classes") 
             expect(_far_ends(self.changed, "operations", shelf)).to(equal(["show", "tidy", "guide", "empty"]))
 
         with it("should keep the shared base under the domain class"):
-            expect(_far_ends(self.changed, "baseClass", _named(self.changed, "CddDomainClass", "Shelf"))).to(equal(["ShelfLogTools"]))
+            expect(_shared_bases(self.changed, _named(self.changed, "CddDomainClass", "Shelf"))).to(equal(["ShelfLogTools"]))
 
     with context("that holds no class annotated @agent_toolset"):
         with before.all:

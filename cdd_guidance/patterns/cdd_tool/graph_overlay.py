@@ -80,6 +80,10 @@ class _ToolTyping:
                 shared = self._typed("CddSharedBase", base, {})
                 self._own("baseClass", typed, shared)
                 self._operations(base, shared, toolset)
+            else:
+                # The schema narrows a domain class's base classes to shared bases, so a base that is none is linked
+                # as Clean Engineering read it, for the schema check to report, and placed nowhere: it keeps its own path.
+                self._link("baseClass", typed, base, "relationship")
         self._data_fields(read, typed)
         self._operations(read, typed, toolset)
 
@@ -170,8 +174,8 @@ class _ToolTyping:
         if kind in ("operations", "dataFields", "domainClasses"):
             self._link("belongsTo", owned, owner)
 
-    def _link(self, kind: str, parent: Node, child: Node) -> None:
-        self.graph.edges.record(EdgeType.from_kind(kind, self.overlay.display_of(kind)), parent, child)
+    def _link(self, kind: str, parent: Node, child: Node, display: str = "") -> None:
+        self.graph.edges.record(EdgeType.from_kind(kind, display or self.overlay.display_of(kind)), parent, child)
 
 
 def _id_of(node_type: str, read: Node) -> str:

@@ -203,3 +203,64 @@ with description("conforms to schema"):
         with description("with no pattern applied"):
             with it("should not require a route"):
                 expect([gap for gap in _gaps(self.practice) if "route" in gap]).to(equal([]))
+
+    with description("a node of a type whose schema writes the cardinality of its relationships"):
+        with before.each:
+            self.graph = Graph()
+            self.practice = _working_at(self.graph, "clean_engineering", "code")
+            self.graph.applied_patterns.apply(["cdd_tool"])
+            self.model = _node(self.practice, "CddGeneratedModel", "Shelf")
+            self.shelf = _node(self.practice, "CddDomainClass", "ShelfTools")
+
+        def _extended_by(self, *names: str) -> None:
+            kinds = ("CddGeneratedAdapter", "CddGeneratedClient", "CddGeneratedClient")
+            for kind, name in zip(kinds, names):
+                self.graph.edges.relate("extendedBy", self.model, _node(self.practice, kind, name))
+
+        def _of(self, field: str) -> list[str]:
+            return [gap for gap in _gaps(self.practice) if f" by {field} " in gap or f"no {field} " in gap]
+
+        with context("that leads by a relationship to fewer nodes than its cardinality asks"):
+            with it("should fail naming the count, the nodes, and the count the schema asks for"):
+                self._extended_by("ShelfAdapter")
+                expect(self._of("extendedBy")).to(equal([
+                    "CddGeneratedModel 'Shelf' leads by extendedBy to 1 node, ShelfAdapter, and the cdd_tool pattern schema asks for 2."
+                ]))
+
+        with context("that leads by a relationship to more nodes than its cardinality lets it"):
+            with it("should fail naming the count, the nodes, and the count the schema asks for"):
+                self._extended_by("ShelfAdapter", "ShelfClientGenerated", "ShelfClient")
+                expect(self._of("extendedBy")).to(equal([
+                    "CddGeneratedModel 'Shelf' leads by extendedBy to 3 nodes, ShelfAdapter, ShelfClientGenerated and ShelfClient, and the cdd_tool pattern schema asks for 2."
+                ]))
+
+        with context("that leads by a relationship to as many nodes as its cardinality asks"):
+            with it("should pass"):
+                self._extended_by("ShelfAdapter", "ShelfClientGenerated")
+                expect(self._of("extendedBy")).to(be_empty)
+
+        with context("that leads by a relationship to a node of a type the schema does not name for it"):
+            with it("should fail naming the node, its type, and the types the schema lets it lead to"):
+                operation = _node(self.practice, "CddAgenticOperation", "show")
+                self.graph.edges.relate("returns", operation, _node(self.practice, "CddMcpTool", "shelf.show"))
+                expect(self._of("returns")).to(equal([
+                    "CddAgenticOperation 'show' leads by returns to CddMcpTool 'shelf.show', and the cdd_tool pattern schema lets returns lead only to cddDomainClass | class."
+                ]))
+
+        with context("that leads by an attribute narrowed from its base type to a node the narrowing leaves out"):
+            with it("should fail saying the schema narrows the attribute from the base type"):
+                self.graph.edges.relate("baseClass", self.shelf, _node(self.practice, "OoadClass", "Plain"))
+                expect(self._of("baseClass")).to(equal([
+                    "CddDomainClass 'ShelfTools' leads by baseClass to OoadClass 'Plain', and the cdd_tool pattern schema narrows baseClass from the base type to cddSharedBase."
+                ]))
+
+        with context("that leads by a narrowed attribute to a node of the type it is narrowed to"):
+            with it("should pass"):
+                self.graph.edges.relate("baseClass", self.shelf, _node(self.practice, "CddSharedBase", "ShelfLogTools"))
+                expect(self._of("baseClass")).to(be_empty)
+
+        with context("of a practice whose schema writes no cardinality"):
+            with it("should not judge the type of a node its relationship leads to"):
+                lines = _node(self.practice, "Relationship", "lines")
+                self.graph.edges.relate("target", lines, _node(self.practice, "Operation", "clear"))
+                expect([gap for gap in _gaps(self.practice) if "'lines' leads by target" in gap]).to(be_empty)
