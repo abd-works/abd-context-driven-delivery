@@ -21,6 +21,8 @@ from harness.process.left_behind_clearing import ClearingRefused, RemovedFolder
 from harness.process.process import PythonInterpreter
 
 CDD_HOME_ENV = "CDD_HOME"
+# Set by a Claude Code chat for every command it runs; a server that inherits it never keeps its bytecode.
+_NO_BYTECODE = "PYTHONDONTWRITEBYTECODE"
 # How many of a commit's characters name it to a person, as git's short form does.
 SHORT_COMMIT = 9
 
@@ -188,10 +190,13 @@ class CddHome:
     def server_environment(self) -> dict[str, str]:
         """The environment a server behind the front door runs with: the front door's, and what the server process needs
         to import the source checkout's packages and keep bytecode out of it, which the checkout's toolsets say, as they
-        do for the hook daemon."""
+        do for the hook daemon. It writes that bytecode even when started from a Claude Code chat, which runs its commands
+        with ``PYTHONDONTWRITEBYTECODE`` set: a server that inherits it compiles every module from source at each start,
+        about 2 of its 6 seconds before it answers, so a restart passed 10 seconds on a busy machine (card c03d9fe96bb4)."""
         toolsets = RepositoryToolsets(self.source)
+        inherited = {name: value for name, value in self.front_door_environment.items() if name != _NO_BYTECODE}
         return {
-            **self.front_door_environment,
+            **inherited,
             "PYTHONPATH": toolsets.pythonpath(),
             "PYTHONPYCACHEPREFIX": toolsets.pycache_prefix(),
             "PYTHONIOENCODING": "utf-8",

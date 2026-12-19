@@ -14,7 +14,7 @@ _REPO = Path(__file__).resolve().parents[2]
 if str(_REPO) not in sys.path:
     sys.path.insert(0, str(_REPO))
 
-from expects import contain, end_with, equal, expect, raise_error
+from expects import contain, end_with, equal, expect, have_key, raise_error
 from mamba import after, before, context, description, it
 
 from harness.git.folder_deletion import FolderDeletion
@@ -27,6 +27,9 @@ from harness.mcp.runtime_build import BuildNotChecked
 from harness.process.left_behind_clearing import ClearingRefused, RemovedFolder
 from harness.mcp.server_lanes import ServerLanes
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
+
+# What a Claude Code chat sets for the commands it runs, so they leave no bytecode behind them.
+_NO_BYTECODE = "PYTHONDONTWRITEBYTECODE"
 
 def _plugin_names(home: CddHome) -> list[str]:
     marketplace = json.loads((home.marketplace.folder / ".claude-plugin" / "marketplace.json").read_text(encoding="utf-8"))
@@ -328,6 +331,20 @@ with description("a cdd home's server environment") as self:
 
     with it("should keep the server's bytecode where the checkout's toolsets keep theirs, as the hook daemon does"):
         expect(self.home.server_environment["PYTHONPYCACHEPREFIX"]).to(equal(RepositoryToolsets(self.checkout).pycache_prefix()))
+
+    with context("asked from a Claude Code chat, which runs its commands with bytecode never written"):
+        with before.each:
+            self.chats_own = os.environ.get(_NO_BYTECODE)
+            os.environ[_NO_BYTECODE] = "1"
+
+        with after.each:
+            if self.chats_own is None:
+                os.environ.pop(_NO_BYTECODE, None)
+            else:
+                os.environ[_NO_BYTECODE] = self.chats_own
+
+        with it("should have the server write its bytecode, so the next server started loads it instead of compiling every module again"):
+            expect(self.home.server_environment).not_to(have_key(_NO_BYTECODE))
 
 
 def _pinned_from(home: CddHome, worktree: Path) -> None:
