@@ -91,35 +91,38 @@ def _write(root: Path, path: str, text: str) -> None:
     (root / path).write_text(text, encoding="utf-8")
 
 
-def write_checkout_flow(project: Path) -> None:
-    """checkout-flow's files and session in a git repository, every file committed."""
+def write_checkout_flow(project: Path, more_files: dict[str, str] | None = None, overlays: tuple[str, ...] = ()) -> None:
+    """checkout-flow's files and session in a git repository, every file committed, with more_files, path to text, beside
+    them when a story's scenarios need files of their own; the session lays the patterns overlays names over its graph,
+    as the chat bar's chips choose them."""
     _git(project, "init", "-b", "main")
     _git(project, "config", "user.email", "filter@example.com")
     _git(project, "config", "user.name", "Filter")
     for path, text in ((STORY_MAP, STORY_MAP_TEXT), (SCENARIOS, SCENARIOS_TEXT), (STORY_TEST, STORY_TEST_TEXT),
                        (BOUNDED_CONTEXT_MAP, BOUNDED_CONTEXT_MAP_TEXT), (MODULE_CONTEXT, MODULE_CONTEXT_TEXT),
                        (CANVAS, "{}\n"), ("design/ux/design-canvas/versions.json", json.dumps({"version-1": CANVAS_LINK})),
-                       (".gitignore", ".sessions/\n")):
+                       (".gitignore", ".sessions/\n"), *(more_files or {}).items()):
         _write(project, path, text)
     _git(project, "add", ".")
     _git(project, "commit", "-m", "checkout-flow")
     practices = {key: {"enabled": is_on} for key, is_on in PRACTICES_ON.items()}
-    record = {"name": CHECKOUT_FLOW, "title": "Checkout flow", "practices": practices, "guidance": {"version": 1, "stages": ["discovery"]}}
+    record = {"name": CHECKOUT_FLOW, "title": "Checkout flow", "practices": practices, "guidance": {"version": 1, "stages": ["discovery"]}, "overlays": list(overlays)}
     _write(project, f".sessions/{CHECKOUT_FLOW}/session.json", json.dumps(record))
     _write(project, f".sessions/{CHECKOUT_FLOW}/session.log", "")
 
 
 class FilterPageStack:
     """``open`` opens the guidance page on checkout-flow with the Knowledge Graph and the File Explorer on; ``close``
-    stops and removes everything the stack made."""
+    stops and removes everything the stack made. more_files, path to text, are written and committed beside
+    checkout-flow's own, and the session starts with the patterns overlays names laid over its graph."""
 
-    def __init__(self) -> None:
+    def __init__(self, more_files: dict[str, str] | None = None, overlays: tuple[str, ...] = ()) -> None:
         self.top = Path(SPEC_FOLDERS.made(prefix="filter-")).resolve()
         self.project = self.top / "shop"
         self.project.mkdir()
         self.cdd = SpecServer()
         self.cdd.start()
-        write_checkout_flow(self.project)
+        write_checkout_flow(self.project, more_files, overlays)
         layout = PaneLayout.load(project=self.project)
         for kind in ("story-ui", "content-viewer", "node-editor"):
             layout.pane(kind).turn_on(False)
@@ -139,6 +142,11 @@ class FilterPageStack:
         page.goto(f"http://localhost:{self.port}/?{urllib.parse.urlencode(query)}")
         page.locator(".practice-toggle").first.wait_for(timeout=FOLLOWS_MILLISECONDS)
         return page
+
+    @property
+    def session_record(self) -> dict:
+        """checkout-flow's session.json as the session last saved it, which the chat bar reads its chips from."""
+        return json.loads((self.project / ".sessions" / CHECKOUT_FLOW / "session.json").read_text(encoding="utf-8"))
 
     def close(self) -> None:
         self.browser.close()
