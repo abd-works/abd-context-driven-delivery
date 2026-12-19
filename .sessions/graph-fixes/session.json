@@ -107,7 +107,7 @@
     }
   },
   "guidance": {
-    "version": 317,
+    "version": 318,
     "stages": [
       "discovery",
       "implementation"
@@ -115,7 +115,7 @@
     "chips": {
       "diagram": true,
       "markdown": true,
-      "code": false
+      "code": true
     },
     "files_shown": "all",
     "rules_on": [
