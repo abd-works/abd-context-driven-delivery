@@ -1,6 +1,6 @@
-"""Spike (card 7b3f260fdab3): PatternedFiles as cdd_overlay.md proposes it: a node type's template, found by
-convention (templates/<practice>/<nodeType>.<ext>), filled by plain substitution, and written as a file of its own or
-added to the end of the file that holds it.
+"""PatternedFiles: a node type's template, found by convention (templates/<practice>/<nodeType>.<ext> of its overlay's
+folder), filled by plain substitution (CDR 0001), and written as a file of its own or added to the end of the file that
+holds it.
 
 Substitution: {{field}} a value, {{field|pascal}} a name in Pascal case, {{field*}} one line for each item of a list,
 {{field|quoted}} a list as "A", "B". A line whose value is empty is left out, and so is a block heading (a line ending
@@ -60,6 +60,8 @@ class PatternedFiles:
     def _value(self, value, how: str | None) -> str:
         if value is None or value == "" or value == []:
             return ""
+        if isinstance(value, bool):
+            return "true" if value else "false"
         if how == "quoted":
             return ", ".join(f'"{item}"' for item in value)
         if how == "pascal":
