@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Callable, Optional
 
 
+from harness.graph.change_log import FormerPaths
 from harness.graph.file_lines import long_path, text_at
 from harness.graph.skipped_folders import scanned_files
 
@@ -20,14 +21,17 @@ from cdd_guidance.practices.stories.model.story_map_files import (
     is_story_map_file,
     path_from,
     story_path_in,
+    story_paths_in,
 )
-from cdd_guidance.practices.stories.model.story_map import Epic, StoryMap, StoryNode
+from cdd_guidance.practices.stories.model.story_map import NOT_ON_STORY_MAP, Epic, StoryMap, StoryNode
 from cdd_guidance.practices.stories.model.story_recording import StorySource, StorySources
 
 # A story test names its story map: `# Map: ../../.context/story-map.md#story` or `Map: .context/story-map.md.`
 _MAP_LINE = re.compile(r"Map:\s*(\S+?\.md)\b")
 # Hears each file a read takes, by its path from the project, as it is read.
 OnFile = Optional[Callable[[str], None]]
+# The paths the stories held before the renames and moves the change log keeps, none before a graph holds them.
+FormerPathsNow = Optional[Callable[[], Optional[FormerPaths]]]
 
 
 class ProjectStoryFiles:
@@ -35,10 +39,11 @@ class ProjectStoryFiles:
     (``story_map_in``), the story map of files being edited (``story_map_of``), the map an edit to one file writes back
     (``opened``), and the sources a story test brings (``sources_of``). Every node names its file as a path from project."""
 
-    def __init__(self, formats, project: Path, on_file: OnFile = None) -> None:
+    def __init__(self, formats, project: Path, on_file: OnFile = None, former_paths: FormerPathsNow = None) -> None:
         self._formats = formats
         self.project = Path(project).resolve()
         self._on_file = on_file
+        self._former_paths = former_paths
 
     @property
     def code_readers(self) -> list[CodeStoryMap]:
@@ -139,12 +144,37 @@ class ProjectStoryFiles:
         of a map: with a story map, the map and its scenarios markdown alone say which stories exist, and a story test only
         joins a story the map holds (``_take_story_test``), so a story only test code holds is drawn nowhere. One drawn
         from a browser test left in another sub-epic's folder could be neither removed nor renamed, since a story test is
-        read and never edited (card 60fba6ae794c, issue 291)."""
+        read and never edited (card 60fba6ae794c, issue 291). The one exception is a story a story test still names as
+        the map did before a rename or a move the change log keeps (``_named_as_before``): it is taken, marked not on the
+        map, so ``graph.synch`` finds the old name there and writes the new one (*StoryNamesInCode*), and a rename of a
+        scenario is never lost in a story test that holds it."""
         held = merged.descendants.stories()
-        if held:
+        if not held:
+            for story in self._story_map_of_code_unheard(tests).descendants.stories():
+                self._epic_along(merged, story).stories.append(story)
             return
-        for story in self._story_map_of_code_unheard(tests).descendants.stories():
+        for story in self._named_as_before(tests, {own.path_by(None) for own in held}):
             self._epic_along(merged, story).stories.append(story)
+            story.set_fact(NOT_ON_STORY_MAP, True)
+
+    def _named_as_before(self, tests: list[Path], on_the_map: set[str]) -> list[StoryNode]:
+        """The stories tests hold at a path no story of the map stands at and that a rename or a move the change log keeps
+        took the map's story away from (*FormerPaths* ``left_behind``). Only the tests in a folder such a story may be in
+        are read again, since reading every story test a second time costs seconds on a large map."""
+        former = self._former_paths() if self._former_paths is not None else None
+        if former is None:
+            return []
+        near = [path for path in tests if former.left_at_or_under(self._folder_under_story_tests(path))]
+        stories = self._story_map_of_code_unheard(near).descendants.stories() if near else []
+        placed = [(story, story_paths_in(story.source.file, story.name)) for story in stories if story.source is not None]
+        return [story for story, paths in placed if on_the_map.isdisjoint(paths) and any(map(former.left_behind, paths))]
+
+    def _folder_under_story_tests(self, test: Path) -> str:
+        """The folders test sits in under ``story_tests``, joined as a path of the map; empty outside it."""
+        folders = test.parent.parts
+        if STORY_TESTS_FOLDER not in folders:
+            return ""
+        return "/".join(folders[len(folders) - folders[::-1].index(STORY_TESTS_FOLDER):])
 
     def _epic_along(self, merged: StoryMap, story: StoryNode) -> StoryNode:
         """The epic of merged at the epic names above story in its code map, made where merged lacks one."""

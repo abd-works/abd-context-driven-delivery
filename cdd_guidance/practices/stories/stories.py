@@ -134,7 +134,8 @@ class Stories(PracticeGuidance):
 
     def story_files(self, project: Path, on_file: OnFile = None) -> ProjectStoryFiles:
         """The story maps and story tests of project as this practice reads them, each node naming its file as a path
-        from project; on_file hears each file a read takes."""
-        return ProjectStoryFiles(self.formats, project, on_file)
+        from project; on_file hears each file a read takes. A story a story test still names as the map did before a
+        rename the change log keeps is read too (``StoriesReading.former_paths``)."""
+        return ProjectStoryFiles(self.formats, project, on_file, self.reading.former_paths)
 
 StoryNode.practice_class = Stories

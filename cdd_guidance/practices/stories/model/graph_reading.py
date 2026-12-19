@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING, Callable, Iterable
 
 from harness.agent_tools.progress import report_progress
 from harness.annotations.name import Name
+from harness.graph.change_log import FormerPaths
 from harness.graph.file_lines import long_path, text_at
 from harness.graph.skipped_folders import scanned_files
 from harness.graph.location import Location
@@ -128,6 +129,12 @@ class StoriesReading(PracticeReading):
         """file, a Stories file, as it reads now, once an edit put a new epic or story's lines in it
         (*StoryPartsAsRead*)."""
         return StoryPartsAsRead(FileAsItReads(self.in_graph, file), self.practice)
+
+    def former_paths(self) -> FormerPaths | None:
+        """The paths the Stories nodes held before the renames and moves the graph's change log keeps (*FormerPaths*);
+        none before a graph holds the practice."""
+        return self.graph.changes.former_paths_now(self.practice.key) if self.graph is not None else None
+
     # The files a read of a story map with the scope it read in takes its stories from (``_with_the_maps_story_files``).
     _map_read: tuple[LoadScope, list[Path]] | None = None
     # The folder the nodes name their files from, and the files they were read from (``_files_held``).

@@ -405,6 +405,18 @@ class FormerPaths:
             after = change.path_after(change.node_path) if change.practice == practice else None
             if after is not None and after != change.node_path:
                 self._taken_from.setdefault(after, []).append((at, change.node_path))
+        # Each path a change took a node away from.
+        self._left = {source for steps in self._taken_from.values() for _, source in steps}
+
+    def left_behind(self, path: str) -> bool:
+        """Whether a rename or a move the log keeps took the node at path, or a node above it, away from there: a file
+        that still names a node at path names it as it was before that change."""
+        parts = path.split("/")
+        return any("/".join(parts[:end]) in self._left for end in range(1, len(parts) + 1))
+
+    def left_at_or_under(self, path: str) -> bool:
+        """Whether a node at path, below it or above it is one a rename or a move the log keeps took away from there."""
+        return self.left_behind(path) or any(left.startswith(f"{path}/") for left in self._left)
 
     def of(self, path: str) -> list[str]:
         """Each path the node at path now held before, the latest first; none when nothing renamed or moved it, or a

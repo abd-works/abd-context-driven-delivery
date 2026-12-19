@@ -104,6 +104,15 @@ with description("the change log a graph keeps its edits in"):
         with it("should give them read once for a caller that asks of many nodes"):
             expect(self.log.former_paths_now("stories").of("sales/purchases/settle")).to(equal(["sales/orders/settle", "orders/settle", "orders/pay"]))
 
+        # Card 5fa31c1a5773: a story test still naming a story as the map did before its rename is read at the old path.
+        with it("should tell a path a change took a node, or the node above it, away from"):
+            former = self.log.former_paths_now("stories")
+            expect([former.left_behind("orders/pay"), former.left_behind("sales/orders/ship"), former.left_behind("sales/purchases")]).to(equal([True, True, False]))
+
+        with it("should tell a folder that a path left behind lies under"):
+            former = self.log.former_paths_now("stories")
+            expect([former.left_at_or_under("sales"), former.left_at_or_under("returns")]).to(equal([True, False]))
+
     with it("should hold no change before an edit"):
         expect(self.log.last_position).to(equal(0))
 
