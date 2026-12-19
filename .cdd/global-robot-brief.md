@@ -40,6 +40,13 @@ A judge is a robot that built none of the work and checks it against written cri
 - Answers pass or fail for the card, and for each fault: the file and line, the rubric check it fails, and what goes wrong for a person because of it.
 - Names separately what was already wrong before the card touched it, which is not the card's fault; the lead puts it on a card of its own.
 
+**Learn from each verdict, so the same fault is not built twice** (the person, 2026-12-18: "add an imporovement loop ... when jusding take note of youer and previouis faulures share themese acrtoss judsges and update projefct and or session brielfs and bots instructins for plan accordingly"). A fault a judge finds is fixed once in the code; the kind of fault comes back with the next robot unless the instructions that robot reads change.
+
+- **The judge is given the earlier verdicts** on the same goal, and ends its report with the themes: each kind of fault it found, whether an earlier judge found the same kind, and the one instruction that would have stopped a builder making it. A fault seen by two judges is a fault of the instructions, and the judge says so.
+- **The lead writes each theme into the brief the next builder reads, before it starts that builder**: the project's robot brief when the theme holds for any work in the repository, the session's when it holds for this goal alone. Each is written as what to check before reporting, with what went wrong for a person when it was missed.
+- **The lead changes the plan to match**: the next builder's card or step names the theme and the check that proves it is gone (a search of the code, a test), and a theme that needs work of its own gets a step or a card.
+- **A theme that keeps coming back after its instruction was written** means the instruction is wrong or goes unread: the lead rewrites it, or moves it to where the robot does read, and tells the person.
+
 **Builders and reports:** a builder never waits for a judge and never judges its own card. A card that is built and not yet judged is reported as "built, not judged", never as finished. A failed card stays open until a judge passes it.
 
 ## Fix an error where you find it; never make a card of it
