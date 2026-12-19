@@ -76,8 +76,18 @@ with description("a class opened on a graph whose other files nobody read") as s
                 self.shop.opened("OoadClass", file)
             self.cart = self.shop.opened("OoadClass", CART)
 
-        with it("should count both classes it depends on, and say no file not read names it"):
-            expect((_measure(self.cart, "classes_depended_on"), self.cart["unread_files_naming_it"])).to(equal((2, 0)))
+        # Since bafe5c964 a read that runs no rules takes no code measure and leaves it to the next run of the rules
+        # (card 9b39e3b56078), so the measure waits, and says so, where it was left off the class as if it had none.
+        with it("should say the classes it depends on are not measured yet, and that no file not read names it"):
+            expect((_measure(self.cart, "classes_depended_on"), self.cart["unread_files_naming_it"])).to(equal((None, 0)))
+
+        with context("then once the rules run"):
+            with before.all:
+                self.shop.project.graph.practices.named("clean_engineering").reading.rules_about_to_run()
+                self.cart = self.shop.opened("OoadClass", CART)
+
+            with it("should count both classes it depends on"):
+                expect(_measure(self.cart, "classes_depended_on")).to(equal(2))
 
         with it("should count the module importing its own"):
             in_graph = self.shop.project.graph.practices.named("clean_engineering").reading.in_graph
