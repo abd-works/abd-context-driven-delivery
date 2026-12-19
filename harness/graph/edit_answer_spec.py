@@ -14,6 +14,8 @@ from space.session.spec_support.spec_folders import SPEC_FOLDERS
 from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall, ToolRequest
 from harness.graph.change_log import ChangeLog
 from harness.graph.graph import PracticeNodes
+from harness.graph.node_batch import _HeldBefore
+from harness.process import whole_path as whole_path_module
 from harness.graph.writes_after_answer import WRITES_AFTER_ANSWER
 from harness.installation.data_class import data_of
 from harness.installation.repository_toolsets import RepositoryToolsets
@@ -106,14 +108,39 @@ with description("a node an edit changed, answered to the chat") as self:
         with before.all:
             project = BoardsProject()
             chained = [{"tool": "step.new_continuation", "arguments": {"file": SCENARIOS_FILE, "read_path": f"{STORY}/open-a-board/step-1", "keyword": "And", "text": text}} for text in ("the board is new", "the board is empty")]
-            self.sent = _sent(project, "graph.batch", edits=chained)
+            # The files whose whole paths each edit's look for the nodes it made asked the disk for.
+            asked: list[list[str]] = []
+            finding: list[bool] = []
+            made, asked_of_disk = _HeldBefore.made, whole_path_module._asked_of_disk
+
+            def found(held: _HeldBefore) -> list:
+                finding.append(True)
+                asked.append([])
+                try:
+                    return made(held)
+                finally:
+                    finding.pop()
+
+            def asking(path):
+                if finding:
+                    asked[-1].append(str(path))
+                return asked_of_disk(path)
+
+            with patch.object(_HeldBefore, "made", found), patch.object(whole_path_module, "_asked_of_disk", asking):
+                self.sent = _sent(project, "graph.batch", edits=chained)
             self.made = [each["node"] for edit in self.sent["edits"] for each in edit["made"]]
+            self.asked_most = max((files.count(each) for files in asked for each in files), default=0)
 
         with it("should name each line under the step by the id the graph holds it by"):
             expect([each["node_id"] for each in self.sent["answer"]["ands"]]).to(equal([made["node_id"] for made in self.made]))
 
         with it("should name each line under the step by the path the graph holds it at"):
             expect([each["read_path"] for each in self.sent["answer"]["ands"]]).to(equal([f"{STORY}/open-a-board/step-1/step-1", f"{STORY}/open-a-board/step-1/step-2"]))
+
+        # Card c03d9fe96bb4: the nodes an epic rename made were found by asking the disk for the whole path of each
+        # node's file, 5144 asks and 1.5 s for 131 files (sample lock-c03d sample-epic-rename, _HeldBefore.made).
+        with it("should ask the disk for the whole path of each file the nodes an edit made are in once for the edit"):
+            expect(self.asked_most).to(equal(1))
 
     # The story map, the top of the model a story map shown is made of, stands on no node of the graph: its epics hang
     # under the practice's root at the paths a read gives them, and its tools name it by its file alone.

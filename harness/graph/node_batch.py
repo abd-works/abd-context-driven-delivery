@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING, Any, TypedDict
 
 from harness.installation.data_class import data_field, data_of
 from harness.markdown.format import Format
-from harness.process.whole_path import whole_path
+from harness.process.whole_path import whole_path, whole_paths_kept
 
 from harness.graph.change_log import FidelityFormat, HeldPasses
 from harness.graph.explorer import MadeInTree
@@ -424,8 +424,11 @@ class _HeldBefore:
         return False
 
     def made(self) -> list[Node]:
-        written = {whole_path(path) for path in self._written.before}
-        return [node for nodes, before in self._marks or [] for node in nodes.held_since_ids(before) if _written_in(node, written)]
+        """The nodes the edit made. The disk is asked for each file's whole path once (``whole_paths_kept``), not once for
+        each node's: an epic rename of 79 stories asked it 5144 times, 1.5 s, for its 131 files (card c03d9fe96bb4)."""
+        with whole_paths_kept():
+            written = {whole_path(path) for path in self._written.before}
+            return [node for nodes, before in self._marks or [] for node in nodes.held_since_ids(before) if _written_in(node, written)]
 
 
 def _node_id_of(answered: object) -> str:
