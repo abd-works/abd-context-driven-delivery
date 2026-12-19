@@ -342,6 +342,10 @@ One relationship a schema type gives its nodes, as the conforms-to-schema rule j
 
 One relationship a schema lets lead a node to one node at most, written alone in `model/schema.yaml` (`root: entityRoot`) instead of as a list (`PracticeSchema.limits`). A node that leads to two or more by it breaks it, at every fidelity.
 
+## CountedRelationship : JudgedRelationship
+
+One relationship a schema writes a cardinality for (`operations: cddAgenticOperation [1..*]`), with the count it allows, the types as the schema writes them, and whether it narrows the base type's attribute of the same name, its comment starting `from` (`PracticeSchema.counts`). A node breaks it by leading to a node of a type it does not name, or, once it leads to one of them, by leading to fewer or more than the count. No node at all is *RequiredRelationship*'s finding, and more than one where the count allows one is *SingleRelationship*'s, so no gap is reported twice. Only the cdd_tool pattern's schemas write cardinalities, so no other practice's nodes are judged by it.
+
 ## NodeTypeNotAllowed : ValueError
 
 An add of a child type the parent's schema does not allow, such as a story under a step. It names the node, the type asked for and the types the node allows.
