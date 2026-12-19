@@ -15,7 +15,7 @@ from pathlib import Path
 from expects import equal, expect
 from mamba import before, description, it
 
-from cdd_guidance.patterns.cdd_architecture.layer_facts import COMMENT_LINE, GENERATED_IMPORT, NODE_READ, SOURCE_SUFFIXES, TEST_MARKS, tool_name
+from cdd_guidance.patterns.cdd_architecture.layer_facts import COMMENT_LINE, GENERATED_IMPORT, SOURCE_SUFFIXES, TEST_MARKS, GeneratedModels, LayerFile, tool_name
 
 REPO = Path(__file__).resolve().parents[3]
 APPS = REPO / "panel" / "apps"
@@ -58,8 +58,21 @@ with description("the apps in panel/apps") as self:
     with it("should import no generated file of a practice"):
         expect(_breaking(self.sources, GENERATED_IMPORT, REPO)).to(equal([]))
 
-    with it("should read no node of the session's graph"):
-        expect(_breaking(self.sources, NODE_READ, REPO)).to(equal([]))
+    with it("should find the generated models the node reads are known from"):
+        expect(GeneratedModels.at(REPO).missing).to(equal(""))
+
+    # Each read is on .context/cdd-architecture-exceptions.md (Content Viewer c2, File Explorer c3); a new one fails here.
+    with it("should read no node of the session's graph but the reads on the exceptions list"):
+        models = GeneratedModels.at(REPO)
+        expect([
+            f"{path.relative_to(REPO).as_posix()}:{number}"
+            for path in self.sources
+            for number, _ in LayerFile(path.relative_to(REPO).as_posix(), path.read_text(encoding="utf-8"), models).node_reads()
+        ]).to(equal([
+            "panel/apps/guidance_panel/shared/files/file-callouts.ts:28",
+            "panel/apps/guidance_panel/shared/files/file-callouts.ts:34",
+            "panel/apps/guidance_panel/shared/files/session-areas.ts:33",
+        ]))
 
     with it("should name no cdd tool"):
         expect(_breaking(self.sources, tool_name(), REPO)).to(equal([]))
@@ -81,9 +94,6 @@ with description("an app's source as the check reads it") as self:
     with it("should find an import of a practice's presentation clean"):
         expect(bool(GENERATED_IMPORT.search("import { STORY_MAP_SERVED } from '@practices/stories/web/served';"))).to(equal(False))
 
-    with it("should find a read of a node"):
-        expect(bool(NODE_READ.search("await this.session.graphMembers(path)"))).to(equal(True))
-
     with it("should find a tool named as text"):
         expect(bool(tool_name().search("listAnswered('session.graph_members', answer)"))).to(equal(True))
 
@@ -92,9 +102,6 @@ with description("an app's source as the check reads it") as self:
 
     with it("should find a dynamic import of a generated file"):
         expect(bool(GENERATED_IMPORT.search("await import(`@practices/${practice}/web/generated/${practice}-node-kinds.tsx`)"))).to(equal(True))
-
-    with it("should find a read of the session's graph filter"):
-        expect(bool(NODE_READ.search("await this.session.graphFilter()"))).to(equal(True))
 
     with it("should find a render tool named as text"):
         expect(bool(tool_name().search("notices.fail(reason, 'render.render did not answer')"))).to(equal(True))

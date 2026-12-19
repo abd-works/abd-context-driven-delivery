@@ -32,5 +32,8 @@ NODE_CLIENT_CALLS = "node_client_calls"
 NODE_STORES = "node_stores"
 READS_AGAIN = "reads_again"
 ROUTES_POSTED = "routes_posted"
+# What an app's node says when the working copy has no generated model to read which types carry nodes; nothing when
+# it has them.
+MODELS_MISSING = "models_missing"
 # Each [line, class] of a base component whose class sub-types a generated class.
 GENERATED_SUB_TYPES = "generated_sub_types"

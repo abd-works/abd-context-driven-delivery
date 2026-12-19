@@ -103,6 +103,15 @@ class AppHoldsPageAndLayoutOnly(PracticeGraphRule):
             for line, code in node.get_fact(fact, [])
         ]
 
+    def check_practice(self, context: RuleCheckContext) -> list[Finding]:
+        """Once, on the first app, when the working copy has no generated model: without them the check knows fewer node
+        types and reads, and an answer smaller for that reason would pass for a clean one (judge theme 6)."""
+        for node in sorted(context.nodes("ArchApp"), key=lambda each: each.source.file):
+            missing = node.get_fact(fact_names.MODELS_MISSING, "")
+            if missing:
+                return [Finding(node, f"{node.source.file}: {missing}")]
+        return []
+
 
 class AppImportsThePresentation(PracticeGraphRule):
     """An app that imports a practice's generated file ties itself to the generated layer, so a change is made twice."""

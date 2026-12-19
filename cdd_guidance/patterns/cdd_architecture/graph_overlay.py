@@ -20,7 +20,7 @@ from harness.graph.skipped_folders import scanned_files
 from harness.process.texts_waiting import mark_waiting
 
 from cdd_guidance.patterns.cdd_architecture.access_facts import AccessFile
-from cdd_guidance.patterns.cdd_architecture.layer_facts import LayerFile
+from cdd_guidance.patterns.cdd_architecture.layer_facts import GeneratedModels, LayerFile
 from cdd_guidance.patterns.cdd_architecture.practice_facts import ModelParseFile, PracticeFile, sits_where_a_practice_module_sits
 from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngineering
 
@@ -52,14 +52,15 @@ class CddArchitectureOverlay(GraphOverlay):
         nodes = graph.practices.part_of(practice)
         named = _named_files(graph, root)
         start = len(str(root))
+        models = GeneratedModels.at(root)
         for file in KeptScans.of(graph).files(graph.scope, root):
             if file.suffix in _TEXT_SUFFIXES:
                 relative = str(file)[start:].lstrip("\\/").replace("\\", "/")
                 if named is None or os.path.normcase(relative) in named or sits_where_a_practice_module_sits(PurePosixPath(relative)):
-                    self._read_file(graph, nodes, root, file, relative, named)
+                    self._read_file(graph, nodes, root, file, relative, named, models)
 
-    def _read_file(self, graph: Graph, nodes: PracticeNodes, root: Path, file: Path, relative: str, named: set[str] | None) -> None:
-        parsed = PARSED_FILES.of(file, relative, asked=named is None or os.path.normcase(relative) in named)
+    def _read_file(self, graph: Graph, nodes: PracticeNodes, root: Path, file: Path, relative: str, named: set[str] | None, models: GeneratedModels) -> None:
+        parsed = PARSED_FILES.of(file, relative, models, asked=named is None or os.path.normcase(relative) in named)
         if parsed is None:
             return
         for node_type, facts in parsed.facts:
@@ -83,9 +84,9 @@ class ParsedFile:
     each read, with the practice it builds on and its parts looked for beside it, since those can be added or removed
     without the module changing."""
 
-    def __init__(self, relative: str, text: str, root: Path) -> None:
+    def __init__(self, relative: str, text: str, models: GeneratedModels) -> None:
         self.relative = relative
-        made_of = (AccessFile(relative, text), ModelParseFile(relative, text), LayerFile(relative, text, root))
+        made_of = (AccessFile(relative, text), ModelParseFile(relative, text), LayerFile(relative, text, models))
         self.facts = [(made.node_type, made.facts) for made in made_of if made.node_type]
         self.practice_text = text if PracticeFile(relative, text, Path(".")).is_module else None
 
@@ -99,7 +100,7 @@ class ParsedFiles:
         self._kept: dict[Path, tuple[tuple[int, int], ParsedFile]] = {}
         self.passed_over: set[str] = set()
 
-    def of(self, file: Path, relative: str, asked: bool = True) -> ParsedFile | None:
+    def of(self, file: Path, relative: str, models: GeneratedModels, asked: bool = True) -> ParsedFile | None:
         """What file, at relative from the working copy's root, says now: kept while its time and size are those it
         was parsed at; kept unasked, when not asked, once it was parsed at relative. A file the scan lists but the
         system cannot stat or read (gone, renamed since the listing, or a path too long) is passed over: none, named in
@@ -109,7 +110,9 @@ class ParsedFiles:
             return kept[1]
         try:
             status = os.stat(file)
-            stamp = (status.st_mtime_ns, status.st_size, mark_waiting(file))
+            # A TypeScript file is parsed again when the generated models change, since they say which of its lines keep
+            # or read nodes.
+            stamp = (status.st_mtime_ns, status.st_size, mark_waiting(file), models.stamp if file.suffix in (".ts", ".tsx") else None)
             if kept is not None and kept[0] == stamp and kept[1].relative == relative:
                 return kept[1]
             text = text_at(file, errors="replace")
@@ -118,7 +121,7 @@ class ParsedFiles:
             self.passed_over.add(relative)
             LOG.warning("the architecture overlay passed over %s, which it could not read: %s", relative, unreadable)
             return None
-        parsed = ParsedFile(relative, text, Path(str(file)[: len(str(file)) - len(relative)]))
+        parsed = ParsedFile(relative, text, models)
         self._kept[file] = (stamp, parsed)
         return parsed
 

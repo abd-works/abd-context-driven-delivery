@@ -278,8 +278,8 @@ with story("Edit Node In Practice Explorer"):
     # The page's side, the Node Editor and every pane's marks letting the removed node and the nodes under it go, by the
     # path each was pressed with, once graph.batch answers, is proven in
     # cdd_guidance/practices/stories/web/knowledge-graph-entries.spec.tsx ("should tell the node removed") and
-    # chosen-nodes.test.tsx ("with a node removed while nodes under it are chosen"); here the remove as the tree sends
-    # it, and the paths the page clears by.
+    # panel/apps/content_viewer/chosen-nodes.test.tsx ("with a node removed while nodes under it are chosen"); here the
+    # remove as the tree sends it, and the paths the page clears by.
     with scenario("A node removed leaves the Node Editor and the marks of every pane"):
         with given("the Knowledge Graph Explorer shows the scenario *Add one book* of the story *Add Book To Cart*, with its steps"):
             self.page = KnowledgeGraphPage()

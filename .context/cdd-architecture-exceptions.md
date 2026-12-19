@@ -19,13 +19,13 @@ Paths below are from the repository root. `app/` means `panel/apps/guidance_pane
 | App | (a) | (b) | (c) | (d) | (e) | (f) | (g) | Total |
 |---|---|---|---|---|---|---|---|---|
 | Knowledge Graph | 1 | 0 | 1 | 0 | 2 | 1 | 0 | 5 |
-| File Explorer | 1 | 0 | 2 | 1 | 2 | 1 | 0 | 7 |
-| Content Viewer | 1 | 1 | 1 | 0 | 1 | 1 | 0 | 5 |
+| File Explorer | 1 | 0 | 3 | 1 | 2 | 1 | 0 | 8 |
+| Content Viewer | 1 | 1 | 2 | 0 | 1 | 1 | 0 | 6 |
 | Story UI | 0 | 1 | 1 | 1 | 1 | 0 | 1 | 5 |
 | Guidance panel's own functions | 1 | 1 | 2 | 1 | 1 | 1 | 10 | 17 |
-| **All** | **4** | **3** | **7** | **3** | **7** | **4** | **11** | **39** |
+| **All** | **4** | **3** | **9** | **3** | **7** | **4** | **11** | **41** |
 
-(g) counts story folders, one each, not files. Four gaps in the architecture document itself are listed at the end.
+(g) counts story folders, one each, not files. Five gaps in the architecture document itself are listed at the end.
 
 ## The causes most exceptions share
 
@@ -54,6 +54,7 @@ Also: the story *Generate Base UI Components For Knowledge Graph Nodes* (`.conte
 | a1 | The file list is drawn by its own view, not built from `FileListViewGenerated`, and the model does not say it started from it | `panel/apps/file_explorer/file-list-view.tsx` | `read-files-through-the-file-manager`; `views-are-kept-source` | medium | likely |
 | c1 | Draws its own loading words ("Reading the session's graph…", waiting for files), beside the base's own for a tree read | `panel/apps/file_explorer/files-graph-view.tsx` 263-264; `base/tree-read-shown.ts` 36 | gap G1 | small | certain |
 | c2 | The Files store keeps nodes the session read, in five members of its state: a linked file, the graph view's trees, the open file, the files open beside it, and the members each file reaches, filled by `FileMembers.read` (`file-members.ts` 38). An open file holds nodes because each step's callout carries the node it calls (`SessionFileData.steps`, `StepCalloutData.target`) | `app/shared/files/files-state.ts` 18, 25, 66, 86, 90 | `state-lives-behind-the-tool`; `app-holds-page-and-layout-only` (a store of nodes) | large | certain |
+| c3 | A file or folder is added to an area through the session's client in the app, whose answer names the nodes added (`AreaFileAddedData.added`); the page keeps none of them and shows only what the session said, so this may be the panel's own function, which the check cannot tell from a read (gap G6) | `app/shared/files/session-areas.ts` 33 | `app-holds-page-and-layout-only` (a read of nodes in an app) | small | guess |
 | d1 | A node's remove is sent through the graph's generated client in the app (`FilesGraph.removed`), not by the base | `app/shared/files/files-graph.ts` 214-223 | `app-holds-page-and-layout-only` (a call of a node's generated client in an app) | small | certain |
 | e1 | Which files each "files shown" choice lists (All, Changes) is picked in the page from the flags Python answers | `app/shared/files/file-bar.ts` 105-109 | `domain-lives-in-python` | small | likely |
 | e2 | The page keeps a store of what is chosen, pressed, followed and filtered (`FilesState`). Presentation state is allowed there; chosen nodes and the filter are not presentation | `app/shared/files/files-state.ts` | `view-state-lives-in-the-domain` | large | likely |
@@ -66,6 +67,7 @@ Also: the story *Generate Base UI Components For Knowledge Graph Nodes* (`.conte
 | a1 | A file's text is shown by the page's own `SourceView`, not built from `SourceViewGenerated`, and the model does not say it started from it | `app/shared/source/SourceView.tsx` | `read-files-through-the-file-manager`; `views-are-kept-source` | large | likely |
 | b1 | Posts the page-files route by hand, and the server answers it with a route of its own | `app/shared/files/page-frames.ts` 45; `app/server/files-routes.ts` 160 | `one-class-per-object`; `app-holds-page-and-layout-only` (a route posted by hand) | small | certain |
 | c1 | The source view keeps the nodes it reached in a store of its own | `app/shared/source/reached-members.ts` 15 | `state-lives-behind-the-tool`; `app-holds-page-and-layout-only` (a store of nodes) | small | certain |
+| c2 | The open file, with the nodes its steps call, is read in the app through the session's client (`FileCallouts.file` and `FileCallouts.source` calling `session.file`), not by a base component | `app/shared/files/file-callouts.ts` 28, 34 | `app-holds-page-and-layout-only` (a read of nodes in an app); `read-files-through-the-file-manager` | medium | certain |
 | e1 | The chosen nodes are kept in TypeScript (`ChosenNodes`, `ChosenInPanes`), not on a Python object, though the windows hub in Python already holds the selection for sync | `base/chosen-nodes.ts` 115; `app/shared/files/chosen-nodes.ts` 14 | `view-state-lives-in-the-domain` | medium | likely |
 | f1 | "The page's own scripts, styles and images could not be reached" is drawn in the pane | `panel/apps/content_viewer/file-view.tsx` 175 | failures on the panel's error icon only | small | certain |
 
@@ -107,13 +109,14 @@ These are not exceptions in the code: the document says too little for the code 
 | G1 | The document gives loading, reading again, expanding and collapsing to the base, but does not say a node's children are read only when it is opened, that the words a node shows while it is read are the base's, or how a page follows the session's graph changes. | *Rules*, and *Node edits are drawn at once* |
 | G3 | Nothing says which state is a person's layout (widths, theme), which a page may keep, and which is a node's (open, chosen, filtered), which it may not. | *Rules* |
 | G4 | Nothing says an application reaches the server through one page api, the base's in `cdd-browser-api.ts`. | *Every way in reaches the same tool* |
+| G6 | Nothing says whether an app may make a session edit whose answer names nodes, such as adding a file to an area, and nothing in the Python marks an operation as a read or an edit, so the check takes every operation whose answer carries nodes for a read. | *Rules*, and the Python annotations of an operation |
 | G5 | *Node edits are drawn at once* says the pane shows "why it was not saved", where every failure goes to the panel's error icon only; a refusal said once as Not saved beside the edits (card c2edf049b896) is the one case the two agree on. | *Node edits are drawn at once* |
 
 ## Slices proposed, in order, about an hour each
 
-1. **Write the missing part of the architecture** (G1, G3-G5) and the scenarios of *Generate Base UI Components For Knowledge Graph Nodes*, so the rest has something to be checked against. No code.
+1. **Write the missing part of the architecture** (G1, G3-G6) and the scenarios of *Generate Base UI Components For Knowledge Graph Nodes*, so the rest has something to be checked against. No code.
 2. **The Knowledge Graph's tree entries on their practice's base view**, with the Node Editor's Rename on the base's field edit. Clears Knowledge Graph a1, panel d1.
-3. **Node logic out of the apps**: the File Explorer's remove, the page-files route and the source view's reached nodes go to the base or a generated client. Clears File Explorer d1, Content Viewer b1 and c1. The Files store's nodes (File Explorer c2) follow them, a large move of its own: the base keeps what it reads and the store keeps the paths.
+3. **Node logic out of the apps**: the File Explorer's remove, the page-files route and the source view's reached nodes go to the base or a generated client. Clears File Explorer d1, Content Viewer b1, c1 and c2. The Files store's nodes (File Explorer c2) follow them, a large move of its own: the base keeps what it reads and the store keeps the paths.
 4. **Loading words on the node**: the base's words for a node and a tree that is read. Clears Knowledge Graph c1, File Explorer c1, Story UI c1.
 5. **No read on a timer**: where fixes are sent and the windows hub follow the page's one held call. Clears panel c1 and c2.
 6. **Python answers the filters and the counts.** Clears the (e) lines.
