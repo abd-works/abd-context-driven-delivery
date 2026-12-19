@@ -31,7 +31,7 @@ cddOverlay:
   - path: "cdd_guidance/patterns/{overlay}/"    # the folder that holds it: a constraint, not a node
   - name: string
   - document: string
-  - patternClass: cddOverlayPatternClass [1]    # owns: the class a graph applies the overlay by
+  - patternClass: cddOverlayPatternClass [0..1]    # owns: the class a graph applies the overlay by, written only for extras; without one, Pattern finds the reading and rules by convention
   - reading: cddOverlayReading [0..1]    # owns: the class that types the practice's nodes as the overlay's; none for an overlay that only adds rules
   - schemas: cddOverlaySchema [1..*]    # owns: one schema for each practice the overlay refines
   - sharedRules: cddOverlayRule [0..*]    # owns: the rules it shares across practices, in its rules/
@@ -52,6 +52,7 @@ cddOverlayPatternClass:
   where:
     - it is registered by its folder's name, with no name of its own
     - it holds no instructions of its own; its document holds them
+    - it is written only for what no convention gives, such as canvas_fixtures or story_test_folder
 
 cddOverlayReading:
   # recognised by: the class in {overlay}/graph_overlay.py whose base class is GraphOverlay

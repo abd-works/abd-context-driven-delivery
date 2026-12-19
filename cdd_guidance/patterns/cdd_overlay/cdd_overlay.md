@@ -42,7 +42,7 @@ chat or app  →  overlay node tool (published from the schema)  →  PatternNod
 | **Overlay schema** | `cdd_tool/practices/clean_engineering/model/schema.yaml` | Written by hand | Every node type: `is:` (the practice type it refines), `refines:`, its fields and links with cardinality, `where:` constraints, rules, and its pattern and template. |
 | **Pattern and template** | `found: space/*/web/*/*-view.tsx`, `templates/cdd_hand_written_view.tsx` | Written by hand | Where a node type's code or text is, within a file where it is part of one, and what a new one is written as. |
 | **Overlay reading** | `CddToolOverlay.read` (`cdd_tool/graph_overlay.py`) | Written by hand | Types the practice's nodes as the overlay's, linked by `refines`. |
-| **Pattern class** | `CddTool` (`cdd_tool/cdd_tool.py`), registered by its folder's name | Written by hand | The overlay as a graph applies it, by name, with its reading and its rules. |
+| **Pattern class** | `CddTool` (`cdd_tool/cdd_tool.py`), registered by its folder's name | Written by hand, only for extras (build plan step 2) | The overlay as a graph applies it, by name, with its reading and its rules. |
 | **Practice** | Clean Engineering | Written by hand | The practice the overlay refines. Its node tools (`folder.new_class`, `ooad-class.rename`, …) are what a refining overlay node's verbs go through. |
 
 Four more participants publish the ones above, at install and when the cdd server starts:
@@ -292,19 +292,23 @@ graph.batch([
 Agreed with the person on 2026-12-19, for CDD tools and the Clean Engineering overlay in general:
 
 1. **cdd_tool's schema:** `cddHandWrittenView` refines an `operation` (`is: operation`), as every React component does.
-2. **The overlay reading** (`cdd_tool/graph_overlay.py`) types hand-written views, with their `wraps` or `uses`, so
+2. **No pattern class needed:** `Pattern` finds an overlay's reading (the one `GraphOverlay` subclass in its
+   `graph_overlay.py`) and its rules (for `markdown_values`) by convention, so a new overlay is a document, a reading
+   and schemas. A pattern class is written only for extras, such as `canvas_fixtures` or `story_test_folder`; today
+   `CddTool`, `CddArchitecture`, `LernDomainDriven` and `OssPortalDomainDriven` differ only in those.
+3. **The overlay reading** (`cdd_tool/graph_overlay.py`) types hand-written views, with their `wraps` or `uses`, so
    the schema's "exactly one of the two" is checked.
-3. **Templates:** one small template per node type, and the choice between plain substitution and a template engine.
-4. **PatternNode, PatternedFiles and SchemaNodeTools,** then their publishing by TemplatedMcpInstallation and
+4. **Templates:** one small template per node type, and the choice between plain substitution and a template engine.
+5. **PatternNode, PatternedFiles and SchemaNodeTools,** then their publishing by TemplatedMcpInstallation and
    ProjectToolsets.
-5. **The worked example built:** `space/session/web/guidance_panel/session-view.tsx`, made through the overlay's own
+6. **The worked example built:** `space/session/web/guidance_panel/session-view.tsx`, made through the overlay's own
    tools, the first node the design is proven on.
-6. **Overlay editing tools:** `Overlay` and `NodeType` above, as a CDD tool, so overlays are made and changed with
+7. **Overlay editing tools:** `Overlay` and `NodeType` above, as a CDD tool, so overlays are made and changed with
    node tools; the practice builder (card b4c984de86e1) uses them for the overlay a new practice needs.
-7. **Shared rules written:** each overlay node type has a schema entry, refines exactly one practice node where a
+8. **Shared rules written:** each overlay node type has a schema entry, refines exactly one practice node where a
    practice reads it, declares its pattern and template, is found by its path identity, and is changed only through
    its tools.
 
 ## Shared rules
 
-Written in step 7 of the build plan.
+Written in step 8 of the build plan.
