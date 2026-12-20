@@ -33,6 +33,11 @@ EXEMPT_FACT = "exempt_relationships"
 """The fact in which a practice's reader names the relationships one node is not held to, such as an abstract member's
 ``invokes``: the reader knows what the node is; the schema only says what its type requires."""
 
+UNREAD_FACT = "unread_relationships"
+"""The fact in which a reader or overlay names the relationships of one node whose far end may be in files the graph has
+not read, such as a domain class's ``testedBy`` while story tests are still unread: one it lacks is reported as not read,
+a candidate for the AI judge, never as missing."""
+
 
 @dataclass(frozen=True)
 class JudgedRelationship:
@@ -176,11 +181,28 @@ class RequiredRelationship(JudgedRelationship):
         (``EXEMPT_FACT``), such as an example in an area of the story map no model is written for."""
         return self.field not in (node.get_fact(EXEMPT_FACT) or [])
 
+    def findings(self, context: RuleCheckContext) -> list[Finding]:
+        """Each node of the owner type that lacks it; one whose far end may be in files the graph has not read
+        (``is_unread``) is a candidate, said as not read."""
+        if not self.judged_in(context):
+            return []
+        faults = ((node, self.fault_of(node, context)) for node in self.owners(context))
+        return [Finding(node, fault, candidate=self.is_unread(node)) for node, fault in faults if fault]
+
+    def is_unread(self, node: Node) -> bool:
+        """Whether what could hold this relationship of node is in files the graph has not read (``UNREAD_FACT``)."""
+        return self.field in (node.get_fact(UNREAD_FACT) or [])
+
     def fault_of(self, node: Node, context: RuleCheckContext) -> str:
         """What node lacks of this relationship: none when it is not held to it (``is_asked_of``), or leads to a node of a
-        target type (``led_to``)."""
+        target type (``led_to``); not read, rather than missing, when what could hold it is unread (``is_unread``)."""
         if not self.is_asked_of(node) or self.led_to(node, context):
             return ""
+        if self.is_unread(node):
+            return (
+                f"{node.type} '{node.name}' has no {self.field} relationship to {' | '.join(self.targets)} among the files the graph "
+                f"has read, which the {self.source} schema requires; the files that could hold one are not read."
+            )
         return (
             f"{node.type} '{node.name}' has no {self.field} relationship to {' | '.join(self.targets)}, "
             f"which the {self.source} schema requires."

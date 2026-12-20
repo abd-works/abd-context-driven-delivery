@@ -344,6 +344,21 @@ with description("the CDD tool overlay reading a package of annotated classes") 
         with it("should link each MCP tool to the generated adapter and edits that call it"):
             expect(_far_ends(self.fixture, "calledBy", _named(self.fixture, "CddMcpTool", "shelf.show"))).to(equal(["ShelfAdapter", "ShelfEdits"]))
 
+        with it("should link the generated adapter through the connection the installer writes every adapter on"):
+            expect(_far_ends(self.fixture, "through", _named(self.fixture, "CddGeneratedAdapter", "ShelfAdapter"))).to(equal(["CddConnection"]))
+
+        with it("should link the generated view to each part of the shared views every generated view draws with"):
+            expect(_far_ends(self.fixture, "composes", _named(self.fixture, "CddGeneratedView", "ShelfViewGenerated"))).to(equal(["EditableField", "OperationForm", "ReadOnlyField"]))
+
+        with it("should type each base component once, at the template that declares it, named as a file imports it"):
+            connection = _named(self.fixture, "CddBaseComponent", "CddConnection")
+            expect((connection.get_fact("path"), connection.get_fact("installedAs"))).to(equal(("harness/installation/templates/typescript/cdd-connection.ts", "@cdd/cdd-connection")))
+
+        with it("should find no fault of the schema in a generated node, which no Clean Engineering node stands behind"):
+            generated = ("CddGeneratedModel", "CddGeneratedAdapter", "CddGeneratedClient", "CddGeneratedEdits", "CddGeneratedViewState", "CddGeneratedView", "CddBaseComponent")
+            gaps = [finding.message for finding in ConformsToSchema().check_practice(RuleCheckContext(self.fixture.practice)) if finding.node.type in generated]
+            expect(gaps).to(equal([]))
+
         with it("should place the view state and the view under the client they read and show"):
             client = _named(self.fixture, "CddGeneratedClient", "ShelfClientGenerated")
             expect((_far_ends(self.fixture, "readBy", client), _far_ends(self.fixture, "shownBy", client))).to(equal((["useShelf"], ["ShelfViewGenerated"])))
@@ -436,6 +451,9 @@ with description("the CDD tool overlay reading a package of annotated classes") 
 
         with it("should link the views generator to the view state and the view it writes"):
             expect(_far_ends(self.installed, "generates", _named(self.installed, "CddInstaller", "TypeScriptViews"))).to(equal(["useShelf", "ShelfViewGenerated"]))
+
+        with it("should link the installer that writes the templates into each install to each base component a generated file is written on"):
+            expect(_far_ends(self.installed, "installs", _named(self.installed, "CddInstaller", "LanguageAdapters"))).to(equal(["CddConnection", "EditableField", "OperationForm", "ReadOnlyField"]))
 
         with it("should generate no edits for a class no identity names"):
             expect(_typed(self.installed, "CddGeneratedEdits")).to(equal([]))

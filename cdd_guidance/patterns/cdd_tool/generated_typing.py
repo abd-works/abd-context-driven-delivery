@@ -14,6 +14,9 @@ from typing import TYPE_CHECKING
 
 from harness.annotations.name import Name
 from harness.graph.graph import Node
+from harness.graph.location import Location
+from harness.graph.saved_graph import NodeIdentity
+from harness.installation.language_adapter import ADAPTER_CONNECTION, SOURCE_FIELD, VIEW_PARTS, BaseComponent
 
 if TYPE_CHECKING:
     from cdd_guidance.patterns.cdd_tool.graph_overlay import ToolTyping
@@ -21,6 +24,8 @@ if TYPE_CHECKING:
 _INSTALL_FOLDER = "{install}/language-adapters/typescript"
 _RELATIONSHIP = "relationship"
 _GENERATOR = "clean_engineering:CddInstaller:harness/installation/language_adapter.py:"
+# The installer class that writes the templates' base components into each install.
+_INSTALLS = "LanguageAdapters"
 
 
 class GeneratedNames:
@@ -57,6 +62,7 @@ class GeneratedTyping:
         for field in self._typing.edges_to("dataFields", typed):
             self._link("fields", model, field)
         adapter = self._extending("CddGeneratedAdapter", names.adapter, names, read, typed, model)
+        self._link("through", adapter, self._base_component(ADAPTER_CONNECTION))
         routes = self._generated("CddGeneratedRoutes", names.file, names.routes, read, typed, {})
         self._own("runBy", adapter, routes)
         self._link("runs", routes, adapter)
@@ -80,7 +86,28 @@ class GeneratedTyping:
         self._own("shownBy", client, view)
         self._link("shows", view, client)
         self._link("uses", view, view_state)
+        sourced = any(field.get_fact("sourceFile") for field in self._typing.edges_to("dataFields", typed))
+        for part in (*VIEW_PARTS, *([SOURCE_FIELD] if sourced else [])):
+            self._link("composes", view, self._base_component(part))
         return [view_state, view]
+
+    def _base_component(self, declared: BaseComponent) -> Node:
+        """The base component declared, from the installer's own list of what each generated file is written on
+        (harness/installation/language_adapter.py): the scan skips the templates folder, so Clean Engineering holds no
+        node of it and it refines none. It stands at its template's first line, which no refresh of a read file takes
+        away, and the installer that writes it into each install installs it, when the read holds that installer."""
+        node_id = f"clean_engineering:CddBaseComponent:{declared.path}:{declared.name}"
+        nodes = self._typing.nodes
+        component = nodes.node(node_id)
+        if component is None:
+            made = Node(nodes.practice, NodeIdentity(type="CddBaseComponent", node_id=node_id, name=declared.name), None)
+            component = nodes.add(made, node_id, Location(declared.path, 1, 1))
+            component.set_fact("path", declared.path)
+            component.set_fact("installedAs", declared.installed_as)
+        installer = nodes.node(f"{_GENERATOR}{_INSTALLS}")
+        if installer is not None:
+            self._link("installs", installer, component)
+        return component
 
     def _extending(self, node_type: str, name: str, names: GeneratedNames, read: Node, typed: Node, model: Node) -> Node:
         """The generated class of node_type that takes the generated model as its base class, placed under it."""

@@ -27,6 +27,21 @@ _PAGE_STATE = frozenset({"useState", "useReducer", "createStore"})
 _CLIENT_TYPES = ("CddGeneratedClient", "CddHandWrittenClient")
 # Each name a field's type writes, such as the client of `FixSendingClientGenerated | null`.
 _TYPE_NAMES = re.compile(r"[A-Za-z_]\w*")
+# A condition that only asks whether one value is there yet, such as `this.opening`, `!this.openSession` or `!picked`,
+# in a guard that returns at once: it orders the reads of a page or a root (wait on a read under way, open once, stop
+# when the person picked nothing), which the architecture overlay checks, and decides nothing about a domain object.
+_PRESENCE = re.compile(r"!?\s*(?:this\.)?\w+(?:\??\.\w+)*")
+# The start of a branch's condition, and a loop.
+_IF = re.compile(r"\bif\s*\(")
+_RETURNS = re.compile(r"\s*return\b")
+_LOOP = re.compile(r"\b(?:for|while|switch)\s*\(")
+# A value fetched when another is missing, such as `ticket || (await new SessionsAdapter(cdd).current()).session_file`:
+# the code chooses which domain object to work on. A default such as `?? []` or `|| ''` fetches nothing and is left out.
+_FETCHED_FALLBACK = re.compile(r"(?:\|\||\?\?)(?!=)\s*\(*\s*(?:await|new)\b")
+# The files of an app's server: its server.ts, and each script of its server folder that is no test.
+_SERVER_FILE = "server.ts"
+_SERVER_FOLDER = "server"
+_TESTS = re.compile(r"\.(?:spec|test)\.[tj]sx?$")
 # What makes an object, which a tool may call to answer one or to raise a failure without deciding anything.
 _CONSTRUCTORS = frozenset({"__init__", "constructor"})
 
@@ -48,25 +63,41 @@ def operations_of(node: Node, context: RuleCheckContext) -> list[Node]:
     return [each for each in context.targets(read, "owns") if each.type == "Operation"]
 
 
+# A call that takes this long stops somebody's work (mcp-fail-loud.md): an operation measured this slow is a long call
+# whether or not it is annotated @long_call.
+_TEN_SECONDS = 10.0
+
+
+def measured_slow(node: Node) -> str:
+    """How node, an agentic operation, was measured over ten seconds, as a finding says it; empty when no measure of any
+    tool published from it reached ten seconds (``measuredSeconds``, kept by the overlay from the measured facts and the
+    cdd server's log)."""
+    seconds = node.get_fact("measuredSeconds") or 0.0
+    return f"was measured at {seconds:.1f} s by {node.get_fact('measuredBy')}" if seconds >= _TEN_SECONDS else ""
+
+
 def _where(operation: Node) -> str:
     source = operation.source
     return f"{source.file}:{source.start_line}" if source is not None else operation.name
 
 
 class ReportProgressOnLongCalls(PracticeGraphRule):
-    """A long operation with no news looks the same as one that has stopped. An operation annotated @waits_for_news only
-    holds its call open until something changes, so it has no steps to report and is left out."""
+    """A long operation with no news looks the same as one that has stopped. An operation is long when it is annotated
+    @long_call or was measured over ten seconds (``measured_slow``). An operation annotated @waits_for_news only holds
+    its call open until something changes, so it has no steps to report and is left out."""
 
     slug = "report-progress-on-long-calls"
     node_types = ("CddAgenticOperation",)
 
     def check(self, node: Node, context: RuleCheckContext) -> list[Finding]:
-        if not node.get_fact("longCall") or node.get_fact("waitsForNews"):
+        measured = measured_slow(node)
+        if not (node.get_fact("longCall") or measured) or node.get_fact("waitsForNews"):
             return []
         read = refined(node, context)
         if read is None or self._reports(read, context):
             return []
-        return [Finding(node, f"{_where(read)}: `{node.name}` is annotated @long_call and none of its calls reaches report_progress; call report_progress at each step.")]
+        long = measured if measured and not node.get_fact("longCall") else "is annotated @long_call"
+        return [Finding(node, f"{_where(read)}: `{node.name}` {long} and none of its calls reaches report_progress; call report_progress at each step.")]
 
     def _reports(self, operation: Node, context: RuleCheckContext) -> bool:
         """Whether a call of operation, followed as far as _CALL_DEPTH, reaches report_progress."""
@@ -100,19 +131,61 @@ class OneClassPerObject(PracticeGraphRule):
         return found
 
 
+def _conditions(body: str) -> list[tuple[str, bool]]:
+    """The condition of each if statement of body, as written between its parentheses, and whether the statement only
+    returns."""
+    found = []
+    for start in _IF.finditer(body):
+        depth, end = 1, start.end()
+        while end < len(body) and depth:
+            depth += {"(": 1, ")": -1}.get(body[end], 0)
+            end += 1
+        found.append((body[start.end():end - 1].strip(), bool(_RETURNS.match(body, end))))
+    return found
+
+
+def decides(operation: Node) -> bool:
+    """Whether operation, a function or method of TypeScript, decides something: it fetches a value when another is
+    missing (``_FETCHED_FALLBACK``), as a server's route choosing the current session when no ticket is named does, or
+    it loops or branches, unless each branch is a guard that returns at once when one value is not there yet
+    (``_PRESENCE``)."""
+    body = operation.get_fact("body_text") or ""
+    if _FETCHED_FALLBACK.search(body):
+        return True
+    if not (operation.get_fact("max_control_flow_depth") or 0) > 0:
+        return False
+    tested = _conditions(body)
+    return bool(_LOOP.search(body) or not tested or any(not (returns and _PRESENCE.fullmatch(each)) for each, returns in tested))
+
+
 class DomainLivesInPython(PracticeGraphRule):
-    """A rule written in TypeScript is lost to the agent's MCP tools and to every other app."""
+    """A rule written in TypeScript is lost to the agent's MCP tools and to every other app. An app's root, its pages and
+    its server's routes are read: a branch that only asks whether a value is there yet orders the app's reads and decides
+    nothing about a domain object, and is left out (``decides``)."""
 
     slug = "domain-lives-in-python"
-    node_types = ("CddDomainClass", "CddGeneratedModel", "CddAppRoot", "CddAppPage")
+    node_types = ("CddDomainClass", "CddGeneratedModel", "CddAppRoot", "CddAppPage", "CddAppServer")
     requires_judge = True
 
     def check(self, node: Node, context: RuleCheckContext) -> list[Finding]:
-        if node.type not in ("CddAppRoot", "CddAppPage"):
+        if node.type not in ("CddAppRoot", "CddAppPage", "CddAppServer"):
             return []
+        operations = self._server_operations(node, context) if node.type == "CddAppServer" else operations_of(node, context)
         return [
-            Finding(node, f"{_where(operation)}: `{operation.name}` branches in TypeScript; read whether it decides something about a domain object, which belongs in its Python class.", candidate=True)
-            for operation in operations_of(node, context) if (operation.get_fact("max_control_flow_depth") or 0) > 0
+            Finding(node, f"{_where(operation)}: `{operation.name}` decides in TypeScript; read whether it decides something about a domain object, which belongs in its Python class.", candidate=True)
+            for operation in operations if decides(operation)
+        ]
+
+    def _server_operations(self, server: Node, context: RuleCheckContext) -> list[Node]:
+        """Every operation of the files of server's app's server: its server.ts and each script of its server folder that
+        is no test, such as the guidance panel's files-routes.ts, each joined by the file it is written in."""
+        apps = [app for app in context.targets(server, "belongsTo") if app.type == "CddApp"]
+        folders = [refined(app, context) for app in apps]
+        files = {f"{folder.source_file}/{_SERVER_FILE}" for folder in folders if folder is not None}
+        served = {f"{folder.source_file}/{_SERVER_FOLDER}" for folder in folders if folder is not None}
+        return [
+            operation for operation in context.nodes("Operation") if operation.source is not None
+            and (operation.source.file in files or (operation.source.file.rpartition("/")[0] in served and not _TESTS.search(operation.source.file)))
         ]
 
 
@@ -203,14 +276,20 @@ class CallsAnswerInTenSeconds(PracticeGraphRule):
     """A call that stops somebody's work is a failure even when it ends well. How long each call takes is measured by the
     cdd server (``~/.cdd/server.log``); the graph lists the operations allowed to take longer, for a judge to read
     whether each takes minutes by its nature. A held wait for news (@waits_for_news) is long by its nature and is not
-    listed."""
+    listed. An operation measured over ten seconds, by the checkout's measured facts or the cdd server's log, is listed
+    whether or not it is annotated."""
 
     slug = "calls-answer-in-ten-seconds"
     node_types = ("CddAgenticOperation",)
     requires_judge = True
 
     def check(self, node: Node, context: RuleCheckContext) -> list[Finding]:
-        if not node.get_fact("longCall") or node.get_fact("waitsForNews"):
+        if node.get_fact("waitsForNews"):
+            return []
+        measured = measured_slow(node)
+        if measured:
+            return [Finding(node, f"`{node.name}` {measured}, over ten seconds; read whether its work takes minutes by its nature, and if not, what makes it slow.", candidate=True)]
+        if not node.get_fact("longCall"):
             return []
         return [Finding(node, f"`{node.name}` is annotated @long_call, so it may take ten minutes; read whether its work takes minutes by its nature.", candidate=True)]
 

@@ -2,6 +2,8 @@
 tool story, holding one tier story for each of its test files, as the pattern's Stories schema names them
 (practices/stories/model/schema.yaml)."""
 
+from pathlib import Path
+
 from expects import be_none, equal, expect
 from mamba import after, before, context, description, it
 
@@ -10,7 +12,11 @@ import cdd_guidance.patterns  # noqa: F401 - registers the patterns, cdd_tool am
 from cdd_guidance.patterns.cdd_tool.story_typing import tier_file
 from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngineering
 from cdd_guidance.practices.stories.stories import Stories
+from harness.graph.graph import Graph
+from harness.graph.rule_context import RuleCheckContext
 from harness.graph.rule_fixture import RuleFixture
+from harness.graph.schema_conformance import UNREAD_FACT
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _MAP = "# (E) Run Shop\n## (E) Keep Shelf\n### (S) Person --> Show Shelf\n### (S) Person --> Tidy Shelf\n### (S) Person --> Count Shelf\n"
 
@@ -162,3 +168,52 @@ with description("a story test file's tier, by how its name ends"):
 
     with it("should read no tier from a file that is no story test"):
         expect(tier_file("a/b_spec.py")).to(be_none)
+
+
+with description("the CDD tool overlay reading a domain class whose story tests are not read") as self:
+    with before.all:
+        self.made = SPEC_FOLDERS.temporary()
+        self.root = root = Path(self.made.name).resolve()
+        for path, text in _FILES.items():
+            (root / path).parent.mkdir(parents=True, exist_ok=True)
+            (root / path).write_text(text, encoding="utf-8")
+        self.graph = Graph([Stories(), CleanEngineering()])
+        self.graph.use_patterns_of(root)
+        self.graph.reads.open_names(root)
+        self.graph.reads.open_files([root / ".context/story-map.md", root / "store/shop/shelf.py"])
+        self.graph.applied_patterns.apply(["cdd_tool"])
+        self.graph.applied_patterns.graph_overlays[0].read(self.graph)
+        self.shelf = next(node for node in self.graph.practices.named("clean_engineering").reading.in_graph.nodes("CddDomainClass") if node.name == "Shelf")
+        self.findings = [
+            finding for relationship in self.graph.practices.named("clean_engineering").reading.in_graph.rule_run.schema.requirements_due
+            if relationship.field == "testedBy" for finding in relationship.findings(RuleCheckContext(self.graph.practices.named("clean_engineering")))
+            if finding.node is self.shelf
+        ]
+
+    with after.all:
+        self.graph = None
+        self.made.cleanup()
+
+    with it("should read no story test before it is opened"):
+        expect(self.graph.reads.has_read(self.root / "story_tests/run-shop/keep-shelf/show-shelf/show_shelf_story.test.py")).to(equal(False))
+
+    with it("should say its testedBy is not read"):
+        expect(self.shelf.get_fact(UNREAD_FACT)).to(equal(["testedBy"]))
+
+    with it("should list its missing testedBy for a judge, as not read"):
+        expect([(finding.candidate, "are not read" in finding.message) for finding in self.findings]).to(equal([(True, True)]))
+
+
+with description("the CDD tool overlay reading a domain class whose story tests are all read") as self:
+    with before.all:
+        self.fixture = RuleFixture(Stories, _FILES, beside=(CleanEngineering,))
+        graph = self.fixture.practice.reading.graph
+        graph.applied_patterns.apply(["cdd_tool"])
+        graph.applied_patterns.graph_overlays[0].read(graph)
+
+    with after.all:
+        self.fixture = None
+
+    with it("should say no relationship of it is unread"):
+        shelf = next(node for node in self.fixture.practice.reading.graph.practices.named("clean_engineering").reading.in_graph.nodes("CddDomainClass") if node.name == "Shelf")
+        expect(shelf.get_fact(UNREAD_FACT)).to(equal([]))

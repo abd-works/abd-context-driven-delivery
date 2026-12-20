@@ -446,7 +446,7 @@ These rules are the ones a judge, a scan of the code or the running system decid
 
 ### The domain class
 
-- **`domain-lives-in-python`** — Put every rule and decision in the Python domain class: what a state means, whether an action is allowed, what comes next. A rule written in TypeScript is lost to the agent's MCP tools, the skills, the commands and every other app. {{decided.domain_lives_in_python}}
+- **`domain-lives-in-python`** — Put every rule and decision in the Python domain class: what a state means, whether an action is allowed, what comes next. A rule written in TypeScript is lost to the agent's MCP tools, the skills, the commands and every other app. An app's server routes are read too, such as a route that fetches the current session when the request names none. A branch that only asks whether a value is there yet, such as waiting on a read already under way or stopping when the person picked nothing, orders the app's reads and decides nothing, so it is not listed. {{decided.domain_lives_in_python}}
 
 ### Publishing
 
@@ -464,8 +464,8 @@ These rules are the ones a judge, a scan of the code or the running system decid
 
 ### Calls and failure
 
-- **`calls-answer-in-ten-seconds`** — Answer every call within 10 seconds, and fix one that takes longer in Python rather than waiting longer. Only an operation annotated `@long_call` may take up to ten minutes, because a call that stops somebody's work is a failure even when it ends well. An operation also annotated `@waits_for_news` only holds a page's call open until something changes, so its length is not work and it is not listed. {{decided.calls_answer_in_ten_seconds}}
-- **`report-progress-on-long-calls`** — Call `report_progress` at each step of an operation that takes more than a few seconds. An app with no news looks the same as one that has stopped. A held wait for news (`@waits_for_news`) has no steps, so it reports nothing. {{decided.report_progress_on_long_calls}}
+- **`calls-answer-in-ten-seconds`** — Answer every call within 10 seconds, and fix one that takes longer in Python rather than waiting longer. Only an operation annotated `@long_call` may take up to ten minutes, because a call that stops somebody's work is a failure even when it ends well. An operation measured at ten seconds or more, by a speed fact of the checkout's `.context/measured-facts` or a call the cdd server logged past its limit, is listed whether or not it is annotated, so a slow call nobody annotated is still found. An operation also annotated `@waits_for_news` only holds a page's call open until something changes, so its length is not work and it is not listed. {{decided.calls_answer_in_ten_seconds}}
+- **`report-progress-on-long-calls`** — Call `report_progress` at each step of an operation that takes more than a few seconds: one annotated `@long_call`, or one measured at ten seconds or more. An app with no news looks the same as one that has stopped. A held wait for news (`@waits_for_news`) has no steps, so it reports nothing. {{decided.report_progress_on_long_calls}}
 - **`fail-loud-on-mcp`** — When a call fails or the cdd server is missing, show the person what failed and how to fix it. Drawing old state as if it were current misleads them into acting on it. {{decided.fail_loud_on_mcp}}
 
 ### Testing

@@ -115,6 +115,8 @@ cddAgenticOperation:
   - annotations: cddAnnotation [1..*]    # link: the CDD annotation of each annotation its Clean Engineering node is annotatedWith, in the order its decorators are written
   - longCall?: boolean
   - waitsForNews?: boolean
+  - measuredSeconds?: number
+  - measuredBy?: string
   - belongsTo: cddDomainClass | cddSharedBase [1]    # from the base type: narrowed, what holds it must be this type
   - publishes: cddMcpTool | cddSkill | cddCommand | cddHook [0..*]    # owns: publishing, what the installer publishes from this
   - returns: cddDomainClass | class [0..*]    # what the operation answers: each class its return type names, such as both of Ticket | BacklogItem
@@ -125,6 +127,10 @@ cddAgenticOperation:
     - changes is each data field @edits names; an operation that names none is offered as a form
     - returns leads to the class the operation's return type names, joined through the file's import of it, never by its name; a union names each of its classes
     - waitsForNews is true for an operation annotated @waits_for_news, which only holds its call open until something changes, such as a page's long-poll; it has no steps to report and is long by its nature
+    - measuredSeconds is the slowest any tool it publishes was measured to take, and measuredBy what measured it: a
+      speed fact of the checkout's .context/measured-facts on a node under its path, joined by that path, or a call the
+      cdd server's log (server.log, server.log.1) says went past its limit, joined by the MCP tool's name; 0 when none
+      measured it. A call of ten seconds or more is long, as @long_call says one is, whether or not it is annotated
   rules:
     - tool-stays-thin
     - calls-answer-in-ten-seconds
@@ -189,7 +195,7 @@ cddHook:
 cddGeneratedModel:
   # recognised by: the class {Object} and the type {Object}Data its file exports
   - is: class    # the Clean Engineering type this refines; it carries that type's rules too
-  - refines: class [1]    # link: the Clean Engineering node it types, joined by identity; its parameters, return type, id and path are read there
+  - refines: class [0..1]    # link: none while the installer writes it into the install folder, which no graph reads, so Clean Engineering holds no node of it; the Clean Engineering node it types, joined by identity, once one is read
   - name: string
   - dataType: string
   - path: "{install}/language-adapters/typescript/{module}/{object}.ts"    # the file that holds it: a constraint, not a node
@@ -206,7 +212,7 @@ cddGeneratedModel:
 cddGeneratedAdapter:
   # recognised by: the class {Object}Adapter, which extends {Object}; it runs on the app's server
   - is: class    # the Clean Engineering type this refines; it carries that type's rules too
-  - refines: class [1]    # link: the Clean Engineering node it types, joined by identity; its parameters, return type, id and path are read there
+  - refines: class [0..1]    # link: none while the installer writes it into the install folder, which no graph reads, so Clean Engineering holds no node of it; the Clean Engineering node it types, joined by identity, once one is read
   - name: string
   - path: "{install}/language-adapters/typescript/{module}/{object}.ts"    # the file that holds it: a constraint, not a node
   - generatedFrom: cddDomainClass [1]    # generation: the Python class the installer reads to write this
@@ -231,7 +237,7 @@ cddGeneratedRoutes:
 cddGeneratedClient:
   # recognised by: the class {Object}ClientGenerated, which extends {Object}; it runs in the browser
   - is: class    # the Clean Engineering type this refines; it carries that type's rules too
-  - refines: class [1]    # link: the Clean Engineering node it types, joined by identity; its parameters, return type, id and path are read there
+  - refines: class [0..1]    # link: none while the installer writes it into the install folder, which no graph reads, so Clean Engineering holds no node of it; the Clean Engineering node it types, joined by identity, once one is read
   - name: string
   - path: "{install}/language-adapters/typescript/{module}/{object}.ts"    # the file that holds it: a constraint, not a node
   - generatedFrom: cddDomainClass [1]    # generation: the Python class the installer reads to write this
@@ -249,7 +255,7 @@ cddGeneratedClient:
 cddGeneratedEdits:
   # recognised by: the class {Object}Edits; each operation gives one entry of graph.batch
   - is: class    # the Clean Engineering type this refines; it carries that type's rules too
-  - refines: class [1]    # link: the Clean Engineering node it types, joined by identity; its parameters, return type, id and path are read there
+  - refines: class [0..1]    # link: none while the installer writes it into the install folder, which no graph reads, so Clean Engineering holds no node of it; the Clean Engineering node it types, joined by identity, once one is read
   - name: string
   - path: "{install}/language-adapters/typescript/{module}/{object}.ts"    # the file that holds it: a constraint, not a node
   - generatedFrom: cddDomainClass [1]    # generation: the Python class the installer reads to write this
@@ -259,7 +265,7 @@ cddGeneratedEdits:
 cddGeneratedViewState:
   # recognised by: the function use{Object} its -views.tsx exports
   - is: operation    # the Clean Engineering type this refines; it carries that type's rules too
-  - refines: operation [1]    # link: the Clean Engineering node it types, joined by identity; its parameters, return type, id and path are read there
+  - refines: operation [0..1]    # link: none while the installer writes it into the install folder, which no graph reads, so Clean Engineering holds no node of it; the Clean Engineering node it types, joined by identity, once one is read
   - name: string
   - path: "{install}/language-adapters/typescript/{module}/{object}-views.tsx"    # the file that holds it: a constraint, not a node
   - generatedFrom: cddDomainClass [1]    # generation: the Python class the installer reads to write this
@@ -273,7 +279,7 @@ cddGeneratedView:
   # recognised by: the function {Object}ViewGenerated its -views.tsx exports (and {Object}NewViewGenerated for a class
   # a tool creates)
   - is: operation    # the Clean Engineering type this refines; it carries that type's rules too
-  - refines: operation [1]    # link: the Clean Engineering node it types, joined by identity; its parameters, return type, id and path are read there
+  - refines: operation [0..1]    # link: none while the installer writes it into the install folder, which no graph reads, so Clean Engineering holds no node of it; the Clean Engineering node it types, joined by identity, once one is read
   - name: string
   - path: "{install}/language-adapters/typescript/{module}/{object}-views.tsx"    # the file that holds it: a constraint, not a node
   - generatedFrom: cddDomainClass [1]    # generation: the Python class the installer reads to write this
@@ -347,9 +353,11 @@ cddHandWrittenView:
 cddBaseComponent:
   # recognised by: a class or function a template of harness/installation/templates/typescript/ declares, such as
   # CddConnection, CddRoute and OperationForm; the template file is its path, a constraint and not the node. The scan
-  # skips templates/ folders, so this too comes from the installer's list
+  # skips templates/ folders, so each comes from the installer's own list of what every generated file is written on
+  # (ADAPTER_CONNECTION, VIEW_PARTS and SOURCE_FIELD in harness/installation/language_adapter.py), which the generator
+  # writes its imports from
   - is: class | operation    # a class such as CddConnection or a function such as ReadOnlyField; the Clean Engineering type this refines; it carries that type's rules too
-  - refines: class | operation [1]    # link: the Clean Engineering node it types, joined by identity; its parameters, return type, id and path are read there
+  - refines: class | operation [0..1]    # link: none: the scan skips the templates folder, so Clean Engineering holds no node of it; the Clean Engineering node it types, joined by identity, once one is read
   - path: "harness/installation/templates/typescript/{file}"    # the file that holds it: a constraint, not a node
   - name: string
   - installedAs: string
@@ -437,7 +445,10 @@ cddAppServer:
     - it serves the generated routes of every domain object its app and the app's panes show
     - it answers each route by running it with the CddConnection of the request's project
     - it writes no route of its own for a domain object and names no MCP tool
+    - the functions of its server.ts and of each script of its server folder, such as the guidance panel's
+      files-routes.ts, are its routes' code, and decide nothing about a domain object
   rules:
+    - domain-lives-in-python
     - one-class-per-object
 
 # ---- what publishes and generates the others
