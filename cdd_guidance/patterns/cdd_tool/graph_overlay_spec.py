@@ -677,3 +677,32 @@ with description("the CDD tool overlay reading what a shared base's operations a
         with it("should find no fault of the schema in an operation answering a union"):
             gaps = [finding.message for finding in ConformsToSchema().check_practice(RuleCheckContext(self.answering.practice)) if "by returns" in finding.message]
             expect(gaps).to(equal([]))
+
+
+# Two apps of panel/apps/: a shop whose entry renders its page, which places the shelf app's pane, a page of an app with
+# no entry of its own, as the guidance page places the Knowledge Graph's; neither imports a generated view.
+_PAGES = {
+    "panel/apps/shop_app/main.tsx": "import { createRoot } from 'react-dom/client'\nimport { ShopPage } from './shop-page'\n\ncreateRoot(document.getElementById('root')!).render(<ShopPage />)\n",
+    "panel/apps/shop_app/shop-page.tsx": "import { ShelfPane } from '../shelf_app/shelf-pane'\nimport { useState } from 'react'\n\nexport function ShopPage() {\n  const [count, setCount] = useState(0)\n  return <ShelfPane />\n}\n\nexport function ShopFooter() {\n  return <div />\n}\n",
+    "panel/apps/shelf_app/shelf-pane.tsx": "export function ShelfPane() {\n  return <div />\n}\n",
+}
+
+
+with description("the CDD tool overlay reading the pages of the apps of panel/apps/") as self:
+    with before.all:
+        self.pages = RuleFixture(CleanEngineering, _PAGES)
+        graph = self.pages.practice.reading.graph
+        graph.applied_patterns.apply(["cdd_tool"])
+        graph.applied_patterns.graph_overlays[0].read(graph)
+
+    with after.all:
+        self.pages = None
+
+    with it("should type as an app's page the function component its entry renders, and the pane its page places from an app with no entry"):
+        expect(sorted((page.name, _far_ends(self.pages, "belongsTo", page)[0]) for page in _typed(self.pages, "CddAppPage"))).to(equal([
+            ("ShelfPane", "panel.apps.shelf_app"), ("ShopPage", "panel.apps.shop_app"),
+        ]))
+
+    with it("should find no fault of the schema in a page that draws no generated view"):
+        gaps = [finding.message for finding in ConformsToSchema().check_practice(RuleCheckContext(self.pages.practice)) if "CddAppPage" in finding.message]
+        expect(gaps).to(equal([]))

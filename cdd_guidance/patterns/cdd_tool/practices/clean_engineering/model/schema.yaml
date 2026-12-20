@@ -369,7 +369,7 @@ cddApp:
   - path: "panel/apps/{app}/"    # the file that holds it: a constraint, not a node
   - name: string
   - root: cddAppRoot [1]    # owns: the class that instantiates the clients the page draws with
-  - page: cddAppPage [1]    # owns: the function component that draws the app
+  - page: cddAppPage [1..*]    # owns: the function component that draws the app; more than one when its entry renders one inside another, as the Story UI wraps its workspace in its failure view
   - server: cddAppServer [0..1]    # owns: what answers the app's routes
   - panes: cddApp [0..*]    # link: the apps it shows as panes
   - testedBy: cddSharedStory [0..*]    # link: the shared stories its e2e stories open it for (stories overlay)
@@ -399,14 +399,17 @@ cddAppRoot:
     - state-lives-behind-the-tool
 
 cddAppPage:
-  # recognised by: the function component of a cddApp that draws a cddGeneratedView or a cddHandWrittenView, such as
-  # GuidancePage; the .tsx file it is written in is its path, a constraint and not the node
+  # recognised by: a function component of a cddApp that its entry, main.tsx, imports and renders, such as GuidancePage;
+  # of an app with no entry, drawn as a pane of another app, such as the Knowledge Graph, each function component a page
+  # of another app imports from it, such as KnowledgeGraphPane; and a function component of a cddApp that draws a
+  # cddGeneratedView. Each is joined through the import, by the file it names and the function that file declares. The
+  # .tsx file it is written in is its path, a constraint and not the node
   - is: operation    # a function component, such as GuidancePage; the Clean Engineering type this refines; it carries that type's rules too
   - refines: operation [1]    # link: the Clean Engineering node it types, joined by identity; its parameters, return type, id and path are read there
   - path: "panel/apps/{app}/{file}.tsx"    # the file that holds it: a constraint, not a node
   - name: string
   - belongsTo: cddApp [1]    # from the base type: narrowed, what holds it must be this type
-  - draws: cddGeneratedView | cddHandWrittenView [1..*]    # link: it places the far end in a pane
+  - draws: cddGeneratedView | cddHandWrittenView [0..*]    # link: it places the far end in a pane; a page that places only the panes of other apps or practice presentations draws none
   where:
     - it is handed each client by the app root and passes it as client to the view it draws in a pane
     - it calls no operation that reads a domain object, since the view reads
