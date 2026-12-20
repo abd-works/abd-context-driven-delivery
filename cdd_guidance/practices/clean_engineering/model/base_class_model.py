@@ -142,16 +142,35 @@ class MemberInherited(ValueError):
 
 class MemberNotRenamable(ValueError):
     """A member was renamed to the name another member of its class has already, or a class it extends or that extends
-    it, holder, has; nothing is written. It names the line that declares the other, so the caller renames one of them to
-    a name of its own."""
+    it, holder, has, or one at the path name would take, `_check_in` for `check_in`; nothing is written. It names the
+    member it clashes with and the line that declares it, so the caller renames one of them to a name of its own."""
 
-    def __init__(self, oclass: "OoadClass", member: str, name: str, at: str, holder: str = "") -> None:
+    def __init__(self, oclass: "OoadClass", member: str, name: str, at: str, holder: str = "", clashing: str = "") -> None:
         """holder, when given, names the related class that holds name and how it is related, such as `Journal, which
-        extends ChangeLog`."""
-        held = f"{holder}, holds {name} already" if holder else f"it already holds {name}"
+        extends ChangeLog`; clashing, when given, the member it clashes with, whose name differs from name only by what
+        a path drops, such as `_check_in` for `check_in`."""
+        self.clashing = clashing or name
+        held = f"{holder}, holds {self.clashing} already" if holder else f"it already holds {self.clashing}"
         super().__init__(f"cannot rename {member} of {oclass.name} to {name}: {held}, at {at}, and a name is held once among a class's members; rename one of them to a name of its own")
         self.member = member
         self.name = name
+
+
+class MemberPathShared(ValueError):
+    """A member edit named its member by a path more than one member of the class answers to, such as `_check_in` and
+    `check_in` at `.../check-in`, since a path drops the leading underscore; nothing is written, since the edit would be
+    made to whichever of them the graph happens to list first (issue 306). It names each member and the path that names
+    it alone, its last part spelled as the code writes the member's name (`.../_check_in`, `.../check_in`)."""
+
+    def __init__(self, oclass: "OoadClass", path: str, members: list[str]) -> None:
+        under = path.rpartition("/")[0]
+        each = ", ".join(f"{member} ({under}/{member})" for member in members)
+        super().__init__(
+            f"cannot edit {path} of {oclass.name}: {len(members)} of its members are at that path, {each}, since a path drops "
+            "the leading underscore; name the one to edit by the path given for it"
+        )
+        self.path = path
+        self.members = members
 
 
 class MemberNotDeclaredInCode(ValueError):
@@ -471,7 +490,9 @@ class OoadClass(OoadNode):
         on an object whose class the code does not say, such as a parameter with no type hint, is left as it is and
         named in the answer (``calls_left_alone``), so it is looked at before it fails; so is a member of
         the same name in a class whose base the code does not say. The name another member of the class, or of a class it
-        extends or that extends it, has is refused (*MemberNotRenamable*). A field is declared where the class's body
+        extends or that extends it, has is refused (*MemberNotRenamable*), and so is the path another member has,
+        `check_in` for `_check_in`; a path two members answer to, `.../check-in` for both, is refused naming each
+        (*MemberPathShared*), since the rename would reach whichever the graph lists first (issue 306). A field is declared where the class's body
         declares it, where its constructor assigns it, or where an operation the constructor calls assigns it; one the
         class's code names on its own object but declares nowhere else, such as a field an operation assigns later, is
         refused before any line is written (*MemberNotDeclaredInCode*), since only its card would be renamed."""
@@ -625,7 +646,11 @@ class OoadClass(OoadNode):
         """Write change in format, as the base node does; a member renamed on the class's card has its callers in
         format's code renamed with its declaration there, so no code calls a name before a class declares it. The callers
         are written first: one that cannot be leaves the member on the graph by the name its code has, which
-        ``graph.synch`` finds the callers by when it writes the change again."""
+        ``graph.synch`` finds the callers by when it writes the change again. A rename onto the name another member
+        declared in format has is refused before anything is written (``refused_if_written_onto_another``)."""
+        if change.operation == "rename_member":
+            old = change.named_before.get("member") or self._member_at(change.arguments["member"]).name
+            self.member_edits.refused_if_written_onto_another(format, old, change.arguments["name"])
         if change.operation != "rename_member" or not Format(format).is_code:
             return super()._rendered_in(format, change)
         old = change.named_before["member"]
@@ -1046,10 +1071,16 @@ class OoadClass(OoadNode):
 
     def _member_at(self, path: str) -> Any:
         """The graph's node of the property or operation of this class at path; refused when it holds none there
-        (*MemberNotOnClass*), naming the path of each member it holds."""
+        (*MemberNotOnClass*), naming the path of each member it holds, and refused when more than one member answers to
+        path, as `_check_in` and `check_in` do to `.../check-in` (*MemberPathShared*), naming each, since an edit would
+        be made to whichever the graph lists first."""
         found = self._member_held(path)
         if found is None:
             raise MemberNotOnClass(self, path, [each.path for each in self._members_held()])
+        # A field and the getter that shows it, or a member a card and its code each hold, are one name at one path.
+        names = list(dict.fromkeys(each.name for each in sorted(self._members_held(), key=lambda each: each.source.start_line) if each.path == found.path))
+        if len(names) > 1 and path.rpartition("/")[2] != found.name:
+            raise MemberPathShared(self, path, names)
         return found
 
     def _member_held(self, path: str) -> Any:

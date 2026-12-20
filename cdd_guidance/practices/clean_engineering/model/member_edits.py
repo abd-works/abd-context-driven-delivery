@@ -166,7 +166,26 @@ class MemberEdits:
         if taken is None and (name == renamed.name or name not in fields):
             return
         source = (taken or self._node).source
-        raise MemberNotRenamable(self._class, renamed.name, name, f"{source.file}:{source.start_line}")
+        raise MemberNotRenamable(self._class, renamed.name, name, f"{source.file}:{source.start_line}", clashing=taken.name if taken is not None else name)
+
+    def refused_if_written_onto_another(self, format: str, old: str, name: str) -> None:
+        """Refuse writing in format the rename of the member called old to name when the class's file in format declares
+        another member at the path name takes, `check_in` for `_check_in` renamed `check_in` (*MemberNotRenamable*),
+        naming it and its line there, before a line is written: a rename a hand edit was taken for, as change 5690 was,
+        wrote `self._check_in(` as `self.check_in(` inside `check_in` itself, and every chat's check-in waited on itself
+        (issue 306). Nothing is refused once format's file no longer declares old, since the rename is taken there."""
+        from cdd_guidance.practices.clean_engineering.model.base_class_model import MemberNotRenamable
+
+        place = self._node.places.get(format)
+        if place is None:
+            return
+        declared = [each for each in self._members_of(self._node) if (at := each.places.get(format)) is not None and at.file == place.file]
+        if not any(each.name == old for each in declared):
+            return
+        taken = next((each for each in declared if each.name != old and each.local_name == Name(name).kebab), None)
+        if taken is not None:
+            at = taken.places[format]
+            raise MemberNotRenamable(self._class, old, name, f"{at.file}:{at.line}", clashing=taken.name)
 
     def refused_if_not_declared_in_code(self, renamed: "Node") -> None:
         """Refuse a rename of renamed, a member the class's code declares nowhere a read finds one, when that code names

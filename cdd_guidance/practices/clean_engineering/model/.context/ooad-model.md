@@ -241,7 +241,14 @@ A member was added to a class that inherits one of its name from a class it exte
 
 ## MemberNotRenamable
 
-A member was renamed to the name another member of its class has already; nothing is written. It names the line that declares the other, so the caller renames one of them to a name of its own (base_class_model.py).
+A member was renamed to the name another member of its class has already, or to the path one has, `check_in` for `_check_in`, whether the rename is a tool's call or the change a hand edit logged, written in each other format; nothing is written. It names the member it clashes with (`clashing`) and the line that declares it, so the caller renames one of them to a name of its own (base_class_model.py, issue 306).
+
+------
++ clashing
+
+## MemberPathShared
+
+A member edit named its member by a path more than one member of the class answers to, `_check_in` and `check_in` at `.../check-in`, since a path drops the leading underscore; nothing is written, since the edit would reach whichever of them the graph lists first. It names each member and the path that names it alone, its last part spelled as the code writes its name (`.../_check_in`, `.../check_in`) (base_class_model.py, issue 306).
 
 ## MemberNotDeclaredInCode
 
