@@ -186,9 +186,10 @@ class ToolTyping:
             self._annotations(member, field)
 
     def _operations(self, read: Node, typed: Node, toolset: str) -> None:
-        """Each operation of read published as a tool, under typed, with what it publishes under toolset."""
-        for member in self.edges_to("owns", read):
-            if member.type != "Operation" or not member.get_fact("published_as_tool"):
+        """Each operation of read published as a tool, under typed, with what it publishes under toolset: a property
+        published as one, such as Guidance's instructions, is an operation of the tool too."""
+        for member in dict.fromkeys([*self.edges_to("owns", read), *self.edges_to("properties", read)]):
+            if member.type not in ("Operation", "Property") or not member.get_fact("published_as_tool"):
                 continue
             annotated = _names(member)
             kind = "CddAgenticInstructions" if "agent_instructions" in annotated else "CddAgenticOperation"
@@ -245,7 +246,7 @@ class ToolTyping:
             self.link("returns", operation, domain if domain is not None else answered)
 
     def _published(self, member: Node, operation: Node, toolset: str, annotated: list[str]) -> None:
-        """The MCP tool, command and skill the installer publishes from member, each under operation, and the installer's
+        """The MCP tool, command, skill and rules file the installer publishes from member, each under operation, and the installer's
         link to each, read from its side: no published node names its installer."""
         published = []
         if "mcp" in annotated:
@@ -254,6 +255,8 @@ class ToolTyping:
             published.append(("CddCommand", f"/{_keyword(member, 'command', 'name') or Name(member.name).kebab}", "@command"))
         if "skill" in annotated:
             published.append(("CddSkill", _keyword(member, "skill", "name") or Name(member.name).kebab, "@skill"))
+        if "rules" in annotated:
+            published.append(("CddRulesFile", toolset, "@rules"))
         # The installer that publishes with each annotation of member, found through the annotation's class.
         publishers = {_spelled(each): self.installers.publisher(each) for each in self.edges_to("annotatedWith", member)}
         for node_type, name, spelled in published:
