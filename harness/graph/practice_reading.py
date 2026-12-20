@@ -393,6 +393,12 @@ class PracticeReading:
         may say which of them it links, as Clean Engineering's does. None, as here, for a practice whose files link none."""
         return []
 
+    def file_in_path(self, node: Node) -> str:
+        """The level node's own file puts in its path, between its parent's path and its own name (``Node.path_by``), so
+        nodes of one name that their files keep apart stand at paths of their own. Empty, as here, for a practice whose
+        tree alone gives its nodes' paths."""
+        return ""
+
     def is_unread(self, node: Node) -> bool:
         """Whether a view showing what node holds reads a file the graph has not read yet (``files_viewed``). A node read
         from its own file is told by the file's name alone, since a view asks it of every node it shows."""

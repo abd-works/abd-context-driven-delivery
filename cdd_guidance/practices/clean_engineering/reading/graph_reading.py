@@ -541,6 +541,16 @@ class GraphReading(HoldsProjectTestCode, PracticeReading):
             return FolderFiles(folder, suffixes).own()
         return [*documents, *(file for file in self.files_named_in_text() if file.suffix in suffixes and file.is_relative_to(folder))]
 
+    def file_in_path(self, node: Node) -> str:
+        """The name of the file of a class of test code, `output-spec` for `shop/output_spec.py`, so the class stands at
+        `shop/output-spec/fidelity` in its module: a spec's classes are its own, as its language keeps them, and never
+        take the path of the module's class of their name, nor of another spec's. Its underscore is how Python writes
+        private, which a path leaves out to join a card's `- tidy()` to the code's `_tidy`, so a spec's `_Fidelity` took
+        the path of the module's `Fidelity` (card 2d132380adab). Empty for any other node."""
+        if node.type != "OoadClass" or node.source is None or not node.source.file or not self.test_code.is_test_code(node.source.file):
+            return ""
+        return Name(PurePosixPath(node.source.file).stem).kebab
+
     def is_unread(self, node: Node) -> bool:
         """A folder is unread until the names of its files are listed; any other node as ``PracticeReading`` says."""
         if node.type not in FOLDER_TYPES:

@@ -649,8 +649,7 @@ class Node:
                 levels.append(above)
                 break
             seen.add(id(node))
-            declaring = schema.declaring(node.type, "path") if schema is not None else None
-            folder = declaring.folder if declaring is not None else ""
+            folder = node._folder_by(schema)
             name = node.local_name_by(schema)
             levels.append(f"{folder}/{name}" if folder else name)
             node = node._place_in_tree()[0]
@@ -658,6 +657,16 @@ class Node:
         if known is not None:
             known[id(self)] = path
         return path
+
+    def _folder_by(self, schema: PracticeSchema | None) -> str:
+        """The folder the node stands in under its parent: the one schema names for its type (``path: increments``),
+        then the one its practice's reading names for its own file (``PracticeReading.file_in_path``), as a class of a
+        spec stands under the spec's name; empty with no schema."""
+        if schema is None:
+            return ""
+        declaring = schema.declaring(self.type, "path")
+        folders = (declaring.folder if declaring is not None else "", self.practice.reading.file_in_path(self))
+        return "/".join(folder for folder in folders if folder)
 
     def _place_in_tree(self) -> tuple[Node | None, list[Node]]:
         """The node this one hangs under and the children that node holds by the same kind of edge, this one among
