@@ -8,7 +8,7 @@ from expects import be_none, equal, expect, raise_error
 from mamba import after, before, context, description, it
 
 from harness.chat.chat import Chat, ChatNotConnectedError
-from harness.chat.comments import COMMENTS_FILE, Comments, CommentSubject, NoNodeAtPathError, NoNodeOnLinesError, SelectionAndSubjectError, SubjectComment
+from harness.chat.comments import COMMENTS_FILE, Comments, CommentSubject, NodeRequiredError, NoNodeAtPathError, NoNodeOnLinesError, SelectionAndSubjectError, SubjectComment
 from harness.chat.file_range import LineSpan, Range
 from harness.installation.data_class import data_of
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
@@ -22,6 +22,7 @@ ORDER_TEXT = "\n".join(f"# order line {number}" for number in range(1, 21)) + "\
 ORDER_CLASS = "src/checkout/order.py/Order"
 PLACE_METHOD = "src/checkout/order.py/Order/place"
 VIOLATION = CommentSubject("clean-engineering-code violation limit-comments on Order", "Rule: limit-comments")
+TICKET = CommentSubject.of_ticket("checkout-flow", "Ticket checkout-flow, titled Checkout flow, in Discovery.")
 
 
 class _Source:
@@ -195,6 +196,24 @@ with description("a chat's comments") as self:
 
         with it("should be addressed by its subject"):
             expect(self.added.anchor).to(equal(VIOLATION.anchor))
+
+    with context("that a comment is added to about a ticket, on no node"):
+        with before.each:
+            self.comments.add(practice="", path="", text="split this ticket", subject=TICKET.anchor, about=TICKET.about)
+            self.added = self.comments.every[0]
+
+        with it("should keep it with no node"):
+            expect(self.added.node).to(be_none)
+
+        with it("should be addressed by its ticket"):
+            expect(self.added.anchor).to(equal(TICKET.anchor))
+
+        with it("should tell the chat what the ticket is"):
+            expect(self.added.prompt).to(equal(f"Comment on {TICKET.anchor}: split this ticket\n{TICKET.about}"))
+
+    with context("that a comment is added to about a violation, on no node"):
+        with it("should refuse it"):
+            expect(lambda: self.comments.add(practice="", path="", text="x", subject=VIOLATION.anchor, about=VIOLATION.about)).to(raise_error(NodeRequiredError))
 
     with context("that a comment is added to on a path no node is at"):
         with it("should refuse it"):

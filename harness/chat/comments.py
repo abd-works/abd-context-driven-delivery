@@ -103,6 +103,15 @@ class NoNodeOnLinesError(LookupError):
         self.anchor = anchor
 
 
+class NodeRequiredError(ValueError):
+    """A comment asked for on no node that is not about a ticket: every comment but a ticket's is on a node, so the
+    chat is told where to act."""
+
+    def __init__(self, subject: str) -> None:
+        super().__init__(f"a comment on no node must be about a ticket, not {subject or 'nothing'}")
+        self.subject = subject
+
+
 class SelectionAndSubjectError(ValueError):
     """A comment asked for on a text selection and about a subject at once: a comment is on lines or about a subject on
     its node, never both."""
@@ -114,12 +123,26 @@ class SelectionAndSubjectError(ValueError):
 
 
 class CommentSubject:
-    """What a SubjectComment is about on its node, such as a violation in a report or a ticket on the board: the anchor
-    that names it, one comment to each, and the words that tell the chat what it is, which the object it names writes."""
+    """What a SubjectComment is about, such as a violation in a report on its node, or a ticket on the board, which is
+    on no node: the anchor that names it, one comment to each, and the words that tell the chat what it is, which the
+    object it names writes."""
+
+    # How a ticket's anchor starts: a comment about a ticket is the one comment on no node.
+    TICKET = "ticket "
 
     def __init__(self, anchor: str, about: str) -> None:
         self._anchor = anchor
         self._about = about
+
+    @classmethod
+    def of_ticket(cls, name: str, about: str) -> CommentSubject:
+        """What a comment about the ticket called name is on, and about, the words that tell the chat what it is."""
+        return cls(f"{cls.TICKET}{name}", about)
+
+    @property
+    def is_ticket(self) -> bool:
+        """Whether the subject is a ticket, which a comment may be about on no node."""
+        return self._anchor.startswith(self.TICKET)
 
     @property
     @data_field
@@ -155,10 +178,10 @@ class Comment:
     """Its kinds, FileComment and SubjectComment, give its anchor, prompt and record; Comment is not abstract in Python, because the tools it publishes make a blank one when they are installed. One comment for the chat, always on a knowledge graph node, kept by the node's practice and path and asked of the
     graph each time it is read."""
 
-    def __init__(self, comments: Comments, node: Node, text: str) -> None:
+    def __init__(self, comments: Comments, node: Node | None, text: str) -> None:
         self._comments = comments
-        self._practice = node.practice_key
-        self._node_path = node.path
+        self._practice = node.practice_key if node is not None else ""
+        self._node_path = node.path if node is not None else ""
         self._text = text
         self._sending = _Sending()
 
@@ -173,8 +196,11 @@ class Comment:
         return self._comments
 
     @property
-    def node(self) -> Node:
-        """The node the comment is on, as the graph holds it now; refused once no node is at its path."""
+    def node(self) -> Node | None:
+        """The node the comment is on, as the graph holds it now; none for a comment about a ticket, which is on no
+        node; refused once no node is at its path."""
+        if not self._node_path:
+            return None
         found = self._comments.session.session_graph.node_at(self._practice, self._node_path)
         if found is None:
             raise NoNodeAtPathError(self._practice, self._node_path)
@@ -183,7 +209,7 @@ class Comment:
     @property
     @data_field
     def node_path(self) -> str:
-        """The path of the node the comment is on, which every pane names it by."""
+        """The path of the node the comment is on, which every pane names it by; empty for a comment about a ticket."""
         return self._node_path
 
     @property
@@ -366,9 +392,9 @@ class FileComment(Comment):
 
 class SubjectComment(Comment):
     """A comment on a node of any practice, as a pane names it by its path, about a subject on that node when it has
-    one: a violation or a ticket."""
+    one, a violation; or about a ticket, on no node."""
 
-    def __init__(self, comments: Comments, node: Node, text: str, subject: CommentSubject | None = None) -> None:
+    def __init__(self, comments: Comments, node: Node | None, text: str, subject: CommentSubject | None = None) -> None:
         super().__init__(comments, node, text)
         self._subject = subject
 
@@ -479,12 +505,14 @@ class Comments:
             raise CommentNotFoundError(anchor)
         return found
 
-    def add_on(self, node: Node, text: str, selection: Range | None = None, subject: CommentSubject | None = None) -> FileComment | SubjectComment:
+    def add_on(self, node: Node | None, text: str, selection: Range | None = None, subject: CommentSubject | None = None) -> FileComment | SubjectComment:
         """A comment on node: on the lines selection names, when given, else on node about subject, when given. A new
         comment on the same lines, or the same node and subject, replaces the one there. Refused for a selection and a
-        subject together."""
+        subject together, and for no node unless subject is a ticket."""
         if selection is not None and subject is not None:
             raise SelectionAndSubjectError(selection.anchor, subject.anchor)
+        if node is None and (subject is None or not subject.is_ticket):
+            raise NodeRequiredError(subject.anchor if subject is not None else "")
         added: FileComment | SubjectComment = FileComment(self, node, text, selection) if selection is not None else SubjectComment(self, node, text, subject)
         with self.changing():
             self.save([*(comment for comment in self._kept() if comment.anchor != added.anchor), added])
@@ -494,7 +522,7 @@ class Comments:
     @agent_tool
     @noSessionLog
     def add(self, practice: str, path: str, text: str, start_line: int = 0, end_line: int = 0, subject: str = "", about: str = "") -> Comments:
-        """Comment text for the chat. With start_line and end_line, on those lines of path, a file named from the project, keeping what they hold now, on the innermost node whose lines hold them; lines no practice reads a node from are refused (*NoNodeOnLines*). Without them, on the node of practice at path, as any pane draws it, such as stories at sell-books/fill-cart/add-book-to-cart, refused when no node is at it now (*NoNodeAtPath*); with subject, about that subject on the node, such as a violation or ticket checkout-flow, about saying what it is. Lines and a subject together are refused. A new comment on the same lines, or the same node and subject, replaces the one there. Returns every comment, the new one last."""
+        """Comment text for the chat. With start_line and end_line, on those lines of path, a file named from the project, keeping what they hold now, on the innermost node whose lines hold them; lines no practice reads a node from are refused (*NoNodeOnLines*). Without them, on the node of practice at path, as any pane draws it, such as stories at sell-books/fill-cart/add-book-to-cart, refused when no node is at it now (*NoNodeAtPath*); with subject, about that subject on the node, such as a violation, about saying what it is. A ticket's comment, such as subject ticket checkout-flow, is on no node: leave practice and path empty; any other comment on no path is refused (*NodeRequired*). Lines and a subject together are refused. A new comment on the same lines, or the same node and subject, replaces the one there. Returns every comment, the new one last."""
         session = self.session
         if start_line or end_line:
             if subject:
@@ -502,10 +530,14 @@ class Comments:
             selection = Range.of_text(path, session.session_files.read(path).text, LineSpan(start_line, end_line))
             self.add_on(self._node_on(selection), text, selection)
             return self
+        named = CommentSubject(subject, about) if subject else None
+        if not path:
+            self.add_on(None, text, subject=named)
+            return self
         node = session.session_graph.node_at(practice, path)
         if node is None:
             raise NoNodeAtPathError(practice, path)
-        self.add_on(node, text, subject=CommentSubject(subject, about) if subject else None)
+        self.add_on(node, text, subject=named)
         return self
 
     @property

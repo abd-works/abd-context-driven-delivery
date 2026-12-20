@@ -138,11 +138,12 @@ The Comments keep each comment in the chat's own folder, so they stay when a pag
 + at(anchor: str): Comment
 	// the comment at anchor (decision 29.1: a comment is addressed by its anchor); refused once none is
 	---<<raises>>--> CommentNotFoundError
-+ add_on(node: Node, text: str, selection: Range | None = None, subject: CommentSubject | None = None): Comment
-	// a FileComment on the lines selection names, when given, else a SubjectComment on node, about subject when given (a violation or a ticket); a new comment on the same lines, or the same node and subject, replaces the one there; a selection and a subject together are refused. Named add_on, not add, because the published add takes a path (decision 34) and Python has one operation to a name
++ add_on(node: Node | None, text: str, selection: Range | None = None, subject: CommentSubject | None = None): Comment
+	// a FileComment on the lines selection names, when given, else a SubjectComment on node, about subject when given (a violation or a ticket); a new comment on the same lines, or the same node and subject, replaces the one there; a selection and a subject together are refused, and so is no node, unless subject is a ticket (decision 37). Named add_on, not add, because the published add takes a path (decision 34) and Python has one operation to a name
 	---<<raises>>--> SelectionAndSubjectError
+	---<<raises>>--> NodeRequiredError
 + add(practice: str, path: str, text: str, start_line: int = 0, end_line: int = 0, subject: str = "", about: str = ""): Comments
-	// the published comments.add (decision 34): finds the node, the innermost node whose lines hold start_line to end_line of the file at path, else the node of practice at path, then add_on
+	// the published comments.add (decision 34): finds the node, the innermost node whose lines hold start_line to end_line of the file at path, else the node of practice at path, else none when path is empty, for a ticket's comment; then add_on
 	---<<raises>>--> NoNodeOnLinesError
 	---<<raises>>--> NoNodeAtPathError
 + version: int
@@ -173,20 +174,20 @@ Invariants:
 
 ## Comment <<abstract>>
 
-The *Comment* is one comment for the chat, always on a knowledge graph *Node*: no comment is made without one. It is today's *Comment*, with *FileComment* and *SubjectComment* under it, and the two stay apart, because one is on a text selection and the other on something a pane names by its path.
+The *Comment* is one comment for the chat, on a knowledge graph *Node*: no comment is made without one, but a comment about a ticket, which is on no node (decision 37). It is today's *Comment*, with *FileComment* and *SubjectComment* under it, and the two stay apart, because one is on a text selection and the other on something a pane names by its path.
 
 The Comment keeps its node by the node's path and asks the graph for the node each time it is read, so it stays on its node when lines above it move, and every pane that shows the node shows it. Its state is never kept on it: the Comment reads it from the message it was sent in, in its chat's mailbox. A Comment starts not sent, is sent once its chat has the message, and is processed once the chat's turn that worked on it has ended; editing its words makes it not sent again, so the chat is sent the new words.
 
 - **Its Node and Words.** The Comment is on its node and says its text; it tells the chat what it is on in its prompt, which each subtype writes.
 - **Sending.** The Comment sends itself to its Comments' chat, is edited, and deletes itself from its Comments.
 
-+ Comment(comments: Comments, node: Node, text: str)
++ Comment(comments: Comments, node: Node | None, text: str)
 ------
 + << association >> comments: Comments
 
 // Its Node and Words
-+ node: Node
-	// the knowledge graph node the comment is on, addressed by its path, as the graph holds it now
++ node: Node | None
+	// the knowledge graph node the comment is on, addressed by its path, as the graph holds it now; none for a comment about a ticket
 	-> [Node](../../graph/.context/graph-model.md#node).path
 + text: str
 + anchor: str
@@ -207,7 +208,7 @@ The Comment keeps its node by the node's path and asks the graph for the node ea
 + delete(): Comments
 
 Invariants:
-- A comment always has a node.
+- A comment always has a node, but a SubjectComment about a ticket, which never has one.
 - A comment's state is read from its chat's message, never written on the comment.
 
 ## FileComment : Comment
@@ -230,9 +231,9 @@ The *FileComment* is a comment on a text selection: a range of lines of a file, 
 
 ## SubjectComment : Comment
 
-The *SubjectComment* is a comment on a node of any practice, as a pane names it by its path. Like every comment it always has its node. It may also have a subject, a violation or a ticket, which says what the comment is about on that node. The SubjectComment keeps the words that tell the chat what its subject is, as they read when it was written, since only the object that names a subject knows its own context. With no subject, those words are the node's own, made by `CommentSubject.from_node`.
+The *SubjectComment* is a comment on a node of any practice, as a pane names it by its path. It has its node, and may also have a subject, a violation, which says what the comment is about on that node, as the violation's `node_id` names it, with the practice of the violation's fidelity. A comment about a ticket is the one comment with no node: its subject is the ticket, and its node is left empty, since a ticket is on no node of any practice. The SubjectComment keeps the words that tell the chat what its subject is, as they read when it was written, since only the object that names a subject knows its own context. With no subject, those words are the node's own, made by `CommentSubject.from_node`.
 
-+ SubjectComment(comments: Comments, node: Node, text: str, subject: CommentSubject | None = None)
++ SubjectComment(comments: Comments, node: Node | None, text: str, subject: CommentSubject | None = None)
 ------
 + << composition >> subject: CommentSubject | None
 	// a violation or a ticket the comment is about, as it names itself (ReportViolation.comment_subject, Ticket.comment_subject); none for a comment on the node alone
@@ -251,7 +252,11 @@ The *CommentSubject* is what a SubjectComment is about on its node, and the word
 	// such as stories:sell-books/fill-cart/add-book-to-cart, or stories-story-map violation verb-noun-format on node-1
 + about: str
 	// what the chat is told the subject is, a line at a time
++ is_ticket: bool
+	// whether it names a ticket, the one subject a comment may be about on no node
 ----
++ {static} of_ticket(name: str, about: str): CommentSubject
+	// a ticket's subject, anchored ticket {name}; Ticket.comment_subject makes it
 + {static} from_node(node: Node, written_in: str): CommentSubject
 	// its path, and its practice, kind, name and the file it is written in
 	-> [Node](../../graph/.context/graph-model.md#node).path
@@ -307,6 +312,14 @@ Raised when a comment is asked for on a path no node of the practice is at now, 
 ------
 + practice: str
 + path: str
+
+## NodeRequiredError : ValueError
+
+Raised when a comment is asked for on no node and is not about a ticket: every comment but a ticket's is on a node, so the chat is told where to act (decision 37).
+
++ NodeRequiredError(subject: str)
+------
++ subject: str
 
 ---
 
