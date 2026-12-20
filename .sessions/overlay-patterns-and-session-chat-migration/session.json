@@ -6,10 +6,10 @@
     "cdd_tool"
   ],
   "guidance": {
-    "version": 11,
+    "version": 12,
     "chips": {
-      "diagram": true,
-      "markdown": false
+      "diagram": false,
+      "markdown": true
     },
     "master_format": ""
   },
@@ -29,7 +29,8 @@
         "modules": {
           "formats": [
             "drawio",
-            "claude_artifact"
+            "claude_artifact",
+            "markdown"
           ]
         }
       }
