@@ -1,5 +1,11 @@
 {
   "name": "overlay-patterns-and-session-chat-migration",
   "title": "Overlay patterns and Session/Chat migration",
-  "scope": "feature"
+  "scope": "feature",
+  "overlays": [
+    "cdd_tool"
+  ],
+  "guidance": {
+    "version": 4
+  }
 }
