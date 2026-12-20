@@ -169,8 +169,8 @@ The Comments keep each comment in the chat's own folder, so they stay when a pag
 + [index: int]: Comment
 	// see question 1: the person's model addresses a comment by its place; every caller today addresses it by its anchor
 + count: int
-+ add(node: Node, text: str, selection: Range | None = None): Comment
-	// a FileComment on the lines selection names, when given, else a SubjectComment on node; a new comment on the same lines or the same node replaces the one there
++ add(node: Node, text: str, selection: Range | None = None, subject: CommentSubject | None = None): Comment
+	// a FileComment on the lines selection names, when given, else a SubjectComment on node, about subject when given (a violation or a ticket); a new comment on the same lines, or the same node and subject, replaces the one there
 + version: int
 	// kept from FileComments.version: one number that changes whenever a comment is written, edited, removed or moved along by the chat; 0 while there are none
 + show_after(version: int, wait_seconds: float = COMMENTS_WAIT_SECONDS): Comments
@@ -256,19 +256,20 @@ The *FileComment* is a comment on a text selection: a range of lines of a file, 
 
 ## SubjectComment : Comment
 
-The *SubjectComment* is a comment on a subject a pane names by its path: a node of any practice, or a violation found on a node. Its node is the node its subject's anchor path names. The SubjectComment keeps the words that tell the chat what its subject is, as they read when it was written, since only the object that names a subject knows its own context.
+The *SubjectComment* is a comment on a node of any practice, as a pane names it by its path. Like every comment it always has its node. It may also have a subject, a violation or a ticket, which says what the comment is about on that node. The SubjectComment keeps the words that tell the chat what its subject is, as they read when it was written, since only the object that names a subject knows its own context. With no subject, those words are the node's own, made by `CommentSubject.from_node`.
 
-+ SubjectComment(comments: Comments, node: Node, text: str, subject: CommentSubject)
++ SubjectComment(comments: Comments, node: Node, text: str, subject: CommentSubject | None = None)
 ------
-+ << composition >> subject: CommentSubject
++ << composition >> subject: CommentSubject | None
+	// a violation or a ticket the comment is about, as it names itself (ReportViolation.comment_subject, Ticket.comment_subject); none for a comment on the node alone
 + anchor: str
-	// its subject's anchor
+	// its subject's anchor when it has one, else its node's path
 + prompt: str
-	// Comment on {anchor}: {text}, then what the subject is
+	// Comment on {anchor}: {text}, then what the subject is, or what the node is
 
 ## CommentSubject
 
-The *CommentSubject* is what a SubjectComment is on, and the words that tell the chat what it is. The object it names writes it: a node (`from_node`), a violation in a report (*ReportViolation*), a ticket on the board (*Ticket*), each from its own context.
+The *CommentSubject* is what a SubjectComment is about on its node, and the words that tell the chat what it is. The object it names writes it: a violation in a report (*ReportViolation*) or a ticket on the board (*Ticket*), each from its own context; a comment on a node alone gets the node's (`from_node`).
 
 + CommentSubject(anchor: str, about: str)
 ------
@@ -337,7 +338,7 @@ Every class above is an existing class, renamed or moved; *Node* is the graph's 
 | | | `send_open(chat)` → `not_sent.send_all()` | 4 / 5, 2 / 3 |
 | | | `clear_processed()` → `processed.clear()` | 3 / 4, 2 / 3 |
 | | | `add(path, start_line, end_line, text)` → `add(node, text, selection)` | 1 / 1 (+2 by tool name), 3 / 3 |
-| | | `add_about(subject, about, text)` → `add(node, text)` | 9 / 16, 3 / 4 |
+| | | `add_about(subject, about, text)` → `add(node, text, subject=...)` | 9 / 16, 3 / 4 |
 | | | `add_on_node(practice, path, text)` → `add(node, text)`; its tool finds the node by practice and path | 3 / 5, 3 / 4 |
 | | | `send(anchor, chat)` → `comments[i].send()` | 4 / 4, 3 / 3 |
 | | | `edit(anchor, text)` → `comments[i].edit(text)` | 0, 4 / 4 |
@@ -346,7 +347,7 @@ Every class above is an existing class, renamed or moved; *Node* is the graph's 
 | | | `on(path)`, `about(subject)`, `fix(path, chat, rule, cross_file)`: no place in the person's model yet (question 6) | `on` 3 / 3 + 1 tool, `about` 2 / 2 + 1 tool, `fix` 2 / 3, 3 / 4 |
 | Comment | *Comment* (abstract) | constructor `Comment(text, sending)` → `Comment(comments, node, text)`; `reworded` → `edit`; `sent_in`, `from_record`, `record` become private; *CommentSending* loses its `chat`, since a comment's chat is its Comments' chat, and stays private | `CommentSending` 1 / 10, 0 |
 | FileComment | *FileComment* | constructor gains `comments` and `node` | 2 / 27, 2 / 2 |
-| SubjectComment | *SubjectComment* | constructor gains `comments` and `node` | 2 / 21, 2 / 2 |
+| SubjectComment | *SubjectComment* | constructor gains `comments` and `node`; `subject` becomes optional, a violation or a ticket (the person, 2026-12-20) | 2 / 21, 2 / 2 |
 | CommentSubject | *CommentSubject* | moves to harness/chat | 4 / 14, 0 |
 | CommentState | `FileCommentState` and the constants `NOT_SENT`, `SENT`, `PROCESSED` | one constants class | `FileCommentState` 1 / 3; the constants imported 1 / 1, 4 / 4 |
 | CommentNotFoundError | *FileCommentNotFoundError* | renamed | 1 / 2, 0 |
