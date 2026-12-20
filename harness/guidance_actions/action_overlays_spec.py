@@ -5,6 +5,8 @@ ticket chose reach every action that hands the agent its rules, with no word nam
 name in it names none, so it never clears the ticket's choice, and a typed word and an argument that name different
 overlays are refused, naming both, so neither is dropped without a sign."""
 
+from pathlib import Path
+
 from expects import contain, equal, expect, raise_error
 from mamba import after, before, context, description, it
 
@@ -18,6 +20,7 @@ from cdd_guidance.actions.iterate.iterate import Iterate
 from cdd_guidance.actions.render.render import Render
 from cdd_guidance.actions.satisfy.satisfy import Satisfy
 from cdd_guidance.actions.sketch.sketch import Sketch
+from cdd_guidance.actions.validate.validate import Validate
 from harness.agent_tools.tool_call import ToolCall
 from harness.guidance_actions.guidance_actions import GuidanceCommand
 from harness.guidance_actions.spec_support.action_calls import ARCHITECTURE, FIDELITIES, answered, overlays_of, project_with_session
@@ -29,8 +32,10 @@ with description("an action command that names pattern overlays"):
     with before.all:
         # The practices' documents and the patterns' rules are read once, by a generate in a session of its own, so
         # each example pays only for its own session.
-        project, _, session_file = project_with_session()
-        answered(project, Generate, Generate.generate, {"guidance": FIDELITIES, "session": session_file, "overlays": "cdd_architecture"})
+        # The examples that only read the answer of a generate naming the architecture share its project, whose graph
+        # is then read once.
+        self.generated, _, self.generated_file = project_with_session()
+        answered(self.generated, Generate, Generate.generate, {"guidance": FIDELITIES, "session": self.generated_file, "overlays": "cdd_architecture"})
 
     with after.all:
         OPEN_PROJECTS.close_all()
@@ -40,24 +45,24 @@ with description("an action command that names pattern overlays"):
 
     with context("sent as the one string the person typed"):
         with it("should hold the agent to the architecture's rules"):
-            guidance = f"{' '.join(FIDELITIES)} session={self.session_file} overlays=cdd_architecture"
-            expect(answered(self.project, Generate, Generate.generate, {"guidance": guidance})).to(contain(ARCHITECTURE))
+            guidance = f"{' '.join(FIDELITIES)} session={self.generated_file} overlays=cdd_architecture"
+            expect(answered(self.generated, Generate, Generate.generate, {"guidance": guidance})).to(contain(ARCHITECTURE))
 
     with context("sent as a list whose entries each carry the command's words"):
         with before.each:
-            self.guidance = [f"{name} overlays=cdd_architecture session={self.session_file}" for name in FIDELITIES]
+            self.guidance = [f"{name} overlays=cdd_architecture session={self.generated_file}" for name in FIDELITIES]
 
         with it("should hold the agent to the architecture's rules"):
-            expect(answered(self.project, Generate, Generate.generate, {"guidance": self.guidance})).to(contain(ARCHITECTURE))
+            expect(answered(self.generated, Generate, Generate.generate, {"guidance": self.guidance})).to(contain(ARCHITECTURE))
 
         with it("should work on each guidance the entries name"):
-            generate = Generate().for_call(ToolCall({"guidance": self.guidance}, self.project))
+            generate = Generate().for_call(ToolCall({"guidance": self.guidance}, self.generated))
             expect([item.slug for item in generate.listed()]).to(equal(["stories", "clean-engineering"]))
 
     with context("sent as the guidance list with the session and the overlays as arguments of their own"):
         with it("should hold the agent to the architecture's rules"):
-            arguments = {"guidance": FIDELITIES, "session": self.session_file, "overlays": "cdd_architecture"}
-            expect(answered(self.project, Generate, Generate.generate, arguments)).to(contain(ARCHITECTURE))
+            arguments = {"guidance": FIDELITIES, "session": self.generated_file, "overlays": "cdd_architecture"}
+            expect(answered(self.generated, Generate, Generate.generate, arguments)).to(contain(ARCHITECTURE))
 
         with it("should offer the overlays and formats as arguments of the tool"):
             properties = Generate().tools["generate"].input_schema["properties"]
@@ -89,6 +94,28 @@ with description("an action command that names pattern overlays"):
             except NotAPatternError:
                 pass
             expect(overlays_of(self.project)).to(equal([]))
+
+    with context("sent to validate, which only reads, on code generated with another pattern"):
+        # One validate for the context: the session.json it leaves and the report it answers are what each example reads.
+        with before.all:
+            self.checked, _, checked_file = project_with_session()
+            self.session_json = Path(checked_file)
+            shop = self.checked / "shop"
+            (shop / ".context").mkdir(parents=True)
+            (shop / "cart.py").write_text("class Cart:\n    def add(self, book):\n        return book\n", encoding="utf-8")
+            (shop / ".context" / "patterns.md").write_text("# Patterns\n\n- lern_domain_driven\n", encoding="utf-8")
+            self.before = self.session_json.read_bytes()
+            arguments = {"guidance": "clean-engineering-code", "session": checked_file, "overlays": "cdd_architecture", "paths": ["shop"]}
+            self.report = answered(self.checked, Validate, Validate.validate, arguments)
+
+        with it("should leave the session's session.json as it was, so nothing is committed or pushed"):
+            expect(self.session_json.read_bytes()).to(equal(self.before))
+
+        with it("should hold the report to the pattern the call names"):
+            expect(self.report).to(contain(ARCHITECTURE))
+
+        with it("should not hold the report to the pattern the content was generated with"):
+            expect(self.report).not_to(contain("## Pattern overlay: lern_domain_driven"))
 
     with context("typed in the guidance and sent as an argument, naming different overlays"):
         with it("should refuse the call, naming both"):

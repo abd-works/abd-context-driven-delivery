@@ -427,9 +427,13 @@ class WorkList:
     fidelity of the same practice changes nothing this one reads. A list made inside another action's (``outer``) asks
     that list for the practices it works with and the fidelity it works at on a practice it names no fidelity of."""
 
-    def __init__(self, session: WorkedSession | None, outer: WorkList | None = None) -> None:
+    def __init__(self, session: WorkedSession | None, outer: WorkList | None = None, keeps_overlays: bool = True) -> None:
         self._session = session
         self._outer = outer
+        # Whether the overlays a command names are chosen on the session (*GuidanceAction.keeps_overlays*).
+        self._keeps_overlays = keeps_overlays
+        # The overlays the command names; none when it names none.
+        self._overlays: tuple[str, ...] | None = None
         # The guidance argument taken, so naming the same argument again keeps what it built.
         self.worked_on: Any = _NOTHING_WORKED_ON
         self.text: str | None = None
@@ -442,20 +446,34 @@ class WorkList:
         self._formats: list[tuple[Guidance | None, str]] = []
 
     @property
+    def overlays(self) -> tuple[str, ...] | None:
+        """The overlays the call names, which its work is held to, as the outer action's list names them for a list
+        made inside it; none when it names none, so the session's hold."""
+        return self._outer.overlays if self._outer is not None else self._overlays
+
+    @property
     def is_inside(self) -> bool:
         """Whether this list was made inside another action's: the action that holds it was started by another."""
         return self._outer is not None
 
     def take(self, command: GuidanceCommand) -> None:
         """Work on the guidance command names, read once into the practices and fidelities of the action's set. The
-        overlays the command names are chosen on the session first, so the action runs with them."""
+        overlays the command names are laid on the session's graph first, so the action runs with them: chosen on the
+        session from then on, or, for an action that only reads, laid for this call alone."""
+        self._overlays = command.overlays
         if command.overlays is not None and self._session is not None:
-            self._session.choose_overlays(list(command.overlays))
+            self._overlaid(list(command.overlays))
         argument = GuidanceArgument(command, self.practice_set)
         self.worked_on = command.written
         self._listed = None
         self.text = argument.text
         self._items = argument.items if self.text is None else []
+
+    def _overlaid(self, overlays: list[str]) -> None:
+        if self._keeps_overlays:
+            self._session.choose_overlays(overlays)
+            return
+        self._session.overlay_for_call(overlays)
 
     def _take_listed(self, worked_on: str | list[ListedGuidance]) -> None:
         """Work on what another action already took: its text, or the Guidance it listed, as the same objects. A
@@ -685,6 +703,7 @@ class ActionFiles:
 # own overlays. A report that names the wrong one sends the reader looking in the wrong place.
 _RECORDED_IN_PATTERNS_FILE = "This content was generated with the {name} pattern, as `.context/patterns.md` records"
 _OVERLAID_BY_SESSION = "This session overlays the {name} pattern"
+_NAMED_BY_CALL = "This call names the {name} pattern"
 
 # What each of a session's three areas is for, as an agent working in the session reads it.
 _AREA_PURPOSES = {
@@ -733,11 +752,15 @@ class SessionBrief:
 
     def _patterns_held_to(self, paths: list[str] | None) -> tuple[list[str], str] | None:
         """The names of the patterns the work is held to, among those the session's project works with, and where they
-        came from: for content paths names, the patterns it was generated with; otherwise those the session overlays.
-        None for an action made for no session."""
+        came from: those the call names, which the caller chose to hold the work to; else, for content paths names, the
+        patterns it was generated with; otherwise those the session overlays. None for an action made for no session."""
         session = self._action.works_in
         if session is None:
             return None
+        named = self._action.work.overlays
+        if named is not None:
+            patterns = self._action.graph.applied_patterns
+            return [name for name in named if name in patterns.names], _NAMED_BY_CALL
         if not paths and not session.overlays:
             return [], _OVERLAID_BY_SESSION
         patterns = self._action.graph.applied_patterns
@@ -846,6 +869,10 @@ class GuidanceAction:
         "format": {"type": "string", "description": FORMAT_PARAMETER},
     }
     instructions_note = QUEUE_INSTRUCTIONS
+    keeps_overlays: ClassVar[bool] = True
+    """Whether the overlays a call names are chosen on its session from then on; an action that only reads, such as
+    Validate, sets it false and runs with them for its call alone, since a session's choice is saved in its
+    session.json, which is committed on main and pushed, and a check must change nothing in the project it checks."""
     injects_rules: ClassVar[bool] = True
     """Whether the action hands the agent its listed Guidance's rules after it returns; an action that only records
     what exists, such as Document, sets it false."""
@@ -859,7 +886,7 @@ class GuidanceAction:
         self._logged_session_action: str | None = None
         # What this action works on: the guidance its call named, read once, and the fidelity it works at on each
         # practice it lists. An action started inside another holds a list made inside that action's (``_inside``).
-        self.work = WorkList(session)
+        self.work = WorkList(session, keeps_overlays=self.keeps_overlays)
         self.files = ActionFiles(self)
         self.brief = SessionBrief(self)
 
@@ -955,7 +982,7 @@ class GuidanceAction:
         on the same objects at the same fidelity, and it logs nothing, since building this action's instructions runs
         its recipe without the agent doing its work."""
         inner = action_type(session=self._session, call=self.call)
-        inner.work = WorkList(self._session, outer=self.work)
+        inner.work = WorkList(self._session, outer=self.work, keeps_overlays=inner.keeps_overlays)
         inner.work._take_listed(guidance if guidance is not None else self.work.text if self.work.text is not None else self.listed())
         return inner
 

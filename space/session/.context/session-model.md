@@ -98,6 +98,7 @@ The one knowledge graph of a checkout (CDR 0007 of harness/graph; the person, 20
 + overlay(): None
 
 // Telling the Sessions
++ lay(overlays: list[str]): None
 + failed(failure: FailedWrite): None
 + hand_edit(edit: HandEdit): None
 + taken_back(said: str, chat: str): None
@@ -122,6 +123,7 @@ A session's knowledge graph (`session.session_graph`). A session working on the 
 ------
 ----
 + node_at(practice: str, path: str): Node | None
++ lay(overlays: list[str]): None
 - _made_unless_forgotten(): Graph | None
 
 ## SessionsRead
@@ -310,6 +312,8 @@ One named piece of work in a project, its record (session.json, idea file) kept 
 	-> [WorkingTree](../../repo/.context/repo-model.md#workingtree).changed_ranges
 	-> [WorkingTree](../../repo/.context/repo-model.md#workingtree).commit
 	---<<raises>>--> [NothingToCommitError](../../repo/.context/repo-model.md#workingtree)
++ overlay_for_call(overlays: list[str]): None
+- _refuse_unknown_patterns(overlays: list[str]): None
 ---<<mixes in>>--> SessionFileTools
 ---<<mixes in>>--> SessionExplorer
 ---<<mixes in>>--> SessionGuidanceTools

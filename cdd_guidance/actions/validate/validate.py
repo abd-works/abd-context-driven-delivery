@@ -42,6 +42,9 @@ class UnknownRule(ValueError):
 class Validate(GuidanceAction):
     """Validate artifacts for the listed guidance."""
 
+    # A check reads only: the overlays a call names hold this call alone and are never saved to the session.
+    keeps_overlays = False
+
     def __init__(self, session: Session | None = None, call: ToolCall | None = None) -> None:
         super().__init__(session, call)
         # What this call checks, made by each validate; the cdd server makes a new action for each call.

@@ -927,12 +927,23 @@ class Session(SessionFileTools, SessionExplorer, SessionGuidanceTools, SessionTe
         """Overlay the patterns named on this session's graph from now on, in place of those chosen before: kept in its
         session.json, and applied to its graph at once when it has one. A name that is no registered pattern is refused
         with NotAPatternError, and nothing changes."""
+        self._refuse_unknown_patterns(overlays)
+        self.record.update(lambda fields: setattr(fields, "overlays", list(overlays)), f"overlays {', '.join(overlays)}")
+        self.session_graph.overlay(overlays)
+
+    def overlay_for_call(self, overlays: list[str]) -> None:
+        """Overlay the patterns named on this session's graph for one call that only reads, such as validate, and leave
+        them out of session.json: every change there is committed on main and pushed, and a check must change nothing
+        in the project it checks. The graph keeps them laid while it lives, as it keeps every overlay laid on it. A name
+        that is no registered pattern is refused with NotAPatternError, and nothing changes."""
+        self._refuse_unknown_patterns(overlays)
+        self.session_graph.lay(overlays)
+
+    def _refuse_unknown_patterns(self, overlays: list[str]) -> None:
         patterns = self.pattern_overlays([]).names
         unknown = [name for name in overlays if name not in patterns]
         if unknown:
             raise NotAPatternError(unknown, patterns)
-        self.record.update(lambda fields: setattr(fields, "overlays", list(overlays)), f"overlays {', '.join(overlays)}")
-        self.session_graph.overlay(overlays)
 
     def log_tool(self, call: ToolCall, tool: str) -> None:
         """Log that call ran tool, with the paths it named, pointing at the call's chat (*CallSession*)."""

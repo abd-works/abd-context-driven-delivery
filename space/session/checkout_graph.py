@@ -207,6 +207,13 @@ class CheckoutGraph(WriteFailuresTold):
             if self._graph is not None:
                 self._graph.overlays = self._overlays_chosen
 
+    def lay(self, overlays: list[str]) -> None:
+        """Lay overlays on the graph, once it is made, beside those laid already, though no session holding it chose
+        them, as a call that only reads asks (*Session.overlay_for_call*)."""
+        with self._lock:
+            if self._graph is not None:
+                self._graph.lay_overlays_beside(overlays)
+
     @property
     def _overlays_chosen(self) -> list[str]:
         """The overlays laid on the graph already, then those every session holding it chose, the main session's first,

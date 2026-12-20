@@ -594,6 +594,18 @@ class SessionGraph(WriteFailuresTold):
             if self._graph is not None:
                 self._graph.overlays = list(overlays)
 
+    def lay(self, overlays: list[str]) -> None:
+        """Lay overlays on the graph beside those laid already, making it when it is not made yet, without the session
+        choosing them: a later choice of the session's overlays keeps them laid, as the checkout's one graph keeps every
+        overlay laid on it while it lives."""
+        graph = self.graph
+        checkout_graph = self.checkout_graph
+        if checkout_graph is not None:
+            checkout_graph.lay(overlays)
+            return
+        with self._practices.lock:
+            graph.lay_overlays_beside(overlays)
+
     def forget(self) -> None:
         """The graph was made on the session's old root or in its old work folder, so it is made again when next asked
         for; its practices hold none of it once it is let go of (``_let_go_of``). Its changes not saved are not written either, as the old work folder may be going.

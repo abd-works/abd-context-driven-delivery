@@ -3701,6 +3701,15 @@ class Graph(GraphExplorer):
         if self.applied_patterns.paths != applied:
             self.manifest = None
 
+    def lay_overlays_beside(self, overlays: list[str]) -> None:
+        """Apply the overlays named beside those applied already, each pattern once, so a pattern laid for one call
+        takes none of the others off; overlays all applied already change nothing."""
+        laid = self.overlays
+        names = {Path(overlay).name for overlay in laid}
+        added = [overlay for overlay in overlays if Path(overlay).name not in names]
+        if added:
+            self.overlays = [*laid, *added]
+
     def use_patterns_of(self, project: Path | str) -> None:
         """Choose this graph's overlays among the patterns the project at project works with: its own guidelines in,
         those it does not list out. The overlays applied now are applied again among them."""

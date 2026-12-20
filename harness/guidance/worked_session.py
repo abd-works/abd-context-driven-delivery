@@ -166,6 +166,9 @@ class WorkedSession(CallSession, Protocol):
     def choose_overlays(self, overlays: list[str]) -> None:
         """Overlay the patterns named on its graph from now on."""
 
+    def overlay_for_call(self, overlays: list[str]) -> None:
+        """Overlay the patterns named on its graph for a call that only reads, without choosing them."""
+
     def pattern_overlays(self, overlays: list[str] | None = None) -> object:
         """The overlays named, its own when none are, chosen among the patterns its project works with; typed as
         *PatternOverlays* only inside harness/graph."""
