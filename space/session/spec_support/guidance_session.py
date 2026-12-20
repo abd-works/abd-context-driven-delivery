@@ -60,6 +60,15 @@ class PatternsMade:
         return PatternOverlays(list(overlays))
 
 
+class _ChoosingSession(SimpleNamespace):
+    """The session's parts as plain attributes, with its pattern overlays made by name each time they are asked for, as
+    the session makes them."""
+
+    @property
+    def pattern_overlays(self):
+        return PatternsMade.of(tuple(self.overlays))
+
+
 class EnabledPractice(Practice):
     """A session's practice that is on, whatever its session's record keeps."""
 
@@ -71,9 +80,8 @@ class EnabledPractice(Practice):
 def session_choosing(practice, stages: list[str], live_graph: LiveGraph, overlays: tuple[str, ...] = (), rules_on: list[str] | None = None) -> SimpleNamespace:
     """A session working on practice alone in stages, its live graph live_graph, overlaying the patterns named in
     overlays, with the collections of rules called rules_on turned on."""
-    session = SimpleNamespace(record=GuidanceRecord(stages, rules_on), answer=ANSWER, session_graph=live_graph, overlays=list(overlays))
+    session = _ChoosingSession(record=GuidanceRecord(stages, rules_on), answer=ANSWER, session_graph=live_graph, overlays=list(overlays))
     session.practices = SimpleNamespace(every=[EnabledPractice(practice, session)])
-    session.pattern_overlays = lambda: PatternsMade.of(tuple(session.overlays))
     session.stages = Stages(session)
     session.rules = SessionRulesChosen(session)
     session.files_filter = FilesFilter(session)

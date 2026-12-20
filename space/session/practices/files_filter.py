@@ -162,7 +162,7 @@ class FilesFilter:
         every view of the graph asks for the node types shown."""
         named = tuple(self._session.overlays)
         if self._overlays_made is None or self._overlays_made[0] != named:
-            patterns = self._session.pattern_overlays().patterns if named else []
+            patterns = self._session.pattern_overlays.patterns if named else []
             self._overlays_made = (named, tuple(pattern.graph_overlay for pattern in patterns))
         return self._overlays_made[1]
 

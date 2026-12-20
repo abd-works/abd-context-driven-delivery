@@ -450,7 +450,7 @@ class WorkList:
         """Work on the guidance command names, read once into the practices and fidelities of the action's set. The
         overlays the command names are chosen on the session first, so the action runs with them."""
         if command.overlays is not None and self._session is not None:
-            self._session.choose_overlays(list(command.overlays))
+            self._session.pattern_overlays.choose(list(command.overlays))
         argument = GuidanceArgument(command, self.practice_set)
         self.worked_on = command.written
         self._listed = None

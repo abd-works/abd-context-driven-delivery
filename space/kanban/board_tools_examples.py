@@ -42,6 +42,8 @@ TOOLSETS = (
     "space.session.sessions:Sessions",
     "harness.guidance.practice:Practice",
     "harness.guidance.practice:Fidelity",
+    "harness.graph.pattern_overlays:PatternOverlays",
+    "harness.graph.pattern_overlays:PatternOverlay",
 )
 
 

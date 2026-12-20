@@ -13,6 +13,7 @@ from harness.agent_tools.tool_call import CallSession
 if TYPE_CHECKING:
     from harness.agent_tools.chat_pointer import ChatPointer
     from harness.agent_tools.tool_call import ToolCall
+    from harness.graph.pattern_overlays import PatternOverlays
     from harness.guidance.guidance import FidelityGuidance
 
 # The files a call names: one path, several, or none, written from the project's root or absolute.
@@ -237,12 +238,9 @@ class WorkedSession(CallSession, Protocol):
     def filter(self) -> _SessionFilter:
         """The areas it narrows its graph, its files and its checks to."""
 
-    def choose_overlays(self, overlays: list[str]) -> None:
-        """Overlay the patterns named on its graph from now on."""
-
-    def pattern_overlays(self, overlays: list[str] | None = None) -> object:
-        """The overlays named, its own when none are, chosen among the patterns its project works with; typed as
-        *PatternOverlays* only inside harness/graph."""
+    @property
+    def pattern_overlays(self) -> PatternOverlays:
+        """The pattern overlays it can lay on its graph, with those it applies."""
 
 
     @property

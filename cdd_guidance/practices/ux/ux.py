@@ -293,12 +293,12 @@ class Ux(PracticeGuidance):
         """The fixtures builder of the first pattern the session overlays that builds canvas fixtures, else one that
         stops the render and says so."""
         from cdd_guidance.practices.ux.model.claude_design.project_story_canvas import NoCanvasFixtures
-        overlays = list(self.session.overlays)
-        for pattern in self.session.pattern_overlays(overlays).patterns:
+        overlays = self.session.pattern_overlays
+        for pattern in overlays.patterns:
             builds = getattr(pattern, "canvas_fixtures", None)
             if builds is not None:
                 return builds(workspace)
-        return NoCanvasFixtures(overlays)
+        return NoCanvasFixtures(overlays.applied_names)
 
     def _javascript_practice(self, key: str) -> PracticeGuidance:
         """The practice key, which writes the JavaScript a mockup imports: the session's own, with the fidelity and

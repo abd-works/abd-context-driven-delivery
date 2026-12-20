@@ -21,7 +21,7 @@ from cdd_guidance.actions.sketch.sketch import Sketch
 from harness.agent_tools.tool_call import ToolCall
 from harness.guidance_actions.guidance_actions import GuidanceCommand
 from harness.guidance_actions.spec_support.action_calls import ARCHITECTURE, FIDELITIES, answered, overlays_of, project_with_session
-from space.session.session import NotAPatternError
+from harness.graph.pattern_overlays import NotAPatternError
 from space.session.spec_support.throwaway_project import OPEN_PROJECTS
 
 
@@ -73,7 +73,7 @@ with description("an action command that names pattern overlays"):
             expect(command.formats).to(equal(()))
 
     with context("that names a pattern that is none of the project's"):
-        # The refusal is Session.choose_overlays's own; what these prove is that an overlays argument reaches it at
+        # The refusal is PatternOverlays.choose's own; what these prove is that an overlays argument reaches it at
         # all: before the argument was read, the misspelled name was dropped and the call ran with no overlay.
         with before.each:
             self.arguments = {"guidance": FIDELITIES, "session": self.session_file, "overlays": "cdd_architectur"}
@@ -112,7 +112,7 @@ with description("an action command that names pattern overlays"):
             self.arguments = {"guidance": FIDELITIES, "session": chosen_file}
 
         with before.each:
-            self.chosen_session.choose_overlays(["cdd_architecture"])
+            self.chosen_session.pattern_overlays.choose(["cdd_architecture"])
 
         with it("should hold generate's agent to the architecture's rules"):
             expect(answered(self.chosen, Generate, Generate.generate, self.arguments)).to(contain(ARCHITECTURE))

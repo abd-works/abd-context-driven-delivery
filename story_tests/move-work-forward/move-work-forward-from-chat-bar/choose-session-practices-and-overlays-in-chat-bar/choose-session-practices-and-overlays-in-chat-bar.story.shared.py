@@ -6,9 +6,9 @@ choose_session_practices_and_overlays_in_chat_bar_story.test.md (List Available 
 Overlay Icons).
 Map: .context/story-map.md#e-choose-session-practices-and-overlays-in-chat-bar.
 
-Steps reach the ticket only through the namespace a tier hands them (`world.Ticket`), so the domain spec and the cdd tools
+Steps reach the session's pattern overlays only through the namespace a tier hands them (`world.PatternOverlays`), so the domain spec and the cdd tools
 spec replay the same steps. Display Overlay Icons is drawn by the chat bar's TypeScript, whose story tests were removed
-(commit 8c56ab052); its icons come from the overlay choices the Thens here assert.
+(commit 8c56ab052); its icons come from the pattern overlays the Thens here assert.
 """
 
 from __future__ import annotations
@@ -23,14 +23,15 @@ from space.kanban.story_test import SharedStories, refusal_of
 
 shared_stories = SharedStories("Choose Session Practices And Overlays In Chat Bar")
 
-# Seed: the patterns folder. A folder defines a pattern when it holds the pattern's own guidance, {name}.md, and the chat
+# Seed: the patterns folder. A folder defines a pattern when it holds the pattern's own guidance, {name}.md, and its class,
+# {name}.py, which registers it (a pattern still being written, with no class yet, is not offered); the chat
 # bar shows each pattern with the first and last letter of its name. They are read from the folder, so a pattern added
 # there is expected here without editing this story.
-PATTERNS_FOLDER = Path(__file__).resolve().parents[3] / "cdd_guidance" / "patterns"
+PATTERNS_FOLDER = Path(__file__).resolve().parents[4] / "cdd_guidance" / "patterns"
 
 
 def patterns_in_folder() -> list[tuple[str, str]]:
-    names = sorted(folder.name for folder in PATTERNS_FOLDER.iterdir() if (folder / f"{folder.name}.md").is_file())
+    names = sorted(folder.name for folder in PATTERNS_FOLDER.iterdir() if (folder / f"{folder.name}.md").is_file() and (folder / f"{folder.name}.py").is_file())
     return [(name, f"{name[0]}{name[-1]}".upper()) for name in names]
 
 
@@ -40,8 +41,13 @@ ARCHITECTURE = "cdd_architecture"
 NO_PATTERN = "astrology"
 
 
-def chosen_in(choices: list[dict]) -> list[str]:
-    return [choice["pattern"] for choice in choices if choice["is_chosen"]]
+def chosen_in(overlays: list[dict]) -> list[str]:
+    return [overlay["name"] for overlay in overlays if overlay["applied"]]
+
+
+def every_of(world, answered) -> list[dict]:
+    """Every pattern overlay of an answer of pattern-overlays, as the chat bar reads it."""
+    return world.data_of(answered)["every"]
 
 
 def overlays_kept_by(world, seed) -> list[str]:
@@ -57,11 +63,11 @@ def _(s):
 
     @s.when("the chat bar asks checkout-flow for its overlay choices")
     def _(world):
-        world.choices = world.data_of(world.Ticket.load(CHECKOUT_FLOW.name).overlay_choices())
+        world.choices = every_of(world, world.PatternOverlays.load(CHECKOUT_FLOW.name).show())
 
     @s.then("it receives one choice per pattern in name order, each with its overlay icon")
     def _(world):
-        expect([(choice["pattern"], choice["icon"]) for choice in world.choices]).to(equal(patterns_in_folder()))
+        expect([(choice["name"], choice["icon"]) for choice in world.choices]).to(equal(patterns_in_folder()))
 
     @s.and_("none of them is chosen")
     def _(world):
@@ -76,11 +82,11 @@ def _(s):
 
     @s.when("the chat bar asks checkout-flow for its overlay choices")
     def _(world):
-        world.choices = world.data_of(world.Ticket.load(CHECKOUT_FLOW.name).overlay_choices())
+        world.choices = every_of(world, world.PatternOverlays.load(CHECKOUT_FLOW.name).show())
 
     @s.then("domain_driven_stack is not among them")
     def _(world):
-        expect([choice["pattern"] for choice in world.choices]).not_to(contain("domain_driven_stack"))
+        expect([choice["name"] for choice in world.choices]).not_to(contain("domain_driven_stack"))
 
 
 @shared_stories.scenario("Choose Graph Overlays", "Choose a pattern as the session's overlay")
@@ -91,7 +97,7 @@ def _(s):
 
     @s.when("the Person chooses lern_domain_driven as an overlay of checkout-flow")
     def _(world):
-        world.choices = world.data_of(world.Ticket.load(CHECKOUT_FLOW.name).choose_overlays(overlays=[LERN]))
+        world.choices = every_of(world, world.PatternOverlays.load(CHECKOUT_FLOW.name).choose(names=[LERN]))
 
     @s.then("checkout-flow's overlay choices show lern_domain_driven chosen")
     def _(world):
@@ -111,7 +117,7 @@ def _(s):
 
     @s.when("the Person also chooses cdd_architecture")
     def _(world):
-        world.choices = world.data_of(world.Ticket.load(CHECKOUT_FLOW.name).choose_overlays(overlays=[LERN, ARCHITECTURE]))
+        world.choices = every_of(world, world.PatternOverlays.load(CHECKOUT_FLOW.name).choose(names=[LERN, ARCHITECTURE]))
 
     @s.then("checkout-flow's overlay choices show lern_domain_driven and cdd_architecture chosen")
     def _(world):
@@ -127,7 +133,7 @@ def _(s):
 
     @s.when("the Person takes lern_domain_driven out of checkout-flow's overlays")
     def _(world):
-        world.choices = world.data_of(world.Ticket.load(CHECKOUT_FLOW.name).choose_overlays(overlays=[ARCHITECTURE]))
+        world.choices = every_of(world, world.PatternOverlays.load(CHECKOUT_FLOW.name).choose(names=[ARCHITECTURE]))
 
     @s.then("checkout-flow's overlay choices show only cdd_architecture chosen")
     def _(world):
@@ -139,12 +145,12 @@ def _(s):
     @s.given("checkout-flow's session has its graph open with no overlays")
     def _(world):
         world.project.seed_session(CHECKOUT_FLOW)
-        world.ticket = world.Ticket.load(CHECKOUT_FLOW.name)
-        world.graph = world.ticket.session.graph
+        world.overlays = world.PatternOverlays.load(CHECKOUT_FLOW.name)
+        world.graph = world.Ticket.load(CHECKOUT_FLOW.name).session.graph
 
     @s.when("the Person chooses lern_domain_driven as an overlay of checkout-flow")
     def _(world):
-        world.ticket.choose_overlays(overlays=[LERN])
+        world.overlays.choose(names=[LERN])
 
     @s.then("checkout-flow's graph applies lern_domain_driven")
     def _(world):
@@ -159,7 +165,7 @@ def _(s):
 
     @s.when("the Person chooses astrology as an overlay of checkout-flow")
     def _(world):
-        world.refused = refusal_of(lambda: world.Ticket.load(CHECKOUT_FLOW.name).choose_overlays(overlays=[NO_PATTERN]))
+        world.refused = refusal_of(lambda: world.PatternOverlays.load(CHECKOUT_FLOW.name).choose(names=[NO_PATTERN]))
 
     @s.then("the choice is refused, naming astrology as no pattern")
     def _(world):

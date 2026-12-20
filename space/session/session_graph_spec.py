@@ -579,7 +579,7 @@ with description("a session's graph"):
     with context("whose session chose a pattern overlay before the graph was made"):
         with before.all:
             _session_of_its_own(self)
-            self.session.choose_overlays(["cdd_architecture"])
+            self.session.pattern_overlays.choose(["cdd_architecture"])
             self.found = [data_of(each) for each in self.session.graph.return_nodes({"name": "Board", "types": ["OoadClass"]})]
 
         with after.all:
@@ -622,7 +622,7 @@ with description("a session's graph"):
             sessions = Sessions(root)
             sessions.switch("desk", root, create=True)
             desk = sessions.current()
-            desk.choose_overlays(["cdd_architecture"])
+            desk.pattern_overlays.choose(["cdd_architecture"])
             sessions.switch("bench", root, create=True)
             bench = sessions.current()
             bench.graph_trees()
@@ -630,7 +630,7 @@ with description("a session's graph"):
             restarted = Sessions(root).named("bench")
             self.answer = restarted.graph_trees()
             self.overlays = [Path(overlay).name for overlay in restarted.graph.overlays]
-            restarted.choose_overlays([])
+            restarted.pattern_overlays.choose([])
             self.after_press = [Path(overlay).name for overlay in restarted.graph.overlays]
             self.manifest_after_press = restarted.graph.manifest
 

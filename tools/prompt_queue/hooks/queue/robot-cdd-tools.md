@@ -49,7 +49,7 @@ TDD (`tdd`) supplements every implementation fidelity and the hardening fideliti
 
 ## Pattern overlays
 
-The lead names the overlays that fit the architecture of the code a card changes, chosen for the session with `ticket.choose_overlays`:
+The lead names the overlays that fit the architecture of the code a card changes, chosen for the session with `pattern-overlays.choose`:
 
 | Overlay | For |
 |---|---|

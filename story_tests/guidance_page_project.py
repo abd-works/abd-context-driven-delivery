@@ -38,7 +38,7 @@ CHECKOUT_FLOW_PRACTICES = {"stories": True, "ddd": True, "clean_engineering": Fa
 TOOLSETS = (
     "space.session.sessions:Sessions",
     "space.session.session:Session",
-    "harness.guidance.session_stages:Stage",
+    "harness.guidance.session_stages:SessionStage",
     "harness.guidance.practice:Practice",
     "harness.guidance.formats:Formats",
     "space.session.practices.rules_chosen:SessionRulesChosen",
@@ -48,6 +48,8 @@ TOOLSETS = (
     "harness.panes.panes:PaneLayout",
     "harness.panes.panes:Pane",
     "harness.graph.graph:Graph",
+    "harness.graph.pattern_overlays:PatternOverlays",
+    "harness.graph.pattern_overlays:PatternOverlay",
 )
 
 

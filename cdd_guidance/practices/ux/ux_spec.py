@@ -299,7 +299,7 @@ with description("Ux ensure_javascript tool"):
                 expect((self.session.practices["ux"].folder / "design-canvas" / "version-1" / "project" / "canvas.json").exists()).to(equal(False))
 
             with it("should stop with the pattern's runtime check when the project's step library lacks the story runtime"):
-                self.session.choose_overlays(["lern_domain_driven"])
+                self.session.pattern_overlays.choose(["lern_domain_driven"])
                 expect(lambda: self.ux.render_story_canvas()).to(raise_error(FixturesNotBuilt, contain("story-test.ts")))
 
             with it("should stop before it makes the session's graph current, so a render that stops reads no graph"):

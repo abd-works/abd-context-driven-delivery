@@ -47,7 +47,7 @@ from space.kanban.ticket_choices import FormatNotOfferedError as TicketFormatNot
 from harness.guidance.practice import FidelityNotInPractice, FormatNotOfferedError as SessionFormatNotOfferedError  # noqa: E402
 from space.kanban.board_practices import PracticeNotFoundError  # noqa: E402
 from space.session import Sessions  # noqa: E402
-from space.session.session import NotAPatternError
+from harness.graph.pattern_overlays import NotAPatternError  # noqa: E402
 from harness.guidance.practices import UnknownPracticeError  # noqa: E402
 
 from space.kanban.board_tools_examples import CHECKED_GRAPH, DISCOVERY_DONE, JUDGED_REPORT, ProjectTools, STORY_MAP_GRAPH, WHOLE_STORIES_GRAPH, column_of, next_action_of, reports_of, files_listed_under_workpath, session_file_of, sign_up, ticket_names_in, ticket_of, violation_counts_of, write_judged_files  # noqa: E402
@@ -221,6 +221,11 @@ def moves(project: ProjectTools, *directions: str) -> list[dict]:
     """pet-visits moved in each of directions in turn, next or previous: each move's answer."""
     pet_visits(project)
     return [project.call(f"ticket.move_{direction}", ticket="pet-visits") for direction in directions]
+
+
+def _applied(project: ProjectTools) -> list[str]:
+    """The patterns pet-visits' session lays on its graph, as pattern-overlays.show answers them, in name order."""
+    return sorted(overlay["name"] for overlay in project.call("pattern-overlays.show", session=session_file_of("pet-visits"))["every"] if overlay["applied"])
 
 
 with description("the board tools") as self:
@@ -657,54 +662,64 @@ with description("the board tools") as self:
             with it("should refuse a child whose title gives no name"):
                 expect(lambda: self.project.call("ticket.add_child", ticket="pet-visits", title="日本語")).to(raise_error(TitleNamesNothingError))
 
-        with context("that overlays a pattern nobody registered on a ticket's graph"):
+        # (S) Person --> Choose Session Practices And Overlays: the pattern overlays are the session's own
+        # (session.pattern_overlays), reached by the ticket's session.json; pet-visits' session is the one they work in.
+        with context("that overlays a pattern nobody registered on a session's graph"):
             with it("should refuse it, naming the pattern and the patterns there are"):
-                choosing = lambda: self.project.call("ticket.choose_overlays", ticket="pet-visits", overlays=["no_such_pattern"])
+                choosing = lambda: self.project.call("pattern-overlays.choose", session=session_file_of("pet-visits"), names=["no_such_pattern"])
                 expect(choosing).to(raise_error(NotAPatternError, contain("no_such_pattern", "lern_domain_driven")))
 
         # (S) Person --> Choose Session Practices And Overlays: a press on a pattern's chip, in the guidance panel or the
-        # chat bar, turns that pattern alone on or off, so a press in one window never undoes another window's choice.
-        with context("that presses a pattern's chip while another pattern is chosen"):
+        # chat bar, lays that pattern alone on or takes it off, so a press in one window never undoes another window's choice.
+        with context("that presses a pattern's chip while another pattern is applied"):
             with before.each:
-                self.project.call("ticket.choose_overlays", ticket="pet-visits", overlays=["cdd_architecture"])
+                self.project.call("pattern-overlays.choose", session=session_file_of("pet-visits"), names=["cdd_architecture"])
 
-            with it("should overlay a pattern not chosen beside the one chosen"):
-                choices = self.project.call("ticket.toggle_overlay", ticket="pet-visits", pattern="lern_domain_driven")
-                expect(sorted(choice["pattern"] for choice in choices if choice["is_chosen"])).to(equal(["cdd_architecture", "lern_domain_driven"]))
+            with it("should lay a pattern not applied beside the one applied"):
+                self.project.call("pattern-overlay.apply", session=session_file_of("pet-visits"), name="lern_domain_driven", is_applied=True)
+                expect(_applied(self.project)).to(equal(["cdd_architecture", "lern_domain_driven"]))
 
-            with it("should take the chosen pattern off when pressed again"):
-                choices = self.project.call("ticket.toggle_overlay", ticket="pet-visits", pattern="cdd_architecture")
-                expect([choice["pattern"] for choice in choices if choice["is_chosen"]]).to(equal([]))
+            with it("should answer the pattern pressed, applied"):
+                pressed = self.project.call("pattern-overlay.apply", session=session_file_of("pet-visits"), name="lern_domain_driven", is_applied=True)
+                expect([pressed["name"], pressed["applied"]]).to(equal(["lern_domain_driven", True]))
 
-            with it("should refuse a name that is no pattern, keeping the one chosen"):
-                expect(lambda: self.project.call("ticket.toggle_overlay", ticket="pet-visits", pattern="no_such_pattern")).to(raise_error(NotAPatternError))
-                expect([choice["pattern"] for choice in self.project.call("ticket.overlay_choices", ticket="pet-visits") if choice["is_chosen"]]).to(equal(["cdd_architecture"]))
+            with it("should take the applied pattern off when pressed again"):
+                self.project.call("pattern-overlay.apply", session=session_file_of("pet-visits"), name="cdd_architecture", is_applied=False)
+                expect(_applied(self.project)).to(equal([]))
 
-        # (S) Person --> Choose Session Practices And Overlays: the guidance panel's Add folder overlays the pattern kept
+            with it("should refuse a name that is no pattern, keeping the one applied"):
+                expect(lambda: self.project.call("pattern-overlay.apply", session=session_file_of("pet-visits"), name="no_such_pattern", is_applied=True)).to(raise_error(NotAPatternError))
+                expect(_applied(self.project)).to(equal(["cdd_architecture"]))
+
+        # (S) Person --> Choose Session Practices And Overlays: the guidance panel's Add folder lays on the pattern kept
         # in the folder picked.
         with context("that adds a pattern's folder"):
             with before.each:
-                self.project.call("ticket.choose_overlays", ticket="pet-visits", overlays=["cdd_architecture"])
+                self.project.call("pattern-overlays.choose", session=session_file_of("pet-visits"), names=["cdd_architecture"])
 
-            with it("should overlay the pattern the folder keeps beside the one chosen"):
-                choices = self.project.call("ticket.add_overlay_folder", ticket="pet-visits", folder=str(PATTERNS_FOLDER / "lern_domain_driven"))
-                expect(sorted(choice["pattern"] for choice in choices if choice["is_chosen"])).to(equal(["cdd_architecture", "lern_domain_driven"]))
+            with it("should lay the pattern the folder keeps beside the one applied"):
+                self.project.call("pattern-overlays.add_from_folder", session=session_file_of("pet-visits"), folder=str(PATTERNS_FOLDER / "lern_domain_driven"))
+                expect(_applied(self.project)).to(equal(["cdd_architecture", "lern_domain_driven"]))
 
-            with it("should keep a pattern already chosen chosen once"):
-                choices = self.project.call("ticket.add_overlay_folder", ticket="pet-visits", folder=str(PATTERNS_FOLDER / "cdd_architecture"))
-                expect([choice["pattern"] for choice in choices if choice["is_chosen"]]).to(equal(["cdd_architecture"]))
+            with it("should answer the pattern the folder keeps, with its folder"):
+                added = self.project.call("pattern-overlays.add_from_folder", session=session_file_of("pet-visits"), folder=str(PATTERNS_FOLDER / "lern_domain_driven"))
+                expect([added["name"], added["folder"].endswith("lern_domain_driven")]).to(equal(["lern_domain_driven", True]))
+
+            with it("should keep a pattern already applied applied once"):
+                self.project.call("pattern-overlays.add_from_folder", session=session_file_of("pet-visits"), folder=str(PATTERNS_FOLDER / "cdd_architecture"))
+                expect(_applied(self.project)).to(equal(["cdd_architecture"]))
 
             with it("should refuse a folder that keeps no pattern, naming the patterns there are"):
                 (self.project.root / "src").mkdir(exist_ok=True)
-                expect(lambda: self.project.call("ticket.add_overlay_folder", ticket="pet-visits", folder="src")).to(raise_error(NotAPatternError, contain("src", "lern_domain_driven")))
+                expect(lambda: self.project.call("pattern-overlays.add_from_folder", session=session_file_of("pet-visits"), folder="src")).to(raise_error(NotAPatternError, contain("src", "lern_domain_driven")))
 
             with it("should leave the overlays as they were after a folder that keeps no pattern"):
                 (self.project.root / "src").mkdir(exist_ok=True)
                 try:
-                    self.project.call("ticket.add_overlay_folder", ticket="pet-visits", folder="src")
+                    self.project.call("pattern-overlays.add_from_folder", session=session_file_of("pet-visits"), folder="src")
                 except NotAPatternError:
                     pass
-                expect([choice["pattern"] for choice in self.project.call("ticket.overlay_choices", ticket="pet-visits") if choice["is_chosen"]]).to(equal(["cdd_architecture"]))
+                expect(_applied(self.project)).to(equal(["cdd_architecture"]))
 
         with context("that pulls out a ticket that has no parent"):
             with it("should refuse it, naming the ticket"):
@@ -1836,7 +1851,7 @@ with description("the board tools") as self:
             names = set(self.project.server.tools)
             expect(names).to(equal({
                 "board.show", "board.show_after", "board.overview", "board.help", "board.folders", "board.save_again", "stage.set_wip_limit",
-                "ticket.create", "ticket.activate", "ticket.branch", "ticket.work_branch", "ticket.close_choices", "ticket.fidelity_files", "ticket.files_under_workpath", "ticket.format_choices", "ticket.choose_formats", "ticket.overlay_choices", "ticket.choose_overlays", "ticket.toggle_overlay", "ticket.add_overlay_folder", "ticket.move_next", "ticket.move_previous", "ticket.move_to", "ticket.close", "ticket.archive", "ticket.violations", "ticket.violations_of", "ticket.show", "ticket.assign_chat",
+                "ticket.create", "ticket.activate", "ticket.branch", "ticket.work_branch", "ticket.close_choices", "ticket.fidelity_files", "ticket.files_under_workpath", "ticket.format_choices", "ticket.choose_formats", "ticket.move_next", "ticket.move_previous", "ticket.move_to", "ticket.close", "ticket.archive", "ticket.violations", "ticket.violations_of", "ticket.show", "ticket.assign_chat",
                 "ticket.edit_text", "ticket.tag", "ticket.delete", "ticket.add_child", "ticket.pull_out", "ticket.reassign_parent", "ticket.move_before", "ticket.drop_in_stage",
                 "fidelity-progress.report", "fidelity-progress.accept_violation", "fidelity-progress.reopen_violation", "fidelity-progress.files", "fidelity-progress.help",
                 "sessions.current", "sessions.switch", "sessions.open", "sessions.show", "session.close", "session.append_log", "session.mark_loop", "session.read_loop",
@@ -1844,7 +1859,7 @@ with description("the board tools") as self:
                 "session.reveal_file", "session.diagram_link", "session.page_files_folder", "session.choose_folder",
                 "session.guidance_selection", "session.guidance_selection_after", "session.graph_nodes_shown", "session.graph_violation_totals", "session.record_test_tier", "session.hand_edit_refusal",
                 "session.write_handoff", "session.read_handoff_format", "session.read_cdr_format", "session.list_cdrs", "session.write_cdr",
-                "practice.enable", "fidelity.choose_format",
+                "practice.enable", "fidelity.choose_format", "pattern-overlays.show", "pattern-overlays.add_from_folder", "pattern-overlays.choose", "pattern-overlay.apply",
                 "backlog-item.create", "backlog-item.start", "backlog-item.start_under", "backlog-item.edit_text", "backlog-item.move_before",
                 "backlog-item.move_after", "backlog-item.nest_under", "backlog-item.leave_parent", "backlog-item.delete",
             }))

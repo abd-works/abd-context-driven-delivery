@@ -634,7 +634,7 @@ class ReportFile:
         """The rules a scanner checks now, with the overlays the graph was saved with; a saved graph keeps the hits of a
         scanner deleted since it was saved. The patterns the session's project works with answer, as its graph would,
         without making the session's whole graph, which a board read of every ticket would otherwise make for each."""
-        return set(self._session.pattern_overlays(self._checked_graph.overlays).checks_of(self._practice))
+        return set(self._session.pattern_overlays.checks_of(self._practice, self._checked_graph.overlays))
 
     def _judged(self) -> dict[str, list[ListedViolation]]:
         """Each rule the judgment fails, once however many judged files fail it, with its findings on the nodes they

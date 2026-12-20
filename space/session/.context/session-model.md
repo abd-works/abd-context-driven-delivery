@@ -297,7 +297,8 @@ One named piece of work in a project, its record (session.json, idea file) kept 
 + show(): Session
 + add_tag(word: str): None
 + keep_text(text: str): None
-+ choose_overlays(overlays: list[str]): None
++ << composition >> pattern_overlays: PatternOverlays
+	// every pattern the project works with, and those laid on the graph (harness/graph)
 + selection: SelectionPath | None
 	// the node the parent pane selected and the path taken to it (Increment 3)
 + select(path: SelectionPath): Session

@@ -49,6 +49,8 @@ TOOLSETS = (
     "space.session.session:Session",
     "space.session.sessions:Sessions",
     "harness.guidance.practice:Practice",
+    "harness.graph.pattern_overlays:PatternOverlays",
+    "harness.graph.pattern_overlays:PatternOverlay",
     "harness.chat.comments:Comments",
     "harness.chat.comments:Comment",
     "harness.chat.chat:Chat",
@@ -78,6 +80,7 @@ class DomainTier:
             Chat=Chat,
             Comments=Comments,
             Comment=Comment,
+            PatternOverlays=SimpleNamespace(load=lambda session: sessions.named(session).pattern_overlays),
             sessions=sessions,
             Validate=lambda: Validate(sessions.current()),
             Generate=lambda: Generate(sessions.current()),
@@ -147,6 +150,7 @@ class ServerTier:
             Chat=ChatTools(cdd),
             Comments=CommentsTools(cdd),
             Comment=CommentTools(cdd),
+            PatternOverlays=PatternOverlaysTools(cdd),
             Board=BoardTools(cdd),
             Stage=StageTools(cdd),
             Ticket=TicketTools(cdd),
@@ -185,7 +189,7 @@ class CddTools:
             "ticket.show",
             "ticket.close_choices",
             "ticket.format_choices",
-            "ticket.overlay_choices",
+            "pattern-overlays.show",
             "ticket.fidelity_files",
             "ticket.files_under_workpath",
             *(
@@ -545,6 +549,30 @@ class CommentsHandle:
         if operation.startswith("_"):
             raise AttributeError(operation)
         return lambda **arguments: self._cdd.call(f"comments.{operation}", chat=self.chat_id, **arguments)
+
+
+class PatternOverlaysTools:
+    """The pattern-overlays tools: each takes the session whose overlays they are by its session.json."""
+
+    def __init__(self, cdd: CddTools) -> None:
+        self._cdd = cdd
+
+    def load(self, session: str) -> PatternOverlaysHandle:
+        return PatternOverlaysHandle(self._cdd, session)
+
+
+class PatternOverlaysHandle:
+    """One session's pattern overlays, by its name. Each operation is the pattern-overlays tool of its name, called with
+    the session's session.json."""
+
+    def __init__(self, cdd: CddTools, session: str) -> None:
+        self._cdd = cdd
+        self.session_file = f".sessions/{session}/session.json"
+
+    def __getattr__(self, operation: str) -> Any:
+        if operation.startswith("_"):
+            raise AttributeError(operation)
+        return lambda **arguments: self._cdd.call(f"pattern-overlays.{operation}", session=self.session_file, **arguments)
 
 
 class CommentTools:

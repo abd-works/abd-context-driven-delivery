@@ -13,7 +13,7 @@ import cdd_guidance.patterns  # noqa: F401 - registers the patterns CDD ships
 from cdd_guidance.actions.generate.generate import Generate
 from harness.agent_tools.tool_call import ToolCall
 from space.session import Sessions
-from space.session.session import NotAPatternError
+from harness.graph.pattern_overlays import NotAPatternError
 from space.session.spec_support.throwaway_project import OPEN_PROJECTS, ThrowawayProject
 from space.session.spec_support.copied_tree import copy_tree
 
@@ -28,7 +28,7 @@ def _session(project: Path, overlays: list[str]):
     """A session of project overlaying overlays, and the session word a call names it by."""
     (project / ".git").mkdir()
     session = Sessions(project).create("models", project)
-    session.choose_overlays(overlays)
+    session.pattern_overlays.choose(overlays)
     return session, f"session={(project / '.sessions' / 'models' / 'session.json').as_posix()}"
 
 
@@ -47,10 +47,10 @@ with description("an action in a session that overlays its project's own pattern
             self.rules = self.generate.rules_to_follow
 
         with it("should offer the project's own pattern to choose"):
-            expect(self.session.pattern_overlays([]).names).to(contain("acme_domain_driven"))
+            expect(self.session.pattern_overlays.names).to(contain("acme_domain_driven"))
 
         with it("should refuse the pattern the project disables"):
-            expect(lambda: self.session.choose_overlays(["lern_domain_driven"])).to(raise_error(NotAPatternError))
+            expect(lambda: self.session.pattern_overlays.choose(["lern_domain_driven"])).to(raise_error(NotAPatternError))
 
         with it("should hold the agent to the pattern's shared rules"):
             expect(self.generate.brief.overlay_rules()).to(contain("root-saves-itself"))
@@ -68,7 +68,7 @@ with description("an action in a session that overlays its project's own pattern
             self.generate = Generate().for_call(ToolCall({"guidance": f"ddd-model {word}"}, self.project))
 
         with it("should not offer the first project's pattern"):
-            expect("acme_domain_driven" in self.session.pattern_overlays([]).names).to(equal(False))
+            expect("acme_domain_driven" in self.session.pattern_overlays.names).to(equal(False))
 
         with it("should keep the practice's rule"):
             expect(self.generate.rules_to_follow).to(contain(_REPLACED))
