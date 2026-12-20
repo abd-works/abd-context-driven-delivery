@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import os
 import re
+import shutil
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -43,8 +44,10 @@ def is_built(tool: NodeTool, tools: SchemaNodeTools, template: Path | None) -> b
         return True
     if tool.verb == "rename":
         return tools.is_root(tool.node_type) and tools.path_of(tool.node_type).endswith("/")
+    if tool.verb == "remove":
+        return tools.path_of(tool.node_type).endswith("/") or (not tools.path_of(tool.node_type) and template is not None)
     if tool.verb.startswith(("add_to_", "edit_in_")):
-        if tools.path_of(tool.node_type) or template is None:
+        if template is None:
             return False
         listed = ListLines.of(template, relationship_fields(tools.schema, tool.node_type))
         return listed.line_of(tool.target) is not None and (tool.verb.startswith("edit_in_") or listed.told_apart(tool.target))
@@ -164,6 +167,10 @@ class ListLines:
         has_header = own.header == 0 or any(owner == header.index for owner, _ in read)
         return at, [] if has_header else [header.text.rstrip()]
 
+    def wrote(self, line: str) -> bool:
+        """Whether a line of the template's top level could have written line."""
+        return self._owner(line, 0) is not None
+
     def written(self, field_name: str, item: str) -> str:
         own = self.line_of(field_name)
         return f"{own.before}{item}{own.after}".rstrip()
@@ -191,7 +198,7 @@ class ListLines:
         fixed = [candidate for candidate in self.template if candidate.field is None and candidate.header == header and candidate.index != 0
                  and candidate.before.strip() and (line.startswith(candidate.before) if "{{" in candidate.text else line.rstrip() == candidate.text.rstrip())]
         listed = [candidate for candidate in self.template if candidate.field is not None and candidate.header == header
-                  and candidate.before.strip() and line.startswith(candidate.before) and line.endswith(candidate.after)]
+                  and candidate.before.strip() and (line.startswith(candidate.before) or line.rstrip() == candidate.before.rstrip()) and line.endswith(candidate.after)]
         longest = max((len(candidate.before) for candidate in listed), default=0)
         fixed = [candidate for candidate in fixed if len(candidate.before) > longest]
         if fixed:
@@ -389,7 +396,8 @@ class PatternNode:
         if not listed.told_apart(tool.target):
             raise ItemsNotToldApart(tool.target)
         lines = placed.lines()
-        at, header = listed.insert_at(lines, placed.start, placed.end, tool.target)
+        start, end = self._own_lines(placed, listed, lines)
+        at, header = listed.insert_at(lines, start, end, tool.target)
         lines[at:at] = header + [listed.written(tool.target, item) for item in items]
         placed.file.write_text("\n".join(lines) + "\n", encoding="utf-8")
         return self.placed(tool.node_type, identity).shown(self.project)
@@ -404,18 +412,42 @@ class PatternNode:
         placed = self.placed(tool.node_type, identity)
         listed = self._list_lines(tool)
         lines = placed.lines()
+        start, end = self._own_lines(placed, listed, lines)
         if position:
             if not listed.told_apart(tool.target):
                 raise ItemsNotToldApart(tool.target)
-            held = listed.items(lines, placed.start, placed.end, tool.target)
+            held = listed.items(lines, start, end, tool.target)
             found = held[position - 1] if 0 < position <= len(held) else None
         else:
-            found = next((held for held in listed.items(lines, placed.start, placed.end, tool.target, by_key=True) if held.key == key), None)
+            found = next((held for held in listed.items(lines, start, end, tool.target, by_key=True) if held.key == key), None)
         if found is None:
             raise ItemNotHeld(tool.target, identity, key or position)
         lines[found.first:found.end] = [listed.written(tool.target, item)]
         placed.file.write_text("\n".join(lines) + "\n", encoding="utf-8")
         return self.placed(tool.node_type, identity).shown(self.project)
+
+    def remove(self, tool: NodeTool, identity: str) -> dict:
+        """Take the node at identity out of the project: the folder it is, every file under it with it, or the lines of
+        its block in its owner's file; answer what was removed. A node the project does not hold is refused before
+        anything is removed (*OwnerNotHeld*)."""
+        placed = self.placed(tool.node_type, identity)
+        if placed.folder is not None:
+            shutil.rmtree(placed.folder)
+            return {"type": tool.node_type, "node": identity, "removed": placed.folder.relative_to(self.project).as_posix()}
+        lines = placed.lines()
+        del lines[placed.start:placed.end]
+        placed.file.write_text("\n".join(lines).rstrip("\n") + "\n", encoding="utf-8")
+        return {"type": tool.node_type, "node": identity, "removed": f"{placed.file.relative_to(self.project).as_posix()}:{placed.start + 1}"}
+
+    @staticmethod
+    def _own_lines(placed: Placed, listed: ListLines, lines: list[str]) -> tuple[int, int]:
+        """The lines a node's list fields are read from, as ListLines reads a block, after its first line: a block's own,
+        or, for a node that is a whole file, such as a practice overlay's schema, the lines its template writes at the
+        file's top, up to the first line no template line wrote (the node types under its header)."""
+        if placed.start is not None:
+            return placed.start, placed.end
+        end = next((index for index, line in enumerate(lines) if line.strip() and not listed.wrote(line)), len(lines))
+        return -1, end
 
     def _list_lines(self, tool: NodeTool) -> ListLines:
         template = self.files.template(self.practice, tool.node_type)

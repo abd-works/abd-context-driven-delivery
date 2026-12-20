@@ -91,6 +91,8 @@ class NodeToolOperation:
                 return nodes.edit(tool, node, arguments[tool.target])
             if tool.verb == "rename":
                 return nodes.rename(tool, node, arguments["name"])
+            if tool.verb == "remove":
+                return nodes.remove(tool, node)
             if tool.verb.startswith("add_to_"):
                 return nodes.add_to(tool, node, arguments[tool.target])
             given = {name: value for name, value in arguments.items() if value not in ("", None, [])}
@@ -131,6 +133,9 @@ class NodeToolOperation:
             return (f"Rename the {kind} at node, its path identity, to name: its folder moves, each file named after it moves with it, and every "
                     f"markdown link beside its folder that reached them is pointed where they are now; answer it at its new path identity. "
                     f"A name another {kind} holds, or a {kind} the project does not hold, is refused before anything moves.")
+        if tool.verb == "remove":
+            return (f"Remove the {kind} at node, its path identity, from the project: the folder it is, with every file under it, or its "
+                    f"lines in its owner's file; answer what was removed. A {kind} the project does not hold is refused before anything is removed.")
         if tool.verb.startswith("add_to_"):
             return (f"Add each line of {tool.target}, in order, to the {tool.target} of the {kind} at node, its path identity, after the ones it "
                     f"holds, or where its template puts the first, and answer it. A {kind} the project does not hold is refused before any line is written.")

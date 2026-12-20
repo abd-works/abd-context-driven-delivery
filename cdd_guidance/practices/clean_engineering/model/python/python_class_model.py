@@ -289,6 +289,10 @@ class PythonClass(CodeClass):
         except SyntaxError as error:
             raise UnreadableSource(f"{file} is left as it was: Python would not load the edit at line {error.lineno}: {error.msg}") from error
 
+    def decorator_names(self, stereotypes: list[str]) -> list[str]:
+        """Each of stereotypes as the decorator Python marks the class with, `agent_toolset` of `Agent Toolset`."""
+        return [snake_case_decorator(each) for each in stereotypes]
+
     def needs_import(self, lines: list[str], name: str, file: str) -> bool:
         """Whether file, of lines, reads name only once it imports it: no builtin, and nothing the file imports, declares
         or assigns at its top level (*PythonImports*)."""

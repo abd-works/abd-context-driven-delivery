@@ -176,6 +176,44 @@ with description("the CDD overlay's node tools") as self:
             missing = lambda: _tool(self.toolsets, "cdd-overlay-node-type.add_to_comments", self.project, node="demo_tool/clean_engineering/noView", comments=["x"])
             expect(missing).to(raise_error(OwnerNotHeld))
 
+    # Card 0a1680370efc: no served tool edited a practice overlay's header, nor removed a practice overlay, though
+    # cdd_overlay's schema gives every type a remove and the header is a list field of its schema.
+    with description("a practice overlay's header and its removal, called on a project"):
+        with before.each:
+            self.project = Path(SPEC_FOLDERS.made(prefix="overlay-header-"))
+            _tool(self.toolsets, "cdd-overlay.new", self.project, name="demo_tool")
+            _tool(self.toolsets, "cdd-overlay.new_cdd_practice_overlay", self.project, node="demo_tool", practice="clean_engineering", schema="model/schema.yaml",
+                  header=["demo_tool overlay on clean_engineering.", "", " two spaces after the #"])
+            _tool(self.toolsets, "cdd-practice-overlay.new_cdd_overlay_node_type", self.project, node="demo_tool/clean_engineering", name="demoView", refinesType="class",
+                  comments=["recognised by: a view file"])
+            self.schema = self.project / "cdd_guidance/patterns/demo_tool/practices/clean_engineering/model/schema.yaml"
+            self.node = "demo_tool/clean_engineering"
+
+        with after.each:
+            shutil.rmtree(self.project, ignore_errors=True)
+
+        with it("should publish the header's edit_in and add_to, and remove"):
+            expect(self.toolsets.tools).to(have_keys("cdd-practice-overlay.edit_in_header", "cdd-practice-overlay.add_to_header", "cdd-practice-overlay.remove"))
+
+        with it("should write the header line at a position again, the node types' comments left as they are"):
+            _tool(self.toolsets, "cdd-practice-overlay.edit_in_header", self.project, node=self.node, position=3, item="one space after the #")
+            expect(self.schema.read_text(encoding="utf-8")).to(contain(
+                "# demo_tool overlay on clean_engineering.\n#\n# one space after the #\n\n\ndemoView:\n  # recognised by: a view file\n  - is: class"))
+
+        with it("should add a header line after the header lines it holds"):
+            _tool(self.toolsets, "cdd-practice-overlay.add_to_header", self.project, node=self.node, header=["Extend only."])
+            expect(self.schema.read_text(encoding="utf-8")).to(contain("#  two spaces after the #\n# Extend only.\n\n\ndemoView:"))
+
+        with it("should remove its folder and answer what was removed"):
+            removed = _tool(self.toolsets, "cdd-practice-overlay.remove", self.project, node=self.node)
+            expect([removed["removed"], (self.project / "cdd_guidance/patterns/demo_tool/practices/clean_engineering").exists()]).to(
+                equal(["cdd_guidance/patterns/demo_tool/practices/clean_engineering", False]))
+
+        with it("should refuse a practice overlay the project does not hold, removing nothing"):
+            missing = lambda: _tool(self.toolsets, "cdd-practice-overlay.remove", self.project, node="demo_tool/ddd")
+            expect(missing).to(raise_error(OwnerNotHeld))
+            expect(self.schema.is_file()).to(be_true)
+
     with description("a node type's fields, links and constraints, called on a project"):
         with before.each:
             self.project = Path(SPEC_FOLDERS.made(prefix="overlay-items-"))

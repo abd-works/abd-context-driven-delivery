@@ -1,11 +1,11 @@
-#  CDD guidance pattern overlay on clean_engineering. The pattern class is cdd_guidance/patterns/cdd_guidance_pattern/
-#  cdd_guidance_pattern.py (CddGuidancePattern), which builds on cdd_tool (builds_on), so a graph applies cdd_tool first
-#  and this schema refines its node types by their bare keys (is: cddDomainClass). Extend only.
+# CDD guidance pattern overlay on clean_engineering. The pattern class is cdd_guidance/patterns/cdd_guidance_pattern/
+# cdd_guidance_pattern.py (CddGuidancePattern), which builds on cdd_tool (builds_on), so a graph applies cdd_tool first
+# and this schema refines its node types by their bare keys (is: cddDomainClass). Extend only.
 #
-#  A piece of guidance is a CDD tool whose domain class is a practice, a supplement or a pattern: what it adds to the CDD
-#  tool pattern is its document, the sections and rules read from it, the rule examples, templates and worked examples
-#  beside it, and the catalogue it is registered in. Every rule of the CDD tool pattern holds on a refined type through
-#  its base type. owns: and link: mean what they mean in cdd_tool's schema.
+# A piece of guidance is a CDD tool whose domain class is a practice, a supplement or a pattern: what it adds to the CDD
+# tool pattern is its document, the sections and rules read from it, the rule examples, templates and worked examples
+# beside it, and the catalogue it is registered in. Every rule of the CDD tool pattern holds on a refined type through
+# its base type. owns: and link: mean what they mean in cdd_tool's schema.
 
 
 cddGuidanceClass:

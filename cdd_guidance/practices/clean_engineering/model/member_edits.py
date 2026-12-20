@@ -196,10 +196,12 @@ class MemberEdits:
             lines = [start + members.assigned_at(held)]
         raise MemberAlreadyHeld(self._class, held, f"{file}:{lines[0] if lines else start}")
 
-    def refused_if_inherited(self, member: "Property | Operation") -> None:
+    def refused_if_inherited(self, member: "Property | Operation", declaration: str = "") -> None:
         """Refuse member, about to be added to the class, when a class it extends, at any depth, declares one of its name
         (*MemberInherited*), naming the nearest such class and the line that declares it: the member would be added with
-        no body, so it would hide the one inherited as the program runs (issue 270). A constructor is each class's own.
+        no body, so it would hide the one inherited as the program runs (issue 270). A constructor is each class's own,
+        and so is a value given, by declaration, to a field the class inherits, such as `builds_on = ("cdd_tool",)` on a
+        pattern: it has no body to lose, and is how a class says its own value of the field (card 0a1680370efc).
         The classes it extends are read as their code is now (``refused_if_related_changed``): a member given a base by hand
         since the graph read it was not seen, and the stub hid it (card cfdeb2b4f07b). The class's own code is not
         refused here: its write takes a hand edit in as the file holds it (``WritesWaiting.edited_as_read``), where a
@@ -213,7 +215,7 @@ class MemberEdits:
         local = Name(member.name).kebab
         for base in self._class.references.classes_extended(self._node):
             held = next((each for each in self._members_of(base) if each.local_name == local), None)
-            if held is not None:
+            if held is not None and not (held.type == "Property" and _gives_a_value(declaration)):
                 raise MemberInherited(self._class, held.name, base.name, f"{held.source.file}:{held.source.start_line}")
 
     def refused_if_field_unknown(self, member: "Property | Operation") -> None:
@@ -557,3 +559,11 @@ def _parameter_declared(declared: DeclaredParameter, order: int, held: Optional[
     type_hint = declared.type_hint or (held.type_hint if held is not None else "")
     default = (held.default if held is not None else "") if declared.default is None else declared.default
     return Parameter(f"{declared.name}{'?' if declared.optional else ''}", order, type_hint, default)
+
+
+def _gives_a_value(declaration: str) -> bool:
+    """Whether declaration declares a field with a value of its own, `kind: str = "runner"`, not an operation."""
+    if not declaration:
+        return False
+    declared = MemberDeclaration.read(declaration)
+    return not declared.is_operation and bool(declared.default)
