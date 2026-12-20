@@ -10,8 +10,9 @@ from harness.agent_tools.tool_call import ToolCall, ToolRequest
 from harness.graph.graph_build import BuildTask
 from space.session.area_files import AreaFiles
 from space.session.files.session_files import EmptyPathNamedError
+from space.session.validation.changed_artifact import CHECKED_BY_WORKER, CHECKED_BY_WORKER_GONE
 from space.session.session_filter import SessionFilter
-from space.kanban.changed_artifact_examples import ONE_SUB_EPIC_MAP, README, STORY_MAP, checkout_flow_of, edit, reports_written, seed_checkout_flow
+from space.kanban.changed_artifact_examples import ONE_SUB_EPIC_MAP, README, STORY_MAP, checked_by_worker, checkout_flow_of, edit, reports_written, seed_checkout_flow, worker_done
 
 # Seed: the folder the story map sits in, as the Files app's file menu names it.
 CONTEXT_FOLDER = ".context"
@@ -170,10 +171,8 @@ class StaleGraph:
 
 
 def reports_once_checked(project, session, seconds: float = 120.0) -> int:
-    """The reports written once the checks the session put off are done, or when seconds have passed."""
-    deadline = time.monotonic() + seconds
-    while session.put_off_checks.is_busy and time.monotonic() < deadline:
-        time.sleep(0.02)
+    """The reports written once the session's after-edit worker is done, or when seconds have passed."""
+    worker_done(session, seconds)
     return len(reports_written(project))
 
 
@@ -194,7 +193,7 @@ with description("ChangedArtifact") as self:
         with before.all:
             self.project = seed_checkout_flow()
             edit(self.project, STORY_MAP, ONE_SUB_EPIC_MAP)
-            self.checked = checkout_flow_of(self.project).check_changed_artifact(CONTEXT_FOLDER)
+            self.checked = checked_by_worker(checkout_flow_of(self.project), CONTEXT_FOLDER)
 
         with after.all:
             self.project.close()
@@ -209,7 +208,7 @@ with description("ChangedArtifact") as self:
         with before.all:
             self.project = seed_checkout_flow()
             edit(self.project, f"{DOCS_FOLDER}/{README}", "# Shop" + chr(10))
-            self.checked = checkout_flow_of(self.project).check_changed_artifact(DOCS_FOLDER)
+            self.checked = checked_by_worker(checkout_flow_of(self.project), DOCS_FOLDER)
 
         with after.all:
             self.project.close()
@@ -225,9 +224,9 @@ with description("ChangedArtifact") as self:
             edit(self.project, STORY_MAP, ONE_SUB_EPIC_MAP)
             self.session = checkout_flow_of(self.project)
             with patch.object(SessionFilter, "area_files", AreaFiles(["shop/cart.py"], [])):
-                self.after_edit = self.session.check_changed_artifact(STORY_MAP)
+                self.after_edit = checked_by_worker(self.session, STORY_MAP)
                 self.reports_after_edit = len(reports_written(self.project))
-                self.by_person = self.session.check_changed_artifact(STORY_MAP, named_by_person=True)
+                self.by_person = checked_by_worker(self.session, STORY_MAP, named_by_person=True)
 
         with after.all:
             self.project.close()
@@ -250,7 +249,7 @@ with description("ChangedArtifact") as self:
             session = checkout_flow_of(self.project)
             self.builds = BuildsAsked(session)
             chat_call = ToolCall({"path": CONTEXT_FOLDER}, self.project.root, ToolRequest(answers_a_chat=True))
-            self.checked = session.check_changed_artifact(CONTEXT_FOLDER, call=chat_call)
+            self.checked = checked_by_worker(session, CONTEXT_FOLDER, call=chat_call)
 
         with after.all:
             self.project.close()
@@ -262,7 +261,7 @@ with description("ChangedArtifact") as self:
             with before.all:
                 self.steps_before = len(self.builds.steps)
                 edit(self.project, STORY_MAP, ONE_SUB_EPIC_MAP + chr(10))
-                checkout_flow_of(self.project).check_changed_artifact(STORY_MAP, call=ToolCall({"path": STORY_MAP}, self.project.root, ToolRequest(answers_a_chat=True)))
+                checked_by_worker(checkout_flow_of(self.project), STORY_MAP, call=ToolCall({"path": STORY_MAP}, self.project.root, ToolRequest(answers_a_chat=True)))
 
             # One refresh reads the edit before its fidelities are decided; the validate checks what it left (Ripple-3).
             # The read runs no rule; its rules run after it, a step at a time (card 9eb5fa46b8a1).
@@ -279,7 +278,7 @@ with description("ChangedArtifact") as self:
             self.whole = WholeHeld(self.session)
             self.refreshes = RefreshesJoining(self.session)
             self.builds = BuildsAsked(self.session)
-            self.checked = self.session.check_changed_artifact(STORY_MAP)
+            self.checked = checked_by_worker(self.session, STORY_MAP)
 
         with after.all:
             self.project.close()
@@ -319,7 +318,8 @@ with description("ChangedArtifact") as self:
                 expect(self.whole.times - self.times_before).to(equal(1))
 
     # Defect #121: with four robots editing at once, every after-edit check waited on the graph's changing lock behind
-    # the refresh another check was running, each holding a server thread for over ten minutes.
+    # the refresh another check was running, each holding a server thread for over ten minutes. Card bdf717056bba: every
+    # check now runs on the session's after-edit worker, so none holds a server thread or the call that asked for it.
     with context("that arrives while another call is changing the session's graph"):
         with before.all:
             self.project = seed_checkout_flow()
@@ -337,10 +337,10 @@ with description("ChangedArtifact") as self:
             self.project.close()
 
         with it("should answer at once, never waiting for the graph"):
-            expect(self.seconds).to(be_below(1.0))
+            expect(self.seconds).to(be_below(0.1))
 
-        with it("should say the file is checked once the graph is changed"):
-            expect(self.checked.put_off).to(equal("the session's graph is being changed by another call; the file is checked once that change ends"))
+        with it("should say the session's after-edit worker checks the file"):
+            expect(self.checked.put_off).to(equal(CHECKED_BY_WORKER))
 
         with it("should check it with no fidelity yet"):
             expect(self.checked.checked).to(be_empty)
@@ -360,14 +360,12 @@ with description("ChangedArtifact") as self:
             edit(self.project, STORY_MAP, ONE_SUB_EPIC_MAP)
             session = checkout_flow_of(self.project)
             build = BuildHeldOpen(session)
-            first = threading.Thread(target=session.check_changed_artifact, args=(STORY_MAP,), daemon=True)
-            first.start()
+            session.check_changed_artifact(STORY_MAP)
             build.started.wait(10.0)
             started = time.monotonic()
             self.checked = session.check_changed_artifact(STORY_MAP)
             self.seconds = time.monotonic() - started
             build.let_go()
-            first.join(30.0)
             self.reports_after = reports_once_checked(self.project, session)
 
         with after.all:
@@ -376,11 +374,32 @@ with description("ChangedArtifact") as self:
         with it("should answer within its budget, never waiting on the running build"):
             expect(self.seconds).to(be_below(0.1))
 
-        with it("should say the file is checked once the graph is changed"):
-            expect(self.checked.put_off).to(equal("the session's graph is being changed by another call; the file is checked once that change ends"))
+        with it("should say the session's after-edit worker checks the file"):
+            expect(self.checked.put_off).to(equal(CHECKED_BY_WORKER))
 
         with it("should check the file once the running build ends, both checks saving their reports"):
             expect(self.reports_after).to(equal(2))
+
+    # The person, 2026-12-20: a chat's run of edits is checked once the run is done, not after every small edit.
+    with context("of a file edited three times while the worker runs another check"):
+        with before.all:
+            self.project = seed_checkout_flow()
+            edit(self.project, STORY_MAP, ONE_SUB_EPIC_MAP)
+            session = checkout_flow_of(self.project)
+            build = BuildHeldOpen(session)
+            session.check_changed_artifact(CONTEXT_FOLDER)
+            build.started.wait(10.0)
+            self.builds = BuildsAsked(session)
+            for _ in range(3):
+                session.check_changed_artifact(STORY_MAP)
+            build.let_go()
+            worker_done(session)
+
+        with after.all:
+            self.project.close()
+
+        with it("should check it once, once the check before it is done"):
+            expect(self.builds.steps.count("refresh")).to(equal(1))
 
     # Defect #135: an after-edit check passed the put-off gate, then waited over ten minutes on the graph's lock, which
     # the put-off checks' thread took between the check's first refresh and its validate's refresh. Card 9eb5fa46b8a1
@@ -392,7 +411,7 @@ with description("ChangedArtifact") as self:
             edit(self.project, STORY_MAP, ONE_SUB_EPIC_MAP)
             session = checkout_flow_of(self.project)
             self.other_call = other_call = ChangingAfterFirstRefresh(session, seconds=0.05)
-            self.checked = session.check_changed_artifact(STORY_MAP)
+            self.checked = checked_by_worker(session, STORY_MAP)
             self.ended_at = time.monotonic()
             other_call.let_go()
 
@@ -414,7 +433,7 @@ with description("ChangedArtifact") as self:
             self.session = checkout_flow_of(self.project)
             StaleGraph(self.session, STORY_MAP)
             self.builds = BuildsAsked(self.session)
-            self.checked = self.session.check_changed_artifact(STORY_MAP)
+            self.checked = checked_by_worker(self.session, STORY_MAP)
 
         with after.all:
             self.project.close()
@@ -436,10 +455,10 @@ with description("ChangedArtifact") as self:
             self.project = seed_checkout_flow()
             edit(self.project, STORY_MAP, ONE_SUB_EPIC_MAP)
             self.session = checkout_flow_of(self.project)
-            self.session.check_changed_artifact(STORY_MAP)
+            checked_by_worker(self.session, STORY_MAP)
             self.read_before = len(nodes_read_from(self.session, STORY_MAP))
             (self.project.root / STORY_MAP).unlink()
-            self.checked = self.session.check_changed_artifact(STORY_MAP)
+            self.checked = checked_by_worker(self.session, STORY_MAP)
 
         with after.all:
             self.project.close()
@@ -458,8 +477,9 @@ with description("ChangedArtifact") as self:
             self.project = seed_checkout_flow()
             edit(self.project, STORY_MAP, ONE_SUB_EPIC_MAP)
             self.session = checkout_flow_of(self.project)
-            self.session.check_changed_artifact(STORY_MAP)
+            checked_by_worker(self.session, STORY_MAP)
             self.session.delete_file(STORY_MAP)
+            worker_done(self.session)
 
         with after.all:
             self.project.close()
@@ -488,6 +508,6 @@ with description("ChangedArtifact") as self:
         with it("should refuse an empty path at once"):
             expect(lambda: self.session.check_changed_artifact("")).to(raise_error(EmptyPathNamedError))
 
-        with it("should say a path not there is dropped from the graph once the change ends, not checked"):
+        with it("should say a path not there is dropped from the graph by the session's after-edit worker, not checked"):
             gone = self.session.check_changed_artifact("no/such/file.md")
-            expect(gone.put_off).to(equal("the session's graph is being changed by another call; the path is not there, so the graph drops what it read from it once that change ends"))
+            expect(gone.put_off).to(equal(CHECKED_BY_WORKER_GONE))

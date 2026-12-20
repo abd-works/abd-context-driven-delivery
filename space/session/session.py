@@ -44,7 +44,7 @@ from space.session.session_record import SESSION_FILE, SessionFields, SessionRec
 from space.session.session_filter import Area, AreaFileAdded, AreaNode, SessionFilter
 from space.session.test_tiers import TestTiers
 from space.session.validation.accepted_violations import ACCEPTED_VIOLATIONS_FILE, AcceptedViolations
-from space.session.validation.changed_artifact import ChangedArtifact, PutOffChecks
+from space.session.validation.changed_artifact import AfterEditChecks, ChangedArtifact
 from space.work_state import COMPLETE_FOLDER, SESSIONS_FOLDER
 
 if TYPE_CHECKING:
@@ -140,12 +140,11 @@ class SessionFileTools:
         ChangedArtifact(self, path).check()
         return deleted
 
-    @long_call
     @mcp
     @agent_tool
     @noSessionLog
     def check_changed_artifact(self, path: str, named_by_person: bool = False, call: ToolCall | None = None) -> ChangedArtifact:
-        """Run the graph rules on path, a file just edited or a file or folder the Files app's file menu validates, named as read_file names it, with no explicit validate: Validate runs on that path alone for each fidelity the session's guidance selection shows, of a practice the session works on, that declares it (for a folder, any file in it), saving a report and logging its validate line, so the chat bar's violation count follows the edit. Returns the file and the slug of each fidelity checked; none for a file no such fidelity declares, or one outside the session's roots. The chat bar calls it after each edit the agent makes. Once the session has areas, a file none of them holds is not checked after an edit; named_by_person says the person chose the path, as the file menu's Validate does, so it is checked wherever it lies."""
+        """Run the graph rules on path, a file just edited or a file or folder the Files app's file menu validates, named as read_file names it, with no explicit validate: Validate runs on that path alone for each fidelity the session's guidance selection shows, of a practice the session works on, that declares it (for a folder, any file in it), saving a report and logging its validate line, so the chat bar's violation count follows the edit. It answers at once, saying the session's after-edit worker checks the path once the checks before it are done; the worker reads the file into the session's graph, runs the rules and logs the validate line, one check after the other, each path once however often it was edited meanwhile. A path outside the session's roots is checked by none, put off for nothing. The chat bar calls it after each edit the agent makes. Once the session has areas, a file none of them holds is not checked after an edit; named_by_person says the person chose the path, as the file menu's Validate does, so it is checked wherever it lies."""
         return ChangedArtifact(self, path, call, named_by_person).check()
 
     @idempotent
@@ -636,8 +635,8 @@ class Session(SessionFileTools, SessionExplorer, SessionGuidanceTools, SessionTe
         self.log = SessionLog(self)
         self.session_files = SessionFiles(self)
         self.chat_injections = ChatInjections(self)
-        # The after-edit checks put off while another call changes the session's graph.
-        self.put_off_checks = PutOffChecks(self)
+        # The session's after-edit worker, which runs every after-edit check one after the other.
+        self.after_edit_checks = AfterEditChecks(self)
         # The practices and graph this session keeps between calls, made when first asked for.
         self.session_practices = SessionPractices(self)
         self.session_graph = SessionGraph(self, self.session_practices)

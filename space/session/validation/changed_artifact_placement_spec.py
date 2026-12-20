@@ -13,6 +13,7 @@ from mamba import after, before, description, it
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 import cdd_guidance.actions  # noqa: F401 - registers the actions with the action catalogue
 from harness.graph.practice_files import PracticeFiles
+from space.kanban.changed_artifact_examples import checked_by_worker
 from space.session import Sessions
 from space.session.spec_support.throwaway_project import ExampleHome
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
@@ -37,7 +38,7 @@ with description("a BDD spec checked after an edit gives its examples bodies") a
             if stage not in [chosen.name for chosen in self.session.guidance.stages if chosen.is_selected]:
                 self.session.toggle_guidance("stage", stage)
         self.session.graph.load_files(str(work), ["bdd"], ["."])
-        self.before_edit = self.session.check_changed_artifact("work/basket/basket_spec.py").checked
+        self.before_edit = checked_by_worker(self.session, "work/basket/basket_spec.py").checked
         spec.write_text(_BODIES, encoding="utf-8")
         # Every file a practice is written in is worked out from every node it holds, about half a second a check on
         # this repository; the edited file's fidelity is decided from the nodes that name its lines alone.
@@ -49,7 +50,7 @@ with description("a BDD spec checked after an edit gives its examples bodies") a
             made(files, reading)
 
         with patch.object(PracticeFiles, "__init__", counted):
-            self.after_edit = self.session.check_changed_artifact("work/basket/basket_spec.py").checked
+            self.after_edit = checked_by_worker(self.session, "work/basket/basket_spec.py").checked
 
     with after.all:
         shutil.rmtree(self.repo, ignore_errors=True)

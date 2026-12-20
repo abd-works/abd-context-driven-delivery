@@ -5,6 +5,8 @@ Scenarios: story_tests/connect-sessions-across-channels-and-apps/check-work-in-g
 """
 from __future__ import annotations
 
+import time
+
 from space.kanban.board_tools_examples import ProjectTools, ticket_of, violation_counts_of
 from space.session import Sessions
 from space.session.session import Session
@@ -76,3 +78,17 @@ def reports_written(project: ProjectTools) -> list[str]:
     """The validation reports in checkout-flow's session folder."""
     folder = project.sessions / CHECKOUT_FLOW / "validation-reports"
     return sorted(report.name for report in folder.glob("*.md")) if folder.is_dir() else []
+
+
+def worker_done(session: Session, seconds: float = 120.0) -> None:
+    """Wait until the session's after-edit worker has run every check waiting (*AfterEditChecks*), or seconds have passed."""
+    deadline = time.monotonic() + seconds
+    while session.after_edit_checks.is_busy and time.monotonic() < deadline:
+        time.sleep(0.005)
+
+
+def checked_by_worker(session: Session, path: str, **asked):
+    """The check the session's after-edit worker ran for path, asked for as the chat bar asks for it, once it is done."""
+    session.check_changed_artifact(path, **asked)
+    worker_done(session)
+    return session.after_edit_checks.last_of(path)

@@ -5,6 +5,7 @@ the story tests of Explore Graph In Files App and Review Graph Violations In Fil
 
 from __future__ import annotations
 
+from space.kanban.changed_artifact_examples import checked_by_worker
 from space.kanban.session_board_examples import SessionSeed
 from space.kanban.graph_view_examples import CHECKOUT_FLOW, STORY_MAP, STORY_MAP_TEXT, TICKET_CODE, TICKET_TEXT, opened_entries, session_of
 from harness.graph.spec_support import node_sent
@@ -97,7 +98,7 @@ def checked_as_written(world, *paths: str) -> None:
     by names runs no rule until a check, so a view shows a file not checked as not checked, never as passing."""
     session = session_of(world)
     for path in paths:
-        session.check_changed_artifact(path=path, named_by_person=True)
+        checked_by_worker(session, path, named_by_person=True)
 
 
 def entries_in(world, paths: list[str], node_filter: dict | None = None) -> list[dict]:
