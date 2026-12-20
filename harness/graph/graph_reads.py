@@ -34,6 +34,7 @@ from harness.graph.settled_heap import SETTLED_HEAP
 from harness.graph.unchecked_files import FilesNotRead
 from harness.graph.uses_around import UsesAround
 from harness.graph.whole_check import BrokenInFile, WholeCheck
+from harness.process.folder_changes import FolderChanges
 from harness.process.whole_path import whole_path
 
 if TYPE_CHECKING:
@@ -246,6 +247,12 @@ class GraphReads:
         self.files_not_read = FilesNotRead(graph)
         # The folders the names were read from (``_folders_held``).
         self._folders_named: list[Path] = []
+        # The files written under the graph's folder since it was last made current, as Windows tells them
+        # (*FolderChanges*), begun before the first check of every file; and whether the manifest held keeps the files
+        # as that check found them, with every change told since read, so making the graph current looks at the files
+        # told alone. A manifest saved by an earlier process, or opened again by names, is checked whole first.
+        self._changes: FolderChanges | None = None
+        self._changes_told_since_check = False
         # The files the last load of named files named (``edited_files``, ``load_practice_roots``), with every file a
         # refresh named since, kept apart from the graph's scope, which keeps only its last read's: a stale graph not
         # opened by names reads them all again (``_named_read_again_stale``), so a failed refresh, which left the scope
@@ -318,6 +325,7 @@ class GraphReads:
             graph.scope = LoadScope(folder, [])
             self._loaded_named = graph.scope
             graph.manifest = None
+            self._changes_told_since_check = False
             self.opened_by_names = False
             EditsLeftHalfway(graph).settled()
             if graph.files_waiting.graph is graph:
@@ -806,6 +814,9 @@ class GraphReads:
         sources = GraphSources(graph)
         if graph.manifest is None:
             return self.open_names(folder)
+        if self._changes_told_read(sources):
+            return None
+        self._changes_watched(graph.manifest.project)
         gone = [str(folder) for folder in self._folders_named if not folder.is_dir()]
         if gone:
             self._folders_named = [folder for folder in self._folders_named if folder.is_dir()]
@@ -819,7 +830,57 @@ class GraphReads:
             return check.rebuilt
         self._read_changed(check)
         self._names_held_again()
+        self._changes_told_since_check = self._changes is not None
         return None
+
+    def _changes_watched(self, project: Path) -> None:
+        """Begin taking the files written under project from now on, before every file is checked, so a file written
+        while the check runs is told at the next; the changes told before are let go of, since the check looks at
+        every file."""
+        changes = self._changes
+        if changes is not None and changes.folder == project:
+            changes.taken()
+            return
+        if changes is not None:
+            changes.close()
+        self._changes = FolderChanges.of(project)
+
+    def _changes_told_read(self, sources: GraphSources) -> bool:
+        """Read again the files Windows told written since the graph was last made current (*FolderChanges*), in place
+        of looking at every file: those the manifest keeps, and those added that hold a practice's names; whether that
+        made the graph current. Not when no check of every file ran while the changes were taken, Windows lost some, a
+        folder holding a kept file was renamed or removed, or the practices or overlays the graph was read for
+        changed: every file is then checked, as before. With none told, the manifest held is kept as it is, so what a
+        reading worked out from it still holds (*FilesNotRead* ``is_any_of``)."""
+        graph, changes = self._graph, self._changes
+        manifest = graph.manifest
+        if not self._changes_told_since_check or changes is None or changes.folder != manifest.project or sources.key.differences_from(manifest.graph_key):
+            return False
+        told = changes.taken()
+        if told is None:
+            return False
+        key, project = manifest.file_key, manifest.project
+        kept, added = [], []
+        for name in told:
+            if name == ".git" or name.startswith(".git/"):
+                continue
+            if key.state_of(name) is not None:
+                kept.append(name)
+                continue
+            path = project / name
+            if path.is_file():
+                added.append(name)
+            elif not path.is_dir() and key.holds_under(name):
+                return False
+        if added:
+            with WALKS.walked_once():
+                names = {whole_path(path) for practice in graph.practices.chosen for path in practice.reading.files_of_names()}
+            kept += [name for name in added if whole_path(project / name) in names]
+        if kept:
+            self._read_changed(manifest.checked_among([project / name for name in kept]))
+        if kept or added:
+            self._names_held_again()
+        return True
 
     def _read_changed(self, check: ManifestCheck) -> None:
         """Read again the files check found changed, added, or removed, in one refresh whose save, with the manifest

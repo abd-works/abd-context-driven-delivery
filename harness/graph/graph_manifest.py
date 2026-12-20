@@ -201,6 +201,36 @@ class FileKey:
         removed = [name for name in self._states if name not in states]
         return FileCheck(changed, added, removed, FileKey(self._project, states, checked_ns))
 
+    def checked_among(self, files: Iterable[Path]) -> FileCheck:
+        """files, those told written since the last check, compared with this key, each hashed: changed, added or
+        removed among them alone, and the key with each kept as it is now. Every other file is kept as it was, since
+        nothing told it written (*FolderChanges*)."""
+        states = dict(self._states)
+        changed: list[str] = []
+        added: list[str] = []
+        removed: list[str] = []
+        for path in files:
+            name = self.name_of(Path(path))
+            kept = self._states.get(name)
+            state = self._state_now(Path(path), None, every=True)
+            if state is None:
+                if kept is not None:
+                    removed.append(name)
+                    states.pop(name)
+            elif kept is None:
+                added.append(name)
+                states[name] = state
+            else:
+                if state.content_hash != kept.content_hash:
+                    changed.append(name)
+                states[name] = state
+        return FileCheck(changed, added, removed, FileKey(self._project, states, self._checked_ns))
+
+    def holds_under(self, folder: str) -> bool:
+        """Whether the key keeps a file under folder, a path from the project, as a folder renamed or removed did."""
+        under = folder.rstrip("/") + "/"
+        return any(name.startswith(under) for name in self._states)
+
     def changed_among(self, files: Iterable[Path]) -> list[str]:
         """Each of files, by its path from the project, whose content is not what this key keeps, or that the key does
         not keep, hashing only those whose size or time changed: what a graph reading only files must read again. A file
@@ -484,6 +514,12 @@ class GraphManifest:
         found = self.file_key.checked(files, every)
         manifest = GraphManifest(self.project, graph_key, found.key, git_key, True)
         return ManifestCheck(self._rebuilt_for(found), found, manifest)
+
+    def checked_among(self, files: Iterable[Path]) -> ManifestCheck:
+        """Compare this manifest with files alone, those told written since the last check (``FileKey.checked_among``):
+        the files among them changed, added and removed, and the manifest keeping them as they are now."""
+        found = self.file_key.checked_among(files)
+        return ManifestCheck(None, found, GraphManifest(self.project, self.graph_key, found.key, self.git_key, self._hashed_since_open))
 
     def _rebuilt_for(self, found: FileCheck) -> GraphRebuilt | None:
         """A whole rebuild when more than a quarter of the files the graph reads now changed, were added or were

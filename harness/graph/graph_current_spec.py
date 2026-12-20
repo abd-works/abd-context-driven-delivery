@@ -204,6 +204,61 @@ with description("a graph made current before it is read"):
             state = self.build.runs[0].manifest.file_key.state_of("src/item_3.py")
             expect(state.content_hash).to(equal(content_hash(self.folder / "src" / "item_3.py")))
 
+    with context("held as saved, made current once, then made current again with nothing changed since"):
+
+        with before.all:
+            self.folder = _working_copy()
+            self.graph, self.build = _held_as_saved(self.folder)
+            self.graph.current()
+            self.manifest = self.graph.manifest
+            self.rebuilt = self.graph.current()
+
+        with it("should keep the manifest it held, looking at no file, since nothing under its folder was written"):
+            expect(self.graph.manifest is self.manifest).to(equal(True))
+
+        with it("should run no build"):
+            expect(self.build.runs).to(equal([]))
+
+    with context("held as saved, made current once, then made current again after one file was written"):
+
+        with before.all:
+            self.folder = _working_copy()
+            self.graph, self.build = _held_as_saved(self.folder)
+            self.graph.current()
+            _write(self.folder, "src/item_5.py", "class Item5:\n    def sell(self) -> None:\n        return None\n")
+            self.graph.current()
+
+        with it("should run one refresh naming exactly that file"):
+            expect([(run.step, run.named) for run in self.build.runs]).to(equal([(BuildStep.REFRESH, ["src/item_5.py"])]))
+
+        with it("should keep that file in its manifest as it is now"):
+            expect(self.graph.manifest.file_key.state_of("src/item_5.py").content_hash).to(equal(content_hash(self.folder / "src" / "item_5.py")))
+
+        with context("then made current again after that file was removed"):
+
+            with before.all:
+                self.build.runs.clear()
+                (self.folder / "src" / "item_5.py").unlink()
+                self.graph.current()
+
+            with it("should run one refresh naming the file removed, so its nodes go"):
+                expect([(run.step, run.named) for run in self.build.runs]).to(equal([(BuildStep.REFRESH, ["src/item_5.py"])]))
+
+            with it("should keep that file in its manifest no more"):
+                expect(self.graph.manifest.file_key.state_of("src/item_5.py")).to(be_none)
+
+    with context("held as saved, made current once, then made current again after its folder of code was renamed"):
+
+        with before.all:
+            self.folder = _working_copy()
+            self.graph, self.build = _held_as_saved(self.folder)
+            self.graph.current()
+            os.replace(self.folder / "src", self.folder / "code")
+            self.graph.current()
+
+        with it("should read again the old folder and every file it kept under it, which are gone"):
+            expect(sorted(name for run in self.build.runs for name in run.named or [])).to(equal(["src", *sorted(f"src/{name}.py" for name in _CLASSES)]))
+
     with context("held as saved with its story map in this process, with the story map changed since"):
 
         with before.all:
