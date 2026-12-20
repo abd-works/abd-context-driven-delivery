@@ -5,22 +5,22 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { GuidanceSelectionData, SessionData } from '@cdd/space/session/session';
-import type { PaneData } from '@cdd/harness/panes/pane';
-import type { ChatData } from '@cdd/harness/chat/chat';
-import type { FixSendingData } from '@cdd/space/session/fix-sending';
-import { NO_CHAT_CONNECTED } from '@session-app/fix-sending-view';
+import type { GuidanceSelectionData, SessionData } from '../../../space/session/web/generated/session';
+import type { PaneData } from '../../../harness/panes/web/generated/pane';
+import type { ChatData } from '../../../harness/chat/web/generated/chat';
+import type { FixSendingData } from '../../../space/session/web/generated/fix-sending';
+import { NO_CHAT_CONNECTED } from '@session-web/fix-sending-view';
 
 // The Knowledge Graph's own page is proven in knowledge-graph-pane.test.tsx; here it says what the page gives it, and
 // stops drawing once told to.
 const graph = vi.hoisted(() => ({ fails: false, made: 0 }));
 // One pane header context for every load of the page, so the Knowledge Graph's stand-in, made once, puts its actions
 // in the header of the page each test loads anew.
-vi.mock('@panes-app/pane-actions', async (original) => await original());
+vi.mock('@panes-web/pane-actions', async (original) => await original());
 // Its header holds what the real pane puts there (knowledge-graph-pane.test.tsx): its window's toggle and Force reload.
 vi.mock('../knowledge_graph/KnowledgeGraphPane', async () => {
   const { useEffect, useState } = await import('react');
-  const { PaneActions, PaneSync, usePaneParent } = await import('@panes-app/pane-actions');
+  const { PaneActions, PaneSync, usePaneParent } = await import('@panes-web/pane-actions');
   const { WindowSyncBar } = await import('@cdd/harness/windows/window-sync-bar');
   const { SiteNav } = await import('../knowledge_graph/SiteNav');
   const { sync } = await import('../knowledge_graph/graph/graph-page');

@@ -1,5 +1,5 @@
-import { CommentClientGenerated } from '@cdd/harness/chat/comment'
-import { CommentsClientGenerated, type CommentSubjectData, type SubjectCommentData } from '@cdd/harness/chat/comments'
+import { CommentClientGenerated } from '../../../../../../harness/chat/web/generated/comment'
+import { CommentsClientGenerated, type CommentSubjectData, type SubjectCommentData } from '../../../../../../harness/chat/web/generated/comments'
 import type { CommentComposing, CommentHandling, CommentTarget } from '@comment-box/comment-box-view'
 
 import type { BoardPage } from '../board/board-page'

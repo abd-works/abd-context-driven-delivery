@@ -1,7 +1,7 @@
 import { CddNotReadError } from '@cdd/cdd-shared';
-import type { ChatData } from '@cdd/harness/chat/chat';
-import { useFixSending } from '@cdd/space/session/fix-sending-views';
-import type { FixSendingClientGenerated, FixSendingData } from '@cdd/space/session/fix-sending';
+import type { ChatData } from '../../../harness/chat/web/generated/chat';
+import { useFixSending } from './generated/fix-sending-views';
+import type { FixSendingClientGenerated, FixSendingData } from './generated/fix-sending';
 
 type FixSendingViewProps = {
   fixSending: FixSendingClientGenerated;

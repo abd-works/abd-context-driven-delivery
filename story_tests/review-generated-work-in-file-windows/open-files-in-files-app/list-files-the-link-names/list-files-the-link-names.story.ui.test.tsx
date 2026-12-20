@@ -10,7 +10,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { CddApi } from '@cdd/cdd-shared'
-import type { FileEntryData } from '@cdd/space/session/session'
+import type { FileEntryData } from '../../../../space/session/web/generated/session'
 
 import type { FilesPage } from '../../../../panel/apps/guidance_panel/shared/files/files-page'
 import { openedInPanel, pageOf } from '../../../../panel/apps/guidance_panel/shared/files/panel-of-files'

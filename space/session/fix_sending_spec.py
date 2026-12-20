@@ -2,7 +2,7 @@
 the guidance panel and the CDD Kanban both read and turn, and which a chat's comments are sent by. The
 scenarios are replayed by
 story_tests/interact-with-generated-content-using-guidance-panel/send-work-to-chat/send-work-to-chat.story.domain.spec.py;
-the panel's view by space/session/app/fix-sending-view.spec.ts."""
+the panel's view by space/session/web/fix-sending-view.spec.ts."""
 
 import json
 import threading

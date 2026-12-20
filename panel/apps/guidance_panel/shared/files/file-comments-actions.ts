@@ -1,4 +1,4 @@
-import type { FileCommentData } from '@cdd/harness/chat/comments'
+import type { FileCommentData } from '../../../../../harness/chat/web/generated/comments'
 import { NOT_SENT, SENT_TO_CHAT, type FixOne, type FixOutcome, type FixRule } from '../source/violation-prompt'
 import type { CommentComposing, CommentHandling } from '@comment-box/comment-box-view'
 

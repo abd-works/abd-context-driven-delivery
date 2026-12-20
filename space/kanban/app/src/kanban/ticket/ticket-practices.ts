@@ -1,4 +1,4 @@
-import { PracticeClientGenerated } from '@cdd/harness/guidance/practice'
+import { PracticeClientGenerated } from '../../../../../../harness/guidance/web/generated/practice'
 
 import type { BoardPage } from '../board/board-page'
 import type { TicketClient } from './ticket-client'

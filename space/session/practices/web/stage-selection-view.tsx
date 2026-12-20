@@ -1,4 +1,4 @@
-import type { SessionStageData } from '@cdd/harness/guidance/session-stage'
+import type { SessionStageData } from '../../../../harness/guidance/web/generated/session-stage'
 
 // The chat bar's icon for each stage (harness/chat-ui/pane/hooks/chat-bar/stage-client.ts STAGE_ICONS), so a stage looks
 // the same on the bar and here. A page short of room, as the Files app's bar, hides the name in its own styles.

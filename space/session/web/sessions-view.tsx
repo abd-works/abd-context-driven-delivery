@@ -1,4 +1,4 @@
-import type { SessionData } from '@cdd/space/session/session'
+import type { SessionData } from './generated/session'
 
 type SessionsViewProps = {
   session: SessionData | null

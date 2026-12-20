@@ -2,8 +2,8 @@ import { createElement } from 'react'
 import { renderToString } from 'react-dom/server'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 
-import { TicketClientGenerated } from '@cdd/space/kanban/ticket'
-import { TicketViewGenerated } from '@cdd/space/kanban/ticket-views'
+import { TicketClientGenerated } from '../../../../web/generated/ticket'
+import { TicketViewGenerated } from '../../../../web/generated/ticket-views'
 import { BoardOnProject, ticketOn } from 'test-utils/board-page-support'
 
 let board: BoardOnProject

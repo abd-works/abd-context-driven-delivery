@@ -1,5 +1,5 @@
-import type { NodeSourceData } from '@cdd/harness/graph/graph'
-import type { FileViolationData, SessionFileData } from '@cdd/space/session/session'
+import type { NodeSourceData } from '../../../../../harness/graph/web/generated/graph'
+import type { FileViolationData, SessionFileData } from '../../../../../space/session/web/generated/session'
 import type { SourceRule } from '../source/SourceView'
 import type { SourceCallout } from '../source/source-callouts'
 import type { SourceLines } from '../source/source-folding'

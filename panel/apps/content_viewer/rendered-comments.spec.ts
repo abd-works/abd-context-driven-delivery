@@ -5,7 +5,7 @@
 // comment-in-rendered-view.story.ui_e2e_spec.py beside those scenarios.
 import { describe, expect, it } from 'vitest'
 
-import type { FileCommentData } from '@cdd/space/session/session'
+import type { FileCommentData } from '../../../space/session/web/generated/session'
 
 import { markdownPage } from './markdown-page'
 import { RENDERED_CALLOUT_BLOCK } from './rendered-callouts'

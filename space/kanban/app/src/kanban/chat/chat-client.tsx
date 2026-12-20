@@ -1,6 +1,6 @@
 import { HeldCall } from '@cdd/cdd-browser-api'
-import { ChatClientGenerated, type ChatData } from '@cdd/harness/chat/chat'
-import { FixSendingClientGenerated } from '@cdd/space/session/fix-sending'
+import { ChatClientGenerated, type ChatData } from '../../../../../../harness/chat/web/generated/chat'
+import { FixSendingClientGenerated } from '../../../../../session/web/generated/fix-sending'
 
 import type { BoardApi } from '../board/board-api'
 import type { BoardStore } from '../shared/board-store'

@@ -18,6 +18,8 @@ from space.session.area_files import AreaFiles
 from space.session.session import SessionNotFoundError
 from space.session.files.file_manager import FileChangedSinceReadError, FileEntry, PathOutsideRootsError, SessionRecordWriteRefused, VersionControlPathRefused
 from space.session.files.file_deletion import ReadOnlyDeleteRefused
+from harness.git.git import Git
+from space.session.files.working_copy_files import WorkingCopyFiles
 from space.session.files.session_files import NamedPathNotFoundError, PathOutsideAreasError, RootDeleteRefused
 from space.session.session_filter import SessionFilter
 from space.session.spec_support.attempts import attempted, raised
@@ -915,3 +917,32 @@ with description("the files of a session changed since its last commit") as self
         first = self.changed.files()
         (self.project.root / "src" / "new.py").write_text(CART_TEXT, encoding="utf-8")
         expect(self.changed.files()).to(equal(first))
+
+
+# The person, 2026-12-20: "put them where they should go in the domain folders ... and KG shows all files yes". The
+# TypeScript the installer generates from a Python package sits in the package's web/generated folder, which git
+# ignores, so the Files app and the knowledge graph list it only because the listing walks those folders.
+with description("the files of a working copy whose install generated TypeScript into a package's web package") as self:
+    with before.each:
+        self.tmp = SPEC_FOLDERS.temporary()
+        self.project = Path(self.tmp.name).resolve()
+        MockGit(self.project).make_clone()
+        (self.project / "src").mkdir()
+        (self.project / "src" / "cart.py").write_text(CART_TEXT, encoding="utf-8")
+        generated = self.project / "src" / "web" / "generated"
+        generated.mkdir(parents=True)
+        (generated / "cart.ts").write_text("export class CartClientGenerated {}\n", encoding="utf-8")
+        (self.project / ".claude").mkdir()
+        (self.project / ".claude" / "settings.json").write_text("{}", encoding="utf-8")
+        listings = {("ls-files", "--deleted"): [], ("ls-files", "--cached", "--others", "--exclude-standard"): ["src/cart.py"]}
+        with patch.object(Git, "listed", lambda git, *args: listings[args]):
+            self.work = WorkingCopyFiles().work_under(self.project)
+
+    with after.each:
+        self.tmp.cleanup()
+
+    with it("should list the generated TypeScript beside the code git lists, though git ignores it"):
+        expect(self.work).to(contain("src/web/generated/cart.ts"))
+
+    with it("should still leave out what git ignores elsewhere, such as the install"):
+        expect(self.work).not_to(contain(".claude/settings.json"))

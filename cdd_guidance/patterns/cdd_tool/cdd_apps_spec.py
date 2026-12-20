@@ -46,13 +46,13 @@ def _view(name: str) -> str:
 
 
 def _installed(project: Path) -> None:
-    adapters = project / ".claude" / "language-adapters" / "typescript"
+    (project / ".claude" / "language-adapters" / "typescript").mkdir(parents=True)
     for module, object_file, text, view in (
         ("space/session", "session", _SESSION_TS, "SessionViewGenerated"),
         ("space/session", "sessions", _SESSIONS_TS, "SessionsViewGenerated"),
         ("harness/guidance", "session-stage", _STAGE_TS, "SessionStageViewGenerated"),
     ):
-        folder = adapters / module
+        folder = project / module / "web" / "generated"
         folder.mkdir(parents=True, exist_ok=True)
         (folder / f"{object_file}.ts").write_text(text, encoding="utf-8")
         (folder / f"{object_file}-views.tsx").write_text(_view(view), encoding="utf-8")
@@ -104,7 +104,7 @@ with description("the CDD apps of a project, each a folder of panel/apps"):
 
         with it("should make the page draw each generated view with the client the root made for it"):
             page = self.read("session-board-page.tsx")
-            expect(page).to(contain("import { SessionViewGenerated } from '@cdd/space/session/session-views'"))
+            expect(page).to(contain("import { SessionViewGenerated } from '../../../space/session/web/generated/session-views'"))
             expect(page).to(contain("<SessionViewGenerated client={app.session} />"))
             expect(page).to(contain("<SessionStageViewGenerated client={app.sessionStage} />"))
 
@@ -113,7 +113,7 @@ with description("the CDD apps of a project, each a folder of panel/apps"):
 
         with it("should make the server list the generated routes of each view's domain class"):
             server = self.read("server.ts")
-            expect(server).to(contain("import { sessionStageRoutes } from '@cdd/harness/guidance/session-stage'"))
+            expect(server).to(contain("import { sessionStageRoutes } from '../../../harness/guidance/web/generated/session-stage'"))
             expect(server).to(contain("...sessionRoutes,"))
 
         with it("should give the app the port it was asked for, in the ports file its server reads"):

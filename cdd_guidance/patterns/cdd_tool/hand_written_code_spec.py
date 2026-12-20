@@ -26,7 +26,7 @@ _COMMENTS_VIEWS = "export function CommentsViewGenerated(): ReactNode { return n
 
 
 def _installed(project: Path) -> None:
-    adapters = project / ".claude" / "language-adapters" / "typescript" / "harness" / "chat"
+    adapters = project / "harness" / "chat" / "web" / "generated"
     adapters.mkdir(parents=True)
     (adapters / "comments.ts").write_text(_COMMENTS_TS, encoding="utf-8")
     (adapters / "comments-views.tsx").write_text(_COMMENTS_VIEWS, encoding="utf-8")
@@ -53,13 +53,13 @@ with description("a class the installer generates for a CDD tool"):
         with context("and a hand-written client is scaffolded that sub-types it"):
             with before.each:
                 self.answer = self.client.new_cdd_hand_written_client("ChatComments")
-                self.text = (self.project / "harness" / "chat" / "app" / "chat-comments.ts").read_text(encoding="utf-8")
+                self.text = (self.project / "harness" / "chat" / "web" / "chat-comments.ts").read_text(encoding="utf-8")
 
-            with it("should write it beside the domain module, in its app folder, named after the class"):
-                expect(self.answer["file"]).to(equal("harness/chat/app/chat-comments.ts"))
+            with it("should write it beside the domain module, in its web package, named after the class"):
+                expect(self.answer["file"]).to(equal("harness/chat/web/chat-comments.ts"))
 
-            with it("should declare the class as a sub-type of the generated client, imported from the install"):
-                expect(self.text).to(contain("import { CommentsClientGenerated } from '@cdd/harness/chat/comments'"))
+            with it("should declare the class as a sub-type of the generated client, imported from its web/generated folder"):
+                expect(self.text).to(contain("import { CommentsClientGenerated } from './generated/comments'"))
                 expect(self.text).to(contain("export class ChatComments extends CommentsClientGenerated {"))
 
             with it("should carry the pattern's rules in its text, so the agent filling it need not remember them"):
@@ -72,7 +72,7 @@ with description("a class the installer generates for a CDD tool"):
         with context("and a hand-written client is scaffolded that wraps it"):
             with it("should hold the generated client it passes calls to, and extend nothing"):
                 self.client.new_cdd_hand_written_client("ChatComments", how="wraps")
-                text = (self.project / "harness" / "chat" / "app" / "chat-comments.ts").read_text(encoding="utf-8")
+                text = (self.project / "harness" / "chat" / "web" / "chat-comments.ts").read_text(encoding="utf-8")
                 expect(text).to(contain("export class ChatComments {"))
                 expect(text).to(contain("constructor(readonly generated: CommentsClientGenerated) {}"))
 
@@ -97,11 +97,11 @@ with description("a class the installer generates for a CDD tool"):
             self.answer = view.new_cdd_hand_written_view("ChatCommentsView")
             self.text = (self.project / self.answer["file"]).read_text(encoding="utf-8")
 
-        with it("should write it as a .tsx file in the domain module's app folder, named after the view"):
-            expect(self.answer["file"]).to(equal("harness/chat/app/chat-comments-view.tsx"))
+        with it("should write it as a .tsx file in the domain module's web package, named after the view"):
+            expect(self.answer["file"]).to(equal("harness/chat/web/chat-comments-view.tsx"))
 
-        with it("should import the generated view and its props from the install"):
-            expect(self.text).to(contain("import { CommentsViewGenerated, type CommentsViewProps } from '@cdd/harness/chat/comments-views'"))
+        with it("should import the generated view and its props from its web/generated folder"):
+            expect(self.text).to(contain("import { CommentsViewGenerated, type CommentsViewProps } from './generated/comments-views'"))
 
         with it("should draw the generated view with the client it is handed"):
             expect(self.text).to(contain("return <CommentsViewGenerated client={client} />"))

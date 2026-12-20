@@ -2,7 +2,7 @@
 practices each groups. The chat bar's stage buttons and the guidance panel's stage toggles each press one *SessionStage*."""
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Callable, ClassVar
+from typing import TYPE_CHECKING, Callable
 
 from harness.agent_tools import agent_tool, agent_toolset
 from harness.agent_tools.agent_tools import noSessionLog, tool_subject
@@ -12,7 +12,6 @@ from harness.guidance.stages import STAGES, ApproachStage
 from harness.installation.data_class import data_field, identity, language_adapter
 from harness.markdown import format as markdown_format
 from harness.mcp.mcp_annotations import mcp
-from harness.process.answer_reads import HeldForAnswer
 
 if TYPE_CHECKING:
     from harness.guidance.formats import Format
@@ -32,23 +31,13 @@ class UnknownStageError(LookupError):
 
 class Stages:
     """The stages of the CDD approach in one session, in the approach's order: each a grouping of the session's
-    practices' fidelities at that stage, enabled or not. Before anyone chose stages, the stage the session's ticket stands
-    in is the one enabled; the fidelities covered are those of the stages enabled, every stage's while none is."""
-
-    # The stage the session's ticket stands in, which the board keeps and registers how to read
-    # (``start_on_ticket_stage_with``). None registered, as in a process that loads no board, there is no such stage.
-    _ticket_stage: ClassVar[Callable[[Session], str]] = staticmethod(lambda session: "")
+    practices' fidelities at that stage, enabled or not. The session works its own knowledge graph apart from any board,
+    so the stages are what was chosen in it and nothing else: before anyone chose, none is enabled, and the fidelities
+    covered are those of the stages enabled, every stage's while none is."""
 
     def __init__(self, session: Session) -> None:
         self._session = session
-        # The ticket's stage, read once for each answer: reading it reads the board.
-        self._ticket_stage_read: HeldForAnswer[str] = HeldForAnswer()
         self._stages = [SessionStage(self, approach) for approach in STAGES]
-
-    @classmethod
-    def start_on_ticket_stage_with(cls, stage_of: Callable[[Session], str]) -> None:
-        """Have every session's stages read the stage its ticket stands in through stage_of, such as `Discovery`."""
-        cls._ticket_stage = staticmethod(stage_of)
 
     @property
     def session(self) -> Session:
@@ -69,19 +58,13 @@ class Stages:
     @property
     @data_field
     def is_chosen(self) -> bool:
-        """Whether stages were ever chosen for the session, none included: before that, the stage the session's ticket
-        is in shows enabled."""
+        """Whether stages were ever chosen for the session, none included: before that, none shows enabled."""
         return self._session.record.fields.guidance.stages is not None
 
     @property
     def enabled(self) -> list[str]:
-        """The names of the stages enabled; before anyone chose, the one the session's ticket stands in, when it stands
-        in one."""
-        saved = self._session.record.fields.guidance.stages
-        if saved is not None:
-            return list(saved)
-        stage = STAGES.of(self._ticket_stage_read.get(self._session.answer, lambda: self._ticket_stage(self._session)).lower())
-        return [stage.name] if stage is not None else []
+        """The names of the stages enabled; none before anyone chose."""
+        return list(self._session.record.fields.guidance.stages or [])
 
     @property
     @data_field
@@ -225,7 +208,7 @@ class SessionStage:
     @noSessionLog
     def enable(self, is_enabled: bool) -> SessionStage:
         """Enable this stage beside those enabled, or no longer, saved in its session's session.json, raising the
-        guidance version once; before anyone chose stages, beside the stage the session's ticket stands in. The stages
+        guidance version once. The stages
         enabled are read while session.json is held, so a press another chat or page makes at the same moment is kept
         beside this one."""
         def chosen() -> list[str]:

@@ -1,10 +1,10 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface } from 'claude-code'
 
-import type { FormatsData } from '@cdd/harness/guidance/formats'
-import type { PracticeData } from '@cdd/harness/guidance/practice'
-import type { SessionStageData } from '@cdd/harness/guidance/session-stage'
-import type { GuidanceSelectionData } from '@cdd/space/session/session'
+import type { FormatsData } from '../../../../guidance/web/generated/formats'
+import type { PracticeData } from '../../../../guidance/web/generated/practice'
+import type { SessionStageData } from '../../../../guidance/web/generated/session-stage'
+import type { GuidanceSelectionData } from '../../../../../space/session/web/generated/session'
 
 import { shownAsFailure } from '../error-display/failure-client'
 import { callTool } from '../shared/cdd-tool'

@@ -4,8 +4,8 @@
 // (space/session/files/file_steps.py, file_steps_spec.py); the page draws each where it is sent and opens no call of its own.
 import { describe, expect, it } from 'vitest'
 
-import type { NodeSourceData } from '@cdd/harness/graph/graph'
-import type { SessionFileData } from '@cdd/space/session/session'
+import type { NodeSourceData } from '../../../../../harness/graph/web/generated/graph'
+import type { SessionFileData } from '../../../../../space/session/web/generated/session'
 
 import { calloutsOf, isStoryTest, sourceOf } from './source-of-file'
 

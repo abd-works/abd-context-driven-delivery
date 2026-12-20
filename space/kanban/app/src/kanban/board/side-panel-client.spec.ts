@@ -3,7 +3,7 @@ import { join } from 'node:path'
 
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 
-import type { ReportRuleData } from '@cdd/space/kanban/ticket'
+import type { ReportRuleData } from '../../../../web/generated/ticket'
 import { BoardOnProject, ticketOn as shownTicket } from 'test-utils/board-page-support'
 import { savedGraph } from 'test-utils/fixture-repo'
 import type { FidelityProgressClient } from '@src/kanban/ticket/fidelity-progress-client'

@@ -1,4 +1,4 @@
-import type { GuidanceSelectionData } from '@cdd/space/session/session'
+import type { GuidanceSelectionData } from '../../web/generated/session'
 
 type FilesShown = GuidanceSelectionData['files_shown']
 

@@ -4,7 +4,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 
 import type { CddApi } from '@cdd/cdd-shared'
-import type { FileEntryData } from '@cdd/space/session/session'
+import type { FileEntryData } from '../../../../../space/session/web/generated/session'
 
 import { entryClassesOf, publishedOf, treeOf, type FileFolder } from './file-bar'
 import { FilesPage } from './files-page'

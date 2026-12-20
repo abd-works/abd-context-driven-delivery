@@ -1,16 +1,16 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface } from 'claude-code'
 
-import type { BacklogItemOverviewData, BoardOverviewData, BoardPracticeData } from '@cdd/space/kanban/board'
-import type { FidelityProgressData } from '@cdd/space/kanban/fidelity-progress'
-import type { TicketData } from '@cdd/space/kanban/ticket'
+import type { BacklogItemOverviewData, BoardOverviewData, BoardPracticeData } from '../../../../../space/kanban/web/generated/board'
+import type { FidelityProgressData } from '../../../../../space/kanban/web/generated/fidelity-progress'
+import type { TicketData } from '../../../../../space/kanban/web/generated/ticket'
 
 import type { ChatBarJson } from '../../types'
 import { showFailure, shownAsFailure } from '../error-display/failure-client'
 import { reasonOf } from '../shared/reason'
 import { callTool, NO_TOOL } from '../shared/cdd-tool'
 import { debugCommandOf } from '../shared/debug-command'
-import type { GuidanceSelectionData } from '@cdd/space/session/session'
+import type { GuidanceSelectionData } from '../../../../../space/session/web/generated/session'
 
 import type { FormatChoice } from './format-choices-client'
 

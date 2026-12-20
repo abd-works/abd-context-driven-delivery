@@ -5,7 +5,7 @@
 // filter-all-uis-by-rules-and-violations/toggle-rules-and-violations/ (Toggle Rules And Violations).
 import { describe, expect, it } from 'vitest'
 
-import type { GuidanceSelectionData, SessionClientGenerated, SessionFileData } from '@cdd/space/session/session'
+import type { GuidanceSelectionData, SessionClientGenerated, SessionFileData } from '../../../../../space/session/web/generated/session'
 
 import { FileCallouts } from './file-callouts'
 import { FilesStore } from './files-state'

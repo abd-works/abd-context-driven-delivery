@@ -1,6 +1,6 @@
 import { useCallback } from 'react'
 
-import type { SessionFileData } from '@cdd/space/session/session'
+import type { SessionFileData } from '../../../space/session/web/generated/session'
 
 import { publishedOf } from '@guidance-panel/shared/files/file-bar'
 import { BoardLinkView, DrawioTabLinkView } from '@guidance-panel/shared/files/file-link-views'

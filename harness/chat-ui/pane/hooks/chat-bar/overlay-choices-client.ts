@@ -1,8 +1,8 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface } from 'claude-code'
 
-import type { PatternOverlayData } from '@cdd/harness/graph/pattern-overlay'
-import type { PatternOverlaysData } from '@cdd/harness/graph/pattern-overlays'
+import type { PatternOverlayData } from '../../../../graph/web/generated/pattern-overlay'
+import type { PatternOverlaysData } from '../../../../graph/web/generated/pattern-overlays'
 
 import type { OverlayChoicesJson } from '../../types'
 import { shownAsFailure } from '../error-display/failure-client'

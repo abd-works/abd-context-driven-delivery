@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 
-import type { NodeSourceData } from '@cdd/harness/graph/graph'
-import type { SessionFileData } from '@cdd/space/session/session'
+import type { NodeSourceData } from '../../../harness/graph/web/generated/graph'
+import type { SessionFileData } from '../../../space/session/web/generated/session'
 import { FixButton } from '@guidance-panel/shared/source/FixButton'
 import { SourceView, type SourceEditorInstance } from '@guidance-panel/shared/source/SourceView'
 import type { GoToFile } from '@guidance-panel/shared/source/source-callouts'

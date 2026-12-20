@@ -1,4 +1,4 @@
-import type { AreaNodeData } from '@cdd/space/session/session'
+import type { AreaNodeData } from '../../../../../session/web/generated/session'
 
 import type { BoardPage } from '../board/board-page'
 import type { FindingNode, ShownAreas } from '../shared/board-store'

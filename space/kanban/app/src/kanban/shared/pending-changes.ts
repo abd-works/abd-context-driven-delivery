@@ -1,5 +1,5 @@
-import type { BoardData, ColumnData } from '@cdd/space/kanban/board'
-import type { TicketData } from '@cdd/space/kanban/ticket'
+import type { BoardData, ColumnData } from '../../../../web/generated/board'
+import type { TicketData } from '../../../../web/generated/ticket'
 
 // A change a person made on the page that the server has not shown in a board read yet: how the board looks with it
 // made, and whether a read already shows it.

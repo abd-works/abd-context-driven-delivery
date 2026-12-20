@@ -1,7 +1,7 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface } from 'claude-code'
 
-import type { HelpData } from '@cdd/space/kanban/board'
+import type { HelpData } from '../../../../../space/kanban/web/generated/board'
 
 import type { FidelityHelpJson } from '../../types'
 import { shownAsFailure } from '../error-display/failure-client'

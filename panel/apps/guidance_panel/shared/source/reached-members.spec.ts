@@ -4,7 +4,7 @@
 // graph sent, so the page finds no call of its own.
 import { describe, expect, it } from 'vitest'
 
-import type { NodeSourceData, ReachedOnData } from '@cdd/harness/graph/graph'
+import type { NodeSourceData, ReachedOnData } from '../../../../../harness/graph/web/generated/graph'
 import { ReachedMembers } from './reached-members'
 import type { SourceCallout } from './source-callouts'
 

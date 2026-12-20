@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ReachedMembers } from './reached-members';
 import { LINE_HEIGHT, useCallouts, type CalloutsWithin, type GoToFile, type SourceCallout } from './source-callouts';
 import { foldMarkdownHeadings, keepHeadingFolds, useOpenAround, type SourceLines } from './source-folding';
-import type { NodeSourceData } from '@cdd/harness/graph/graph';
+import type { NodeSourceData } from '../../../../../harness/graph/web/generated/graph';
 import { FixButton } from './FixButton';
 import type { ViolationFixes } from './violation-prompt';
 import { NOT_CHECKED_YET, UNCHECKED, type ViolationFocus, type ViolationPlace } from '../graph/graph-selection';

@@ -12,7 +12,7 @@ import { NotSaved, RootShownWhole, type MadeNode, type NamesNewNodes, type NodeH
 import type { HeldNode } from '@cdd/harness/graph/root-nodes'
 import type { OpenNodesSent } from '@cdd/harness/graph/open-nodes'
 import type { EditsMadeOnPage } from '@cdd/harness/graph/root-reading'
-import { SessionClientGenerated } from '@cdd/space/session/session'
+import { SessionClientGenerated } from '../../../../space/session/web/generated/session'
 import { MAP_PAGES } from '@practices/stories/web/map-opened'
 
 // What an edit of the map answers: the map once its edit is made, or null when it was refused.

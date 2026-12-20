@@ -9,7 +9,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
-import type { ExplorerEntryData, NodeData } from '@cdd/harness/graph/graph'
+import type { ExplorerEntryData, NodeData } from '../../../../harness/graph/web/generated/graph'
 
 import { FilesPage } from '../../../../panel/apps/guidance_panel/shared/files/files-page'
 import { linkTo } from '../../../../panel/apps/guidance_panel/shared/files/panel-of-files'

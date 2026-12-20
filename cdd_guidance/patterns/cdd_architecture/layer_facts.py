@@ -62,9 +62,14 @@ DECLARED_TYPE = re.compile(
 # A function that takes its arguments as a type the file declares, such as `useSourceComments({ editor, file }:
 # CommentedSource)`: that type is the function's arguments, passed in, not a store.
 _ARGUMENTS_OF = r"\}}\s*:\s*{name}\s*\)"
-# Where an install writes the generated models every page compiles against, from the working copy's root: the shared
-# ones under each IDE's install folder, and each practice's in its web package.
-GENERATED_MODELS = ("*/language-adapters/typescript/**/*.ts", "cdd_guidance/practices/*/web/generated/**/*.ts")
+# Where an install writes the generated models every page compiles against, from the working copy's root: what every
+# package shares under each IDE's install folder, and each package's own in its web package's generated folder
+# (domain-oriented packaging), a practice's or a domain package's, at most three folders deep, so finding them lists
+# no installed package's folders.
+GENERATED_MODELS = (
+    "*/language-adapters/typescript/**/*.ts",
+    "*/web/generated/**/*.ts", "*/*/web/generated/**/*.ts", "*/*/*/web/generated/**/*.ts",
+)
 # One data type a generated model declares, with its body, closed by the brace at the start of a line.
 DATA_TYPE = re.compile(r"^export type (?P<name>\w+) = \{\n(?P<body>.*?)^\}", re.MULTILINE | re.DOTALL)
 # One generated client a model declares, with its body, and each of its operations with the type it answers.
@@ -281,6 +286,58 @@ def node_read(models: GeneratedModels) -> tuple[re.Pattern[str], re.Pattern[str]
     held = re.compile(rf"\b(?P<name>\w+)\??\s*(?::\s*(?:Pick<\s*)?|=\s*(?:new\s+)?)(?:{clients})\b")
     return called, held, re.compile(rf"\.(?:{operations})\s*\(")
 _PRACTICE_WEB = re.compile(r"^cdd_guidance/practices/[^/]+/web/(?P<inside>.+)$")
+# A file in the generated folder of any package's web package, a practice's or a domain package's.
+_GENERATED_IN_A_WEB_PACKAGE = re.compile(r"(?:^|/)web/generated/")
+# Folders whose TypeScript is examples, fixtures or templates of a pattern, written to be copied or read, never built.
+_NOT_BUILT = frozenset({"node_modules", "_examples", "catalog-examples", "templates", "fixtures", "_do_not_use"})
+
+
+class ScriptPlaceFile(FactFile):
+    """One TypeScript file outside the apps, read once, with where domain-oriented packaging puts it: the web package
+    beside the Python package it belongs to, ``<package>/web/``, with what the install generates in its ``generated/``
+    folder and each app's presentation in ``web/<app>/``. It becomes a node only when it sits elsewhere: written by hand
+    in a Python package or a folder of one that is not its web package, or generated outside a web package's generated
+    folder. A folder holding its own ``package.json`` is a node package with its own layout, and examples, fixtures and
+    templates are never built, so neither is asked. is_package says whether a folder, from the working copy's root,
+    holds a Python package."""
+
+    def __init__(self, relative: str, text: str, is_package) -> None:
+        super().__init__(relative, text)
+        self._is_package = is_package
+
+    @property
+    def node_type(self) -> str:
+        return "ArchMisplacedScript" if self.misplaced else ""
+
+    @property
+    def facts(self) -> dict:
+        return {fact_names.MISPLACED: self.misplaced}
+
+    @functools.cached_property
+    def misplaced(self) -> str:
+        """Where the file belongs, said to the person, when it sits elsewhere; nothing when it is in its place."""
+        path = PurePosixPath(self.relative)
+        if path.suffix not in SOURCE_SUFFIXES or _APP.match(self.relative) or _NOT_BUILT & set(path.parts):
+            return ""
+        generated = GENERATED_HEADER in "\n".join(self._source.text.splitlines()[:3])
+        if generated:
+            return "" if _GENERATED_IN_A_WEB_PACKAGE.search(self.relative) else "generated TypeScript belongs in the web/generated folder of the package it is generated from; install again"
+        package = self._package_holding(path)
+        if package is None or "web" in path.relative_to(package).parts[:-1] or package.name == "web":
+            return ""
+        return f"hand-written TypeScript of {package.as_posix()} belongs in its web package, {package.as_posix()}/web/, and an app's presentation in {package.as_posix()}/web/<app>/"
+
+    def _package_holding(self, path: PurePosixPath) -> PurePosixPath | None:
+        """The nearest folder above the file that holds a Python package; none when a node package of its own, or the
+        working copy's root, comes first."""
+        for folder in path.parents:
+            if folder == PurePosixPath("."):
+                return None
+            if self._is_package(folder.as_posix(), "package.json"):
+                return None
+            if self._is_package(folder.as_posix(), "__init__.py"):
+                return folder
+        return None
 
 
 class LayerFile(FactFile):
@@ -300,6 +357,8 @@ class LayerFile(FactFile):
             return ""
         if _APP.match(self.relative):
             return "ArchApp"
+        if _GENERATED_IN_A_WEB_PACKAGE.search(self.relative):
+            return "ArchGeneratedFile"
         inside = _PRACTICE_WEB.match(self.relative)
         if inside is None:
             return ""

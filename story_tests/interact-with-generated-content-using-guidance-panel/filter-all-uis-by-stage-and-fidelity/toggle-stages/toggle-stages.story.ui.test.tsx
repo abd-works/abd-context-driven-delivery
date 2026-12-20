@@ -11,8 +11,8 @@ import { useEffect, useReducer } from 'react'
 import { afterAll, describe, expect, it } from 'vitest'
 
 import type { CddApi } from '@cdd/cdd-shared'
-import type { GuidanceSelectionData, SessionData } from '@cdd/space/session/session'
-import { GuidanceSelectionView } from '@session-practices/guidance-selection-view'
+import type { GuidanceSelectionData, SessionData } from '../../../../space/session/web/generated/session'
+import { GuidanceSelectionView } from '@session-practices-web/guidance-selection-view'
 
 import { GuidancePanel } from '../../../../panel/apps/guidance_panel/guidance-panel'
 import type { PageApi } from '@cdd/cdd-page-api'

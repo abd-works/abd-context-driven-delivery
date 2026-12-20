@@ -8,8 +8,8 @@
  * nothing to say does.
  */
 import type { CddApi } from '@cdd/cdd-shared'
-import type { CommentsData, FileCommentData, SubjectCommentData } from '@cdd/harness/chat/comments'
-import { FixSendingClientGenerated } from '@cdd/space/session/fix-sending'
+import type { CommentsData, FileCommentData, SubjectCommentData } from '../../../harness/chat/web/generated/comments'
+import { FixSendingClientGenerated } from '../../../space/session/web/generated/fix-sending'
 
 export const CHECKOUT_FLOW = 'checkout-flow'
 export const CHECKOUT_CHAT = 'checkout-chat'

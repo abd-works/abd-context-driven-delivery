@@ -1,7 +1,7 @@
 import { createContext, useContext, type ReactNode } from 'react'
 
-import type { NodeData } from '@cdd/harness/graph/graph'
-import { useComments } from '@cdd/harness/chat/comments-views'
+import type { NodeData } from '../../../../../harness/graph/web/generated/graph'
+import { useComments } from '../../../../../harness/chat/web/generated/comments-views'
 import { CommentableView } from '@comment-box/comment-box-view'
 
 import type { SessionComments } from './session-comments'

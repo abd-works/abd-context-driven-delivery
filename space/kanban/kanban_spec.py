@@ -714,16 +714,10 @@ with description("a ticket") as self:
         with it("should command an action on its next fidelity in its own session, naming the formats chosen for it there"):
             expect(self.ticket.next_fidelity.commands["generate"]).to(equal("/actions-generate stories-story-map session=.sessions/pet-visits/session.json format=markdown"))
 
-        # Before anyone chose stages for its session, the chat bar and the Files app show the stage it stands in.
-        with it("should show its stage selected in its session's guidance selection"):
-            expect([stage.title for stage in self.ticket.session.stages.every if stage.enabled]).to(equal([self.ticket.column.name]))
-
-        # Card 0bcd3fe6578c: the board read for the stage began an answer of its own, so a list of a session's files,
-        # which asks the selection about each file, read the whole board again for each, minutes in all.
-        with it("should read its stage within the answer being given, so it is read once for that answer"):
-            answer = ANSWER_READS.current
-            self.ticket.session.guidance.covered_stages
-            expect(ANSWER_READS.current).to(equal(answer))
+        # A session works its own knowledge graph apart from the board, so before anyone chose stages none is enabled,
+        # whatever column its ticket stands in, and the chat bar and the Files app cover every stage.
+        with it("should enable no stage in its session before anyone chose one, whatever its column"):
+            expect([stage.title for stage in self.ticket.session.stages.every if stage.enabled]).to(equal([]))
 
         with it("should command an action that takes no formats naming none"):
             expect(self.ticket.next_fidelity.commands["validate"]).to(equal("/actions-validate stories-story-map session=.sessions/pet-visits/session.json"))
@@ -820,10 +814,15 @@ with description("a ticket") as self:
             with it("should show the fidelity done"):
                 expect(story_map(ticket_with(self.lines)).is_done).to(be_true)
 
+            # A session enables no stage before anyone chose one, whatever its ticket's column, so every stage is shown,
+            # and a practice is as far on as its least finished fidelity.
             with it("should send each practice of the stages shown with its fidelities there, by their slugs"):
                 sent = data_of(ticket_with(self.lines).in_overview())["practice_progress"]
-                expect([(each["state"], [progress["fidelity"]["slug"] for progress in each["fidelities"]]) for each in sent]).to(
-                    equal([("done", ["stories-story-map"]), ("not_started", ["ddd-bounded-context"]), ("not_started", ["ux-ia"])]))
+                expect([(each["state"], [progress["fidelity"]["slug"] for progress in each["fidelities"]]) for each in sent]).to(equal([
+                    ("not_started", ["stories-story-map", "stories-scenarios", "stories-acceptance-tests", "stories-hardening"]),
+                    ("not_started", ["ddd-bounded-context", "ddd-model", "ddd-tactics"]),
+                    ("not_started", ["ux-ia", "ux-mockup", "ux-front-end-code"]),
+                ]))
 
             # (S) Person --> Send Action To Stage Practices: a stage head's bar shows the stage's work taken together.
             with it("should show Validate in progress across Discovery while one of its fidelities is validated"):

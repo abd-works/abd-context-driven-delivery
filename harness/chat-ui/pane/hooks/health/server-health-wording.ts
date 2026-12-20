@@ -1,5 +1,5 @@
-import type { AppData } from '@cdd/harness/apps/app'
-import type { ServerHealthData } from '@cdd/harness/diagnostics/server-health'
+import type { AppData } from '../../../../apps/web/generated/app'
+import type { ServerHealthData } from '../../../../diagnostics/web/generated/server-health'
 
 import type { AppOpeningJson, E2eReviewJson, InstallJson, ServerHealthJson, TestRunJson } from '../../types'
 import { BRAND } from '../shared/brand'

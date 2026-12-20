@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import type { ViolationData } from '@cdd/harness/graph/graph';
-import type { ViolationsReportData } from '@cdd/space/session/session';
+import type { ViolationData } from '../../../harness/graph/web/generated/graph';
+import type { ViolationsReportData } from '../../../space/session/web/generated/session';
 
 import { RightPanel } from './right-panel';
 import type { FilesPage } from './shared/files/files-page';

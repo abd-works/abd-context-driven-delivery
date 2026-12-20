@@ -12,7 +12,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { READ_AGAIN_AFTER_FAILURES_MS } from '@cdd/cdd-browser-api'
 import { PROJECT_HEADER, type BatchEdit } from '@cdd/cdd-shared'
-import type { BatchAnsweredData, MadeInTreeData } from '@cdd/harness/graph/graph'
+import type { BatchAnsweredData, MadeInTreeData } from '../../../../harness/graph/web/generated/graph'
 import { DRAWS_NOTHING } from '@cdd/harness/graph/drawn-edits'
 import { EntriesCaughtBy, removalAsked, type NodeEntered } from '@cdd/harness/graph/node-view'
 import { shownAdding } from '@practices/stories/web/stories-on-the-map'
@@ -27,7 +27,7 @@ import { StoryMapFailureView, StoryMapWorkspaceView, type ChangesFollowing } fro
 import { FRAMING_PAGE } from './story-map-framing'
 import { FRAMED_DISMISSED, FRAMED_FAILURE, FRAMED_LOOK, FRAMED_SCENARIOS_SHOWN, MapFramed } from '@practices/stories/web'
 import type { ChangesShown } from '@cdd/harness/graph/graph-changes-followed'
-import type { ChangedNodeData } from '@cdd/space/session/session'
+import type { ChangedNodeData } from '../../../../space/session/web/generated/session'
 import {
   json, FILE, node, SUB_EPIC, story, OPEN_STORY_UI, TRACE_STORY, INCREMENT, CHECKOUT_FLOW, SCENARIO, STEP, EXAMPLE, STORY_TEST, CHAT, step, WITH_EXAMPLES, type Posted, rowsOf, storyNamed, epicsOf, incrementsOf, incrementOfStory, enteredRename, enteredDescription, enteredRemove, newStory, newSubEpic, newStepOf, actorSaved, serverAnswering, savingUntilAnswered, madeInTree, batchAnswered, graphAnswering, editsSent, calledFor, toolsSent,
 } from '@practices/stories/web/story-map-spec-support'

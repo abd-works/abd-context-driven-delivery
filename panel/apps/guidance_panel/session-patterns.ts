@@ -1,6 +1,6 @@
-import { PatternOverlayClientGenerated, type PatternOverlayData } from '@cdd/harness/graph/pattern-overlay';
-import { PatternOverlaysClientGenerated } from '@cdd/harness/graph/pattern-overlays';
-import { SessionClientGenerated } from '@cdd/space/session/session';
+import { PatternOverlayClientGenerated, type PatternOverlayData } from '../../../harness/graph/web/generated/pattern-overlay';
+import { PatternOverlaysClientGenerated } from '../../../harness/graph/web/generated/pattern-overlays';
+import { SessionClientGenerated } from '../../../space/session/web/generated/session';
 
 import type { PageApi } from '@cdd/cdd-page-api';
 

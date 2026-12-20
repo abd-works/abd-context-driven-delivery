@@ -187,18 +187,19 @@ cddHook:
 
 # Each generated class, function and constant is a node of its own, as each class is a node in Clean Engineering's
 # model. The file one is written in is its path, never a node. They are recognised from the installer's own list of
-# what it generates for each class (GeneratedPlaces), never by a scan: the scan never enters the install folder and
-# git ignores every generated file. Nobody edits one by hand; the Python changes and the next install generates it
-# again. Each is imported from @cdd/{module}/{object}.
+# what it generates for each class (GeneratedPlaces). Domain-oriented packaging: each is written into the web package
+# beside its Python package, {module}/web/generated/{object}.ts, which git ignores, and a hand-written sub-type beside
+# it in {module}/web/ imports it as ./generated/{object}. Only what every package shares stays in the install, reached
+# as @cdd/. Nobody edits a generated file by hand; the Python changes and the next install generates it again.
 
 
 cddGeneratedModel:
   # recognised by: the class {Object} and the type {Object}Data its file exports
   - is: class    # the Clean Engineering type this refines; it carries that type's rules too
-  - refines: class [0..1]    # link: none while the installer writes it into the install folder, which no graph reads, so Clean Engineering holds no node of it; the Clean Engineering node it types, joined by identity, once one is read
+  - refines: class [0..1]    # link: the Clean Engineering node read from the file in its package's web/generated folder, joined by identity
   - name: string
   - dataType: string
-  - path: "{install}/language-adapters/typescript/{module}/{object}.ts"    # the file that holds it: a constraint, not a node
+  - path: "{module}/web/generated/{object}.ts"    # the file that holds it: a constraint, not a node
   - generatedFrom: cddDomainClass [1]    # generation: the Python class the installer reads to write this
   - isGenerated: true    # true when the installer writes it at every install; false when written by hand
   - mirrors: cddDomainClass [1]    # the Python class it has the same fields as
@@ -212,9 +213,9 @@ cddGeneratedModel:
 cddGeneratedAdapter:
   # recognised by: the class {Object}Adapter, which extends {Object}; it runs on the app's server
   - is: class    # the Clean Engineering type this refines; it carries that type's rules too
-  - refines: class [0..1]    # link: none while the installer writes it into the install folder, which no graph reads, so Clean Engineering holds no node of it; the Clean Engineering node it types, joined by identity, once one is read
+  - refines: class [0..1]    # link: the Clean Engineering node read from the file in its package's web/generated folder, joined by identity
   - name: string
-  - path: "{install}/language-adapters/typescript/{module}/{object}.ts"    # the file that holds it: a constraint, not a node
+  - path: "{module}/web/generated/{object}.ts"    # the file that holds it: a constraint, not a node
   - generatedFrom: cddDomainClass [1]    # generation: the Python class the installer reads to write this
   - isGenerated: true    # true when the installer writes it at every install; false when written by hand
   - baseClass: cddGeneratedModel [1]    # from class: narrowed, its base class must be this type
@@ -226,7 +227,7 @@ cddGeneratedAdapter:
 cddGeneratedRoutes:
   # recognised by: the constants {object}Paths and {object}Routes; Clean Engineering keeps no node for a constant
   - name: string
-  - path: "{install}/language-adapters/typescript/{module}/{object}.ts"    # the file that holds it: a constraint, not a node
+  - path: "{module}/web/generated/{object}.ts"    # the file that holds it: a constraint, not a node
   - generatedFrom: cddDomainClass [1]    # generation: the Python class the installer reads to write this
   - isGenerated: true    # true when the installer writes it at every install; false when written by hand
   - runs: cddGeneratedAdapter [1]    # the adapter each route calls
@@ -237,9 +238,9 @@ cddGeneratedRoutes:
 cddGeneratedClient:
   # recognised by: the class {Object}ClientGenerated, which extends {Object}; it runs in the browser
   - is: class    # the Clean Engineering type this refines; it carries that type's rules too
-  - refines: class [0..1]    # link: none while the installer writes it into the install folder, which no graph reads, so Clean Engineering holds no node of it; the Clean Engineering node it types, joined by identity, once one is read
+  - refines: class [0..1]    # link: the Clean Engineering node read from the file in its package's web/generated folder, joined by identity
   - name: string
-  - path: "{install}/language-adapters/typescript/{module}/{object}.ts"    # the file that holds it: a constraint, not a node
+  - path: "{module}/web/generated/{object}.ts"    # the file that holds it: a constraint, not a node
   - generatedFrom: cddDomainClass [1]    # generation: the Python class the installer reads to write this
   - isGenerated: true    # true when the installer writes it at every install; false when written by hand
   - baseClass: cddGeneratedModel [1]    # from class: narrowed, its base class must be this type
@@ -255,9 +256,9 @@ cddGeneratedClient:
 cddGeneratedEdits:
   # recognised by: the class {Object}Edits; each operation gives one entry of graph.batch
   - is: class    # the Clean Engineering type this refines; it carries that type's rules too
-  - refines: class [0..1]    # link: none while the installer writes it into the install folder, which no graph reads, so Clean Engineering holds no node of it; the Clean Engineering node it types, joined by identity, once one is read
+  - refines: class [0..1]    # link: the Clean Engineering node read from the file in its package's web/generated folder, joined by identity
   - name: string
-  - path: "{install}/language-adapters/typescript/{module}/{object}.ts"    # the file that holds it: a constraint, not a node
+  - path: "{module}/web/generated/{object}.ts"    # the file that holds it: a constraint, not a node
   - generatedFrom: cddDomainClass [1]    # generation: the Python class the installer reads to write this
   - isGenerated: true    # true when the installer writes it at every install; false when written by hand
   - names: cddMcpTool [1..*]    # the MCP tools it lists by name
@@ -265,9 +266,9 @@ cddGeneratedEdits:
 cddGeneratedViewState:
   # recognised by: the function use{Object} its -views.tsx exports
   - is: operation    # the Clean Engineering type this refines; it carries that type's rules too
-  - refines: operation [0..1]    # link: none while the installer writes it into the install folder, which no graph reads, so Clean Engineering holds no node of it; the Clean Engineering node it types, joined by identity, once one is read
+  - refines: operation [0..1]    # link: the Clean Engineering node read from the file in its package's web/generated folder, joined by identity
   - name: string
-  - path: "{install}/language-adapters/typescript/{module}/{object}-views.tsx"    # the file that holds it: a constraint, not a node
+  - path: "{module}/web/generated/{object}-views.tsx"    # the file that holds it: a constraint, not a node
   - generatedFrom: cddDomainClass [1]    # generation: the Python class the installer reads to write this
   - isGenerated: true    # true when the installer writes it at every install; false when written by hand
   - reads: cddGeneratedClient [1]    # what it reads
@@ -279,9 +280,9 @@ cddGeneratedView:
   # recognised by: the function {Object}ViewGenerated its -views.tsx exports (and {Object}NewViewGenerated for a class
   # a tool creates)
   - is: operation    # the Clean Engineering type this refines; it carries that type's rules too
-  - refines: operation [0..1]    # link: none while the installer writes it into the install folder, which no graph reads, so Clean Engineering holds no node of it; the Clean Engineering node it types, joined by identity, once one is read
+  - refines: operation [0..1]    # link: the Clean Engineering node read from the file in its package's web/generated folder, joined by identity
   - name: string
-  - path: "{install}/language-adapters/typescript/{module}/{object}-views.tsx"    # the file that holds it: a constraint, not a node
+  - path: "{module}/web/generated/{object}-views.tsx"    # the file that holds it: a constraint, not a node
   - generatedFrom: cddDomainClass [1]    # generation: the Python class the installer reads to write this
   - isGenerated: true    # true when the installer writes it at every install; false when written by hand
   - shows: cddGeneratedClient [1]    # the client whose data and operations it offers
@@ -301,7 +302,7 @@ cddHandWrittenAdapter:
   # every cddApp
   - is: class    # the Clean Engineering type this refines; it carries that type's rules too
   - refines: class [1]    # link: the Clean Engineering node it types, joined by identity; its parameters, return type, id and path are read there
-  - path: "{module}/{file}.ts"    # the file that holds it: a constraint, not a node
+  - path: "{module}/web/{file}.ts"    # the file that holds it: a constraint, not a node
   - name: string
   - isGenerated: false    # true when the installer writes it at every install; false when written by hand
   - baseClass: cddGeneratedAdapter [1]    # from class: narrowed, its base class must be this type
@@ -316,7 +317,7 @@ cddHandWrittenClient:
   # every cddApp
   - is: class    # the Clean Engineering type this refines; it carries that type's rules too
   - refines: class [1]    # link: the Clean Engineering node it types, joined by identity; its parameters, return type, id and path are read there
-  - path: "{module}/{file}.ts"    # the file that holds it: a constraint, not a node
+  - path: "{module}/web/{file}.ts"    # the file that holds it: a constraint, not a node
   - name: string
   - isGenerated: false    # true when the installer writes it at every install; false when written by hand
   - baseClass: cddGeneratedClient [0..1]    # from class: narrowed, when it sub-types, its base class must be this type
@@ -333,7 +334,7 @@ cddHandWrittenView:
   # state and client, naming only the fields and operations it shows
   - is: class    # the Clean Engineering type this refines; it carries that type's rules too
   - refines: class [1]    # link: the Clean Engineering node it types, joined by identity; its parameters, return type, id and path are read there
-  - path: "{module}/{file}.tsx"    # the file that holds it: a constraint, not a node
+  - path: "{module}/web/{file}.tsx"    # the file that holds it: a constraint, not a node
   - name: string
   - isGenerated: false    # true when the installer writes it at every install; false when written by hand
   - wraps: cddGeneratedView [0..1]    # it draws the far end and passes it its own fields and operations

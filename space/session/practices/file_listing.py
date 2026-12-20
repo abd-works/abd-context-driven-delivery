@@ -22,8 +22,7 @@ class FileListing:
     """*FileListing* is what a page, such as the Files app, lists of a session's files for the session's guidance
     selection and the fidelities the page's link names, and which of them Changes lists. The fidelities
     listed are those the selection covers once stages were chosen, else the ones the link names of the practices
-    selected, in any stage, so a practice turned off hides its files then too, while the stage the selection shows
-    for the ticket until someone chooses hides none a link names. A file is listed in the formats its own fidelity
+    selected, in any stage, so a practice turned off hides its files then too. A file is listed in the formats its own fidelity
     chose, as that fidelity's chips show them, whatever the stage's other fidelities chose, but for those whose chip a
     person pressed off in the panel or on the chat bar. Once the session has areas,
     a file none of them holds is left out; All files alone goes on listing every file. Each file it answers says ``is_listed`` and
@@ -142,7 +141,7 @@ class FileListing:
 
     @cached_property
     def _formats_shown(self) -> list[str]:
-        """The formats no chip left out, asked once for the listing: each ask works out the ticket's stage."""
+        """The formats no chip left out, asked once for the listing."""
         return self._session.formats.shown
 
     @cached_property

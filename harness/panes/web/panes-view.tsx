@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 
-import type { PaneData } from '@cdd/harness/panes/pane'
+import type { PaneData } from './generated/pane'
 
 import { PaneView } from './pane-view'
 

@@ -820,7 +820,8 @@ with description("a language adapter"):
                 "space.session.session:Session",
                 "harness.guidance.practice:Fidelity",
             ], web_packages=self.web)
-            self.session = (out / _ADAPTERS / "space/session/session-views.tsx").read_text(encoding="utf-8")
+            self.session = (self.web / "space/session/web/generated/session-views.tsx").read_text(encoding="utf-8")
+            self.drawn_edits = (self.install_root / "harness/graph/drawn-edits.ts").read_text(encoding="utf-8")
             self.context_mapping = _generated(self.web, "ddd", "model/context-mapping-views.tsx")
             ddd_kinds = self.web / _GENERATED.format(practice="ddd") / "ddd-node-kinds.tsx"
             self.ddd = ddd_kinds.read_text(encoding="utf-8") if ddd_kinds.is_file() else ""
@@ -857,6 +858,23 @@ with description("a language adapter"):
             with it("should write no practice's file into the install, which keeps the files every practice shares"):
                 expect([(self.install_root / "practices").exists(), (self.install_root / "harness/graph/node-view.tsx").is_file()]).to(equal([False, True]))
 
+            # The person, 2026-12-20: "put them where they should go in the domain folders according to where i said
+            # they should go in the architecture pattern ... DOMAIN ORIENTED PACKAGING IS A MUST".
+            with it("should write each domain class's generated files into its own package's web/generated folder"):
+                written = sorted(path.relative_to(self.web).as_posix() for path in self.web.rglob("web/generated/*.ts*") if "cdd_guidance" not in path.as_posix())
+                expect(written).to(contain(
+                    "harness/graph/web/generated/graph.ts",
+                    "space/session/web/generated/session.ts",
+                    "space/session/web/generated/session-views.tsx",
+                    "harness/guidance/web/generated/fidelity.ts",
+                ))
+
+            with it("should write no domain class's file into the install"):
+                expect([(self.install_root / "space/session/session.ts").exists(), (self.install_root / "harness/graph/graph.ts").exists()]).to(equal([False, False]))
+
+            with it("should have the shared base import a domain class's generated file from its package's web/generated folder"):
+                expect(self.drawn_edits).to(contain("/harness/graph/web/generated/graph'"))
+
             with it("should import nothing of space into the base every practice shares, which takes what an app's objects answer as type parameters"):
                 naming_space = sorted(
                     f"{path.name}: {line.strip()}"
@@ -866,11 +884,11 @@ with description("a language adapter"):
                 )
                 expect(naming_space).to(equal([]))
 
-            with it("should reach the install's shared files from a practice's classes through the install's alias"):
+            with it("should reach the install's shared files from a practice's classes through the install's alias, and a domain class's from its package"):
                 expect([
                     "import type { CddConnection } from '@cdd/cdd-connection'" in self.epic_classes,
                     "from '@cdd/cdd-shared'" in self.epic_classes,
-                    "from '@cdd/harness/guidance/fidelity'" in self.epic_classes,
+                    "harness/guidance/web/generated/fidelity'" in self.epic_classes,
                 ]).to(equal([True, True, True]))
 
             with it("should list a practice's kinds from beside its base view, and the kind type through the install's alias"):
@@ -1074,8 +1092,9 @@ with description("a language adapter"):
                 expect(self.story_map).to(contain('value={storyMap.scope.map((each) => each.read_path)}'))
 
         with description("the base node view"):
-            with it("should be written beside the graph's client, where the base node lives, with the sending it sends through"):
-                expect(sorted(path.name for path in self.graph_folder.iterdir())).to(contain("drawn-edits.ts", "node-edits-views.tsx", "node-view.tsx", "graph.ts"))
+            with it("should be written in the install with the sending it sends through, the graph's client in the graph's own package"):
+                names = {path.name for path in self.graph_folder.iterdir()}
+                expect([{"drawn-edits.ts", "node-edits-views.tsx", "node-view.tsx"} <= names, (self.web / "harness/graph/web/generated/graph.ts").is_file()]).to(equal([True, True]))
 
             with it("should be written with the tree of nodes every app reads and the following of the graph's changes every view reads again by"):
                 expect(sorted(path.name for path in self.graph_folder.iterdir())).to(contain("explorer-trees.ts", "node-tree.ts", "graph-changes-followed.ts"))

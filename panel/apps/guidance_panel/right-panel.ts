@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
-import type { ViolationData } from '@cdd/harness/graph/graph';
-import type { ViolationsReportData } from '@cdd/space/session/session';
+import type { ViolationData } from '../../../harness/graph/web/generated/graph';
+import type { ViolationsReportData } from '../../../space/session/web/generated/session';
 import { reasonOf } from '@cdd/cdd-page-failures';
 import { ServerProgress } from '@cdd/cdd-browser-api';
 

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { ExplorerEntryData } from '@cdd/harness/graph/graph';
-import type { ChangedNodeData, SessionClientGenerated } from '@cdd/space/session/session';
+import type { ExplorerEntryData } from '../../../../harness/graph/web/generated/graph';
+import type { ChangedNodeData, SessionClientGenerated } from '../../../../space/session/web/generated/session';
 import { ExplorerTrees, TreesKept, carryFirstIds } from '@cdd/harness/graph/explorer-trees';
 import { DrawnEdits } from '@cdd/harness/graph/drawn-edits';
 import { NodeTree } from '@cdd/harness/graph/node-tree';

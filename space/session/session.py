@@ -112,7 +112,7 @@ class SessionFileTools:
     @agent_tool
     @noSessionLog
     def read_file(self, path: str = "") -> FileText:
-        """Return the text of path, a file in this repository or under a folder this session's practices write to, such as its ticket's worktree, with its version, which write_file takes back; no text and no version when the file is gone, such as one deleted since the board listed it. A path inside a .git folder is refused."""
+        """Return the text of path, a file in this repository or under a folder this session's practices write to, such as its own worktree, with its version, which write_file takes back; no text and no version when the file is gone, such as one deleted since the board listed it. A path inside a .git folder is refused."""
         return self.session_files.read(path)
 
     @mcp
@@ -271,11 +271,11 @@ class SessionGuidanceTools:
     @agent_instructions
     def set_up_areas(self, ticket: str = "") -> str:
         """Set up the three areas this session narrows its checkout's knowledge graph to, for its ticket {{ticket}}, from the repository's graph, never from a guess: the primary area of change (the nodes the work adds to and changes), the areas impacted (the nodes that use them, which may change a little and are tested again) and the areas depended on (the nodes they use), in every practice the session has on, then confirm them with the person. Run it when a session opens with no primary area of change, and again when the work turns out to reach further. Pass the same session argument to every session tool this calls."""
-        """Step 1 - Read what the ticket works on: its text (session.show, and the title and description its session.json keeps) and the names it uses: epics, sub-epics, stories and scenarios, bounded contexts, aggregates, modules, classes and screens. Write them down as the names to look for."""
+        """Step 1 - Read what the session works on: its text (session.show, and the title and description its session.json keeps) and the names it uses: epics, sub-epics, stories and scenarios, bounded contexts, aggregates, modules, classes and screens. Write them down as the names to look for."""
         """Step 2 - Read what the branch changed: `git diff --name-only <default branch>...HEAD` plus the uncommitted files in the session's worktree. Each changed file is evidence of a node the work changes."""
         """Step 3 - Read the repository's knowledge graph before assuming anything: for each name, find its node with graph.return_nodes (filter name, practice, type) or session.graph_trees, and for each changed file the nodes read from it; take each node's path, as the explorer's row ends with it (id:<path>), never its name. Look in every practice the session has on (session.guidance_selection): the story map's epics, sub-epics, stories and scenarios, the domain model, the modules, packages and classes of the code, and the screens. In a large repository the work almost always changes nodes that are already there: find them, even when the ticket asks for something new."""
         """Step 4 - Work the areas out: session.work_out_areas with the primary area of change, the node paths by practice key that Step 3 found the work adds to and changes, such as {"stories": ["sell-books/fill-cart"], "clean_engineering": ["shop/cart"]}. It sets the primary area and works out from the graph's links the areas impacted and the areas depended on."""
-        """Step 5 - Show the person the three areas: for each, the nodes by practice, each by its path with its name, and the evidence for each node of the primary area (the name the ticket uses, or the file the branch changed). Ask them to confirm or correct them, and correct them as they say with session.set_area, session.add_to_area and session.remove_from_area; generate nothing before they answer."""
+        """Step 5 - Show the person the three areas: for each, the nodes by practice, each by its path with its name, and the evidence for each node of the primary area (the name the session's work uses, or the file the branch changed). Ask them to confirm or correct them, and correct them as they say with session.set_area, session.add_to_area and session.remove_from_area; generate nothing before they answer."""
         """Step 6 - Add new work to the models that are already there, under the nodes of the primary area of change: a new story under its sub-epic on the story map, a new class in its module, a new screen in the UX map. Never start a new, empty story map, model or module beside the ones the repository keeps. Whenever a later step reaches a node outside the areas, add it with session.add_to_area and tell the person."""
         return "Session areas worked out from the graph and confirmed."
 
@@ -449,7 +449,7 @@ class SessionLogTools:
         Do not edit ``session.log`` by hand.
 
         **Session artifacts:** write large or temporary outputs (MCP ``graph_return_nodes`` JSON, diagnostics dumps,
-        probe results) under the session's work folder (``.sessions/{name}/``, in its ticket's worktree when it has one),
+        probe results) under the session's work folder (``.sessions/{name}/``, in its own worktree when it has one),
         not only under Cursor
         ``.cursor/projects/.../agent-tools``. Reference those files in ``paths`` on this call."""
         return self.log.by(call.request.chat).append_note(note, loop, paths)
@@ -458,7 +458,7 @@ class SessionLogTools:
     @skill
     @agent_tool
     def write_handoff(self, content: str = "", paths: list[str] | str | None = None, call: ToolCall | None = None) -> str:
-        """Write a handoff into this session's work folder, .sessions/{session}/handoff-{timestamp}.md in its ticket's worktree when it has one, else in the main checkout (.sessions/main/ for the main session).
+        """Write a handoff into this session's work folder, .sessions/{session}/handoff-{timestamp}.md in its own worktree when it has one, else in the main checkout (.sessions/main/ for the main session).
         The calling chat's prompt queue, when it holds cards, is saved beside it without being asked, as handoff-{timestamp}.prompt-queue.json, so a chat that opens this session takes the queue up exactly.
         Returns the absolute path of the written file.
         paths: a file, a list of files, or a folder. Pass paths. This action reads them locally. Do not pass the handoff body in content.
@@ -502,7 +502,7 @@ class SessionLogTools:
         """Step 4 - Unless {{choice}} is fix, log, later, or fix on a named branch, ask the person with AskUserQuestion, one question: what to do, with the options "Fix the bug" (a sub-agent fixes it on this branch and serves it on the dev lane; on main, it pushes to main and serves it on the stable lane; with no permission to push, it opens a pull request; it links the fix in the issue), "Fix on another branch" (the fix goes to the chat that works that branch, such as a release branch's chat, on its prompt queue; the person names the branch in Other or its notes), "Log a defect" (the issue stays open, raised, for a person or an agent to fix), and "Fix later" (the issue stays open with the status to come later). Its notes and Other take more detail: add what the person writes to the report with session.write_file and to the issue with `gh issue comment` before going on."""
         """Step 5 - Log a defect: the issue is the log, its status raised; tell the person its link and stop. Fix later: set the status to come later in the report with session.write_file and in the issue with `gh issue comment` ("Status: to come later"); tell the person its link and stop."""
         """Step 5b - Fix on another branch: find the chat that works that branch with chat.every (its worktree's branch), and put the fix on its prompt queue with queue.new_item, chat set to that chat, its text and steps in one call: the report's path, the issue's link, the suggested fix, and Step 6's steps (b) to (f) to follow in its own worktree on its own branch, ending with "Status: resolved" in the report and the issue and `gh issue close`. Comment on the issue that the fix is queued on that branch, its status still raised. When no chat works that branch, say so and treat it as Fix the bug in that branch's worktree. Tell the person where it was queued and stop."""
-        """Step 6 - Fix the bug: start a background sub-agent with the Agent tool and run_in_background, so this chat stays free, and tell the person it is running. Hand it the report's path, the issue's link, and these steps: (a) Find where to work: when this project is the CDD checkout and the chat works in a ticket's worktree (any branch but main), work in that worktree on that branch; when it is the CDD checkout's main, work in the main checkout on main; else CDD is installed in another project, so work on a new branch in a worktree of the clone at the origin of `git -C ~/.cdd/runtime remote get-url origin`. (b) Fix the cause with the diagnose action's discipline: a failing spec first, then the fix, then the unit tier. (c) Check whether the person may push to the CDD repository: `gh repo view <owner>/<repo> --json viewerPermission` answers WRITE, MAINTAIN or ADMIN. (d) With permission, send it where it goes live. On a ticket's branch: commit and push to that branch with repo.push_commit, then repin the dev lane with `python scripts/install.py --ide Claude --pin-runtime` from the worktree, and run `app.open` for each app the fix changed (Files, Kanban, Story UI) so it rebuilds on the dev lane; never merge it to main unless the person asked for that in their own words. On main: commit and push to main with repo.push_commit, message the chats that use the stable lane, then repin the stable lane with the same command from the main checkout. (e) With no permission to push, or with CDD installed in another project: never push to its main; fork with `gh repo fork --remote`, push the branch, and open a pull request with `gh pr create --repo <owner>/<repo>`, its body the report's summary, what was changed, and "Fixes #<issue>". (f) Link the fix in the issue with `gh issue comment`: the commit pushed and the lane it was served on, or the pull request's link. Once pushed and served, set the status to resolved: "Status: resolved" in the report with session.write_file and in the comment, then `gh issue close`; a pull request leaves it raised until merged, and a fix that could not be finished leaves it raised with what is left. (g) When the failure came from a page, report its last stage with failure-fix.report as Step 1b says: fixed, reload or reinstall, with the root cause. (h) Report the cause, the change, where it went, and the status."""
+        """Step 6 - Fix the bug: start a background sub-agent with the Agent tool and run_in_background, so this chat stays free, and tell the person it is running. Hand it the report's path, the issue's link, and these steps: (a) Find where to work: when this project is the CDD checkout and the chat works in a session's own worktree (any branch but main), work in that worktree on that branch; when it is the CDD checkout's main, work in the main checkout on main; else CDD is installed in another project, so work on a new branch in a worktree of the clone at the origin of `git -C ~/.cdd/runtime remote get-url origin`. (b) Fix the cause with the diagnose action's discipline: a failing spec first, then the fix, then the unit tier. (c) Check whether the person may push to the CDD repository: `gh repo view <owner>/<repo> --json viewerPermission` answers WRITE, MAINTAIN or ADMIN. (d) With permission, send it where it goes live. On a session's own branch: commit and push to that branch with repo.push_commit, then repin the dev lane with `python scripts/install.py --ide Claude --pin-runtime` from the worktree, and run `app.open` for each app the fix changed (Files, Kanban, Story UI) so it rebuilds on the dev lane; never merge it to main unless the person asked for that in their own words. On main: commit and push to main with repo.push_commit, message the chats that use the stable lane, then repin the stable lane with the same command from the main checkout. (e) With no permission to push, or with CDD installed in another project: never push to its main; fork with `gh repo fork --remote`, push the branch, and open a pull request with `gh pr create --repo <owner>/<repo>`, its body the report's summary, what was changed, and "Fixes #<issue>". (f) Link the fix in the issue with `gh issue comment`: the commit pushed and the lane it was served on, or the pull request's link. Once pushed and served, set the status to resolved: "Status: resolved" in the report with session.write_file and in the comment, then `gh issue close`; a pull request leaves it raised until merged, and a fix that could not be finished leaves it raised with what is left. (g) When the failure came from a page, report its last stage with failure-fix.report as Step 1b says: fixed, reload or reinstall, with the root cause. (h) Report the cause, the change, where it went, and the status."""
         """Step 7 - When the sub-agent reports, pass its result on to the person: the cause, the change, where it went, the status (raised, resolved, or to come later), and the issue's link."""
         return "Debug report written and logged as an issue; fix under way or left logged."
 
@@ -626,7 +626,7 @@ class Session(SessionFileTools, SessionExplorer, SessionGuidanceTools, SessionTe
     @tool_subject
     def from_file(cls, session: str, *, call: ToolCall) -> Session:
         """The session whose session.json is session, a path from the call's project or an absolute one, read without
-        opening it, from the sessions this process holds for that project. A board command names its ticket's session
+        opening it, from the sessions this process holds for that project. A command names its session
         this way, because it runs in whichever chat it is sent to, and that chat's open session can be another. A tool
         is handed the call it answers."""
         return call.session_named(session)
@@ -665,7 +665,7 @@ class Session(SessionFileTools, SessionExplorer, SessionGuidanceTools, SessionTe
 
     def _work_folder_in(self, checkout: Path, is_its_own: bool) -> Path:
         """Where the session working in checkout writes its work: ``<checkout>/.sessions/{name}/`` when checkout is a
-        worktree, its ticket's own (is_its_own) or one a server serves, such as a scratch worktree whose main session
+        worktree, its own (is_its_own) or one a server serves, such as a scratch worktree whose main session
         reads that worktree's files; else its record folder in the main clone. A closed session works beside its
         record, where its work was brought when it closed, unless the worktree it kept is still its own. Kept in the
         main clone, the graph and progress cache of a session working in another checkout were written over the main
@@ -727,8 +727,7 @@ class Session(SessionFileTools, SessionExplorer, SessionGuidanceTools, SessionTe
     @property
     def record_folder(self) -> Path:
         """The folder of the session's record on main, ``<main clone>/.sessions/{name}/`` (``_complete``, ``_archive``
-        or ``_backlog`` once it moves there): its session.json, from which the board lists its ticket and tracks where it
-        stands, and its idea file. Every checkout of the repository reads the same record. None for a session not yet
+        or ``_backlog`` once it moves there): its session.json and its idea file. Every checkout of the repository reads the same record. None for a session not yet
         kept in one."""
         return self._record_folder
 
@@ -742,7 +741,7 @@ class Session(SessionFileTools, SessionExplorer, SessionGuidanceTools, SessionTe
     def work_folder(self) -> Path | None:
         """The folder everything else the session writes goes to: its log, hook logs, handoffs, validation reports,
         graph, progress cache, violation history, comments, and chat injections. For a session working in a worktree,
-        its ticket's own or one a server serves, it is ``<worktree>/.sessions/{name}/``, so the work stays with that
+        its own or one a server serves, it is ``<worktree>/.sessions/{name}/``, so the work stays with that
         checkout; in the main clone it is the record folder. None for a session not yet kept in one."""
         return self._work_folder
 
@@ -790,7 +789,7 @@ class Session(SessionFileTools, SessionExplorer, SessionGuidanceTools, SessionTe
         """The knowledge graph this session works with, opened on its root, holding the session's one instance of each
         practice, made once on its root, so every call in the session works on the same graph and the same practices
         and none rebuilds them; an action that writes files refreshes the graph with exactly those files. It reads back
-        the graph saved on its root, so a session opened again, such as a ticket just activated, shows what was loaded
+        the graph saved on its root, so a session opened again shows what was loaded
         in it before. A session whose root has moved gets a new graph, with new practices, on the new root. It holds
         every practice the session has, switched on or off, so turning one on or off changes only what a view of it
         keeps (``SessionGraph.viewed``) and never makes it again."""
@@ -810,13 +809,13 @@ class Session(SessionFileTools, SessionExplorer, SessionGuidanceTools, SessionTe
     @property
     @data_field
     def title(self) -> str:
-        """The title a person gave the session's ticket; empty when it has none."""
+        """The title a person gave the session; empty when it has none."""
         return self.record.fields.title
 
     @property
     @data_field
     def repo_name(self) -> str:
-        """The repository the session works in, by the name of its main clone's folder, as a page heads it: a ticket's own
+        """The repository the session works in, by the name of its main clone's folder, as a page heads it: a session's own
         worktree is a folder of the same repository."""
         return self.repo.main_clone.root.name
 
@@ -872,7 +871,7 @@ class Session(SessionFileTools, SessionExplorer, SessionGuidanceTools, SessionTe
     @property
     def idea_file(self) -> IdeaFile:
         """``<name>.md`` in this session's record folder: what its work is about, the backlog item's file when it was
-        started from one. The board shows its text on the ticket's card, so it stays with the record on main."""
+        started from one. It stays with the record on main, so every checkout reads the same words."""
         return IdeaFile(self.record_folder / f"{self.name}.md")
 
     @property
@@ -927,7 +926,7 @@ class Session(SessionFileTools, SessionExplorer, SessionGuidanceTools, SessionTe
     @data_field(key="workpath")
     def workpath_from_checkout(self) -> str:
         """The folder the session works in, as its session.json saves it and the board shows it: from its checkout's
-        top, so a ticket working in its own worktree shows the folder it chose there, and it can never name a folder in
+        top, so a session working in its own worktree shows the folder it chose there, and it can never name a folder in
         another checkout of the repository; empty for the whole checkout, and absolute when it lies outside it."""
         root = self.work_root
         checkout = self.paths.resolved(self.checkout.root)

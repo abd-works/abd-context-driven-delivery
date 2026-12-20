@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 
-import { BoardAdapter } from '@cdd/space/kanban/board'
+import { BoardAdapter } from '../../../../web/generated/board'
 import { BoardOnProject } from 'test-utils/board-page-support'
 
 const TITLE = 'Sign up & pay'

@@ -5,9 +5,9 @@
 // what the running calls report, which a long load or save shows. The page keeps no routes, no store and no domain of
 // its own: every edit is a story map tool. Server side only: a browser imports the package's index.
 import { cddProgressRoutes, type CddRoute } from '@cdd/cdd-shared'
-import { graphPaths, graphRoutes } from '@cdd/harness/graph/graph'
-import { fixSendingRoutes } from '@cdd/space/session/fix-sending'
-import { fidelityRoutes } from '@cdd/harness/guidance/fidelity'
+import { graphPaths, graphRoutes } from '../../../../harness/graph/web/generated/graph'
+import { fixSendingRoutes } from '../../../../space/session/web/generated/fix-sending'
+import { fidelityRoutes } from '../../../../harness/guidance/web/generated/fidelity'
 
 import { STORIES_NODE_ROUTES } from './generated/stories-node-routes'
 

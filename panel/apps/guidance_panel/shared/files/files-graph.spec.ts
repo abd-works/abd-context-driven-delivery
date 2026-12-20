@@ -7,9 +7,9 @@ import { createElement } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { CddApi } from '@cdd/cdd-shared'
-import type { RuleOnNodeData, NodeMetricData, ViolationData } from '@cdd/harness/graph/graph'
-import type { ChangedNodeData, ExplorerEntryData, GuidanceSelectionData } from '@cdd/space/session/session'
-import type { WindowsData } from '@cdd/harness/windows/windows'
+import type { RuleOnNodeData, NodeMetricData, ViolationData } from '../../../../../harness/graph/web/generated/graph'
+import type { ChangedNodeData, ExplorerEntryData, GuidanceSelectionData } from '../../../../../space/session/web/generated/session'
+import type { WindowsData } from '../../../../../harness/windows/web/generated/windows'
 
 import { isFailing, ruleTitleOf } from '@cdd/harness/graph/node-rules'
 import { FilesGraphView } from '../../../file_explorer/files-graph-view'

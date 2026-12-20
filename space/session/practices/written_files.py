@@ -39,8 +39,8 @@ class WrittenFiles:
 
     def __init__(self, output: Fidelity) -> None:
         self._output = output
-        # Where it writes each format, worked out once for each answer: one board answer asks it for every action and
-        # command of every ticket, and each asks the practice where every declared name lands under its root.
+        # Where it writes each format, worked out once for each answer: one answer may ask it for every action and
+        # command of many sessions, and each asks the practice where every declared name lands under its root.
         self._output_paths = HeldForAnswer[dict[str, list[str]]]()
 
     @property

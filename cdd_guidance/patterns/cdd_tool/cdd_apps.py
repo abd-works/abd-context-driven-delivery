@@ -26,6 +26,8 @@ from cdd_guidance.patterns.cdd_tool.hand_written_code import CddGeneratedClient,
 _TEMPLATES = PatternedFiles(Path(__file__).resolve().parent / "templates")
 _LANGUAGE = "typescript"
 _APPS_FOLDER = Path("panel") / "apps"
+# The IDE folders an install writes, in the order one is looked for.
+_INSTALL_FOLDERS = (".claude", ".cursor", ".github")
 _PORTS_FILE = "ports.json"
 _VIEW_SUFFIX = "ViewGenerated"
 _CLIENT_SUFFIX = "ClientGenerated"
@@ -72,7 +74,9 @@ class AppView:
     """One generated view a new app draws, with the generated client it draws and the routes of its domain class: the
     lines each file of the app writes for it."""
 
-    def __init__(self, project: Path, node: str) -> None:
+    def __init__(self, project: Path, node: str, folder: Path) -> None:
+        # The app's folder from the project, which its files import each generated class from by relative path.
+        self._folder = folder.as_posix()
         self.view = CddGeneratedView.load(node, project=project)
         self.object = self.view.name.removesuffix(_VIEW_SUFFIX)
         self.client = CddGeneratedClient.load(f"{self.view.adapter_module}/{self.object}{_CLIENT_SUFFIX}", project=project)
@@ -89,20 +93,20 @@ class AppView:
     def root_lines(self) -> tuple[str, str, str]:
         """The root's import of the client, its property, and the line that instantiates it."""
         named = f"{self.client.name}.named({', '.join(['api', *self.identities])})" if self.identities else f"new {self.client.name}(api)"
-        return (f"import {{ {self.client.name} }} from '{self.client.install_import}'",
+        return (f"import {{ {self.client.name} }} from '{self.client.imported_from(self._folder)}'",
                 f"readonly {self.field}: {self.client.name}",
                 f"this.{self.field} = {named}")
 
     @property
     def page_lines(self) -> tuple[str, str]:
         """The page's import of the view, and the pane it draws it in with the root's client."""
-        return (f"import {{ {self.view.name} }} from '{self.view.install_import}'",
+        return (f"import {{ {self.view.name} }} from '{self.view.imported_from(self._folder)}'",
                 f'<section className="cdd-app-pane"><{self.view.name} client={{app.{self.field}}} /></section>')
 
     @property
     def server_lines(self) -> tuple[str, str]:
         """The server's import of the routes of the view's domain class, and their place in its list."""
-        return f"import {{ {self.routes} }} from '{self.client.install_import}'", f"...{self.routes},"
+        return f"import {{ {self.routes} }} from '{self.client.imported_from(self._folder)}'", f"...{self.routes},"
 
     def _identities_in(self, text: str) -> list[str]:
         """The identities the client is named by, after the api, as its static named(...) takes them; none for a client
@@ -146,14 +150,19 @@ class CddApps:
         before anything is written."""
         if not views:
             raise AppWithoutViews(name)
-        drawn = [AppView(self.project, view) for view in views]
         folder = _APPS_FOLDER / Name(name).snake
+        drawn = [AppView(self.project, view, folder) for view in views]
         self._refuse_held(folder, port)
         values = self._values(name, drawn, port)
         files = {self._file_of(node_type, values): node_type for node_type in _APP_FILES}
         for file, node_type in files.items():
             _TEMPLATES.write(self.project / folder / file, _TEMPLATES.filled(_TEMPLATES.template(_LANGUAGE, node_type), values))
         return {"type": "cddApp", "node": folder.as_posix(), "folder": folder.as_posix(), "files": list(files), "views": views, "port": port}
+
+    @property
+    def _install_folder(self) -> str:
+        """The project's IDE folder whose install keeps what every package shares, which the app reaches by @cdd/."""
+        return next((name for name in _INSTALL_FOLDERS if (self.project / name / "language-adapters").is_dir()), _INSTALL_FOLDERS[0])
 
     def _refuse_held(self, folder: Path, port: int) -> None:
         if (self.project / folder).exists():
@@ -169,7 +178,7 @@ class CddApps:
         return {
             "title": " ".join(word.capitalize() for word in Name(name).words), "slug": Name(name).kebab, "port": port,
             "root": root, "rootFile": Name(name).kebab, "page": f"{root}Page", "pageFile": f"{Name(name).kebab}-page",
-            "install": drawn[0].view.generated_file.relative_to(self.project).parts[0],
+            "install": self._install_folder,
             "parameters": ", ".join(["api: CddApi", *(f"{identity}: string" for identity in identities)]),
             "arguments": ", ".join(["api", *(f"address.get('{identity}') ?? ''" for identity in identities)]),
             **self._lines(drawn),

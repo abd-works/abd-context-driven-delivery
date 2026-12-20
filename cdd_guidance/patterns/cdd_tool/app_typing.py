@@ -3,8 +3,9 @@ sub-types a generated client (``cddHandWrittenClient``), and each app of ``panel
 class that instantiates a generated client, its page, the function that draws a generated view, and its server, the
 function that runs the generated routes.
 
-Every join is by identity: a script's import of a language adapter (``@cdd/space/session/session``) names the install
-file the generated node is written in, and the import's name names the node in that file, so a class or function is
+Every join is by identity: a script's import of a generated file (``./generated/session`` from ``space/session/web/``,
+or ``../../../space/session/web/generated/session`` from an app) names the file in its package's ``web/generated/``
+folder the generated node is written in, and the import's name names the node in that file, so a class or function is
 joined to the generated node its file imports, never by its name alone. The app is a root of its own, joined to the
 tool's hierarchy by links only."""
 
@@ -14,12 +15,14 @@ from pathlib import PurePosixPath
 from typing import TYPE_CHECKING
 
 from harness.graph.graph import Node
+from harness.installation.web_packages import GENERATED_FOLDER, WEB_PACKAGE
 
 if TYPE_CHECKING:
     from cdd_guidance.patterns.cdd_tool.graph_overlay import ToolTyping
 
 _APPS = "panel/apps"
-_ADAPTERS = "@cdd/"
+# The folder of a web package that holds what the install generates, which a script's imports of a generated file name.
+_GENERATED = f"/{WEB_PACKAGE}/{GENERATED_FOLDER}/"
 _RELATIONSHIP = "relationship"
 _MODULE_CLASS = "_module"
 # The generated nodes a hand-written file joins to by its imports.
@@ -185,22 +188,23 @@ class AppTyping:
         return set(read.get_fact("callees") or [])
 
     def _generated_by_import(self) -> dict[tuple[str, str], Node]:
-        """Each generated node a script may import, by the import's source, @cdd/ and its install file without the
-        file's extension, and its name."""
+        """Each generated node a script may import, by its file from the project without the file's extension, and its
+        name."""
         found = {}
         for node_type in _IMPORTED:
             for node in self._typing.nodes.nodes(node_type):
                 file, _, name = node.node_id.split(":", 2)[2].rpartition(":")
-                found[(f"{_ADAPTERS}{PurePosixPath(file).with_suffix('').as_posix()}", name)] = node
+                found[(PurePosixPath(file).with_suffix('').as_posix(), name)] = node
         return found
 
     def _imports_by_file(self) -> dict[str, list[tuple[str, str]]]:
-        """Each script's imports of a language adapter, by the script's path from the working copy's root."""
+        """Each script's imports of a generated file, each by that file from the project as Clean Engineering resolved it,
+        by the script's path from the working copy's root."""
         found: dict[str, list[tuple[str, str]]] = {}
         for folder in (*self._typing.nodes.nodes("Package"), *self._typing.nodes.nodes("Module")):
             kept = folder.get_fact("imported_classes_by_file") if folder.has_fact("imported_classes_by_file") else {}
             for relative, references in kept.items():
-                adapters = [(source, name) for source, name in references if source.startswith(_ADAPTERS)]
+                adapters = [(source, name) for source, name in references if _GENERATED in f"/{source}"]
                 if adapters:
                     found.setdefault(relative, []).extend(adapters)
         return found

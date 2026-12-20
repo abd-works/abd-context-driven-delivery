@@ -12,6 +12,7 @@ import functools
 import inspect
 import json
 import os
+import posixpath
 import re
 import sys
 import types
@@ -197,26 +198,35 @@ _PRACTICES = "practices"
 # so the file reads the same whichever IDE folder the install wrote and wherever the application sits.
 _INSTALL_ALIAS = "@cdd"
 _TYPESCRIPT_SUFFIX = re.compile(r"\.tsx?$")
+# A relative module a file imports, by from or import(), its quotes kept apart from the path.
+_RELATIVE_IMPORT = re.compile(r"((?:from|import\()\s*')(\.{1,2}/[^']+)(')")
 
 
 class GeneratedPlaces:
     """Where each generated file is written, and how one names another it imports. A file is named by where it sits in
-    the install, such as ``space/kanban/ticket.ts`` or ``practices/stories/model/story.ts``. The install's folder holds
-    every file but a practice's, which goes in the generated folder of that practice's web package, mirroring the
-    folders below the practice: ``cdd_guidance/practices/stories/web/generated/model/story.ts``. A practice not given a
-    generated folder, as when the install is for another project, which keeps no practice, has no file written.
+    the install, such as ``space/kanban/ticket.ts`` or ``practices/stories/model/story.ts``. Domain-oriented packaging:
+    a domain class's generated files go in the generated folder of the web package beside its Python package, such as
+    ``space/kanban/web/generated/ticket.ts``, and a practice's in its own web package, mirroring the folders below the
+    practice: ``cdd_guidance/practices/stories/web/generated/model/story.ts``. The install's folder keeps only what every
+    package shares (the connection, the shared code and views, the base node views), and every domain class's files when
+    there is no checkout to write web packages into, as for an install of another project; a practice not given a
+    generated folder there has no file written.
 
-    Files in one folder tree import each other by relative path; a practice's file imports the install's through
-    ``@cdd/``, since the two trees sit apart."""
+    A file imports another by relative path, but for a file of a web package importing one the install keeps, which it
+    names through ``@cdd/``, since the two trees sit apart."""
 
-    def __init__(self, install: Path, generated: Mapping[str, Path]) -> None:
+    def __init__(self, install: Path, generated: Mapping[str, Path], checkout: Path | None = None, domain_files: Iterable[str] = ()) -> None:
         self._install = install
         self._generated = dict(generated)
+        self._checkout = checkout
+        # The install names of every domain class's own files, which go to its package's web package in checkout.
+        self._domain = {PurePosixPath(name).as_posix() for name in domain_files} if checkout is not None else set()
 
     @property
     def generated_folders(self) -> list[Path]:
-        """Each practice's generated folder."""
-        return list(self._generated.values())
+        """Each web package's generated folder written: every practice's and every domain package's."""
+        domain = {self._domain_folder(name) for name in self._domain}
+        return [*self._generated.values(), *sorted(domain)]
 
     @staticmethod
     def practice_of(name: PurePosixPath | str) -> str:
@@ -224,8 +234,19 @@ class GeneratedPlaces:
         parts = PurePosixPath(name).parts
         return parts[1] if len(parts) > 2 and parts[0] == _PRACTICES else ""
 
+    def is_in_web_package(self, name: PurePosixPath | str) -> bool:
+        """Whether the file name names is written into a web package rather than the install."""
+        return bool(self.practice_of(name)) or PurePosixPath(name).as_posix() in self._domain
+
+    def _domain_folder(self, name: str) -> Path:
+        assert self._checkout is not None
+        return self._checkout / PurePosixPath(name).parent / WEB_PACKAGE / GENERATED_FOLDER
+
     def place(self, name: PurePosixPath | str) -> Path | None:
         """Where the file name names is written; none for a practice given no generated folder."""
+        posix = PurePosixPath(name).as_posix()
+        if posix in self._domain:
+            return self._domain_folder(posix) / PurePosixPath(posix).name
         practice = self.practice_of(name)
         if not practice:
             return self._install / Path(name)
@@ -233,18 +254,30 @@ class GeneratedPlaces:
         return folder / Path(*PurePosixPath(name).parts[2:]) if folder is not None else None
 
     def imported(self, by: PurePosixPath | str, name: PurePosixPath | str) -> str:
-        """How the file named by imports the file named name, with no suffix: through the install's alias from a
-        practice's file to the install's, else by relative path."""
+        """How the file named by imports the file named name, with no suffix: through the install's alias from a web
+        package's file to the install's, else by relative path."""
         by_practice, practice = self.practice_of(by), self.practice_of(name)
         stem = _TYPESCRIPT_SUFFIX.sub("", PurePosixPath(name).as_posix())
-        if by_practice and not practice:
+        if self.is_in_web_package(by) and not self.is_in_web_package(name):
             return f"{_INSTALL_ALIAS}/{stem}"
-        if by_practice == practice:
+        if by_practice and by_practice == practice:
             return self._relative(stem, PurePosixPath(by).parent.as_posix())
         written, importing = self.place(name), self.place(by)
         if written is None or importing is None:
             raise ValueError(f"{by} imports {name}, which this install writes nowhere")
         return self._relative(_TYPESCRIPT_SUFFIX.sub("", written.as_posix()), importing.parent.as_posix())
+
+    def imports_rewritten(self, name: str, text: str) -> str:
+        """text, a shared file the install keeps, named name, with each relative import of a domain class's file pointed
+        at where that file is written now."""
+        folder = PurePosixPath(name).parent
+
+        def pointed(found: re.Match[str]) -> str:
+            target = PurePosixPath(posixpath.normpath((folder / found.group(2)).as_posix()))
+            known = next((f"{target}{suffix}" for suffix in (".ts", ".tsx") if f"{target}{suffix}" in self._domain), None)
+            return f"{found.group(1)}{self.imported(name, known)}{found.group(3)}" if known else found.group(0)
+
+        return _RELATIVE_IMPORT.sub(pointed, text) if self._domain else text
 
     @staticmethod
     def _relative(stem: str, folder: str) -> str:
@@ -1694,7 +1727,7 @@ class LanguageAdapters(InstallPlace):
             named[_WINDOW_SYNC_BAR_FILE] = self._template(_WINDOW_SYNC_BAR_FILE)
             named[_WINDOW_SYNC_BAR_STYLE_FILE] = self._style_template(_WINDOW_SYNC_BAR_STYLE_FILE)
         named[_REPEATABLE_ROUTES_FILE] = self._repeatable_routes(peers)
-        placed = {places.place(name): text for name, text in named.items()}
+        placed = {places.place(name): text if places.is_in_web_package(name) else places.imports_rewritten(name, text) for name, text in named.items()}
         return [self._written(path, text) for path, text in placed.items() if path is not None]
 
     def _repeatable_routes(self, peers: dict[str, TypeScriptToolset]) -> str:
@@ -1840,11 +1873,21 @@ class LanguageAdapters(InstallPlace):
 
     def _typescript_toolsets(self) -> dict[str, TypeScriptToolset]:
         folders = {type(toolset).__name__: self.relative_folder(toolset.install_folder) for toolset in self._recorded}
-        self._places = places = GeneratedPlaces(self.path / _FOLDER / _TYPESCRIPT, self._generated_folders(folders))
+        self._places = places = GeneratedPlaces(self.path / _FOLDER / _TYPESCRIPT, self._generated_folders(folders), self.web_packages_root, self._domain_files(folders))
         peers: dict[str, TypeScriptToolset] = {}
         for toolset in self._recorded:
             peers[type(toolset).__name__] = TypeScriptToolset(toolset, folders[type(toolset).__name__], peers, places)
         return peers
+
+    def _domain_files(self, folders: Mapping[str, Path]) -> list[str]:
+        """The install names of each recorded domain class's own files, its classes and its views, which go to the web
+        package beside its Python package: every recorded toolset's but a practice's."""
+        named = []
+        for toolset in self._recorded:
+            folder = PurePosixPath(folders[type(toolset).__name__].as_posix())
+            if not GeneratedPlaces.practice_of(folder / "_"):
+                named += [(folder / f"{toolset.slug}.ts").as_posix(), (folder / f"{toolset.slug}{_VIEWS_SUFFIX}.tsx").as_posix()]
+        return named
 
     def _generated_folders(self, folders: Mapping[str, Path]) -> dict[str, Path]:
         """Each practice a recorded toolset is written under, with the generated folder of its web package in the

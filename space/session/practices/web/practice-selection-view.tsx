@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react'
 
-import type { PracticeData } from '@cdd/harness/guidance/practice'
+import type { PracticeData } from '../../../../harness/guidance/web/generated/practice'
 
 // One practice, in its practice colour: filled while selected, which is the session working on it, an outline while it
 // is off. A press turns it on or off for the session, in every open UI.

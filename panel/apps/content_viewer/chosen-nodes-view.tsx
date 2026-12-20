@@ -1,10 +1,10 @@
 import type { Monaco } from '@monaco-editor/react'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 
-import type { NodeSourceData } from '@cdd/harness/graph/graph'
+import type { NodeSourceData } from '../../../harness/graph/web/generated/graph'
 import { EditsSentThrough } from '@cdd/harness/graph/node-edits-views'
 import { PanelSavingView } from '@guidance-panel/shared/panel-saving-view'
-import type { SessionFileData } from '@cdd/space/session/session'
+import type { SessionFileData } from '../../../space/session/web/generated/session'
 
 import { CONTENT_VIEWER_NODE_VIEWS } from './practice-node-views'
 import { NodeNameView } from '@cdd/harness/graph/node-name-view'

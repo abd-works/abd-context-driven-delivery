@@ -5,9 +5,9 @@
 // kanban_tools_spec), so these fake the generated clients' answers and check only what the page sends and shows.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { PatternOverlayClientGenerated } from '@cdd/harness/graph/pattern-overlay';
-import { PatternOverlaysClientGenerated } from '@cdd/harness/graph/pattern-overlays';
-import { SessionClientGenerated } from '@cdd/space/session/session';
+import { PatternOverlayClientGenerated } from '../../../harness/graph/web/generated/pattern-overlay';
+import { PatternOverlaysClientGenerated } from '../../../harness/graph/web/generated/pattern-overlays';
+import { SessionClientGenerated } from '../../../space/session/web/generated/session';
 
 import type { PageApi } from '@cdd/cdd-page-api';
 import { SessionPatterns } from './session-patterns';

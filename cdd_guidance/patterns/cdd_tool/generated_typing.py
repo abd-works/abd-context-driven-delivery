@@ -1,10 +1,10 @@
 """The TypeScript the installer generates from a domain class annotated ``@language_adapter(language="typescript")``:
 the model, its adapter and the routes that run it, its client with the edits, the view state and the view.
 
-The installer writes these into the install's ``language-adapters/typescript`` folder at every install; git ignores
-them and the scan never enters the install folder, so Clean Engineering holds no node of them. Each is therefore made
-from the domain class it is generated from, named as the generator names it, and identified by the file the installer
-writes and its name there, such as ``space/session/session.ts:SessionClientGenerated``. Each stands at the Python class's
+The installer writes these at every install into the web package beside the Python package they come from,
+``{module}/web/generated/`` (domain-oriented packaging), which git ignores. Each is made from the domain class it is
+generated from, named as the generator names it, and identified by the file the installer writes and its name there,
+such as ``space/session/web/generated/session.ts:SessionClientGenerated``. Each stands at the Python class's
 place, so a refresh of that file takes it away and types it again; it refines no Clean Engineering node."""
 
 from __future__ import annotations
@@ -16,12 +16,12 @@ from harness.annotations.name import Name
 from harness.graph.graph import Node
 from harness.graph.location import Location
 from harness.graph.saved_graph import NodeIdentity
+from harness.installation.web_packages import GENERATED_FOLDER, WEB_PACKAGE
 from harness.installation.language_adapter import ADAPTER_CONNECTION, SOURCE_FIELD, VIEW_PARTS, BaseComponent
 
 if TYPE_CHECKING:
     from cdd_guidance.patterns.cdd_tool.graph_overlay import ToolTyping
 
-_INSTALL_FOLDER = "{install}/language-adapters/typescript"
 _RELATIONSHIP = "relationship"
 _GENERATOR = "clean_engineering:CddInstaller:harness/installation/language_adapter.py:"
 # The installer class that writes the templates' base components into each install.
@@ -42,8 +42,9 @@ class GeneratedNames:
         self.routes = f"{Name(self.slug).camel}Routes"
         self.view_state = f"use{class_name}"
         self.view = f"{class_name}ViewGenerated"
-        self.file = (PurePosixPath(folder) / f"{self.slug}.ts").as_posix()
-        self.views_file = (PurePosixPath(folder) / f"{self.slug}-views.tsx").as_posix()
+        generated = PurePosixPath(folder) / WEB_PACKAGE / GENERATED_FOLDER
+        self.file = (generated / f"{self.slug}.ts").as_posix()
+        self.views_file = (generated / f"{self.slug}-views.tsx").as_posix()
 
 
 class GeneratedTyping:
@@ -119,7 +120,7 @@ class GeneratedTyping:
     def _generated(self, node_type: str, file: str, name: str, read: Node, typed: Node, facts: dict) -> Node:
         """The node of node_type the installer writes as name in file, generated from typed."""
         made = self._typing.held(node_type, f"clean_engineering:{node_type}:{file}:{name}", name, read)
-        for fact, value in {"path": f"{_INSTALL_FOLDER}/{file}", "isGenerated": True, **facts}.items():
+        for fact, value in {"path": file, "isGenerated": True, **facts}.items():
             made.set_fact(fact, value)
         self._link("generatedFrom", made, typed)
         return made

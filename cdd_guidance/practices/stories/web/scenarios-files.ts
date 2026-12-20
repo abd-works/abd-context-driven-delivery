@@ -7,7 +7,7 @@
 import { createContext, useContext } from 'react'
 import type { GraphChangesJoined } from '@cdd/harness/graph/graph-changes-followed'
 import { RootsReadBeside, useRootsReadBeside } from '@cdd/harness/graph/root-reading'
-import type { ChangedNodeData } from '@cdd/space/session/session'
+import type { ChangedNodeData } from '../../../../space/session/web/generated/session'
 import type { StoryData } from '@practices/stories/web/generated/model/story'
 import { StoryMapClient } from '@practices/stories/web/story-map-client'
 import { MapDrops } from '@practices/stories/web/map-drops'

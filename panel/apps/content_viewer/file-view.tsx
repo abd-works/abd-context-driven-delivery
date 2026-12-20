@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentProps, type MouseEvent, type ReactNode, type RefObject } from 'react'
 
-import type { NodeSourceData } from '@cdd/harness/graph/graph'
-import type { FileCommentData } from '@cdd/space/session/session'
+import type { NodeSourceData } from '../../../harness/graph/web/generated/graph'
+import type { FileCommentData } from '../../../space/session/web/generated/session'
 import { CommentCardView, CommentComposerView } from '@comment-box/comment-box-view'
 import { ReachedMembers } from '@guidance-panel/shared/source/reached-members'
 import type { SourceCallout } from '@guidance-panel/shared/source/source-callouts'

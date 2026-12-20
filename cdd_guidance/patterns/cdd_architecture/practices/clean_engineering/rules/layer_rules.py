@@ -124,3 +124,16 @@ class AppImportsThePresentation(PracticeGraphRule):
             Finding(node, f"{node.source.file}:{line}: `{code}` imports a practice's generated file; import the practice's presentation, or a generated client or view through @cdd/.")
             for line, code in node.get_fact(fact_names.GENERATED_IMPORTS, [])
         ]
+
+
+class TypeScriptInItsWebPackage(PracticeGraphRule):
+    """Domain-oriented packaging: a package's TypeScript sits in the web package beside its Python, ``<package>/web/``,
+    with what the install generates in its ``generated/`` folder and each app's presentation in ``web/<app>/``, so the
+    knowledge graph, the Files app and the person find a class's code in one place. TypeScript elsewhere in the package,
+    or a generated file outside a web package, is code nobody finds beside the Python it belongs to."""
+
+    slug = "typescript-in-its-web-package"
+    node_types = ("ArchMisplacedScript",)
+
+    def check(self, node: Node, context: RuleCheckContext) -> list[Finding]:
+        return [Finding(node, f"{node.source.file}: {node.get_fact(fact_names.MISPLACED)}.")]

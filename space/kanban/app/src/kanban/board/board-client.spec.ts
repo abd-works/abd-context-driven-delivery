@@ -4,8 +4,8 @@ import { join } from 'node:path'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 
 import { CddConnection } from '@cdd/cdd-connection'
-import { BoardAdapter } from '@cdd/space/kanban/board'
-import { TicketAdapter } from '@cdd/space/kanban/ticket'
+import { BoardAdapter } from '../../../../web/generated/board'
+import { TicketAdapter } from '../../../../web/generated/ticket'
 import { BoardOnProject, RunningBoard, ticketOn } from 'test-utils/board-page-support'
 
 import type { Send } from './board-api'

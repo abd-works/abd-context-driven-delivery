@@ -3,7 +3,7 @@
 // read again a work/notes.md the page showed, which nothing had written.
 import { describe, expect, it } from 'vitest'
 
-import type { ChangedNodeData } from '@cdd/space/session/session'
+import type { ChangedNodeData } from '../../../../../space/session/web/generated/session'
 
 import type { FilesPage } from './files-page'
 import { ShownContentFollowed } from './shown-content-followed'

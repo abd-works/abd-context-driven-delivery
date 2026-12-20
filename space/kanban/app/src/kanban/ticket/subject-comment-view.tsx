@@ -1,5 +1,5 @@
-import type { CommentSubjectData } from '@cdd/harness/chat/comments'
-import { useComments } from '@cdd/harness/chat/comments-views'
+import type { CommentSubjectData } from '../../../../../../harness/chat/web/generated/comments'
+import { useComments } from '../../../../../../harness/chat/web/generated/comments-views'
 import { CommentableView } from '@comment-box/comment-box-view'
 import { useEffect, type ReactNode } from 'react'
 

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { CddApi } from '@cdd/cdd-shared';
-import type { NodeData } from '@cdd/harness/graph/graph';
+import type { NodeData } from '../../../../../graph/web/generated/graph';
 import { STORIES_IN_THE_KNOWLEDGE_GRAPH } from '@practices/stories/web/knowledge_graph';
 import { NodeGraphViews } from '@cdd/harness/graph/node-graph-views';
 

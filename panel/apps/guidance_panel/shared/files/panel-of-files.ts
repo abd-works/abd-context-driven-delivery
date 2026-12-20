@@ -1,7 +1,7 @@
 // Spec support: what the guidance page does for the files of its open session, in a spec with no page. It hands the page of
 // files the session's guidance selection, follows its changes, and starts the page once the first answer is there.
 import { chatOfPage, type CddApi } from '@cdd/cdd-shared'
-import { FixSendingClientGenerated } from '@cdd/space/session/fix-sending'
+import { FixSendingClientGenerated } from '../../../../../space/session/web/generated/fix-sending'
 
 import { FilesLink } from './files-link'
 import { FilesPage } from './files-page'

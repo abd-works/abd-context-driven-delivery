@@ -19,9 +19,9 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { useState } from 'react'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 
-import type { ViolationData } from '@cdd/harness/graph/graph'
-import type { GuidanceSelectionData, ViolationsReportData } from '@cdd/space/session/session'
-import { GuidanceSelectionView } from '@session-practices/guidance-selection-view'
+import type { ViolationData } from '../../../../harness/graph/web/generated/graph'
+import type { GuidanceSelectionData, ViolationsReportData } from '../../../../space/session/web/generated/session'
+import { GuidanceSelectionView } from '@session-practices-web/guidance-selection-view'
 
 import { KnowledgeGraphPane } from '../../../../panel/apps/knowledge_graph/KnowledgeGraphPane'
 import { pageApi } from '../../../../panel/apps/guidance_panel/page-api'

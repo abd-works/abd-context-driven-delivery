@@ -1,10 +1,10 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface } from 'claude-code'
 
-import type { AppData } from '@cdd/harness/apps/app'
-import type { BoardPracticeData } from '@cdd/space/kanban/board'
-import type { FidelityProgressData } from '@cdd/space/kanban/fidelity-progress'
-import type { PracticeProgressData, TicketData } from '@cdd/space/kanban/ticket'
+import type { AppData } from '../../../../apps/web/generated/app'
+import type { BoardPracticeData } from '../../../../../space/kanban/web/generated/board'
+import type { FidelityProgressData } from '../../../../../space/kanban/web/generated/fidelity-progress'
+import type { PracticeProgressData, TicketData } from '../../../../../space/kanban/web/generated/ticket'
 
 import { post } from '../board-chat/board'
 import type { ChatBarClient } from './chat-bar-client'

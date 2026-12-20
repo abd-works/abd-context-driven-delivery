@@ -113,11 +113,11 @@ _STOCK = {
 # The hand-written TypeScript beside a CDD tool: an app of panel/apps/ whose root makes the generated client, whose page
 # draws the generated view and whose server runs the generated routes, and a class that sub-types the generated client.
 _HAND_WRITTEN = {
-    "panel/apps/shop_app/shop-root.ts": "import { ShelfClientGenerated } from '@cdd/store/shop/shelf'\n\nexport class ShopRoot {\n  shelf(api: string): ShelfClientGenerated {\n    return ShelfClientGenerated.named(api, 'front')\n  }\n}\n",
-    "panel/apps/shop_app/shop-page.tsx": "import { ShelfViewGenerated } from '@cdd/store/shop/shelf-views'\n\nexport function ShopPage(props: { client: string }) {\n  return <ShelfViewGenerated client={props.client} />\n}\n",
-    "panel/apps/shop_app/server/shop-routes.ts": "import { shelfRoutes } from '@cdd/store/shop/shelf'\n\nexport const shopRoutes = [...shelfRoutes]\n",
+    "panel/apps/shop_app/shop-root.ts": "import { ShelfClientGenerated } from '../../../store/shop/web/generated/shelf'\n\nexport class ShopRoot {\n  shelf(api: string): ShelfClientGenerated {\n    return ShelfClientGenerated.named(api, 'front')\n  }\n}\n",
+    "panel/apps/shop_app/shop-page.tsx": "import { ShelfViewGenerated } from '../../../store/shop/web/generated/shelf-views'\n\nexport function ShopPage(props: { client: string }) {\n  return <ShelfViewGenerated client={props.client} />\n}\n",
+    "panel/apps/shop_app/server/shop-routes.ts": "import { shelfRoutes } from '../../../../store/shop/web/generated/shelf'\n\nexport const shopRoutes = [...shelfRoutes]\n",
     "panel/apps/shop_app/server.ts": "export async function answer(route: { run: (request: string) => Promise<string> }, request: string): Promise<string> {\n  return route.run(request)\n}\n",
-    "store/shop/shelf-client.ts": "import { ShelfClientGenerated } from '@cdd/store/shop/shelf'\n\nexport class ShelfClient extends ShelfClientGenerated {\n  count(): number {\n    return 1\n  }\n}\n",
+    "store/shop/web/shelf-client.ts": "import { ShelfClientGenerated } from './generated/shelf'\n\nexport class ShelfClient extends ShelfClientGenerated {\n  count(): number {\n    return 1\n  }\n}\n",
 }
 
 
@@ -304,7 +304,7 @@ with description("the CDD tool overlay reading a package of annotated classes") 
             expect(_named(self.fixture, "CddGeneratedModel", "Shelf").get_fact("dataType")).to(equal("ShelfData"))
 
         with it("should give the generated model the file the installer writes it in"):
-            expect(_named(self.fixture, "CddGeneratedModel", "Shelf").get_fact("path")).to(equal("{install}/language-adapters/typescript/store/shop/shelf.ts"))
+            expect(_named(self.fixture, "CddGeneratedModel", "Shelf").get_fact("path")).to(equal("store/shop/web/generated/shelf.ts"))
 
         with it("should say the generated model is generated"):
             expect(_named(self.fixture, "CddGeneratedModel", "Shelf").get_fact("isGenerated")).to(equal(True))
@@ -364,7 +364,7 @@ with description("the CDD tool overlay reading a package of annotated classes") 
             expect((_far_ends(self.fixture, "readBy", client), _far_ends(self.fixture, "shownBy", client))).to(equal((["useShelf"], ["ShelfViewGenerated"])))
 
         with it("should give the view the views file the installer writes"):
-            expect(_named(self.fixture, "CddGeneratedView", "ShelfViewGenerated").get_fact("path")).to(equal("{install}/language-adapters/typescript/store/shop/shelf-views.tsx"))
+            expect(_named(self.fixture, "CddGeneratedView", "ShelfViewGenerated").get_fact("path")).to(equal("store/shop/web/generated/shelf-views.tsx"))
 
         with it("should link the view to the client it shows and the view state it uses"):
             view = _named(self.fixture, "CddGeneratedView", "ShelfViewGenerated")

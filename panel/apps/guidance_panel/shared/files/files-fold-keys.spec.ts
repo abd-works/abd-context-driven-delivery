@@ -5,8 +5,8 @@ import { beforeEach, describe, expect, it } from 'vitest'
 
 import type { Monaco } from '@monaco-editor/react'
 import type { CddApi } from '@cdd/cdd-shared'
-import { FixSendingClientGenerated } from '@cdd/space/session/fix-sending'
-import type { FileTextData, SessionClientGenerated } from '@cdd/space/session/session'
+import { FixSendingClientGenerated } from '../../../../../space/session/web/generated/fix-sending'
+import type { FileTextData, SessionClientGenerated } from '../../../../../space/session/web/generated/session'
 
 import { FilesFoldKeys, KEYBINDINGS_FILE } from './files-fold-keys'
 import { FilesNotices } from './files-notices'

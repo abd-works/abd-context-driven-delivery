@@ -34,3 +34,6 @@ archApp:
   rules:
     - app-holds-page-and-layout-only
     - app-imports-the-presentation
+archMisplacedScript:
+  rules:
+    - typescript-in-its-web-package

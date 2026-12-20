@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react'
 
-import type { FileCommentData } from '@cdd/space/session/session'
+import type { FileCommentData } from '../../../space/session/web/generated/session'
 import { STATE_WORDS } from '@comment-box/comment-box-view'
 
 import { BOX_INDENT } from './editor-comments'

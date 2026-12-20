@@ -3,7 +3,7 @@
 // that a read that fails still lets the panes waiting on the patterns show the graph.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { PatternOverlaysClientGenerated } from '@cdd/harness/graph/pattern-overlays';
+import { PatternOverlaysClientGenerated } from '../../../harness/graph/web/generated/pattern-overlays';
 
 import type { PageApi } from '@cdd/cdd-page-api';
 import { PanelCalls } from './panel-calls';

@@ -7,7 +7,7 @@ import type { Look } from '../shared/page-look';
 import type { PressedNode } from '@cdd/harness/graph/chosen-nodes';
 import { WindowSync, type SyncedOpened, type SyncedSelection } from '@cdd/harness/windows/window-sync';
 import type { ChangesShown, GraphChangesJoined } from '@cdd/harness/graph/graph-changes-followed';
-import type { ChangedNodeData } from '@cdd/space/session/session';
+import type { ChangedNodeData } from '../../../../space/session/web/generated/session';
 import { FRAMED_CHOSEN, FRAMED_DISMISSED, FRAMED_FAILURE, FRAMED_FILES_CHANGED, FRAMED_LOOK, FRAMED_OPENED, FRAMED_READY, FRAMED_SCENARIOS_SHOWN, FRAMED_SHOWN_WHOLE } from '@practices/stories/web';
 import { StoryUiPane } from './story-ui-pane';
 

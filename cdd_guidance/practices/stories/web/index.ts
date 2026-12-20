@@ -4,7 +4,7 @@
 export { chatOfPage, type CddApi } from '@cdd/cdd-shared'
 export { reasonOf } from '@cdd/cdd-page-failures'
 export type { ChangesShown, ChangesSpan, GraphChangesJoined } from '@cdd/harness/graph/graph-changes-followed'
-export type { ChangedNodeData } from '@cdd/space/session/session'
+export type { ChangedNodeData } from '../../../../space/session/web/generated/session'
 export { StoryMapApi } from './story-map-api'
 export { type ChangesFollowing, type PageFailures } from './story-map-page'
 export { PageFramingContext, ScenariosShownContext, type PageFraming } from './story-map-shown'

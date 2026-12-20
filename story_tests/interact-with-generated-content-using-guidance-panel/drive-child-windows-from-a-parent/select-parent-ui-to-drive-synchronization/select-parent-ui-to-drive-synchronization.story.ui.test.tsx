@@ -17,7 +17,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { blankExplorerEntryData, type ExplorerEntryData } from '@cdd/harness/graph/graph'
+import { blankExplorerEntryData, type ExplorerEntryData } from '../../../../harness/graph/web/generated/graph'
 
 import { FileExplorerPane } from '../../../../panel/apps/file_explorer/file-explorer-pane'
 import { KnowledgeGraphPane } from '../../../../panel/apps/knowledge_graph/KnowledgeGraphPane'

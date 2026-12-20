@@ -1,6 +1,6 @@
-import type { NodeData } from '@cdd/harness/graph/graph'
-import { CommentClientGenerated } from '@cdd/harness/chat/comment'
-import { CommentsClientGenerated, type FileCommentData, type SubjectCommentData } from '@cdd/harness/chat/comments'
+import type { NodeData } from '../../../../../harness/graph/web/generated/graph'
+import { CommentClientGenerated } from '../../../../../harness/chat/web/generated/comment'
+import { CommentsClientGenerated, type FileCommentData, type SubjectCommentData } from '../../../../../harness/chat/web/generated/comments'
 import type { CommentComposing, CommentHandling, CommentTarget } from '@comment-box/comment-box-view'
 
 import { HeldCall, ReadInTurn } from '@cdd/cdd-browser-api'

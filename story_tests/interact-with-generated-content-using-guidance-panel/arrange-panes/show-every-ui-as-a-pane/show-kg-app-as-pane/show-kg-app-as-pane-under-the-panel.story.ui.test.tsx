@@ -17,7 +17,7 @@ import { KnowledgeGraphPane } from '../../../../../panel/apps/knowledge_graph/Kn
 import { pageApi } from '../../../../../panel/apps/guidance_panel/page-api'
 import { FilesPage } from '../../../../../panel/apps/guidance_panel/shared/files/files-page'
 import { linkTo } from '../../../../../panel/apps/guidance_panel/shared/files/panel-of-files'
-import { PaneView } from '@panes-app/pane-view'
+import { PaneView } from '@panes-web/pane-view'
 
 // The files the page lists, which the Knowledge Graph reads the session's graph for.
 const PAGE_FILES = ['.context/story-map.md', 'src/ticket.py', '.context/ux/ux.json']

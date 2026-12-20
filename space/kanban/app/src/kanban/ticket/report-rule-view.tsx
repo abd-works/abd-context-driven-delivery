@@ -1,4 +1,4 @@
-import type { ReportedViolationData, ReportRuleData, SourceLineData, ViolationData } from '@cdd/space/kanban/ticket'
+import type { ReportedViolationData, ReportRuleData, SourceLineData, ViolationData } from '../../../../web/generated/ticket'
 
 import { countOf } from '../shared/board-brand'
 import { useBoard } from '../shared/board-context'

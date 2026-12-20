@@ -1,7 +1,7 @@
 import { chatOfPage } from '@cdd/cdd-shared';
-import type { SessionData } from '@cdd/space/session/session';
-import { SessionClientGenerated } from '@cdd/space/session/session';
-import { SessionsClientGenerated } from '@cdd/space/session/sessions';
+import type { SessionData } from '../../../space/session/web/generated/session';
+import { SessionClientGenerated } from '../../../space/session/web/generated/session';
+import { SessionsClientGenerated } from '../../../space/session/web/generated/sessions';
 
 import type { PageApi } from '@cdd/cdd-page-api';
 import type { PageLink } from './page-link';

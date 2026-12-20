@@ -1,5 +1,5 @@
 
-import type { ColumnOverviewData } from '@cdd/space/kanban/board'
+import type { ColumnOverviewData } from '../../../../../space/kanban/web/generated/board'
 
 
 // One glyph for each column board.overview sends, standing for the canvas's icons: Backlog, Discovery (magnifier),

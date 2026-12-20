@@ -10,9 +10,9 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import type { CddApi } from '@cdd/cdd-shared'
-import type { BatchAnsweredData } from '@cdd/harness/graph/graph'
+import type { BatchAnsweredData } from '../../../../harness/graph/web/generated/graph'
 import { EntriesCaughtBy, type NodeEntered } from '@cdd/harness/graph/node-view'
-import type { ExplorerEntryData } from '@cdd/space/session/session'
+import type { ExplorerEntryData } from '../../../../space/session/web/generated/session'
 
 import { FilesPage } from '../../../../panel/apps/guidance_panel/shared/files/files-page'
 import { linkTo } from '../../../../panel/apps/guidance_panel/shared/files/panel-of-files'

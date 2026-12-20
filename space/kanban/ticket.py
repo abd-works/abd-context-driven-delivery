@@ -43,7 +43,6 @@ from space.repo.repo import Branch
 from space.session import Session
 from space.kanban.progress_cache import ACCEPTED_COUNT, HAS_OUTPUT, JUDGED_COUNT, NAMED_FILES, PROGRESS_CACHES, VIOLATION_COUNT, FidelityAnswers
 from space.session.session_log import LogLine, LogReading
-from harness.guidance.session_stages import Stages
 from space.session.session_record import OwnedFields, RecordChange, RecordChanges, SessionFields
 from harness.chat.comments import CommentSubject
 from space.session.files.file_manager import FileEntry
@@ -87,18 +86,6 @@ def _needing_output() -> list[str]:
     """The actions that check or convert a fidelity's output, so they wait until there is some."""
     return [action.name for action in ACTION_CATALOGUE.needing_output]
 
-
-def _ticket_stage_of(session: Session) -> str:
-    """The stage a session's ticket stands in on the board of the project whose sessions hold it, such as `Discovery`;
-    empty for one that is closed. The board is made on the session's own sessions, inside the answer being given:
-    loaded as a call loads it, it began another, so what was read for this one, this stage among it, was read again for
-    every file of a list."""
-    column = Board(session.sessions).placement.make_ticket(session).column
-    return column.name if isinstance(column, Stage) else ""
-
-
-# Before anyone chose stages for a session, its guidance selection shows its ticket's stage selected.
-Stages.start_on_ticket_stage_with(_ticket_stage_of)
 
 # What the lines a comment's subject tells the chat are joined with.
 _LINE = "\n"

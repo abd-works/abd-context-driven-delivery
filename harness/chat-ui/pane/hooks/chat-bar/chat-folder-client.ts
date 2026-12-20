@@ -1,7 +1,7 @@
 import type { EngineInterface } from 'claude-code'
 
-import type { ChatData } from '@cdd/harness/chat/chat'
-import type { TicketData } from '@cdd/space/kanban/ticket'
+import type { ChatData } from '../../../../chat/web/generated/chat'
+import type { TicketData } from '../../../../../space/kanban/web/generated/ticket'
 
 import { showFailure } from '../error-display/failure-client'
 import { reasonOf } from '../shared/reason'

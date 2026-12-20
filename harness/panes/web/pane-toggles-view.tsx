@@ -1,4 +1,4 @@
-import type { PaneData } from '@cdd/harness/panes/pane'
+import type { PaneData } from './generated/pane'
 
 // A switch for each pane of the page, in the panes' own order: pressed while the pane shows below the panel. A pane whose
 // UI this application does not have yet is dimmed and turns nothing on.

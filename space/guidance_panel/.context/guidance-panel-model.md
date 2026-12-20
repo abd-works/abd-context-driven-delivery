@@ -299,7 +299,7 @@ The Knowledge Graph pane's one call held open on the session's graph (session.gr
 
 # space/session
 
-The views of the sessions and of the open session (`space/session/app/`). *Sessions* and *Session* are the Python objects; their clients, routes and adapters are generated from them.
+The views of the sessions and of the open session (`space/session/web/`). *Sessions* and *Session* are the Python objects; their clients, routes and adapters are generated from them.
 
 - **Purpose:** show the open session and let a person switch, create, hand off and add work to it from the panel.
 - **Seam (terms):** SessionsClientGenerated, SessionsView, SessionClientGenerated, SessionView.
@@ -380,7 +380,7 @@ The *SessionView* draws the open Session as `session · branch · worktree` with
 
 # space/session/practices
 
-The views of the session's guidance selection and of every object it holds (`space/session/practices/app/`). *GuidanceSelection*, *StageSelection*, *PracticeSessionOutput*, *Fidelity* and *FormatGroup* are the Python objects, modelled in `space/session/practices/.context/practices-model.md`; each turns itself through its own tool, so the session's `toggle_guidance(part, name)` goes.
+The views of the session's guidance selection and of every object it holds (`space/session/practices/web/`). *GuidanceSelection*, *StageSelection*, *PracticeSessionOutput*, *Fidelity* and *FormatGroup* are the Python objects, modelled in `space/session/practices/.context/practices-model.md`; each turns itself through its own tool, so the session's `toggle_guidance(part, name)` goes.
 
 - **Purpose:** toggle the stages, practices, patterns and formats once, for every open pane. A stage and a practice together name the fidelity, so no fidelity is toggled on its own (the person, 2026-12-15).
 - **Seam (terms):** GuidanceSelectionView, StageSelectionView, PracticeSessionOutputView, FormatGroupView.
@@ -459,7 +459,7 @@ The *PracticeSessionOutputClientGenerated* is the browser's PracticeSessionOutpu
 
 The *PracticeSessionOutputView* draws one practice or pattern as the PracticeSessionOutput holds it: its dot in its colour, which turns the practice on and off, then on the same chip the count of its rules' violations in the session's live graph, which lists under the chip one RulesCollectionView for its shared rules and one for each of its fidelities' own (the person, 2026-12-16: "violation counts don't need practice based boxes, stick them on the practice list already there"). No box of rules stands apart from the practice list.
 
-Built (2026-12-16, card 6799abd3a896): `space/session/practices/app/practice-selection-view.tsx` draws the chip and `practice-rules-view.tsx` (*PracticeRulesView*) its count and the collections it lists, each chip wrapped together in `GuidanceSelectionView`.
+Built (2026-12-16, card 6799abd3a896): `space/session/practices/web/practice-selection-view.tsx` draws the chip and `practice-rules-view.tsx` (*PracticeRulesView*) its count and the collections it lists, each chip wrapped together in `GuidanceSelectionView`.
 
 + PracticeSessionOutputView(practice: PracticeSessionOutputClientGenerated)
 ------
@@ -511,7 +511,7 @@ The *FormatGroupView* draws one format group as one three-way toggle with its gl
 
 # harness/guidance
 
-The views of a practice's rules (`harness/guidance/app/`). *RulesCollection* and *Rule* are the Python objects, modelled in `harness/guidance/.context/guidance-model.md`. They turn themselves on and off through their practice, which keeps what is off for the session: its injection and validate skip it, and the knowledge graph leaves it off the practice's nodes, so the Knowledge Graph app and every window that filters by rules show only the rules that are on.
+The views of a practice's rules (`harness/guidance/web/`). *RulesCollection* and *Rule* are the Python objects, modelled in `harness/guidance/.context/guidance-model.md`. They turn themselves on and off through their practice, which keeps what is off for the session: its injection and validate skip it, and the knowledge graph leaves it off the practice's nodes, so the Knowledge Graph app and every window that filters by rules show only the rules that are on.
 
 - **Purpose:** list a practice's or fidelity's rules, turn all of them or one of them on or off, and count their violations, opening the full report in its own window.
 - **Seam (terms):** RulesCollectionClientGenerated, RulesCollectionView, RuleClientGenerated, RuleView.
@@ -539,7 +539,7 @@ The *RulesCollectionClientGenerated* is the browser's RulesCollection, written b
 
 The *RulesCollectionView* draws one collection of rules as the RulesCollection holds it: the Rules switch, which turns the whole collection on or off, its violation count, and one RuleView for each of its rules. It composes `RulesCollectionViewGenerated` and replaces its `rules` field with the list of RuleViews. The count opens the collection's practice and fidelity's report in the right panel, beside the panes.
 
-Built (2026-12-15, card 0ef25ef78b5f): `harness/guidance/app/rules-collection-view.tsx` draws each collection as the session's guidance selection holds it (`GuidanceSelectionData.rules`), listed under its practice's chip by the chip's count of violations (`PracticeRulesView`, 2026-12-16), with Cross-file on the panel's line after the files shown. Its switch and each RuleView's go through `Session.toggle_guidance` (parts `rules`, `rule` and `cross_file`), as the stage, practice and format switches do, which the session keeps in session.json (`SessionRulesChosen`); RulesCollectionClientGenerated and RuleClientGenerated are not generated yet, so moving every switch to its own object's tool is one change for all of them. The count is `RulesCollection.violation_count`, from the session's live graph.
+Built (2026-12-15, card 0ef25ef78b5f): `harness/guidance/web/rules-collection-view.tsx` draws each collection as the session's guidance selection holds it (`GuidanceSelectionData.rules`), listed under its practice's chip by the chip's count of violations (`PracticeRulesView`, 2026-12-16), with Cross-file on the panel's line after the files shown. Its switch and each RuleView's go through `Session.toggle_guidance` (parts `rules`, `rule` and `cross_file`), as the stage, practice and format switches do, which the session keeps in session.json (`SessionRulesChosen`); RulesCollectionClientGenerated and RuleClientGenerated are not generated yet, so moving every switch to its own object's tool is one change for all of them. The count is `RulesCollection.violation_count`, from the session's live graph.
 
 + RulesCollectionView(rules: RulesCollectionClientGenerated, rightPanel: RightPanel)
 ------
@@ -581,7 +581,7 @@ The *RuleView* draws one rule: its slug with a switch that turns it on or off, a
 
 The *ViolationCount* draws one count of violations in the one look every count wears across the interface: the Knowledge Graph's tree and the File Explorer's graph list (each node's violations added up, ExplorerEntry.violation_total), each practice's chip (PracticeRulesView) and each RulesCollectionView's count. It shows the number in the error colour while it is more than none, and the words a screen reader reads in its place ("1 violation", "3 violations"); the RightPanelView's sentence wears the same class around its number. Its look is the page stylesheet's alone, `.violation-count` in `guidance-page.css`, from the brand's tokens: the error colour as text, the smallest text size, weight 600, no fill (the person, 2026-12-16: "stay consistent with branding guidelines and across interface"). No pane styles a count of its own, which guidance-page.test checks.
 
-Built (2026-12-16, card 05a66fa0cf21): `harness/guidance/app/violation-count.tsx`, in place of the tree's red pill (`.tree-violation-total`) and the chips' and rules' own `.has-violations` rules.
+Built (2026-12-16, card 05a66fa0cf21): `harness/guidance/web/violation-count.tsx`, in place of the tree's red pill (`.tree-violation-total`) and the chips' and rules' own `.has-violations` rules.
 
 ------
 ----
@@ -657,7 +657,7 @@ The *ReposView* draws the repositories as the ⑂ list: the repository the page 
 
 # space/session/fix_sending
 
-Where the panel's messages go (`space/session/fix_sending.py`, its view in `space/session/app/`). *FixSending* becomes the Python object for the chat chosen and for whether a message goes straight to it.
+Where the panel's messages go (`space/session/fix_sending.py`, its view in `space/session/web/`). *FixSending* becomes the Python object for the chat chosen and for whether a message goes straight to it.
 
 - **Purpose:** choose the chat the page's messages go to, and send each straight to it or into its prompt first.
 - **Seam (terms):** FixSending, FixSendingClientGenerated, FixSendingView.

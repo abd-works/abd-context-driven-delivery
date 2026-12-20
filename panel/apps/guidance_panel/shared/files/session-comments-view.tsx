@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 
-import { useComments } from '@cdd/harness/chat/comments-views'
+import { useComments } from '../../../../../harness/chat/web/generated/comments-views'
 
 import type { SessionComments } from './session-comments'
 

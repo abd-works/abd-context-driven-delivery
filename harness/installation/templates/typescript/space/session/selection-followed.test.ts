@@ -4,7 +4,7 @@
 // older than the one drawn is dropped.
 import { describe, expect, it, vi } from 'vitest';
 
-import type { GuidanceSelectionData } from '@cdd/space/session/session';
+import type { GuidanceSelectionData } from '../../../../../../space/session/web/generated/session';
 
 import type { CddApi } from '@cdd/cdd-shared';
 import { SelectionFollowed, type SelectionCalls } from '@cdd/space/session/selection-followed';

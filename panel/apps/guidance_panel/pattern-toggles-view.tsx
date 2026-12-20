@@ -1,4 +1,4 @@
-import type { PatternOverlayData } from '@cdd/harness/graph/pattern-overlay';
+import type { PatternOverlayData } from '../../../harness/graph/web/generated/pattern-overlay';
 
 // A pattern's name read as words: lern_domain_driven is Lern domain driven.
 const wordsOf = (pattern: string): string => {

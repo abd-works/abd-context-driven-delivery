@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { ChangedNodeData } from '@cdd/space/session/session';
+import type { ChangedNodeData } from '../../../../../../space/session/web/generated/session';
 import { PageSending, type Saving } from '@cdd/harness/graph/drawn-edits';
 import { ExplorerTrees } from '@cdd/harness/graph/explorer-trees';
 import { NodeTree } from '@cdd/harness/graph/node-tree';

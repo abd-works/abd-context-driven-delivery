@@ -1,6 +1,6 @@
 import type { RequiredFidelity } from '../board/column-client'
-import type { FidelityProgressData } from '@cdd/space/kanban/fidelity-progress'
-import type { StageWorkData } from '@cdd/space/kanban/ticket'
+import type { FidelityProgressData } from '../../../../web/generated/fidelity-progress'
+import type { StageWorkData } from '../../../../web/generated/ticket'
 
 import type { BoardPage } from '../board/board-page'
 import type { ColumnClient } from '../board/column-client'

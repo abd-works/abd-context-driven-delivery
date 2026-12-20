@@ -3,7 +3,7 @@
 // the page shows while it waits, and what Fix hands the band of failures.
 import { describe, expect, it } from 'vitest'
 
-import type { AlignmentDiagnosisData, AlignmentGapData, AlignmentResultData } from '@cdd/align/format-alignment'
+import type { AlignmentDiagnosisData, AlignmentGapData, AlignmentResultData } from '../../../align/web/generated/format-alignment'
 
 import { FormatAlignment, type AlignmentSession, type FailureBand } from './format-alignment'
 

@@ -1,5 +1,5 @@
 import type { SelectionPart } from '@cdd/space/session/selection-followed'
-import type { GuidanceSelectionData } from '@cdd/space/session/session'
+import type { GuidanceSelectionData } from '../../web/generated/session'
 
 import { FilesShownView } from './files-shown-view'
 import { FormatChipView } from './format-chip-view'

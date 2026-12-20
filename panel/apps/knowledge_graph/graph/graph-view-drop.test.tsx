@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { NodePlaces } from '@cdd/harness/graph/drawn-edits';
 import { cleanup, createEvent, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import type { ExplorerEntryData, NodeData } from '@cdd/harness/graph/graph';
+import type { ExplorerEntryData, NodeData } from '../../../../harness/graph/web/generated/graph';
 import { STORIES_IN_THE_KNOWLEDGE_GRAPH } from '@practices/stories/web/knowledge_graph';
 import { ExplorerTrees } from '@cdd/harness/graph/explorer-trees';
 import { PagelessGraphView } from './graph-view-fixtures';

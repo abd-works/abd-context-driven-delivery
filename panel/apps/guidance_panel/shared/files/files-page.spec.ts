@@ -4,7 +4,7 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 
 import type { CddApi } from '@cdd/cdd-shared'
-import type { GuidanceSelectionData, RulesCollectionData } from '@cdd/space/session/session'
+import type { GuidanceSelectionData, RulesCollectionData } from '../../../../../space/session/web/generated/session'
 
 import { FilesLink } from './files-link'
 import { FilesPage } from './files-page'

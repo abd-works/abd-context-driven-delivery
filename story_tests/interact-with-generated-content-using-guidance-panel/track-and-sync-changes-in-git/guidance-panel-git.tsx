@@ -14,7 +14,7 @@ import { useEffect, useReducer } from 'react'
 import { render, screen, within } from '@testing-library/react'
 
 import type { CddApi } from '@cdd/cdd-shared'
-import type { SessionData } from '@cdd/space/session/session'
+import type { SessionData } from '../../../space/session/web/generated/session'
 
 import { GuidancePanel } from '../../../panel/apps/guidance_panel/guidance-panel'
 import { GuidancePanelView } from '../../../panel/apps/guidance_panel/guidance-panel-view'
