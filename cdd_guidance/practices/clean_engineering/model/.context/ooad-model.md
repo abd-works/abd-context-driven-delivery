@@ -276,6 +276,7 @@ Where other code names a class or one of its members, which ooad-class.rename an
 + files_may_extend(declared: Node): list[Path]
 + own_object_naming(member: str): str
 	// the first line of the class's code naming member on its own object, as file:line; empty when none does
++ files_using(*names: str): list[Path]
 
 ## NamesInPlace
 
