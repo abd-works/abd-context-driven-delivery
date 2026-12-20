@@ -6,7 +6,7 @@
     "cdd_tool"
   ],
   "guidance": {
-    "version": 7
+    "version": 8
   },
   "practices": {
     "stories": {
@@ -22,7 +22,7 @@
       "enabled": true
     },
     "bdd": {
-      "enabled": true
+      "enabled": false
     }
   }
 }
