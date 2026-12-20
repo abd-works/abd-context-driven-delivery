@@ -6,7 +6,12 @@
     "cdd_tool"
   ],
   "guidance": {
-    "version": 8
+    "version": 9,
+    "chips": {
+      "diagram": true,
+      "markdown": false
+    },
+    "master_format": ""
   },
   "practices": {
     "stories": {
@@ -19,7 +24,15 @@
       "enabled": false
     },
     "clean_engineering": {
-      "enabled": true
+      "enabled": true,
+      "fidelities": {
+        "modules": {
+          "formats": [
+            "drawio",
+            "claude_artifact"
+          ]
+        }
+      }
     },
     "bdd": {
       "enabled": false
