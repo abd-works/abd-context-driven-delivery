@@ -73,7 +73,7 @@
       }
     },
     "clean_engineering": {
-      "enabled": false,
+      "enabled": true,
       "fidelities": {
         "modules": {
           "formats": [
@@ -102,7 +102,7 @@
     }
   },
   "guidance": {
-    "version": 403,
+    "version": 404,
     "stages": [
       "discovery",
       "specification"
