@@ -6,6 +6,23 @@
     "cdd_tool"
   ],
   "guidance": {
-    "version": 4
+    "version": 6
+  },
+  "practices": {
+    "stories": {
+      "enabled": false
+    },
+    "ddd": {
+      "enabled": false
+    },
+    "ux": {
+      "enabled": true
+    },
+    "clean_engineering": {
+      "enabled": true
+    },
+    "bdd": {
+      "enabled": true
+    }
   }
 }
