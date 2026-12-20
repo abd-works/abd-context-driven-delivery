@@ -10,7 +10,7 @@ from typing import Protocol
 from harness.agent_tools import agent_toolset
 from harness.agent_tools.agent_tools import agent_tool, tool_subject
 from harness.agent_tools.tool_call import ToolCall
-from harness.chat.chat import CHATS_FOLDER, Chat
+from harness.chat.chat import CHATS_FOLDER, Chat, FileToOpen, SessionShowingFiles
 from harness.installation.data_class import data_field
 from harness.installation.project_guidelines import CDD_ROOT
 from harness.mcp.mcp_annotations import mcp
@@ -65,6 +65,21 @@ class FilesRead(Protocol):
     """The session's files, which read a path as the Files app's viewer does, refusing one it would refuse."""
 
     def read(self, path: str) -> object: ...
+
+
+class SessionOfLevels(SessionShowingFiles, Protocol):
+    """The session the call works in, which a level's file is read and shown in: its files, its name and its checkout."""
+
+    @property
+    def session_files(self) -> FilesRead: ...
+
+
+class BriefLevelNotShown(LookupError):
+    """A level asked to open from a call that works in no session, so no Files page can show its file."""
+
+    def __init__(self, name: str) -> None:
+        super().__init__(f"the {name} level of the robot instructions cannot be shown: the call works in no session, so no Files page can open its file")
+        self.name = name
 
 
 class BriefLevel:
@@ -144,12 +159,12 @@ class RobotBrief:
     of one ticket's run need, in the folder of the session the chat has open. The hand-out joins them into one file in
     the chat's folder and names it, so a robot started after an edit reads the edit."""
 
-    def __init__(self, chat: str, levels: list[BriefLevel], standing: Path, joined: Path, files: FilesRead | None = None) -> None:
+    def __init__(self, chat: str, levels: list[BriefLevel], standing: Path, joined: Path, session: SessionOfLevels | None = None) -> None:
         self._chat = chat
         self._levels = levels
         self._standing = standing
         self._joined = joined
-        self._files = files
+        self._session = session
 
     @classmethod
     @tool_subject
@@ -162,7 +177,7 @@ class RobotBrief:
         levels = [BriefLevel(GLOBAL, cls._global_brief_of(call.project)),
                   BriefLevel(PROJECT, Path(call.project) / PROJECT_FOLDER / BRIEF_FILE if call.project is not None else None),
                   BriefLevel(SESSION, Path(work_folder) / BRIEF_FILE if work_folder is not None else None)]
-        return cls(named, levels, STANDING_RULES, CHATS_FOLDER.path / named / BRIEF_FILE, getattr(call.session, "session_files", None))
+        return cls(named, levels, STANDING_RULES, CHATS_FOLDER.path / named / BRIEF_FILE, call.session)
 
     @classmethod
     def _global_brief_of(cls, project: Path | str | None) -> Path:
@@ -189,12 +204,13 @@ class RobotBrief:
     @mcp
     @agent_tool
     def open(self, level: str) -> BriefLevel:
-        """Open level, global, project or session, in this chat's chat bar file viewer, where the person edits it: its file is created first with the level's heading and what it holds when it is not there yet, then read as the viewer reads it, so a file the viewer would refuse, such as one outside the session's roots, is refused here, naming it, for the band to show; then the chat is sent open_file. A level kept nowhere, or one the brief does not have, is refused (BriefLevelKeptNowhere). Answers the level."""
+        """Open level, global, project or session, in this chat's chat bar file viewer, where the person edits it: its file is created first with the level's heading and what it holds when it is not there yet, then read as the viewer reads it, so a file the viewer would refuse, such as one outside the session's roots, is refused here, naming it, for the band to show; then the chat is sent open_file, naming the checkout and the session the call works in, so the file opens in that checkout's Files page and is read in that session whichever checkout the chat bar's page was opened for. A level kept nowhere, or one the brief does not have, is refused (BriefLevelKeptNowhere), and so is a call in no session (BriefLevelNotShown). Answers the level."""
         opened = next((kept for kept in self._levels if kept.name == level), BriefLevel(level, None))
         file = opened.created()
-        if self._files is not None:
-            self._files.read(str(file))
-        Chat.load(self._chat).send("open_file", str(file))
+        if self._session is None:
+            raise BriefLevelNotShown(level)
+        self._session.session_files.read(str(file))
+        Chat.load(self._chat).send("open_file", FileToOpen.in_session(str(file), self._session).text)
         return opened
 
     @mcp

@@ -10,7 +10,7 @@ import threading
 import time
 import zlib
 from pathlib import Path
-from typing import Literal, TypedDict
+from typing import Literal, Protocol, TypedDict
 from urllib.parse import quote
 
 from harness.agent_tools import agent_toolset
@@ -114,6 +114,46 @@ class ChatCheckIn(TypedDict, total=False):
     title_read: float
     transcript: str
     title_read_to: int
+
+
+class FileToOpen:
+    """A file a chat is asked to show in its chat bar's file viewer, as an open_file message's text names it: its path,
+    the checkout whose Files page opens it, and the session it is read in there. The sender names the checkout and the
+    session the asking call works in, so the file opens there whichever checkout the receiving chat works in: a bar that
+    opened it in its own checkout, as a chat of a second worktree of the same repository is, read it in a session whose
+    roots do not hold it, and the Files app refused it (issue 305)."""
+
+    def __init__(self, path: str, project: Path | str, session: str) -> None:
+        self._path = path
+        self._project = str(project)
+        self._session = session
+
+    @classmethod
+    def in_session(cls, path: str, session: SessionShowingFiles) -> FileToOpen:
+        """path, read in session, opened by a Files page of the checkout session works in."""
+        return cls(path, session.checkout.root, session.name)
+
+    @property
+    def text(self) -> str:
+        """The open_file message's text: a JSON object with the path, the project and the session."""
+        return json.dumps({"path": self._path, "project": self._project, "session": self._session})
+
+
+class CheckoutOfSession(Protocol):
+    """The checkout a session works in: its top folder."""
+
+    @property
+    def root(self) -> Path: ...
+
+
+class SessionShowingFiles(Protocol):
+    """A session a file is shown in: its name, which the Files page opens, and the checkout it works in."""
+
+    @property
+    def name(self) -> str: ...
+
+    @property
+    def checkout(self) -> CheckoutOfSession: ...
 
 
 class ChatCommand:
@@ -418,7 +458,7 @@ class Chat:
     @agent_tool
     @noSessionLog
     def send(self, kind: CommandKind, text: str) -> Chat:
-        """Put a message in chat's mailbox, whose receipt chat.messages then lists, so the sender follows it to shown or to the failure that names why: a fill puts text in its prompt for the person to review, a submit sends it, a command runs a slash command, an open_file shows the file text names, a path from the project, in its chat bar's file viewer, a refresh has its chat bar read the board again, as after a page such as the Files app changed the session, and a failure shows a page's failure on its chat bar as the bar shows its own, text a JSON object with the failure and the context it happened in. A fill waits until the chat's turn has ended, and a message the chat refuses, such as a fill its prompt box would not take as a turn started, waits again for the turn to end and fails only after MOST_REFUSALS refusals. A chat that is not live refuses it."""
+        """Put a message in chat's mailbox, whose receipt chat.messages then lists, so the sender follows it to shown or to the failure that names why: a fill puts text in its prompt for the person to review, a submit sends it, a command runs a slash command, an open_file shows a file in its chat bar's file viewer, text a JSON object (FileToOpen) with its path, from the project or absolute, the checkout whose Files page opens it and the session it is read in, a refresh has its chat bar read the board again, as after a page such as the Files app changed the session, and a failure shows a page's failure on its chat bar as the bar shows its own, text a JSON object with the failure and the context it happened in. A fill waits until the chat's turn has ended, and a message the chat refuses, such as a fill its prompt box would not take as a turn started, waits again for the turn to end and fails only after MOST_REFUSALS refusals. A chat that is not live refuses it."""
         self.mailbox.put(kind, text)
         return self
 
@@ -450,7 +490,7 @@ class Chat:
     def check_in(self, is_busy: bool = False, name: str = "", folder: str = "") -> list[ChatCommand]:
         """Check chat in, as its cdd-board mod does every second: say whether a turn is running, what to call the chat, and the folder it works in, and take the commands ready for it. A fill stays waiting while a turn runs, because one made during a turn can report success and show nothing."""
         with CHECK_IN_LOCKS.of(self._folder):
-            return self._check_in(is_busy, name, folder)
+            return self.check_in(is_busy, name, folder)
 
     def _check_in(self, is_busy: bool, name: str, folder: str) -> list[ChatCommand]:
         self._folder.mkdir(parents=True, exist_ok=True)
@@ -577,12 +617,12 @@ class ChatMailbox:
             path = waiting / self._next_file_name()
             JsonFile(path).write({"kind": kind, "text": text, "sent_at": self._chat.clock()})
         _messages_changed()
-        return self._message(path, WAITING)
+        return self.message(path, WAITING)
 
     def message(self, message: str) -> ChatMessage | None:
         """The message sent to the chat with this id, in whatever state it is; none once it was removed or forgotten."""
         found = next(((path, state) for state in MESSAGE_STATES if (path := self._folder / state / f"{message}.json").is_file()), None)
-        return self._message(*found) if found is not None else None
+        return self.message(*found) if found is not None else None
 
     @property
     def version(self) -> int:
@@ -595,7 +635,7 @@ class ChatMailbox:
         """The latest messages sent to the chat, newest first, as many as it keeps."""
         sent = [(path, state) for state in MESSAGE_STATES for path in self._sent_in(state)]
         newest = sorted(sent, key=lambda entry: entry[0].name, reverse=True)[: self._chat.kept_messages]
-        return [self._message(path, state) for path, state in newest]
+        return [self.message(path, state) for path, state in newest]
 
     def confirm(self, message: str, is_shown: bool, reason: str) -> None:
         """A message the chat took was shown, or was refused for reason. One resent since waits again, and the chat's

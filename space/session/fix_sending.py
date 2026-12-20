@@ -15,7 +15,7 @@ from harness.agent_tools import agent_toolset
 from harness.agent_tools.thread_waits import THREAD_WAITS
 from harness.agent_tools.agent_tools import agent_tool, noSessionLog, tool_subject
 from harness.agent_tools.tool_call import ToolCall
-from harness.chat.chat import Chat, ChatMessage, Chats
+from harness.chat.chat import Chat, ChatMessage, Chats, FileToOpen
 from harness.installation.data_class import data_field, language_adapter
 from harness.installation.json_file import JsonFile
 from harness.mcp.mcp_annotations import idempotent, long_call, mcp, waits_for_news
@@ -172,11 +172,12 @@ class FixSending:
     @mcp
     @agent_tool
     @noSessionLog
-    def show_file(self, path: str, opened_from: str) -> ChatMessage:
+    def show_file(self, path: str, opened_from: str, call: ToolCall) -> ChatMessage:
         """Show the file at path, from the project, in the file viewer of the chat chosen for messages, the chat whose
-        link opened the page chosen first while none is (open_from). Refused while no chat is chosen or the one chosen
-        is not checking in. Answers the message it waits in."""
-        return self.open_from(opened_from).chosen_chat.mailbox.put("open_file", path)
+        link opened the page chosen first while none is (open_from), naming the checkout and the session the page's call
+        works in: the chat chosen may work in another checkout of the repository, whose session would not hold the file.
+        Refused while no chat is chosen or the one chosen is not checking in. Answers the message it waits in."""
+        return self.open_from(opened_from).chosen_chat.mailbox.put("open_file", FileToOpen.in_session(path, call.session).text)
 
     @property
     def chosen_chat(self) -> Chat:

@@ -11,7 +11,7 @@ import { currentChatName } from '../board-chat/chat-name'
 import { awaitTurn, chatWorked, finish, forgetTurn, isChatBusy, isSubmitWaiting, submitRan, submitWaits, turnsSoFar } from '../board-chat/chat-turns'
 import { after } from '../shared/clock'
 import { refreshChatBar } from './chat-bar-client'
-import { openFileInViewer } from './fidelity-files-client'
+import { openFileInViewer, type FileToOpen } from './fidelity-files-client'
 
 // Connects this chat to cdd's chat tools, which the board sends commands through. The rules live in the cdd server.
 
@@ -65,12 +65,32 @@ async function submittedOrFilled($: EngineInterface, text: string): Promise<stri
 // Why the chat did not show the command, or nothing once it did. A file to open is shown in the chat bar's file viewer,
 // never in the chat: a Story UI editor this chat opened sends a story's acceptance test so.
 function shown($: EngineInterface, chat: string, command: ChatCommandData): Promise<string> {
-  if (command.kind === 'open_file') return openFileInViewer($, command.text).then(() => '', reasonOf)
+  if (command.kind === 'open_file') return openedFile($, command)
   if (command.kind === 'fill') return filledPrompt($, command.text).catch(reasonOf)
   // A kind this bar does not know is refused, never submitted: an older bar submitted a refresh's text as the
   // person's own message.
   if (command.kind !== 'command' && command.kind !== 'submit') return Promise.resolve(`this chat bar does not know the command kind ${command.kind}: run /reload-plugins`)
   return command.text.startsWith('/') ? ranOrFilled($, chat, command) : submittedOrFilled($, command.text)
+}
+
+// The file an open_file names, opened in the Files page of its checkout and session; an open_file whose text is not that
+// file's JSON is refused, saying what it held, so it is never opened in this chat's own checkout.
+function openedFile($: EngineInterface, command: ChatCommandData): Promise<string> {
+  const file = fileNamedIn(command.text)
+  if (!file) return Promise.resolve(`the open_file does not name its file as JSON with its path, project and session: ${command.text}`)
+  return openFileInViewer($, file).then(() => '', reasonOf)
+}
+
+// The file an open_file's text names; null for text that is not a JSON object with a path, a project and a session.
+function fileNamedIn(text: string): FileToOpen | null {
+  let named: Partial<Record<keyof FileToOpen, unknown>>
+  try {
+    named = JSON.parse(text) as Partial<Record<keyof FileToOpen, unknown>>
+  } catch {
+    return null
+  }
+  const { path, project, session } = named ?? {}
+  return typeof path === 'string' && typeof project === 'string' && typeof session === 'string' ? { path, project, session } : null
 }
 
 // The board shows each message as shown or failed, so a message the chat could not take is never silent. A fill waits

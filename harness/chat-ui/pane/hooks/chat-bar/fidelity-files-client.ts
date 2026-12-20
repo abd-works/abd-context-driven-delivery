@@ -1,6 +1,6 @@
 import type { EngineInterface } from 'claude-code'
 
-import { CHAT_QUERY, projectPageUrl } from '../board-chat/board'
+import { CHAT_QUERY, PROJECT_QUERY, projectPageUrl } from '../board-chat/board'
 import { runningBoardUrl } from '../board-chat/board-server'
 import { openApp } from '../health/app-client'
 import { showFailure, shownAsFailure } from '../error-display/failure-client'
@@ -38,15 +38,21 @@ async function openBoardPage($: EngineInterface, what: string, query: Record<str
   if (problem) await showFailure($, `${what} did not open: ${problem}`, `Opening ${link} in Claude's Browser pane`)
 }
 
-// The chat's session in the guidance page, on the panes named; file is opened first.
-async function openSessionFiles($: EngineInterface, what: string, session: string, file = '', panes = FILES_PANES): Promise<void> {
+// A file another page or a tool asked this chat to show (FileToOpen, the text of an open_file): its path, the checkout
+// whose Files page opens it and the session it is read in there, those of the call that asked, which may work in another
+// checkout of the repository than this chat (issue 305).
+export type FileToOpen = { path: string; project: string; session: string }
+
+// The chat's session in the guidance page, on the panes named; file is opened first. The page is opened for this chat's
+// own checkout, else for the checkout project names, as a file to open from another checkout does.
+async function openSessionFiles($: EngineInterface, what: string, session: string, file = '', panes = FILES_PANES, project = ''): Promise<void> {
   let url: string
   try {
     url = (await openApp($, MASTER_APP)).url
   } catch (failure) {
     return shownAsFailure($, `${what} did not open: the ${MASTER_APP} app did not start`, `Opening ${what}, calling app.open for the ${MASTER_APP} app`)(failure)
   }
-  const link = await projectPageUrl($, url, { [CHAT_QUERY]: await $.session.id(), session, panes, ...(file ? { file } : {}) })
+  const link = await projectPageUrl($, url, { ...(project ? { [PROJECT_QUERY]: project } : {}), [CHAT_QUERY]: await $.session.id(), session, panes, ...(file ? { file } : {}) })
   const problem = await openInBrowserPane($, link)
   if (problem) await showFailure($, `${what} did not open: ${problem}`, `Opening ${link} in Claude's Browser pane`)
 }
@@ -73,11 +79,11 @@ export async function openSessionFolder($: EngineInterface): Promise<void> {
   await openSessionFiles($, `The files of ${chatBar.sessionName}`, chatBar.sessionName)
 }
 
-// A file another page asked this chat to show (Chat.send open_file), such as a story's acceptance test the Story UI
-// editor links: the session's files, with that file open.
-export async function openFileInViewer($: EngineInterface, path: string): Promise<void> {
-  const chatBar = await currentChatBar($)
-  await openSessionFiles($, path, chatBar.sessionName, path)
+// A file another page or a tool asked this chat to show (an open_file), such as a story's acceptance test the Story UI
+// editor links or a level of the robot instructions: the Files page of the checkout and session the file names, with
+// that file open, never this chat's own, whose session's roots may not hold it.
+export async function openFileInViewer($: EngineInterface, file: FileToOpen): Promise<void> {
+  await openSessionFiles($, file.path, file.session, file.path, FILES_PANES, file.project)
 }
 
 // The fidelity's latest validation report in the board's report panel, with its findings and Fix buttons. The report's

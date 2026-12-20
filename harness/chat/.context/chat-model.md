@@ -3,7 +3,7 @@
 *Chat* is a Claude Code chat reached from outside it, so the session board can see which chats are connected and send one a command; *ChatCommand* is a command a chat takes at its check-in, and *ChatMessage* is a command as the board lists it.
 
 - **Purpose:** Let the board drive any connected chat — send it a command and follow that command until the chat has shown and finished it — without the chats and the board sharing a process.
-- **Seam (terms):** Chats, Chat, ChatCommand, ChatMessage, ChatMessages, ChatNotConnectedError, ChatMessageMayBeShowing; the MCP operations `chats.list`, `chats.open`, `chat.send`, `chat.messages`, `chat.messages_after`, `chat.remove`, `chat.resend`, `chat.check_in`, `chat.confirm`, `chat.finish`
+- **Seam (terms):** Chats, Chat, ChatCommand, FileToOpen, ChatMessage, ChatMessages, ChatNotConnectedError, ChatMessageMayBeShowing; the MCP operations `chats.list`, `chats.open`, `chat.send`, `chat.messages`, `chat.messages_after`, `chat.remove`, `chat.resend`, `chat.check_in`, `chat.confirm`, `chat.finish`
 - **Dependencies (one-way):** harness/agent_tools, harness/installation, harness/mcp
 
 ## Chats
@@ -109,6 +109,18 @@ A command a chat takes at its check-in: the message it came in, and what to do w
 + message: str
 + kind: str
 + text: str
+----
+
+## FileToOpen
+
+A file a chat is asked to show in its chat bar's file viewer, as an open_file message's text names it: its path, the checkout whose Files page opens it, and the session it is read in there. The sender names the checkout and the session the asking call works in, so the file opens there whichever checkout the receiving chat works in (issue 305).
+
++ FileToOpen(path: str, project: Path | str, session: str)
++ in_session(path: str, session: SessionShowingFiles): FileToOpen
+	// the session's name and the root of the checkout it works in
+------
++ text: str
+	// JSON: path, project, session
 ----
 
 ## ChatMessage : ChatCommand

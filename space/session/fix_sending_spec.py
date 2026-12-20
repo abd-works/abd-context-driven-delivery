@@ -13,6 +13,7 @@ from mamba import after, before, context, description, it
 
 from space.kanban.session_board_examples import CHECKOUT_CHAT, CHECKOUT_FLOW_IN_SRC_CHECKOUT, EMPTY_CART_COMMENT, seed_checkout_flow, seed_connected_chat, seed_file_comments
 from space.kanban.session_board_tiers import DomainTier
+from harness.agent_tools.tool_call import ToolCall
 from space.session.fix_sending import ChatNotChosenRefused
 
 CHECKOUT_FLOW = CHECKOUT_FLOW_IN_SRC_CHECKOUT
@@ -223,13 +224,20 @@ with description("a file a page shows in the chat") as self:
             self.world = DomainTier().open()
             self.world.Chat.load(CHECKOUT_CHAT).check_in(is_busy=False)
             self.world.Chat.load("billing-chat").check_in(is_busy=False)
-            self.world.FixSending.load().choose_chat(chat=CHECKOUT_CHAT).show_file(path="story_tests/shop/add-book.story.test.ts", opened_from="billing-chat")
+            # The page's call, which names the page's project and works in the session open there.
+            self.page = ToolCall({}, self.world.project.root)
+            self.world.FixSending.load().choose_chat(chat=CHECKOUT_CHAT).show_file(path="story_tests/shop/add-book.story.test.ts", opened_from="billing-chat", call=self.page)
 
         with after.all:
             DomainTier().close(self.world)
 
         with it("should open it in the chosen chat's file viewer"):
-            expect(list(zip(_kinds_queued(self.world), _texts_queued(self.world)))).to(equal([("open_file", "story_tests/shop/add-book.story.test.ts")]))
+            expect(_kinds_queued(self.world)).to(equal(["open_file"]))
+
+        # Issue 305: the chat chosen for messages may work in another checkout of the repository, whose session's roots do
+        # not hold the page's file, so the file names the page's checkout and session.
+        with it("should name the checkout and the session the page works in, so the file opens in that checkout's Files page whichever checkout the chosen chat works in"):
+            expect([json.loads(text) for text in _texts_queued(self.world)]).to(equal([{"path": "story_tests/shop/add-book.story.test.ts", "project": str(self.world.project.root), "session": "main"}]))
 
         with it("should not reach the chat that opened the page"):
             expect(_kinds_queued(self.world, "billing-chat")).to(equal([]))
