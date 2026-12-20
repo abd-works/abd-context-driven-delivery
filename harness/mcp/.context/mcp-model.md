@@ -341,6 +341,7 @@ Holds the cdd server's own work to the targets CDD writes for it: each chat's ca
 + reads_targets_with(read: Callable[[], Iterable[Target]])
 + tell_with(tell: Teller | None): Teller | None
 + began(run: RunOnServer): tuple[WatchedAction, ...]
++ starting(): None
 ## Mcp : Destination
 
 `@mcp` on an operation: install publishes it as the MCP tool `{toolset}.{operation}` of the one `cdd` server, whose entry McpInstallation writes to the IDE's MCP config (`.mcp.json`, `~/.claude.json`).

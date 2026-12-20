@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
-<mxfile cddDrawn="c357f4ef42eab0ac6e8e85b64e461722" host="CleanEngineering.diagram.drawio">
+<mxfile cddDrawn="940cd7b08dcc50180d0f6ccd76ad204c" host="CleanEngineering.diagram.drawio">
   <diagram name="CleanEngineering Model" id="CleanEngineering-model">
-    <mxGraphModel dx="1200" dy="800" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="3030" pageHeight="4416" math="0" shadow="0">
+    <mxGraphModel dx="1200" dy="800" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="3030" pageHeight="4432" math="0" shadow="0">
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
@@ -80,9 +80,9 @@
             <mxGeometry x="420" y="1390" width="420" height="80" as="geometry" />
           </mxCell>
         </UserObject>
-        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;ServerWatch&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ breaks: list[Break]&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ hold_to(targets: list[Target])&lt;br/&gt;+ names_work_with(named: WorkNamer)&lt;br/&gt;+ reads_targets_with(read: Callable[[], Iterable[Target]])&lt;br/&gt;+ tell_with(tell: Teller | None): Teller | None&lt;br/&gt;+ began(run: RunOnServer): tuple[WatchedAction, ...]&lt;br/&gt;&lt;/p&gt;" link="mcp-model.md#serverwatch" id="harness-mcp--serverwatch">
+        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;ServerWatch&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ breaks: list[Break]&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ hold_to(targets: list[Target])&lt;br/&gt;+ names_work_with(named: WorkNamer)&lt;br/&gt;+ reads_targets_with(read: Callable[[], Iterable[Target]])&lt;br/&gt;+ tell_with(tell: Teller | None): Teller | None&lt;br/&gt;+ began(run: RunOnServer): tuple[WatchedAction, ...]&lt;br/&gt;+ starting(): None&lt;br/&gt;&lt;/p&gt;" link="mcp-model.md#serverwatch" id="harness-mcp--serverwatch">
           <mxCell style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;module=harness/mcp;" vertex="1" parent="1">
-            <mxGeometry x="320" y="4074" width="340" height="142" as="geometry" />
+            <mxGeometry x="320" y="4074" width="340" height="158" as="geometry" />
           </mxCell>
         </UserObject>
         <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;Mcp&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;" link="mcp-model.md#mcp--destination" id="harness-mcp--mcp">

@@ -43,6 +43,11 @@ _COLLECTED = "a garbage collection of the heap, which held every thread"
 _PLACES_TOLD = 8
 # The file whose operations only mark that a thread waits: the place that waits is the one that called them.
 _MARKS_WAITS = "harness/agent_tools/thread_waits.py"
+# How long the cdd server's start lasts, whose seconds are left out of what is told as slow (the person, 2026-12-20:
+# server starts are not timed): restoring the open sessions' saved graphs, the first show of each page's story map, and
+# clearing what ended servers left behind, which on this repository ends about 60 s after the server answers; twice
+# that, so a call begun at the start is told 10 s after it ends, and one that never ends is still told.
+STARTING_SECONDS = 120.0
 
 
 @dataclass(frozen=True)
@@ -93,7 +98,10 @@ class ServerWatch:
     def __init__(self, clock: WatchClock | None = None, megabytes: Callable[[], float | None] = own_private_megabytes,
                  graphs_open: Callable[[], list[OpenGraph]] = SESSION_OPENING.graphs_open, first_reads: FirstReads = FIRST_READS,
                  collections: HeapCollections = HEAP_COLLECTIONS) -> None:
-        self._watch = Watch(clock=clock)
+        self._clock = clock or WatchClock()
+        self._watch = Watch(clock=self._clock)
+        # When the server's start ends, on the watch's clock; none for a watch whose server never started, as in process.
+        self._start_ends: float | None = None
         self._megabytes = megabytes
         self._graphs_open = graphs_open
         self._first_reads = first_reads
@@ -129,10 +137,15 @@ class ServerWatch:
     def start(self) -> threading.Thread:
         """Read the targets on a thread of its own, as the server starts, and hold its work to them from then on,
         listening for the heap's garbage collections. Answers that thread."""
+        self.starting()
         self._collections.listen()
         reading = threading.Thread(target=self._started, name="read-server-targets", daemon=True)
         reading.start()
         return reading
+
+    def starting(self) -> None:
+        """The server starts now: the seconds of its start (STARTING_SECONDS) are left out of what is told of any call."""
+        self._start_ends = self._clock.now() + STARTING_SECONDS
 
     def hold_to(self, targets: Iterable[Target]) -> None:
         """Hold each run that starts from now on to targets, and the server's memory."""
@@ -152,9 +165,10 @@ class ServerWatch:
             return ()
 
         read_before = self._first_reads.seconds
+        began_at = self._clock.now()
 
         def found(seconds: float) -> FoundCause:
-            return self._found(run, seconds, read_before)
+            return self._found(run, seconds, read_before, began_at)
 
         work = self._named(call)
         if work is not None and self._watch.holds(work):
@@ -239,12 +253,12 @@ class ServerWatch:
             except Exception:  # the server goes on without its watch, and its log says so
                 logger.exception("the cdd server's targets could not be read, so nothing of it is watched")
 
-    def _found(self, run: RunOnServer, seconds: float, read_before: float) -> FoundCause:
+    def _found(self, run: RunOnServer, seconds: float, read_before: float, began_at: float) -> FoundCause:
         """What made run slow as it stands now, seconds in: its own work, when it ran Python most of that time; else
         the work of the call that holds the lock it waits for, or of what it waited beside, named as that run's own is, so
         every call behind one long call is one cause with it; else the place in the code it waits in. The seconds first
         reads went on since it began, read_before the seconds of them before, are no news, unless it waits behind a call
-        that makes none."""
+        that makes none; so are the seconds of the server's start since it began, at began_at."""
         held, beside, places = run.seconds_held, run.beside, _places_of(run.thread)
         running = ", ".join(f"{other.name} (ran Python for {other.seconds_held:.1f} s)" for other in beside) or "nothing else"
         stood = " < ".join(f"{place.operation} ({place.file}:{place.line})" for place in places) or "no operation of CDD, or it was over by then"
@@ -255,7 +269,14 @@ class ServerWatch:
         is_elsewhere = behind and not self._first_reads.is_made_by(behind)
         first_read = 0.0 if is_elsewhere else min(self._first_reads.seconds - read_before, self._longest_first_read)
         cause = _COLLECTED if held < seconds * _OWN_WORK_SHARE <= collected.seconds else self._cause(run, seconds, held, behind, beside, places)
-        return FoundCause(cause, detail, first_read)
+        # A first read made during the start is part of it, so the larger of the two is left out, never both.
+        return FoundCause(cause, detail, max(first_read, self._starting_seconds_since(began_at)))
+
+    def _starting_seconds_since(self, began_at: float) -> float:
+        """The seconds of the server's start that have passed since began_at; none once it began after the start."""
+        if self._start_ends is None:
+            return 0.0
+        return max(0.0, min(self._clock.now(), self._start_ends) - began_at)
 
     def _cause(self, run: RunOnServer, seconds: float, held: float, waits_behind: str, beside: list[RunBeside], places: list[_Place]) -> str:
         if held >= seconds * _OWN_WORK_SHARE:

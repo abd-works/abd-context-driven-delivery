@@ -21,7 +21,7 @@ import harness.metrics.watch as watch_module
 from harness.agent_tools.chat_pointer import ChatPointer
 from harness.agent_tools.thread_waits import FirstReads, WaitedLock
 from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, OpenGraph, ToolCall, ToolRequest
-from harness.mcp.server_watch import RunBeside, ServerWatch
+from harness.mcp.server_watch import STARTING_SECONDS, RunBeside, ServerWatch
 from harness.mcp.tool_calls import ThrottledReporter
 from harness.metrics.limit_break import WatchedWork
 from harness.metrics.measure_types import MEMORY, SPEED
@@ -246,6 +246,26 @@ with description("the server watch") as self:
             self.watch.began(FakeRun("board.show", tools=_tools(waits_for_news=True)))
             self.clock.pass_seconds(3600)
             expect(self.told).to(equal([]))
+
+    # The person, 2026-12-20, on session.guidance_selection told at 10 s beside the first story-map.open_in_session of a
+    # server just started: the server's start is left out of the timings.
+    with context("just after the server started"):
+        with before.each:
+            self.watch.starting()
+            self.watch.hold_to(self.targets)
+
+        with it("should leave out the seconds of the server's start, and tell of a call 10 seconds after the start ended"):
+            self.watch.began(FakeRun("session.guidance_selection"))
+            self.clock.pass_seconds(STARTING_SECONDS)
+            told_before = len(self.told)
+            self.clock.pass_seconds(60)
+            expect([told_before, [each.figure for each in self.told]]).to(equal([0, [STARTING_SECONDS + 10]]))
+
+        with it("should tell at 10 seconds of a call begun once the start is over"):
+            self.clock.pass_seconds(STARTING_SECONDS)
+            self.watch.began(FakeRun("session.guidance_selection"))
+            self.clock.pass_seconds(31)
+            expect([each.figure for each in self.told]).to(equal([10]))
 
     with context("given a call made in process, answering no chat"):
         with it("should not watch it"):
