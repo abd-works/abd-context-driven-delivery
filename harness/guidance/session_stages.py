@@ -1,5 +1,5 @@
 """The stages of the CDD approach as one session has them: each enabled or not, and the fidelities of the session's
-practices each groups. The chat bar's stage buttons and the guidance panel's stage toggles each press one *Stage*."""
+practices each groups. The chat bar's stage buttons and the guidance panel's stage toggles each press one *SessionStage*."""
 from __future__ import annotations
 
 from typing import TYPE_CHECKING, Callable, ClassVar
@@ -43,7 +43,7 @@ class Stages:
         self._session = session
         # The ticket's stage, read once for each answer: reading it reads the board.
         self._ticket_stage_read: HeldForAnswer[str] = HeldForAnswer()
-        self._stages = [Stage(self, approach) for approach in STAGES]
+        self._stages = [SessionStage(self, approach) for approach in STAGES]
 
     @classmethod
     def start_on_ticket_stage_with(cls, stage_of: Callable[[Session], str]) -> None:
@@ -56,10 +56,10 @@ class Stages:
 
     @property
     @data_field
-    def every(self) -> list[Stage]:
+    def every(self) -> list[SessionStage]:
         return list(self._stages)
 
-    def __getitem__(self, name: str) -> Stage:
+    def __getitem__(self, name: str) -> SessionStage:
         """The stage a fidelity's **Stage:** names, such as discovery; refused for a name that is no stage."""
         found = next((stage for stage in self._stages if stage.name == name), None)
         if found is None:
@@ -175,11 +175,10 @@ class Stages:
 @identity("session_file", "name")
 @language_adapter(language="typescript")
 @agent_toolset
-class Stage:
+class SessionStage:
     """One stage of the CDD approach in a session, such as Discovery: whether it is enabled, and the fidelities of the
-    session's practices at it. Its toolset is named session-stage, since the board's column for a stage is stage."""
-
-    domain_slug = "session-stage"
+    session's practices at it. It is named apart from the board's *Stage*, the column of a stage, so its toolset is
+    session-stage and the language adapters, which know each toolset by its class's name, write it beside that one."""
 
     def __init__(self, stages: Stages, approach: ApproachStage) -> None:
         self._stages = stages
@@ -187,7 +186,7 @@ class Stage:
 
     @classmethod
     @tool_subject
-    def load(cls, session: str, stage: str, *, call: ToolCall) -> Stage:
+    def load(cls, session: str, stage: str, *, call: ToolCall) -> SessionStage:
         """The stage called stage, such as discovery, in the session whose session.json is session, a path from the
         project the call names."""
         return call.session_named(session).stages[stage]
@@ -224,7 +223,7 @@ class Stage:
     @mcp
     @agent_tool
     @noSessionLog
-    def enable(self, is_enabled: bool) -> Stage:
+    def enable(self, is_enabled: bool) -> SessionStage:
         """Enable this stage beside those enabled, or no longer, saved in its session's session.json, raising the
         guidance version once; before anyone chose stages, beside the stage the session's ticket stands in. The stages
         enabled are read while session.json is held, so a press another chat or page makes at the same moment is kept

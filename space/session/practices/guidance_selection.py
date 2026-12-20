@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING
 from harness.guidance.formats import Formats
 from harness.guidance.practice import Practice
 from harness.guidance.rule import RulesCollection
-from harness.guidance.session_stages import Stage
+from harness.guidance.session_stages import SessionStage
 from harness.installation.data_class import data_field
 from space.session.practices.files_filter import FilesShown
 
@@ -39,7 +39,7 @@ class GuidanceSelection:
 
     @property
     @data_field
-    def stages(self) -> list[Stage]:
+    def stages(self) -> list[SessionStage]:
         return self._session.stages.every
 
     @property

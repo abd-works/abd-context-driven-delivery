@@ -1,6 +1,7 @@
 // Found 2026-12-09: a press on a practice dot or a format chip changed the session but not the bar. The bar had drawn a
 // selection whose version was above the one session.json holds now, as after the chat switched sessions or the file was
-// written over, so it threw away every answer as older than what it showed. The bar now draws a press's own answer, and
+// written over, so it threw away every answer as older than what it showed. The bar now draws a press's own answer, the
+// resource it changed (formats.enable answers the session's formats), and
 // the waiting read's answer below the version it asked about, which comes when the read's wait ends: each is the session
 // as it stands, not a stale one.
 import { expect, test } from 'claude-code/testing'
@@ -31,9 +32,11 @@ const MAIN = {
 const OVERVIEW = { project: 'shop', is_clone: true, folder: FOLDER, practices: [], fidelities: [], columns: [{ name: 'Discovery', tickets: [{ name: 'main' }] }], active: MAIN }
 
 // Seed: the session's guidance selection, offering the markdown group, as session.guidance_selection answers it.
+const formats = (isChosen: boolean) => ({
+  session_file: SESSION_FILE, every: [{ name: 'markdown', fidelity: 'stories-scenarios', enabled: isChosen, used: ['markdown'], master: false, behind: 0, failure: '' }], names: ['markdown'], enabled: isChosen ? ['markdown'] : [], master: '', leading: [],
+})
 const selection = (version: number, isChosen: boolean) => ({
-  version, is_stage_chosen: false, stages: [], covered_stages: [], practices: [], fidelities: [], commands: {},
-  formats: { every: [{ name: 'markdown', fidelity: 'stories-scenarios', enabled: isChosen, used: ['markdown'], master: false, behind: 0, failure: '' }], names: ['markdown'], enabled: isChosen ? ['markdown'] : [], master: '', leading: [] },
+  version, is_stage_chosen: false, stages: [], covered_stages: [], practices: [], fidelities: [], commands: {}, formats: formats(isChosen),
 })
 
 /** A chat in FOLDER whose bar last drew the selection at version 9 with markdown off, while session.json now holds
@@ -64,7 +67,7 @@ function chatDrawnPastItsSession(on: TestOn, isReadAnswering = true) {
       isAnswered = true
       return answer(selection(5, true))
     }
-    if (tool === 'session.toggle_guidance') return answer(selection(6, true))
+    if (tool === 'formats.enable') return answer(formats(true))
     return { value: { content: [{ type: 'text', text: 'not stubbed' }], isError: true } }
   })
   on('process.run', () => ({ value: { exitCode: 0, stdout: '', stderr: '' } }))

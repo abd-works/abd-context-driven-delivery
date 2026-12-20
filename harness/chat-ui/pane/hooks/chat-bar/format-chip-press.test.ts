@@ -1,6 +1,6 @@
 // Requested 2026-12-09: a press on a chip, a stage or a practice's dot must show at once and never wait for cdd. The bar
-// shows the chip turned the moment it is pressed and sends session.toggle_guidance without waiting; a second press is
-// taken at once and sends its own toggle; an answer to an earlier press never draws over a later one still on its way.
+// shows the chip turned the moment it is pressed and sends formats.enable without waiting; a second press is taken at
+// once and sends its own, the other way; an answer to an earlier press never draws over a later one still on its way.
 // The bar reads the board and follows the session's guidance selection once the chat starts, never while it draws, so
 // each test starts the chat and waits for the chip before pressing it.
 import { expect, test } from 'claude-code/testing'
@@ -31,15 +31,17 @@ const MAIN = {
 const OVERVIEW = { project: 'shop', is_clone: true, folder: FOLDER, practices: [], fidelities: [], columns: [{ name: 'Discovery', tickets: [{ name: 'main' }] }], active: MAIN }
 
 // Seed: the session's guidance selection, offering the markdown format, as session.guidance_selection answers it.
+const formats = (isChosen: boolean) => ({
+  session_file: SESSION_FILE, every: [{ name: 'markdown', fidelity: 'stories-scenarios', enabled: isChosen, used: ['markdown'], master: false, behind: 0, failure: '' }], names: ['markdown'], enabled: isChosen ? ['markdown'] : [], master: '', leading: [],
+})
 const selection = (version: number, isChosen: boolean) => ({
-  version, is_stage_chosen: false, stages: [], covered_stages: [], practices: [], fidelities: [], commands: {},
-  formats: { every: [{ name: 'markdown', fidelity: 'stories-scenarios', enabled: isChosen, used: ['markdown'], master: false, behind: 0, failure: '' }], names: ['markdown'], enabled: isChosen ? ['markdown'] : [], master: '', leading: [] },
+  version, is_stage_chosen: false, stages: [], covered_stages: [], practices: [], fidelities: [], commands: {}, formats: formats(isChosen),
 })
 
-/** A chat in FOLDER, with CDD installed there, whose session offers the markdown chip, and whose toggle answers only
+/** A chat in FOLDER, with CDD installed there, whose session offers the markdown chip, and whose formats.enable answers only
  * when the test lets it. */
 function chatWithFormatChip(on: TestOn) {
-  const toggles: string[] = []
+  const toggles: boolean[] = []
   const answers: (() => void)[] = []
   let answerToggle: () => void = () => undefined
   const stored: Record<string, { value: unknown; version: number }> = {}
@@ -61,16 +63,16 @@ function chatWithFormatChip(on: TestOn) {
     if (tool === 'session.guidance_selection') return answer(selection(1, false))
     // The waiting read answers only once something changes, which nothing in this test does.
     if (tool === 'session.guidance_selection_after') return new Promise(() => undefined)
-    if (tool === 'session.toggle_guidance') {
-      toggles.push(tool)
-      const version = toggles.length + 1
+    if (tool === 'formats.enable') {
+      const isEnabled = (e as { args: { is_enabled: boolean } }).args.is_enabled
+      toggles.push(isEnabled)
       const previous = answerToggle
       return new Promise(resolve => {
         answerToggle = () => {
           previous()
-          resolve(answer(selection(version, version % 2 === 0)))
+          resolve(answer(formats(isEnabled)))
         }
-        answers.push(() => resolve(answer(selection(version, version % 2 === 0))))
+        answers.push(() => resolve(answer(formats(isEnabled))))
       })
     }
     return { value: { content: [{ type: 'text', text: 'not stubbed' }], isError: true } }
@@ -86,7 +88,7 @@ function chatWithFormatChip(on: TestOn) {
     return new Promise(resolve => setTimeout(() => resolve({ value: undefined }), 1))
   })
   on('clock.every', () => new Promise(() => undefined))
-  // The busy wheel turns on each sleep while the toggle runs, so a sleep that answers at once would turn it forever.
+  // The busy wheel turns on each sleep while the press runs, so a sleep that answers at once would turn it forever.
   on('clock.sleep', () => new Promise(() => undefined))
   on('state.get', (_, e) => ({ value: stored[keyOf(e)] ?? { value: undefined, version: 0 } }))
   on('state.set', (_, e) => {
@@ -137,7 +139,7 @@ async function pressedOnce($: Engine) {
   return drawn($)
 }
 
-test('a pressed format chip shows chosen before its toggle answers', async ($, on) => {
+test('a pressed format chip shows chosen before formats.enable answers', async ($, on) => {
   chatWithFormatChip(on)
 
   const ui = await pressedOnce($)
@@ -146,18 +148,18 @@ test('a pressed format chip shows chosen before its toggle answers', async ($, o
   await ui.unmount()
 })
 
-test('a second press while the first toggle runs sends a second toggle', async ($, on) => {
+test('a second press while the first runs sends the chip turned back', async ($, on) => {
   const chat = chatWithFormatChip(on)
   const ui = await pressedOnce($)
 
   await ui.press({ key: CHIP })
   await settled()
 
-  expect(chat.toggles).toHaveLength(2)
+  expect(chat.toggles).toEqual([true, false])
   await ui.unmount()
 })
 
-test('a second press shows the chip turned back before either toggle answers', async ($, on) => {
+test('a second press shows the chip turned back before either press answers', async ($, on) => {
   chatWithFormatChip(on)
   const first = await pressedOnce($)
   await first.press({ key: CHIP })
