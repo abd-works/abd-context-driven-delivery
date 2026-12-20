@@ -209,13 +209,6 @@ class RulesBatchNotYetRun:
 EVERY_RULE_NOT_YET_RUN = RulesBatchNotYetRun("every")
 
 
-class RulesStepGivenWay(Exception):
-    """A step of an after-edit check's rules stage stopped part way, because a call came to wait for the graph's reads
-    while it ran: the practice's rules are left not run, as they were before the step, and the next build of the stage
-    runs them again from the start once the call is answered. A node edit then waits out none of a practice's rules,
-    which took Clean Engineering 3 s on a warm graph and 14 to 28 s after a start (card bdf717056bba)."""
-
-
 class RulesLeft:
     """What the read of an after-edit check left not run, by practice key, and how far the rules stage that runs it has
     gone (``BuildStep.RULES``): the check reads its files with no rule run, holding the graph's reads only for that read,
@@ -235,9 +228,6 @@ class RulesLeft:
         self._ran: set[str] = set()
         # Whether every step of the stage is taken.
         self.finished = False
-        # Whether the step under way began with no call waiting for the graph's reads, so a call that comes to wait
-        # stops it part way (``GraphBuild.give_way_inside_step``).
-        self.step_may_stop = False
 
     def add(self, practice: str, checks: frozenset[str], nodes: frozenset[str]) -> None:
         """A read left the checks over the whole practice and the node rules of nodes of practice, by its key, not run."""

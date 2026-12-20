@@ -22,7 +22,7 @@ from harness.graph.links_owed import LinksOwed
 from harness.graph.overlays_read import OverlaysRead
 from harness.graph.earlier_reads import EarlierReads
 from harness.graph.rule_reach import ChangeSoFar, RuleReach
-from harness.graph.rules_not_run import EVERY_RULE_NOT_YET_RUN, RulesBatchNotYetRun, RulesLeft, RulesStepGivenWay
+from harness.graph.rules_not_run import EVERY_RULE_NOT_YET_RUN, RulesBatchNotYetRun, RulesLeft
 from harness.graph.saved_graph import SavedGraph
 from harness.graph.settled_heap import SETTLED_HEAP
 from harness.process.file_swap import FileSwap
@@ -616,33 +616,10 @@ class GraphBuild:
                 continue
             if steps and graph.reads.must_give_way:
                 return
-            if not self._practice_step_taken(practice, reach, left):
-                return
+            practice.reading.in_graph.rule_run.check(reach, left.batch_of(practice.key))
+            left.ran(practice.key)
             steps += 1
         left.finished = True
-
-    def _practice_step_taken(self, practice: PracticeGuidance, reach: RuleReach, left: RulesLeft) -> bool:
-        """Run practice's rules left as one step of the stage, and answer whether they all ran: a call that comes to wait
-        for the graph's reads while they run stops them part way (``give_way_inside_step``), leaving them not run for
-        the next build. A step that began with a call already waiting runs whole, so the stage moves on."""
-        left.step_may_stop = not self.graph.reads.must_give_way
-        try:
-            practice.reading.in_graph.rule_run.check(reach, left.batch_of(practice.key))
-        except RulesStepGivenWay:
-            return False
-        finally:
-            left.step_may_stop = False
-        left.ran(practice.key)
-        return True
-
-    def give_way_inside_step(self) -> None:
-        """Stop the step of an after-edit check's rules stage under way (*RulesStepGivenWay*) once a call waits for the
-        graph's reads that was not waiting when the step began, as a node edit made right after a hand edit does: it
-        then waits out none of the practice's rules. A practice's rule run asks this between the rules it runs and the
-        nodes it checks; outside a rules stage, or in a step that began with a call waiting, it does nothing."""
-        stage = self._rules_stage
-        if stage is not None and stage.step_may_stop and self.graph.reads.must_give_way:
-            raise RulesStepGivenWay()
 
     def _reached_kept(self, practices: list[PracticeGuidance], reach: RuleReach, left: RulesLeft) -> None:
         """Keep in left what a build of the rules stage changed in each practice whose rules it did not run, as the
