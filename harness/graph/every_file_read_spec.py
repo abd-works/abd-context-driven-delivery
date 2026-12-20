@@ -45,7 +45,7 @@ class HeldRead:
         self.noted: dict[str, int] = {}
         self._first_step_read, self._go = threading.Event(), threading.Event()
         opened = GraphReads.open_files
-        self._patches = [patch.object(GraphReads, "open_files", lambda reads, files: self._step_read(opened, reads, files))]
+        self._patches = [patch.object(GraphReads, "open_files", lambda reads, files, **kwargs: self._step_read(opened, reads, files, **kwargs))]
         for each in self._patches:
             each.start()
         self.read = self.graph.reads.every_file_read
@@ -56,8 +56,8 @@ class HeldRead:
         (self.root / file).parent.mkdir(parents=True, exist_ok=True)
         (self.root / file).write_text(text, encoding="utf-8")
 
-    def _step_read(self, opened: Callable[[GraphReads, list[Path]], None], reads: GraphReads, files: list[Path]) -> None:
-        opened(reads, files)
+    def _step_read(self, opened: Callable[..., None], reads: GraphReads, files: list[Path], **kwargs: bool) -> None:
+        opened(reads, files, **kwargs)
         if threading.current_thread().name != _READ_THREAD:
             return
         self.steps += 1
@@ -197,3 +197,25 @@ with description("the read of every file in the background"):
 
         with it("should say nothing failed"):
             expect(self.held.read.said).to(equal(""))
+
+    # A new file of three lines took 14 s to read on the cdd server's graph, building every practice that links to it in
+    # the one hold of the graph's reads, and a call waited 135 s behind one file many others import (card bdf717056bba).
+    with context("reading each file"):
+        with before.all:
+            self.links_after: list[bool] = []
+            refreshed_once = GraphReads._refreshed_once
+
+            def noted(reads, paths, task, *args, **kwargs):
+                if threading.current_thread().name == _READ_THREAD:
+                    self.links_after.append(task.links_after)
+                return refreshed_once(reads, paths, task, *args, **kwargs)
+
+            with patch.object(GraphReads, "_refreshed_once", noted):
+                self.held = HeldRead()
+                self.held.ended()
+
+        with after.all:
+            self.held.removed()
+
+        with it("should read it as an edit's read does, the links of the practices reading after it made once the read lets the reads go"):
+            expect(set(self.links_after)).to(equal({True}))

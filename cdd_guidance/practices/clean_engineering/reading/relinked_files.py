@@ -27,6 +27,7 @@ from typing import TYPE_CHECKING, Iterable
 
 from cdd_guidance.practices.clean_engineering.model import MODULE_FUNCTION_HOLDER
 from cdd_guidance.practices.clean_engineering.reading.folder_facts import folders_of
+from cdd_guidance.practices.clean_engineering.reading.names_used import IMPORTED
 
 if TYPE_CHECKING:
     from harness.graph.graph import Node
@@ -69,6 +70,24 @@ RELINKING_EDGE_KINDS = frozenset({_INVOKES, *_LINEAGE_EDGES})
 # What a member answered before a refresh, when the text its file was parsed from is not kept: no class it answers now
 # is the same, so the code calling it is linked again (card a3160cd96bba).
 ANSWER_NOT_KNOWN = "not known"
+
+
+def _files_naming(reading: "GraphReading", declared: "ChangedDeclarations", files: "set[str]") -> set[str]:
+    """Those of files, each named from the source root, whose code may mean another class or module function than before
+    by a name the read declares a different number of times (``ChangedDeclarations.are_named_in``). Only the files whose
+    code uses one of those names, as the practice keeps the names each file uses (*NamesInText*), have their text asked:
+    asking every code file the graph held read 5,346 texts, 2.2 s of a refresh adding a file of one function to this
+    repository's graph (card bdf717056bba)."""
+    root = Path(reading.in_graph.source_root)
+    by_path = {root / file: file for file in files}
+    names_in_text, text_of = reading.names_in_text, reading.code_index.answers.text_of
+    # A file searched for no name yet is searched in the text the code index holds, as a refresh asked it before.
+    for path, file in by_path.items():
+        if not names_in_text.is_kept(path):
+            names_in_text.search_held(path, text_of(file))
+    asked = declared.names_found_by_word
+    using = names_in_text.files_using(*asked, *(f"{IMPORTED}{name}" for name in asked), f"{IMPORTED}*")
+    return {file for file in (by_path[path] for path in using if path in by_path) if declared.are_named_in(file, text_of(file))}
 
 
 def own_fact(node: "Node", key: str) -> object:
@@ -132,8 +151,7 @@ class RelinkedFiles:
         declared = self.declarations = ChangedDeclarations(reading, read_now)
         self.changed_names = declared.changed_names
         held = in_graph.files_read(*_LINKED_TYPES) - {"", None}
-        text_of = reading.code_index.answers.text_of
-        naming = {file for file in held - files if declared.are_named_in(file, text_of(file))} if declared.names_found_by_word else set()
+        naming = _files_naming(reading, declared, held - files) if declared.names_found_by_word else set()
         looking_up = (declared.files_looking_up() | declared.files_calling_retyped()) & held
         past_read = [node for node in added if node.source.file and node.source.file not in files]
         self._added_past_read = {id(node) for node in past_read}

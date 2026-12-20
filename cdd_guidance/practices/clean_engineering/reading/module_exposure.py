@@ -56,6 +56,7 @@ class ModuleExposure:
         types=frozenset({"Module", "Package"}),
         facts=frozenset({"imported_classes_by_file", "imported_classes_outside", "operation_shapes", "published_as_tool", "stereotypes"}),
         with_classes=True,
+        for_rules=True,
     )
 
     def __init__(self, in_graph: "PracticeNodes", classes: "ProductionClasses", routes: PublicRoutes) -> None:
