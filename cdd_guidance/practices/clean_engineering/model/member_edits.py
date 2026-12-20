@@ -168,6 +168,19 @@ class MemberEdits:
         source = (taken or self._node).source
         raise MemberNotRenamable(self._class, renamed.name, name, f"{source.file}:{source.start_line}")
 
+    def refused_if_not_declared_in_code(self, renamed: "Node") -> None:
+        """Refuse a rename of renamed, a member the class's code declares nowhere a read finds one, when that code names
+        it on the class's own object, such as a field an operation assigns after the object is built
+        (*MemberNotDeclaredInCode*), naming the first such line: only the card would take the new name, and every line of
+        code would keep the old one. A member only the cards declare, which no code names, is renamed on the cards."""
+        from cdd_guidance.practices.clean_engineering.model.base_class_model import MemberNotDeclaredInCode
+
+        if any(each.name == renamed.name for each in self._class._code_members()):
+            return
+        at = self._class.references.own_object_naming(renamed.name)
+        if at:
+            raise MemberNotDeclaredInCode(self._class, renamed.name, at)
+
     def refused_if_overrides_taken(self, overrides: "MemberOverrides", name: str) -> None:
         """Refuse name for the members of overrides, which are renamed together, when the class of one holds it already,
         or a class that one extends or that extends it does, whose member would then override theirs or be overridden by

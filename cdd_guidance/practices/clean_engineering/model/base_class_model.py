@@ -154,6 +154,22 @@ class MemberNotRenamable(ValueError):
         self.name = name
 
 
+class MemberNotDeclaredInCode(ValueError):
+    """A member of a class whose code names it on the class's own object, such as a field one of its operations assigns
+    after the object is built, was renamed, though the code declares it nowhere a read finds a member: nothing is
+    written, since only the card would be, and every line of code would keep the old name. It names the first such line,
+    so the caller declares the field where the object is built, or with a type hint in the class's body, and renames it
+    again."""
+
+    def __init__(self, oclass: "OoadClass", member: str, at: str) -> None:
+        super().__init__(
+            f"cannot rename {member} of {oclass.name}: its code names it at {at}, but declares it nowhere a read finds a member "
+            "(a field the constructor, or an operation the constructor calls, assigns, or one declared in the class's body), so "
+            "only the card would be renamed and the code would keep the old name; declare it there and rename it again"
+        )
+        self.member = member
+
+
 def _after_its_kind(members: list, member: "Property | Operation") -> list:
     """members with member put just after the last of them of its own kind, public or private; a public member with no
     public one before it goes before the first private one, and a private one with none goes last, so the public
@@ -455,10 +471,14 @@ class OoadClass(OoadNode):
         on an object whose class the code does not say, such as a parameter with no type hint, is left as it is and
         named in the answer (``calls_left_alone``), so it is looked at before it fails; so is a member of
         the same name in a class whose base the code does not say. The name another member of the class, or of a class it
-        extends or that extends it, has is refused (*MemberNotRenamable*)."""
+        extends or that extends it, has is refused (*MemberNotRenamable*). A field is declared where the class's body
+        declares it, where its constructor assigns it, or where an operation the constructor calls assigns it; one the
+        class's code names on its own object but declares nowhere else, such as a field an operation assigns later, is
+        refused before any line is written (*MemberNotDeclaredInCode*), since only its card would be renamed."""
         held = self._member_at(member)
         self.member_edits.refused_if_related_changed()
         self.member_edits.refused_if_name_taken(held, name)
+        self.member_edits.refused_if_not_declared_in_code(held)
         references = self.references
         # Found before any line is written, by the members as the code still names them.
         callers, old = references.callers_of(self._in_code(held), name), held.name

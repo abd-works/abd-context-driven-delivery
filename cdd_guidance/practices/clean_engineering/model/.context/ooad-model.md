@@ -243,6 +243,10 @@ A member was added to a class that inherits one of its name from a class it exte
 
 A member was renamed to the name another member of its class has already; nothing is written. It names the line that declares the other, so the caller renames one of them to a name of its own (base_class_model.py).
 
+## MemberNotDeclaredInCode
+
+A member was renamed that the class's code names on its own object (`self.name`, `this.name`) but declares nowhere a read finds a member, such as a field an operation assigns after the object is built; nothing is written, since only the card would take the new name. It names the first line of the class's code that names it, so the caller declares the field where the object is built, or with a type hint in the class's body, and renames it again (base_class_model.py).
+
 ## ClassReferences
 
 Where other code names a class or one of its members, which ooad-class.rename and ooad-class.rename_member write the new name on: each import of the class in every file that imports it with each use the import gives that name, and each place that reaches a member on an object of the class. A file that does not parse refuses the rename before any line is written; a line whose object's class the code does not tell is left and named in the answer, and so is each line of a second card of the class (class_references.py).
@@ -263,6 +267,8 @@ Where other code names a class or one of its members, which ooad-class.rename an
 + classes_extending(declared: Node): list[Node]
 + files_bringing_in(declared: Node): list[Path]
 + files_may_extend(declared: Node): list[Path]
++ own_object_naming(member: str): str
+	// the first line of the class's code naming member on its own object, as file:line; empty when none does
 
 ## NamesInPlace
 
@@ -897,9 +903,11 @@ What a class's source says (`source_facts.py`), which the class makes once and k
 	// assigns the bold bullets its markdown card writes to the class's bold_interaction_lines and bold_invariant_lines
 	-> CardBullets
 + held_fields(): dict[str, str]
-	// its declared properties, then the fields its constructor assigns
+	// its declared properties, then the fields the operations that build it assign
++ building_operations(): list[Operation]
+	// its constructor, then each operation of the class the constructor calls on the object, and each they call in turn
 + constructor_fields(): list[Property]
-	// a property for each public field the constructor assigns that the class does not declare, at the line that assigns it, read from the lines of its file
+	// a property for each public field the operations that build it assign that the class does not declare, at the line that assigns it, read from the lines of its file
 + assigned_fields(): list[Property]
 	// the same fields read from the constructor's body, for a class carried into another language, which has no lines of a file of its own
 

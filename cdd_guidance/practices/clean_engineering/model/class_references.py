@@ -122,6 +122,18 @@ class ClassReferences:
         """Where each code format declares the class."""
         return {format: place for format, place in self._places.items() if Format(format).is_code}
 
+    def own_object_naming(self, member: str) -> str:
+        """The first line of the class's code that names member on the class's own object (`self.member`,
+        `this.member`), as `file:line`; empty when none does."""
+        named = re.compile(rf"\b(?:self|this)\.{re.escape(member)}(?![\w$])")
+        for place in self.code_places.values():
+            lines = self.text_of(self._root / place.file).split("\n")
+            first = place.line or 1
+            at = next((number for number in range(first, (place.end_line or len(lines)) + 1) if number <= len(lines) and named.search(lines[number - 1])), None)
+            if at is not None:
+                return f"{place.file}:{at}"
+        return ""
+
     ## the class's name
 
     def renamed(self, format: str, old: str, new: str, named: dict[Path, set[int]]) -> list[str]:

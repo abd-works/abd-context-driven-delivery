@@ -33,6 +33,8 @@ class OperationShape(TypedDict):
 _ASSIGNED_FIELD = re.compile(r"(?:self|this)\.(\w+)\s*(?::\s*([^=\n]+?))?\s*=(?!=)")
 # The same assignment with what it assigns, as far as the line holds it: `self.isbn = isbn`.
 _ASSIGNED_FROM = re.compile(r"(?:self|this)\.(\w+)\s*(?::\s*([^=\n]+?))?\s*=(?!=)\s*([^;\n]*)")
+# A call of an operation of the object's own class, `self._make_parts()` or `this.wire()`: the name it calls.
+_OWN_CALL = re.compile(r"\b(?:self|this)\.(\w+)\s*\(")
 # A body shorter than this, once its whitespace is collapsed, is too small for two copies of it to be a duplication.
 _MIN_FINGERPRINTED_CHARACTERS = 40
 # How many hex digits of the hash a fingerprint keeps: enough that two different bodies never share one in practice.
@@ -89,19 +91,33 @@ class ClassSourceFacts:
         self._class.bold_invariant_lines = bullets.invariant_lines
 
     def held_fields(self) -> dict[str, str]:
-        """Each field the class holds, with its type hint: its declared properties, then the fields its constructor
-        assigns (``self.name = ...``, ``this.name: Type = ...``)."""
+        """Each field the class holds, with its type hint: its declared properties, then the fields the operations that
+        build it assign (``self.name = ...``, ``this.name: Type = ...``, ``building_operations``)."""
         found = {prop.name: prop.type_hint or "" for prop in self._class.properties}
-        for operation in self._class.operations:
-            if operation.is_constructor:
-                for name, hint in _ASSIGNED_FIELD.findall(operation.body.text):
-                    found.setdefault(name, (hint or "").strip())
+        for operation in self.building_operations():
+            for name, hint in _ASSIGNED_FIELD.findall(operation.body.text):
+                found.setdefault(name, (hint or "").strip())
         return found
 
+    def building_operations(self) -> list[Operation]:
+        """The operations that build an object of the class: its constructor, then each operation of the class it calls
+        on the object, and each they call in turn, as `__init__` calling `self._make_parts()` does. A field one of them
+        assigns is held from the moment the object is built, as much as one the constructor assigns itself."""
+        by_name = {operation.name: operation for operation in self._class.operations}
+        building = {id(operation): operation for operation in self._class.operations if operation.is_constructor}
+        waiting = list(building.values())
+        while waiting:
+            for name in _OWN_CALL.findall(waiting.pop().body.text):
+                called = by_name.get(name)
+                if called is not None and id(called) not in building:
+                    building[id(called)] = called
+                    waiting.append(called)
+        return list(building.values())
+
     def constructor_fields(self) -> list[Property]:
-        """A property for each public field the constructor assigns that the class does not declare, in the order it
-        assigns them, each at the line that assigns it: typed as the assignment writes it, else as the parameter it is
-        assigned from."""
+        """A property for each public field the constructor, or an operation it calls (``building_operations``), assigns
+        that the class does not declare, in the order they assign them, each at the line that assigns it: typed as the
+        assignment writes it, else as the parameter it is assigned from."""
         return self._fields_from(self._assignments_in)
 
     def assigned_fields(self) -> list[Property]:
@@ -110,10 +126,11 @@ class ClassSourceFacts:
         return self._fields_from(lambda operation: [(0, *found) for found in _ASSIGNED_FROM.findall(operation.body.text)])
 
     def _fields_from(self, assignments: "Callable[[Operation], list[tuple[int, str, str, str]]]") -> list[Property]:
-        """A property for each public field the constructor's assignments set that the class does not declare."""
+        """A property for each public field the assignments of the operations that build the object set that the class
+        does not declare."""
         declared = {prop.name for prop in self._class.properties}
         found: dict[str, Property] = {}
-        for operation in (item for item in self._class.operations if item.is_constructor):
+        for operation in self.building_operations():
             hints = {parameter.name: parameter.type_hint for parameter in operation.parameters}
             for line, name, hint, value in assignments(operation):
                 if name in declared or name in found or name.startswith("_"):
