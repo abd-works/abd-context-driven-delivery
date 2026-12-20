@@ -30,6 +30,7 @@ The cdd server's MCP side: one *ProjectToolsets* for each project a chat works o
 + diagnose(): dict[str, Any]
 + from_repo(repo: Path | str, lanes: ServerLanes | None = None, home: CddHome | None = None): McpHost
 + from_refs(toolset_refs: tuple[str, ...], repo: str | None = None, project: str | None = None, lanes: ServerLanes | None = None, home: CddHome | None = None): McpHost
++ is_answered_by_other_lane(call: ToolCall): bool
 ---<<keeps one per project, started again once its guidelines choice changes>>--> ProjectToolsets
 ---<<resolves call name>>--> ProjectToolsets
 ---<<creates>>--> ToolCall
@@ -38,7 +39,7 @@ The cdd server's MCP side: one *ProjectToolsets* for each project a chat works o
 
 ## ChatProtocol
 
-The MCP protocol a host speaks to chats: the SDK's protocol server with the host's handlers, made the first time it is asked for, so a call dispatched in process (a probe, a script, a spec) never loads the SDK. Each call a chat sends runs on a worker thread, and one still running at its time limit is answered as still running. A call that only waits for news, such as a page's long poll, runs on threads of its own, as one that needs no graph does and one that may take minutes (`@long_call`), such as the chat bar's check of an edited file, and a restart on a thread of its own, so the asks pages hold open never take the threads every chat's calls share (card bdf717056bba).
+The MCP protocol a host speaks to chats: the SDK's protocol server with the host's handlers, made the first time it is asked for, so a call dispatched in process (a probe, a script, a spec) never loads the SDK. Each call a chat sends runs on a worker thread, and one still running at its time limit is answered as still running. A call that only waits for news, such as a page's long poll, runs on threads of its own, as one that needs no graph does and one that may take minutes (`@long_call`), such as the chat bar's check of an edited file, and a restart on a thread of its own, so the asks pages hold open never take the threads every chat's calls share (card bdf717056bba). A call the other lane answers runs on threads of its own too, since its thread only waits for that lane's reply, and a chat's tool list on the graph-free ones, or the other lane's threads when that lane lists them, so a lane that answers nothing never takes this one's shared threads with it and a chat can always list its tools (card df0c5c00a5f9).
 
 + ChatProtocol(host: McpHost)
 ------
@@ -50,7 +51,7 @@ The MCP protocol a host speaks to chats: the SDK's protocol server with the host
 + cut_off_running_calls(): None
 	// as the server is about to be stopped with calls still running: each caller hears ToolCallStopped, saying to call again
 + threads_for(call: ToolCall): Any
-	// the worker threads call runs on: its own for a restart, the news waits', the graph-free ones, the long calls', else none, the shared ones
+	// the worker threads call runs on: its own for a restart, the news waits', the other lane's for a call that lane answers, the graph-free ones, the long calls', else none, the shared ones
 	// the answer as the chat reads it: text, or its data as JSON
 ---<<answers each call through>>--> McpHost
 ---<<makes one for each request from the module as it is now>>--> ChatRequest

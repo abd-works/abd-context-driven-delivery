@@ -104,6 +104,27 @@ def _list(chat: ChatProtocol) -> list[str]:
     return [tool.name for tool in asyncio.run(handler(types.ListToolsRequest(method="tools/list"))).root.tools]
 
 
+def _list_with_every_shared_thread_held(chat: ChatProtocol, seconds: float = 1.0) -> list[str]:
+    """The tools a chat is listed while every shared worker thread is held, as forty calls handed to a lane that never
+    answers held them (card df0c5c00a5f9); a listing still waiting after seconds fails."""
+    import anyio
+
+    handler = chat.protocol.request_handlers[types.ListToolsRequest]
+
+    async def listing() -> list[str]:
+        shared = anyio.to_thread.current_default_thread_limiter()
+        shared.total_tokens = 1
+        holder = object()
+        await shared.acquire_on_behalf_of(holder)
+        try:
+            with anyio.fail_after(seconds):
+                return [tool.name for tool in (await handler(types.ListToolsRequest(method="tools/list"))).root.tools]
+        finally:
+            shared.release_on_behalf_of(holder)
+
+    return asyncio.run(listing())
+
+
 with description("a cdd server answering a chat's tool calls") as self:
     # A call logs to the session open in its project, so each example works on its own project. A chat's transcript is
     # looked up in Claude Code's settings folder, so each example has an empty one of its own, never the person's.
@@ -397,6 +418,12 @@ with description("a cdd server answering a chat's tool calls") as self:
             _list(self.chat)
             _list(self.chat)
             expect(self.host.checkout_toolsets.skipped.as_data).to(equal([]))
+
+    # Card df0c5c00a5f9: a chat lists its tools before it can call one, so a listing left waiting behind calls holding every
+    # shared thread kept the chat "still connecting" with no tool at all.
+    with context("with every shared worker thread held"):
+        with it("should still list its tools"):
+            expect(_list_with_every_shared_thread_held(self.chat)).to(contain("cdd.ping"))
 
     # Card 94ec19ac1b39: every chat that opened had the server look up the MCP package's version among every package
     # installed, on the loop every chat's answer waits for, which beside six refreshes held a ping seconds.

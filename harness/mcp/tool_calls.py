@@ -112,6 +112,12 @@ NEWS_WAIT_THREADS = 64
 # each, held every shared thread of the dev lane, and every chat's queue call, check-in and edit waited for one (card
 # bdf717056bba). Beyond these a long call waits for the one before it, never a quick call for it.
 LONG_CALL_THREADS = 24
+# The worker threads kept for calls the other lane answers, such as a worktree chat's calls the stable lane hands to the
+# dev lane, apart from the shared ones: such a thread only waits for the other lane's reply, and while the dev lane
+# answered nothing, forty check-ins handed to it held every shared thread of the stable lane, so no chat of either lane
+# had a call answered or its tools listed (card df0c5c00a5f9). Beyond these a call handed over waits for the one before
+# it, never a call this server answers itself.
+OTHER_LANE_THREADS = 40
 
 
 @dataclass(frozen=True)
@@ -271,7 +277,7 @@ class _ToolCalls:
 
     def __init__(self, work: ToolWork, watch: ServerWatch = SERVER_WATCH, graph_free: Callable[[ToolCall], bool] | None = None,
                  waits_for_news: Callable[[ToolCall], bool] | None = None, runs_alone: Callable[[ToolCall], bool] | None = None,
-                 is_long: Callable[[ToolCall], bool] | None = None) -> None:
+                 is_long: Callable[[ToolCall], bool] | None = None, answered_by_other_lane: Callable[[ToolCall], bool] | None = None) -> None:
         # What answers a call on its worker thread, with a reporter for its progress.
         self._work = work
         # Whether a call needs no knowledge graph, so it runs on threads of its own.
@@ -283,6 +289,8 @@ class _ToolCalls:
         self._runs_alone = runs_alone or self._is_running_alone
         # Whether a call may take minutes, so it runs on threads of its own and never holds one a quick call needs.
         self._is_long = is_long or self._is_long_call
+        # Whether the other lane answers a call, so its thread only waits for that lane's reply.
+        self._answered_by_other_lane = answered_by_other_lane or self._is_answered_by_other_lane
         # The threads kept for each kind of call, made on the event loop that first runs one, with the loop.
         self._kept_threads: dict[str, tuple[asyncio.AbstractEventLoop, anyio.CapacityLimiter]] = {}
         # What holds each run to its limit.
@@ -324,12 +332,15 @@ class _ToolCalls:
         of their own for a call that needs no knowledge graph (``@graph_free``), such as a window's publish, so it is
         answered while every shared thread waits for the graph's hold, as 80 s of edits and reads waiting on it once left
         a publish to fail (issue 297); threads of their own for a call that may take minutes (``@long_call``), so the chat
-        bar's checks of edited files, each minutes long, never hold the threads a queue call or a check-in needs; none,
-        the server's shared threads, for any other."""
+        bar's checks of edited files, each minutes long, never hold the threads a queue call or a check-in needs; threads
+        of their own for any other call the other lane answers, so a lane that answers nothing never takes this one's
+        shared threads with it (card df0c5c00a5f9); none, the server's shared threads, for any other."""
         if self._runs_alone(call):
             return anyio.CapacityLimiter(1)
         if self._waits_for_news(call):
             return self._kept("news", NEWS_WAIT_THREADS)
+        if self._answered_by_other_lane(call):
+            return self._kept("other-lane", OTHER_LANE_THREADS)
         if self._graph_free(call):
             return self._kept("graph-free", GRAPH_FREE_THREADS)
         if self._is_long(call):
@@ -372,6 +383,10 @@ class _ToolCalls:
     def _is_long_call(self, call: ToolCall) -> bool:
         host = call.request.mcp_host
         return host is not None and host.checkout_toolsets.is_long_call(call.request.tool)
+
+    def _is_answered_by_other_lane(self, call: ToolCall) -> bool:
+        host = call.request.mcp_host
+        return host is not None and host.is_answered_by_other_lane(call)
 
     def _is_running_alone(self, call: ToolCall) -> bool:
         host = call.request.mcp_host

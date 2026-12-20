@@ -606,7 +606,9 @@ class ProjectToolsets:
 
     def is_graph_free(self, name: str) -> bool:
         """Whether the tool published as name never takes a knowledge graph's hold (``@graph_free``), so its calls run on
-        worker threads of their own."""
+        worker threads of their own: the tool list, built from the tools enrolled, is one."""
+        if name == BUILTIN_LIST_TOOLS:
+            return True
         tool = self.enrolled(name)
         return tool is not None and GraphFree.annotates(tool.callable)
 
@@ -1007,6 +1009,11 @@ class McpHost:
         with entered():
             return self._answer_between_restarts(call)
 
+    def is_answered_by_other_lane(self, call: ToolCall) -> bool:
+        """Whether the other lane answers call, as the dev lane answers a worktree chat's calls the stable lane hands
+        it, so this server's thread for it only waits for that lane's reply."""
+        return self._other_lane_answering(call) is not None
+
     def runs_alone(self, tool: str) -> bool:
         """Whether a call of tool runs on a worker thread of its own, whatever holds the rest: the restart, which a call
         that never got a thread left waiting 600 s (card bdf717056bba)."""
@@ -1235,7 +1242,12 @@ class ChatProtocol:
         async def handle_list_tools() -> list[types.Tool]:
             import anyio.to_thread
 
-            listed = await anyio.to_thread.run_sync(self._host.tools_listed_for, self._listing_project())
+            project = self._listing_project()
+            # A chat lists its tools before it calls one, so the listing never waits for a shared thread (card
+            # df0c5c00a5f9): the other lane's listing on the threads kept for calls it answers, this server's own on
+            # the graph-free ones, since it reads no graph.
+            listing = self._host.call_sent({}, project, self._host.tool_request(BUILTIN_LIST_TOOLS))
+            listed = await anyio.to_thread.run_sync(self._host.tools_listed_for, project, limiter=self._tool_calls.threads_for(listing))
             return [types.Tool(**tool) for tool in listed]
 
         @self.protocol.call_tool()

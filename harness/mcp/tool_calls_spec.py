@@ -81,6 +81,16 @@ class LongCheckingWork(HeldWork):
         return "answered"
 
 
+class OtherLaneWork(HeldWork):
+    """A tool's work that waits on the other lane for each check-in handed to it, as a lane that never answers keeps it
+    waiting, until the spec lets it go, and answers any other call at once."""
+
+    def __call__(self, call: ToolCall, reporter) -> object:
+        if call.request.tool == "chat.check_in":
+            return super().__call__(call, reporter)
+        return "answered"
+
+
 class RestartingWork(HeldWork):
     """A tool's work that hangs until the spec lets it go, but for a restart, which answers at once."""
 
@@ -417,6 +427,28 @@ with description("tool calls on worker threads") as self:
             anyio.run(queue_call_while_edits_are_checked)
 
         with it("should answer a quick call on a shared thread the long calls leave free"):
+            expect(self.shown).to(equal("answered"))
+
+    # Card df0c5c00a5f9: the stable lane hands a worktree chat's calls to the dev lane and waits for its reply on a worker
+    # thread. While the dev lane answered nothing, forty check-ins handed over held every shared thread of the stable
+    # lane, and no chat of either lane had a call answered or its tools listed.
+    with context("with as many calls handed to another lane that never answers as there are shared worker threads"):
+        with before.each:
+            work = OtherLaneWork()
+            calls = _ToolCalls(work, answered_by_other_lane=lambda call: call.request.tool == "chat.check_in")
+
+            async def own_call_while_the_other_lane_answers_nothing():
+                shared = anyio.to_thread.current_default_thread_limiter()
+                async with anyio.create_task_group() as handing_over:
+                    for chat in range(int(shared.total_tokens)):
+                        handing_over.start_soon(calls.run, ToolCall.sent({}, Path(f"worktree-{chat}"), ToolRequest(tool="chat.check_in")), SHORT_SECONDS, None)
+                self.shown = await calls.run(ToolCall.sent({}, Path("project"), ToolRequest(tool="queue.show")), PUBLISH_SECONDS, None)
+                work.released.set()
+                await _until_every_run_ended(calls)
+
+            anyio.run(own_call_while_the_other_lane_answers_nothing)
+
+        with it("should answer a call of its own on a shared thread the calls handed over leave free"):
             expect(self.shown).to(equal("answered"))
 
     with context("with every shared worker thread held by a call that never ends"):
