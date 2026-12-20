@@ -265,6 +265,9 @@ class ServerWatch:
         waited_beside = [other for other in beside if other.is_held_to_target or other.seconds_held >= seconds * _BESIDE_SHARE]
         if waited_beside:
             return f"the work of {max(waited_beside, key=lambda other: other.seconds_held).name}"
+        if run.thread is None:
+            # It has no worker thread yet: every one it may run on is taken (card bdf717056bba).
+            return "it waited for a free worker thread"
         waits_in = next((place for place in places if place.file != _MARKS_WAITS), None)
         return f"it waited in {waits_in.operation}" if waits_in is not None else f"{run.call.request.tool} waited, with nothing else running"
 

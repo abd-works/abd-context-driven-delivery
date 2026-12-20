@@ -102,6 +102,11 @@ class ToolCallStopped(Exception):
 # The worker threads kept for calls that need no knowledge graph, apart from the 40 every other call shares: enough for
 # every window of a few projects to publish and join at once.
 GRAPH_FREE_THREADS = 16
+# The worker threads kept for calls that only wait for news, apart from the shared ones: every page holds several such
+# asks open for up to half a minute, and asks again at once, so on the shared threads a few open pages left no thread
+# for any chat's call, and a queue call, a check-in and an edit each waited minutes (card bdf717056bba). A thread that
+# waits for news holds no interpreter.
+NEWS_WAIT_THREADS = 64
 
 
 @dataclass(frozen=True)
@@ -216,6 +221,11 @@ class _RunningCall:
         return self._ended.is_set()
 
     @property
+    def is_on_its_thread(self) -> bool:
+        """Whether its work runs on a worker thread now: not before it got one, nor once it is over."""
+        return self.thread is not None
+
+    @property
     def _failure(self) -> BaseException | None:
         """What the run raised; none when it returned."""
         task = self._task
@@ -254,13 +264,19 @@ class _ToolCalls:
     """Every tool call whose caller was told it is still running, by call identity, whether its run is still going or
     has ended and keeps its outcome for that caller to collect."""
 
-    def __init__(self, work: ToolWork, watch: ServerWatch = SERVER_WATCH, graph_free: Callable[[ToolCall], bool] | None = None) -> None:
+    def __init__(self, work: ToolWork, watch: ServerWatch = SERVER_WATCH, graph_free: Callable[[ToolCall], bool] | None = None,
+                 waits_for_news: Callable[[ToolCall], bool] | None = None, runs_alone: Callable[[ToolCall], bool] | None = None) -> None:
         # What answers a call on its worker thread, with a reporter for its progress.
         self._work = work
-        # Whether a call needs no knowledge graph, so it runs on threads of its own (``_graph_free_threads``).
+        # Whether a call needs no knowledge graph, so it runs on threads of its own.
         self._graph_free = graph_free or self._is_graph_free
-        # Those threads, made on the event loop that first runs such a call, with the loop.
-        self._graph_free_threads: tuple[asyncio.AbstractEventLoop, anyio.CapacityLimiter] | None = None
+        # Whether a call only waits for news, so it runs on threads of its own and is no cause of another's wait.
+        self._waits_for_news = waits_for_news or self._is_waiting_for_news
+        # Whether a call must be answered whatever holds every other thread, as a restart must, so it gets a thread of
+        # its own each time.
+        self._runs_alone = runs_alone or self._is_running_alone
+        # The threads kept for each kind of call, made on the event loop that first runs one, with the loop.
+        self._kept_threads: dict[str, tuple[asyncio.AbstractEventLoop, anyio.CapacityLimiter]] = {}
         # What holds each run to its limit.
         self._watch = watch
         # The run each caller told its call is still running will ask for again, kept until that caller hears its
@@ -289,20 +305,32 @@ class _ToolCalls:
     def _start(self, call: ToolCall, reporter: Reporter | None) -> _RunningCall:
         running = _RunningCall(call, reporter, self._running_beside)
         self._running.add(running)
-        running.start(self._work, self._end, self._watch, self._threads_for(call))
+        running.start(self._work, self._end, self._watch, self.threads_for(call))
         return running
 
-    def _threads_for(self, call: ToolCall) -> anyio.CapacityLimiter | None:
-        """The worker threads call runs on: threads of their own for a call that needs no knowledge graph (``@graph_free``),
-        such as a window's publish, so it is answered while every shared thread waits for the graph's hold, as 80 s of
-        edits and reads waiting on it once left a publish to fail (issue 297); none, the server's shared threads, for any
-        other."""
-        if not self._graph_free(call):
-            return None
+    def threads_for(self, call: ToolCall) -> anyio.CapacityLimiter | None:
+        """The worker threads call runs on, whether a chat sent it or the other lane handed it over: a thread of its own
+        for a restart, which must get through whatever holds the rest, as a call that never got a thread left cdd.restart
+        waiting 600 s (card bdf717056bba); threads of their own for a call that only waits for news (``@waits_for_news``),
+        such as a page's long poll, so the asks pages hold open never take the threads every chat's calls share; threads
+        of their own for a call that needs no knowledge graph (``@graph_free``), such as a window's publish, so it is
+        answered while every shared thread waits for the graph's hold, as 80 s of edits and reads waiting on it once left
+        a publish to fail (issue 297); none, the server's shared threads, for any other."""
+        if self._runs_alone(call):
+            return anyio.CapacityLimiter(1)
+        if self._waits_for_news(call):
+            return self._kept("news", NEWS_WAIT_THREADS)
+        if self._graph_free(call):
+            return self._kept("graph-free", GRAPH_FREE_THREADS)
+        return None
+
+    def _kept(self, kind: str, count: int) -> anyio.CapacityLimiter:
+        """The count threads kept for kind of call on the running event loop."""
         loop = asyncio.get_running_loop()
-        if self._graph_free_threads is None or self._graph_free_threads[0] is not loop:
-            self._graph_free_threads = (loop, anyio.CapacityLimiter(GRAPH_FREE_THREADS))
-        return self._graph_free_threads[1]
+        kept = self._kept_threads.get(kind)
+        if kept is None or kept[0] is not loop:
+            kept = self._kept_threads[kind] = (loop, anyio.CapacityLimiter(count))
+        return kept[1]
 
     def cut_off(self) -> None:
         """Tell the caller of every run still going that it was cut off, as the server is about to be stopped with it
@@ -314,8 +342,10 @@ class _ToolCalls:
 
     def _running_beside(self, running: _RunningCall) -> list[RunBeside]:
         """The other calls running now, and the runs in the background: any of them may be what running waits for, or
-        what holds the interpreter it needs. A call that only waits for news runs all the time and is no cause."""
-        others = [other for other in list(self._running) if other is not running and not other.has_ended and not self._waits_for_news(other.call)]
+        what holds the interpreter it needs. A call that only waits for news runs all the time and is no cause, and one
+        still waiting for a worker thread holds nothing yet: named, an edit that never got a thread was told as the cause
+        of every call behind it (card bdf717056bba)."""
+        others = [other for other in list(self._running) if other is not running and other.is_on_its_thread and not self._waits_for_news(other.call)]
         calls = [RunBeside(other.call.request.tool, other.seconds_held, self._watch.is_held_to_target(other.call)) for other in others]
         return calls + [RunBeside(run.name, run.seconds_held) for run in BACKGROUND_RUNS.now]
 
@@ -323,9 +353,13 @@ class _ToolCalls:
         host = call.request.mcp_host
         return host is not None and host.checkout_toolsets.is_graph_free(call.request.tool)
 
-    def _waits_for_news(self, call: ToolCall) -> bool:
+    def _is_waiting_for_news(self, call: ToolCall) -> bool:
         host = call.request.mcp_host
         return host is not None and host.checkout_toolsets.waits_for_news(call.request.tool)
+
+    def _is_running_alone(self, call: ToolCall) -> bool:
+        host = call.request.mcp_host
+        return host is not None and host.runs_alone(call.request.tool)
 
     def _end(self, running: _RunningCall) -> None:
         self._running.discard(running)

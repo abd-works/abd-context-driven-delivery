@@ -1007,6 +1007,11 @@ class McpHost:
         with entered():
             return self._answer_between_restarts(call)
 
+    def runs_alone(self, tool: str) -> bool:
+        """Whether a call of tool runs on a worker thread of its own, whatever holds the rest: the restart, which a call
+        that never got a thread left waiting 600 s (card bdf717056bba)."""
+        return tool == BUILTIN_RESTART_TOOL
+
     def answer_again(self, call: ToolCall) -> object:
         """Answer call once more on this server's own lane, as the server its front door forwards to now answers it: a
         restart cut the call off here, and the call is idempotent, so its chat hears the new server's answer instead.
@@ -1173,6 +1178,10 @@ class ChatProtocol:
         """Tell every chat whose call is still running that it was cut off, as the server is about to be stopped with
         it running, so the chat hears it can call again rather than waiting on a closed connection (issue 119)."""
         self._tool_calls.cut_off()
+
+    def threads_for(self, call: ToolCall) -> Any:
+        """The worker threads call runs on, as a chat's call of its tool runs (*_ToolCalls* ``threads_for``)."""
+        return self._tool_calls.threads_for(call)
 
     def content_blocks(self, answer: SentValue) -> list[types.TextContent]:
         """The answer as the chat reads it: text, or its data as JSON."""
@@ -1455,13 +1464,14 @@ class HttpEndpoints:
             return JSONResponse({"refused": "a browser page may not stop the cdd server"}, status_code=403)
         asked = await request.json()
         wait_seconds = min(float(asked.get("wait_seconds", LONG_CALL_SECONDS)), LONG_CALL_SECONDS)
-        still_running = await anyio.to_thread.run_sync(self._host.close_for_stop, wait_seconds)
+        # On threads of their own: a stop must get through whatever holds the threads every call shares.
+        still_running = await anyio.to_thread.run_sync(self._host.close_for_stop, wait_seconds, limiter=anyio.CapacityLimiter(1))
         self._chat_protocol.cut_off_running_calls()
         await self._answers_sent()
         # After the cut-off calls' answers are sent, so the chat hears it was cut off, not that its build failed.
         from harness.agent_tools.worker_process import WORKER_PROCESSES
 
-        await anyio.to_thread.run_sync(PROCESS_ENDING.stopping)
+        await anyio.to_thread.run_sync(PROCESS_ENDING.stopping, limiter=anyio.CapacityLimiter(1))
         WORKER_PROCESSES.stop_every()
         return JSONResponse({"running_calls": still_running})
 
@@ -1478,11 +1488,13 @@ class HttpEndpoints:
         await asyncio.sleep(_ANSWERS_SENT_SECONDS)
 
     async def _answer_off_loop(self, call: ToolCall) -> object:
-        """The call's answer, run on a worker thread; a failure is raised as *_LaneCallFailed*, which carries it back."""
+        """The call's answer, run on a worker thread of the kind a chat's call of its tool runs on, so a page's long poll
+        the other lane hands over never takes a thread every chat's calls share (card bdf717056bba); a failure is raised
+        as *_LaneCallFailed*, which carries it back."""
         import anyio.to_thread
 
         try:
-            return await anyio.to_thread.run_sync(self._host.answer_for_chat, call, None)
+            return await anyio.to_thread.run_sync(self._host.answer_for_chat, call, None, limiter=self._chat_protocol.threads_for(call))
         except Exception as failure:
             raise _LaneCallFailed(failure) from failure
 

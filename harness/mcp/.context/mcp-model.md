@@ -23,6 +23,8 @@ The cdd server's MCP side: one *ProjectToolsets* for each project a chat works o
 	// as data, with no MCP SDK: the built-in ping and restart, then the toolsets' own; the other lane's when that lane answers project
 + call_sent(arguments: dict[str, object] | None, project: Path | None, request: ToolRequest): ToolCall
 + tool_request(tool: str): ToolRequest
++ runs_alone(tool: str): bool
+	// whether a call of tool runs on a worker thread of its own whatever holds the rest: the restart
 + restart(): dict[str, Any]
 	// swaps a new server in behind the lane's front door (ServersBehind.swap_in_for_this_server), publishes the mods of the code the lane's home names, so a chat watching them reloads with the restart, and answers the new server's tool count and skipped toolsets; a host with no lane raises NoLaneToRestart
 + diagnose(): dict[str, Any]
@@ -36,7 +38,7 @@ The cdd server's MCP side: one *ProjectToolsets* for each project a chat works o
 
 ## ChatProtocol
 
-The MCP protocol a host speaks to chats: the SDK's protocol server with the host's handlers, made the first time it is asked for, so a call dispatched in process (a probe, a script, a spec) never loads the SDK. Each call a chat sends runs on a worker thread, and one still running at its time limit is answered as still running.
+The MCP protocol a host speaks to chats: the SDK's protocol server with the host's handlers, made the first time it is asked for, so a call dispatched in process (a probe, a script, a spec) never loads the SDK. Each call a chat sends runs on a worker thread, and one still running at its time limit is answered as still running. A call that only waits for news, such as a page's long poll, runs on threads of its own, as one that needs no graph does, and a restart on a thread of its own, so the asks pages hold open never take the threads every chat's calls share (card bdf717056bba).
 
 + ChatProtocol(host: McpHost)
 ------
@@ -47,6 +49,8 @@ The MCP protocol a host speaks to chats: the SDK's protocol server with the host
 + content_blocks(answer: SentValue): list[TextContent]
 + cut_off_running_calls(): None
 	// as the server is about to be stopped with calls still running: each caller hears ToolCallStopped, saying to call again
++ threads_for(call: ToolCall): Any
+	// the worker threads call runs on: its own for a restart, the news waits', the graph-free ones, else none, the shared ones
 	// the answer as the chat reads it: text, or its data as JSON
 ---<<answers each call through>>--> McpHost
 ---<<makes one for each request from the module as it is now>>--> ChatRequest
@@ -54,7 +58,7 @@ The MCP protocol a host speaks to chats: the SDK's protocol server with the host
 
 ## HttpEndpoints
 
-Where a host answers over HTTP: MCP at `/mcp`, `/ping`, which says which pid and checkout serve, and `/lane-call`, where the other lane's server hands over a chat's call and hears back its answer or its failure by kind and message. Only this machine's own clients get in. `python -m harness.mcp` makes them for its host and serves.
+Where a host answers over HTTP: MCP at `/mcp`, `/ping`, which says which pid and checkout serve, and `/lane-call`, where the other lane's server hands over a chat's call, run on the worker threads a chat's call of its tool runs on, and hears back its answer or its failure by kind and message. Only this machine's own clients get in. `python -m harness.mcp` makes them for its host and serves.
 
 + HttpEndpoints(host: McpHost)
 ------

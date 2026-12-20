@@ -62,6 +62,24 @@ class GraphWaitingWork(HeldWork):
         return super().__call__(call, reporter)
 
 
+class NewsWaitingWork(HeldWork):
+    """A tool's work that holds a page's ask for news until the spec lets it go, and answers any other call at once."""
+
+    def __call__(self, call: ToolCall, reporter) -> object:
+        if call.request.tool == "board.show_after":
+            return super().__call__(call, reporter)
+        return "answered"
+
+
+class RestartingWork(HeldWork):
+    """A tool's work that hangs until the spec lets it go, but for a restart, which answers at once."""
+
+    def __call__(self, call: ToolCall, reporter) -> object:
+        if call.request.tool == "cdd.restart":
+            return "restarted"
+        return super().__call__(call, reporter)
+
+
 # Long enough for a call on a free thread to be answered; a call left waiting for a worker thread outlives it.
 PUBLISH_SECONDS = 1
 
@@ -351,6 +369,61 @@ with description("tool calls on worker threads") as self:
 
         with it("should answer a call that needs no graph on a thread of its own"):
             expect(self.published).to(equal("published"))
+
+    # Card bdf717056bba: the long polls the pages hold open took every shared worker thread, so a queue call, a chat's
+    # check-in and an edit each waited minutes for one, and the edit's watch said it waited with nothing else running.
+    with context("with every shared worker thread held by calls waiting for news"):
+        with before.each:
+            work = NewsWaitingWork()
+            calls = _ToolCalls(work, waits_for_news=lambda call: call.request.tool == "board.show_after")
+
+            async def queue_call_while_news_is_awaited():
+                anyio.to_thread.current_default_thread_limiter().total_tokens = 1
+                await calls.run(ToolCall.sent({"version": 3}, Path("project"), ToolRequest(tool="board.show_after")), SHORT_SECONDS, None)
+                self.shown = await calls.run(ToolCall.sent({}, Path("project"), ToolRequest(tool="queue.show")), PUBLISH_SECONDS, None)
+                work.released.set()
+                await _until_every_run_ended(calls)
+
+            anyio.run(queue_call_while_news_is_awaited)
+
+        with it("should answer a call that waits for no news on a shared thread the news waits leave free"):
+            expect(self.shown).to(equal("answered"))
+
+    with context("with every shared worker thread held by a call that never ends"):
+        with before.each:
+            work = RestartingWork()
+            calls = _ToolCalls(work, runs_alone=lambda call: call.request.tool == "cdd.restart")
+
+            async def restart_while_a_call_hangs():
+                anyio.to_thread.current_default_thread_limiter().total_tokens = 1
+                await calls.run(_call(), SHORT_SECONDS, None)
+                self.restarted = await calls.run(ToolCall.sent({}, Path("project"), ToolRequest(tool="cdd.restart")), PUBLISH_SECONDS, None)
+                work.released.set()
+                await _until_every_run_ended(calls)
+
+            anyio.run(restart_while_a_call_hangs)
+
+        with it("should answer a restart on a thread of its own"):
+            expect(self.restarted).to(equal("restarted"))
+
+    with context("with a call still waiting for a worker thread beside one running"):
+        with before.each:
+            work = HeldWork()
+            calls = _ToolCalls(work)
+
+            async def ask_what_runs_beside():
+                anyio.to_thread.current_default_thread_limiter().total_tokens = 1
+                await calls.run(_call({"paths": ["first"]}), SHORT_SECONDS, None)
+                await calls.run(_call({"paths": ["second"]}), SHORT_SECONDS, None)
+                first = next(running for running in calls._running if running.call.arguments == {"paths": ["first"]})
+                self.beside = [run.name for run in first.beside]
+                work.released.set()
+                await _until_every_run_ended(calls)
+
+            anyio.run(ask_what_runs_beside)
+
+        with it("should not name the waiting call as running beside it, since it holds nothing yet"):
+            expect(self.beside).to(equal([]))
 
     # A restart stops the server with the calls still running when its wait ran out (issue 119).
     with context("with a call still running when the server is about to be stopped"):

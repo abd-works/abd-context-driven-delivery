@@ -128,6 +128,11 @@ with description("the server watch") as self:
             beside = (RunBeside("chat.show", 0.01), RunBeside("shelf.rename", 0.02, is_held_to_target=True))
             expect(self.told_of(FakeRun("book.rename", beside=beside)).cause).to(equal("the work of shelf.rename"))
 
+        # Card bdf717056bba: an edit that never got a worker thread was told as one that "waited, with nothing else
+        # running", and every call behind it as waiting on its work, while the pages' long polls held every thread.
+        with it("should say an edit not yet given a worker thread waited for one"):
+            expect(self.told_of(FakeRun("book.rename")).cause).to(equal("it waited for a free worker thread"))
+
         with context("that waits with nothing else running"):
             with before.each:
                 self.released, self.waits = threading.Event(), threading.Event()
@@ -156,7 +161,7 @@ with description("the server watch") as self:
         with it("should tell of one that only waits and never ends, as it reaches 10 seconds"):
             self.watch.began(FakeRun("board.show"))
             self.clock.pass_seconds(600)
-            expect([(each.action, each.figure, each.cause, each.is_running) for each in self.told]).to(equal([("board.show", 10, "board.show waited, with nothing else running", True)]))
+            expect([(each.action, each.figure, each.cause, each.is_running) for each in self.told]).to(equal([("board.show", 10, "it waited for a free worker thread", True)]))
 
         with context("that waited through a garbage collection of the heap"):
             with before.each:
@@ -181,7 +186,7 @@ with description("the server watch") as self:
             with it("should keep the cause it had when a collection held every thread for only a little of the wait"):
                 self.waited_through(1)
                 expect([(each.cause, "Garbage collections while it ran: 1, holding every thread for 1.0 s" in each.detail) for each in self.told]).to(
-                    equal([("chat.check_in waited, with nothing else running", True)]))
+                    equal([("it waited for a free worker thread", True)]))
 
         with it("should keep one that ran Python for its limit among the breaks, and tell nobody before it lasts 10 seconds"):
             with patch.object(watch_module, "logger"):
