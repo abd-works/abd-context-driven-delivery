@@ -18,6 +18,10 @@ class Pattern(PracticeGuidance):
     some. A class that only holds what several patterns share names itself no pattern (``pattern = ""``)."""
 
     pattern = ""
+    builds_on: tuple[str, ...] = ()
+    """The patterns it builds on, by name, such as ``("cdd_tool",)`` for the CDD guidance pattern: a graph applies each
+    before it, so its schema's ``is:`` names one of their node types by its key (``is: cddDomainClass``) and its reading
+    refines the nodes theirs typed."""
     default_format = "typescript"
 
     def __init_subclass__(cls, **kwargs) -> None:

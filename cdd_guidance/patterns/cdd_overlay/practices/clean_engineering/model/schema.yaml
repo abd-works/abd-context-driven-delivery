@@ -36,7 +36,7 @@ cddOverlay:
   - reading: cddOverlayReading [0..1]    # owns: the class that types the practice's nodes as the overlay's; none for an overlay that only adds rules
   - practiceOverlays: cddPracticeOverlay [1..*]    # owns: one for each practice it lays node types over
   - sharedRules: cddOverlayRule [0..*]    # owns: the rules it shares across practices, in its rules/; a practice's own rules are under its practice overlay
-  - buildsOn: cddOverlay [0..*]    # link: the overlays it builds on, such as cdd_guidance_pattern on cdd_tool
+  - buildsOn: cddOverlay [0..*]    # link: the overlays it builds on, such as cdd_guidance_pattern on cdd_tool, named by its pattern class's builds_on; a graph applies each first, so its schema refines their node types by key (is: cddDomainClass)
   - pythonHelpers: cddOverlayPythonHelperModule [0..*]    # owns: the Python domain code its reading, rules and story tests share
   - typescriptHelpers: cddOverlayTypescriptHelperModule [0..*]    # owns: the TypeScript its presentations and TypeScript tier tests share
   where:
@@ -81,7 +81,7 @@ cddOverlayPatternClass:
   where:
     - it is registered by its folder's name, with no name of its own
     - it holds no instructions of its own; its document holds them
-    - it is written only for what no convention gives, such as canvas_fixtures or story_test_folder
+    - it is written only for what no convention gives, such as canvas_fixtures, story_test_folder or builds_on
 
 cddOverlayReading:
   # recognised by: the class in {overlay}/graph_overlay.py whose base class is GraphOverlay

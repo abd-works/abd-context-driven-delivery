@@ -231,15 +231,22 @@ class PatternOverlays:
         return next((name for name in self.available if self._folder_of(name).resolve() == resolved), None)
 
     def _patterns_at(self, paths: list[str]) -> list[PracticeGuidance]:
-        """The registered pattern each overlay root is, each made once by this object."""
+        """The registered pattern each overlay root is, each made once by this object, each after the patterns it builds
+        on (``builds_on``), which are applied with it whether named or not: a pattern's schema refines their node types
+        by key and its reading refines the nodes theirs typed, so neither holds without them."""
         patterns: list[PracticeGuidance] = []
         for path in paths:
-            name = Path(path).name
-            if self._registered.has(name) and self._holds_practices(self._folder_of(name)):
-                pattern = self.pattern_named(name)
-                if pattern not in patterns:
-                    patterns.append(pattern)
+            self._with_bases(Path(path).name, patterns, ())
         return patterns
+
+    def _with_bases(self, name: str, patterns: list[PracticeGuidance], seen: tuple[str, ...]) -> None:
+        if name in seen or not self._registered.has(name) or not self._holds_practices(self._folder_of(name)):
+            return
+        for base in getattr(self._registered.named(name), "builds_on", ()):
+            self._with_bases(base, patterns, (*seen, name))
+        pattern = self.pattern_named(name)
+        if pattern not in patterns:
+            patterns.append(pattern)
 
     @property
     def graph_overlays(self) -> list[GraphOverlay]:
