@@ -620,3 +620,60 @@ with description("the CDD tool overlay reading a package of annotated classes") 
 
         with it("should type nothing"):
             expect(_named(self.plain, "CddDomainModule", "shop")).to(be_none)
+
+
+# A shared base whose operation answers a domain class that extends it, as StoryNode's rename answers a StoryMap: the
+# aisle that extends it is declared, and so typed, before the shelf it answers.
+_SHARED_ANSWERING = '''from __future__ import annotations
+
+from harness.agent_tools.agent_tools import agent_tool, agent_toolset
+from harness.annotations.annotation import hosted_only
+from harness.mcp.mcp_annotations import mcp
+
+
+@hosted_only
+class ShelfTools:
+    @mcp
+    @agent_tool
+    def tidy(self) -> Shelf:
+        return Shelf()
+
+    @mcp
+    @agent_tool
+    def move(self) -> Shelf | Aisle:
+        return Shelf()
+
+
+@agent_toolset
+class Aisle(ShelfTools):
+    pass
+
+
+@agent_toolset
+class Shelf(ShelfTools):
+    pass
+'''
+
+
+with description("the CDD tool overlay reading what a shared base's operations answer") as self:
+    with context("whose operation answers a domain class typed after it"):
+        with before.all:
+            self.answering = RuleFixture(CleanEngineering, {"store/__init__.py": "", "store/shop/__init__.py": "", "store/shop/shelf.py": _SHARED_ANSWERING})
+            graph = self.answering.practice.reading.graph
+            graph.applied_patterns.apply(["cdd_tool"])
+            graph.applied_patterns.graph_overlays[0].read(graph)
+
+        with after.all:
+            self.answering = None
+
+        with it("should link the operation to the domain class it answers alone, whichever class extending its base is typed first"):
+            returned = self.answering.practice.reading.graph.edges.from_parent("returns", _named(self.answering, "CddAgenticOperation", "tidy"))
+            expect([(edge.child.type, edge.child.name) for edge in returned]).to(equal([("CddDomainClass", "Shelf")]))
+
+        with it("should link an operation answering a union to each domain class the union names"):
+            returned = self.answering.practice.reading.graph.edges.from_parent("returns", _named(self.answering, "CddAgenticOperation", "move"))
+            expect(sorted(edge.child.name for edge in returned)).to(equal(["Aisle", "Shelf"]))
+
+        with it("should find no fault of the schema in an operation answering a union"):
+            gaps = [finding.message for finding in ConformsToSchema().check_practice(RuleCheckContext(self.answering.practice)) if "by returns" in finding.message]
+            expect(gaps).to(equal([]))

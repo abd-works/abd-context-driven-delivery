@@ -103,6 +103,7 @@ class CddToolOverlay(GraphOverlay):
         for node in dict.fromkeys([*read_now, *typing.held_refined("CddDomainClass")]):
             if typing.is_domain_class(node):
                 typing.domain_class(node)
+        typing.link_returns()
         typing.declared_annotations(read_now)
         typing.apps.read()
 
@@ -117,6 +118,9 @@ class ToolTyping:
         self.installers = InstallerTyping(self)
         self.generated = GeneratedTyping(self)
         self.apps = AppTyping(self)
+        # Each operation typed in this read, with the Clean Engineering operation it refines, whose answer is linked
+        # once every domain class of the read is typed (``link_returns``).
+        self._answering: dict[int, tuple[Node, Node]] = {}
 
     def held_refined(self, node_type: str) -> list[Node]:
         """The Clean Engineering node each node of node_type typed before refines, for a read of other files to type
@@ -197,7 +201,7 @@ class ToolTyping:
             operation = self.typed(kind, member, facts)
             self._own("operations", typed, operation)
             self._annotations(member, operation)
-            self._returns(member, operation)
+            self._answering[id(operation)] = (member, operation)
             self._published(member, operation, toolset, annotated)
 
     def _annotations(self, member: Node, typed: Node) -> None:
@@ -239,8 +243,18 @@ class ToolTyping:
         seen.add(id(cls))
         return any(self._derives_from_annotation(base, seen) for base in self.edges_to("baseClass", cls) if id(base) not in seen)
 
+    def link_returns(self) -> None:
+        """Link each operation typed in this read to what it answers, once every domain class of the read is typed: a
+        shared base's operation is typed with the first class extending it, which may come before the domain class it
+        answers, as StoryNode's rename answering StoryMap does."""
+        for member, operation in self._answering.values():
+            self._returns(member, operation)
+
     def _returns(self, member: Node, operation: Node) -> None:
-        """The domain class operation answers, else the class Clean Engineering joined its return type to."""
+        """The domain class operation answers, else the class Clean Engineering joined its return type to, each joined
+        by the class's identity, in place of what an earlier read linked."""
+        index = self.nodes.edge_index
+        index.drop_edges(list(index.from_parent("returns", operation)))
         for answered in self.edges_to("returns", member):
             domain = self.nodes.node(_id_of("CddDomainClass", answered))
             self.link("returns", operation, domain if domain is not None else answered)
