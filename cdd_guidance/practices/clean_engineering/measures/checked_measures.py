@@ -80,7 +80,9 @@ class CheckedCodeMeasures:
                 self._measure(node, of, {_LANGUAGE_OF[file.suffix]: (file,)})
         self._measure_linked_again()
         modules = in_graph.nodes("Module")
-        for module in modules:
+        # Only the modules whose folder holds a checked file are asked which modules they nest, each of which asks every
+        # module.
+        for module in (module for module in modules if any(is_under(relative, module.source.file or "") for relative in self._files)):
             nested = self._nested_in(module, modules)
             if any(self._holds(module, relative, nested) for relative in self._files):
                 self._measure_module(module, nested)

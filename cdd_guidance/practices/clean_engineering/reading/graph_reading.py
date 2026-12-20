@@ -169,6 +169,9 @@ class GraphReading(HoldsProjectTestCode, PracticeReading):
         self.collections_read: dict[str, tuple[tuple[str, frozenset[str]], ...]] = {}
         # The code files under the source root by their folder, kept while a scan lists the same ones.
         self.files_by_folder = FilesByFolder()
+        # Every production code file on disk, by its path from the source root, with the scans and the test code it was told
+        # apart by, kept while they stay the same (``production_files_under``).
+        self._production_files: tuple[tuple, object, dict[str, Path]] | None = None
         # The drawings rendered beside what the last read read, looked for as its files are placed.
         self._drawn: DrawnDocuments | None = None
 
@@ -314,14 +317,24 @@ class GraphReading(HoldsProjectTestCode, PracticeReading):
 
     def production_files_under(self, folder: str) -> dict[str, Path]:
         """Each production code file on disk at or below folder, or every one when folder is empty, by its path from the
-        source root: those of the folders the practice takes its files from, whether or not the graph read them."""
+        source root: those of the folders the practice takes its files from, whether or not the graph read them. Every
+        one is worked out again only when a scan lists other files: a check of one file asked for them all once for each
+        module it measures, 0.13 s of each after-edit check on this repository (card bdf717056bba)."""
+        every = self._every_production_file()
+        return every if not folder else {relative: path for relative, path in every.items() if is_under(relative, folder)}
+
+    def _every_production_file(self) -> dict[str, Path]:
         root, suffixes = Path(self.in_graph.source_root), set(self.practice.formats.suffixes)
+        scans = tuple(KeptScans.of(self.graph).files(self.scope, top, suffixes) for top in self.scope.roots(root))
+        kept = self._production_files
+        if kept is not None and kept[1] is self.test_code and len(kept[0]) == len(scans) and all(one is other for one, other in zip(kept[0], scans)):
+            return kept[2]
         found: dict[str, Path] = {}
-        for top in self.scope.roots(root):
-            listed = self.files_by_folder.of(KeptScans.of(self.graph).files(self.scope, top, suffixes), root)
-            within = [path for name, paths in listed.items() if not folder or is_under(name, folder) for path in paths if path.suffix in _MEASURED_SUFFIXES]
-            found.update({path.relative_to(root).as_posix(): path for path in within})
-        return {relative: found[relative] for relative in sorted(found) if not self.test_code.is_test_code(relative)}
+        for listed in scans:
+            found.update({path.relative_to(root).as_posix(): path for path in listed if path.suffix in _MEASURED_SUFFIXES})
+        every = {relative: found[relative] for relative in sorted(found) if not self.test_code.is_test_code(relative)}
+        self._production_files = (scans, self.test_code, every)
+        return every
 
     def keep_code_measures(self, files: list[Path], checking: bool = True) -> None:
         """Keep the code measures of files as facts on the functions, classes and modules read from them, each supplied
