@@ -25,7 +25,7 @@ from harness.graph.whole_check import files_left_said
 from harness.installation.data_class import SourceFile, data_field
 
 from space.session.files.file_comments import PROCESSED, FileComment
-from space.session.files.file_range import LineSpan, Range
+from harness.chat.file_range import LineSpan, Range
 from space.session.files.file_steps import FileStep, StepCallout
 from space.session.files.file_view_filter import FileViewFilter
 from space.session.files.session_files import NamedPathNotFoundError

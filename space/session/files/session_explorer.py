@@ -15,7 +15,7 @@ from harness.graph.node_filter import FilterChoices, FilterRequest
 from harness.mcp.mcp_annotations import graph_free, idempotent, long_call, mcp, waits_for_news
 from space.session.files.graph_changes import FilesShownWhole, GraphChanges
 from harness.graph.open_nodes import OpenNode, OpenNodes, OpenNodesHeld, PagesOpenNodes
-from space.session.files.file_range import Range
+from harness.chat.file_range import Range
 from space.session.files.node_spans import NodeSpans
 
 # How long a page's call waiting for an edit of the session's graph waits with none before it answers, as a page's wait

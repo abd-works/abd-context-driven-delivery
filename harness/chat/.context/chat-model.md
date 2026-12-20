@@ -353,5 +353,5 @@ Every class above is an existing class, renamed or moved; *Node* is the graph's 
 | CommentNotFoundError | *FileCommentNotFoundError* | renamed | 1 / 2, 0 |
 | FileCommentNoLongerOnItsLinesError | the same | moves to harness/chat | 2 / 5, 0 |
 | NoNodeAtPathError | the same | moves to harness/chat | 3 / 6, 1 / 2 |
-| Range, LineSpan (no card: the FileComment's part) | `space/session/files/file_range.py` | move to harness/chat with *FileComment*; they import only harness/installation | 4 importers |
+| Range, LineSpan (no card: the FileComment's part) | `space/session/files/file_range.py` | moved to `harness/chat/file_range.py` (commit after a14884533); they import only harness/installation | 4 importers, moved |
 | Node | `harness/graph/graph.py` *Node* | none: referenced through its `path` | |

@@ -20,7 +20,7 @@ from harness.chat.chat import DONE, FAILED, Chat
 from harness.installation.data_class import data_field, identity, language_adapter
 from harness.installation.json_file import JsonFile
 from harness.mcp.mcp_annotations import idempotent, long_call, mcp, waits_for_news
-from space.session.files.file_range import LineSpan, Range
+from harness.chat.file_range import LineSpan, Range
 
 if TYPE_CHECKING:
     from harness.graph.graph import Node
