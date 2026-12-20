@@ -37,7 +37,7 @@ with description("Story: Open Violation In Source") as self:
                 markdown_shown(self.page)
                 graph_view(self.page)
                 open_branches(self.page, "stories", "Remove Tickets", "Retire Tickets", "Process Ticket Archive")
-                story = self.page.locator('li.graph-entry:has(> .tree-row button.graph-node[title="Story Process Ticket Archive"])')
+                story = self.page.locator('li.graph-entry:has(> .tree-row button.graph-node[title="Story Process Ticket Archive"], > section > .tree-row button.graph-node[title="Story Process Ticket Archive"])')
                 story.get_by_role("button", name="Open rules", exact=True).first.click()
                 story.locator('button.graph-node[title^="Rule story-name-captures-system-mechanic:"]').click()
                 line(self.page, "(S) Person --> Process Ticket Archive").wait_for(timeout=SHOWN_MILLISECONDS)

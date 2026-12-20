@@ -65,7 +65,7 @@ def graph_rules_on_ticket(page, path: str) -> set[str]:
     open_everything(graph)
     return set(graph.locator("li[data-node-id]").evaluate_all(
         """(entries, path) => entries
-            .filter(entry => entry.dataset.nodeId.includes(':' + path + ':') && entry.querySelector(':scope > .tree-row .node-name')?.textContent === 'Ticket')
+            .filter(entry => entry.dataset.nodeId.includes(':' + path + ':') && entry.querySelector(':scope > .tree-row .node-name, :scope > section > .tree-row .node-name')?.textContent === 'Ticket')
             .flatMap(entry => [...entry.querySelectorAll(':scope > ul > li[data-kind="rules"] > ul > li[data-kind="Rule"] .node-name')].map(rule => rule.textContent))""",
         path))
 
@@ -79,7 +79,7 @@ def files_graph_rules_on_tickets(page) -> list[set[str]]:
     open_everything(files)
     return [set(rules) for rules in files.locator("li.graph-entry").evaluate_all(
         """entries => entries
-            .filter(entry => entry.querySelector(':scope > .tree-row .node-name')?.textContent === 'Ticket')
+            .filter(entry => entry.querySelector(':scope > .tree-row .node-name, :scope > section > .tree-row .node-name')?.textContent === 'Ticket')
             .map(entry => [...entry.querySelectorAll(':scope > ul > li[data-kind="Rules"] > ul > li[data-kind="Rule"] .node-name')].map(rule => rule.textContent))""")]
 
 
