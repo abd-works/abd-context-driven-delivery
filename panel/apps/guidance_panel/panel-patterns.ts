@@ -28,7 +28,7 @@ export class PanelPatterns {
   async read(): Promise<void> {
     const { shown } = this;
     const isRead = await this.calls.attempt('Reading the patterns', () => this.accept((open) => open.read()));
-    if (!isRead && shown && this.shown === shown && !shown.choices) this.shown = new SessionPatterns(this.api, this.session, []);
+    if (!isRead && shown && this.shown === shown && !shown.overlays) this.shown = new SessionPatterns(this.api, this.session, []);
     this.calls.changed();
   }
 

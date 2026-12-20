@@ -51,7 +51,7 @@ function chatRestarting(on: TestOn, restarted: unknown) {
   on('mcp.call', (_, e) => {
     const tool = (e as { tool: string }).tool
     if (tool === 'cdd.restart') return answer(restarted)
-    if (tool === 'ticket.overlay_choices') return answer([])
+    if (tool === 'pattern-overlays.show') return answer({ session_file: 'main', every: [] })
     if (tool === 'board.overview') {
       boardReads += 1
       return answer(OVERVIEW)

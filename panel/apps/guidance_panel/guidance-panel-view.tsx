@@ -32,7 +32,7 @@ export function GuidancePanelView({ panel, rightPanel, comments, look, failures,
       </div>
       <div className="guidance-panel-bar">
         <PaneTogglesView panes={panel.panes.shown ?? []} onTurn={(kind, isOn) => void panel.panes.turnOn(kind, isOn)} />
-        {panel.patterns.shown?.choices ? <PatternTogglesView patterns={panel.patterns.shown.choices} onToggle={(pattern) => void panel.patterns.toggle(pattern)} onAddFolder={() => void panel.patterns.addFolder()} /> : null}
+        {panel.patterns.shown?.overlays ? <PatternTogglesView patterns={panel.patterns.shown.overlays} onToggle={(pattern) => void panel.patterns.toggle(pattern)} onAddFolder={() => void panel.patterns.addFolder()} /> : null}
       </div>
       <div className="guidance-panel-sending">
         <LookToggleView look={look} />
