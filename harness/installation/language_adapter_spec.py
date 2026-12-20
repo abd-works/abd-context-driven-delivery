@@ -325,7 +325,7 @@ with description("a language adapter"):
                 self.graph = (install_path / _ADAPTERS / "harness/graph/graph.ts").read_text(encoding="utf-8")
 
             with it("should type data that holds a type another of its modules defines, as the graph's filtered nodes type their rules"):
-                expect(self.graph).to(contain("rules: GraphRuleData[]"))
+                expect(self.graph).to(contain("rules: RuleOnNodeData[]"))
 
             with it("should call each operation on the client the page holds, not on the class"):
                 expect(self.graph).to(contain("  inventory(): Promise<InventoryData | null> {"))
