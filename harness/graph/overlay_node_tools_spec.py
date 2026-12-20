@@ -110,6 +110,26 @@ with description("the CDD overlay's node tools") as self:
             exec(compile(written, "views_held.py", "exec"), held)
             expect([held["ViewsHeld"].slug, held["ViewsThin"].slug, written.count("import PracticeGraphRule")]).to(equal(["views-held", "views-thin", 1]))
 
+        # Card 0a1680370efc: the second rule of a file was set one blank line below the first, where Python sets classes
+        # two apart.
+        with it("should set each rule of a file two blank lines below the one above it"):
+            _tool(self.toolsets, "cdd-overlay.new", self.project, name="demo_tool")
+            _tool(self.toolsets, "cdd-overlay.new_cdd_practice_overlay", self.project, node="demo_tool", practice="clean_engineering", schema="model/schema.yaml")
+            for name, slug in (("ViewsHeld", "views-held"), ("ViewsThin", "views-thin")):
+                _tool(self.toolsets, "cdd-practice-overlay.new_cdd_overlay_rule", self.project, node="demo_tool/clean_engineering", name=name, slug=slug, judges=["demoView"], file="views_held")
+            written = (self.project / "cdd_guidance/patterns/demo_tool/practices/clean_engineering/rules/views_held.py").read_text(encoding="utf-8")
+            expect(written).to(contain('    node_types = ("demoView",)\n\n\nclass ViewsThin(PracticeGraphRule):'))
+
+        # Card 0a1680370efc: a node type's template writes its rules under rules:, but no tool added one.
+        with it("should add a rule's slug under the node type's rules:"):
+            _tool(self.toolsets, "cdd-overlay.new", self.project, name="demo_tool")
+            _tool(self.toolsets, "cdd-overlay.new_cdd_practice_overlay", self.project, node="demo_tool", practice="clean_engineering", schema="model/schema.yaml")
+            _tool(self.toolsets, "cdd-practice-overlay.new_cdd_overlay_node_type", self.project, node="demo_tool/clean_engineering", name="demoView", refinesType="class",
+                  constraints=["name is its file's name"])
+            _tool(self.toolsets, "cdd-overlay-node-type.add_to_rules", self.project, node="demo_tool/clean_engineering/demoView", rules=["views-held"])
+            written = (self.project / "cdd_guidance/patterns/demo_tool/practices/clean_engineering/model/schema.yaml").read_text(encoding="utf-8")
+            expect(written).to(contain("  where:\n    - name is its file's name\n  rules:\n    - views-held\n"))
+
         with it("should write a Python helper module in the overlay's folder and a TypeScript one in its web folder"):
             _tool(self.toolsets, "cdd-overlay.new", self.project, name="demo_tool")
             _tool(self.toolsets, "cdd-overlay.new_cdd_overlay_python_helper_module", self.project, node="demo_tool", helper="view_typing")

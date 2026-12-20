@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import functools
 import importlib
+import pkgutil
 from pathlib import Path
 from typing import TYPE_CHECKING, Callable, Iterable
 
@@ -713,7 +714,26 @@ def rules_in(module_path: str) -> dict[str, PracticeGraphRule]:
     by_slug = getattr(module, "BY_SLUG", None)
     if isinstance(by_slug, dict):
         return dict(by_slug)
-    return {rule.slug: rule for rule in getattr(module, "RULES", ()) if getattr(rule, "slug", "")}
+    if hasattr(module, "RULES"):
+        return {rule.slug: rule for rule in module.RULES if getattr(rule, "slug", "")}
+    return _rules_declared_in(module)
+
+
+def _rules_declared_in(package) -> dict[str, PracticeGraphRule]:
+    """Each graph rule class the modules of package declare, made once, by slug: a rules package the overlay node tools
+    wrote lists none, as the overlay pattern finds rules by convention (card 0a1680370efc). A module, or a package
+    with no modules, declares none here."""
+    from harness.graph.practice_rule import PracticeGraphRule
+
+    found: dict[str, PracticeGraphRule] = {}
+    for listed in pkgutil.iter_modules(getattr(package, "__path__", [])):
+        if listed.name.endswith("_spec"):
+            continue
+        module = importlib.import_module(f"{package.__name__}.{listed.name}")
+        for declared in vars(module).values():
+            if isinstance(declared, type) and issubclass(declared, PracticeGraphRule) and declared.__module__ == module.__name__ and getattr(declared, "slug", ""):
+                found[declared.slug] = declared()
+    return found
 
 
 def _absolute(path: Path) -> Path:

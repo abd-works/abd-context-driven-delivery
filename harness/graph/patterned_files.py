@@ -49,7 +49,11 @@ class PatternedFiles:
         held = held if held.strip() else ""
         if held and path.suffix == ".py":
             held, text = self._imports_hoisted(held, text)
-        joined = held + ("\n" if held and not held.endswith("\n\n") else "") + text if held else text
+        if held and path.suffix == ".py":
+            # Python sets top-level definitions two blank lines apart.
+            joined = held.rstrip("\n") + "\n\n\n" + text.lstrip("\n")
+        else:
+            joined = held + ("\n" if held and not held.endswith("\n\n") else "") + text if held else text
         path.write_text(joined, encoding="utf-8")
         return path
 

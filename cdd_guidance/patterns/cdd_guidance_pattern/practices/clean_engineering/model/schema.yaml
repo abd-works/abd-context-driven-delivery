@@ -21,6 +21,8 @@ cddGuidanceClass:
   - registeredIn: cddGuidanceCatalogue [1]    # link: the catalogue its package registers it in
   where:
     - it holds only what the code decides: its format, its folder, its markdown values and for a pattern its graph overlay; no prose
+  rules:
+    - guidance-has-document
 
 
 cddGuidanceKind:
@@ -82,6 +84,8 @@ cddGuidanceDocument:
   - sections: cddGuidanceSection [1..*]    # owns: its ## sections, in the order written
   where:
     - it has the sections Overview, Guidance and Shared rules
+  rules:
+    - document-has-overview-and-shared-rules
 
 
 cddGuidanceSection:
@@ -103,6 +107,8 @@ cddGuidanceRule:
   where:
     - it is one bullet that starts with its slug in bold code: **`slug`** — what to do. Why.
     - decided is given when checkedBy is
+  rules:
+    - rule-named-once
 
 
 cddGraphRule:

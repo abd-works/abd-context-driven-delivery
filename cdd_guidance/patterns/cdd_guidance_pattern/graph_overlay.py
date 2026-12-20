@@ -112,7 +112,8 @@ class GuidanceTyping:
             rule = _RULE.match(line)
             if rule and open_sections:
                 slug = rule.group(1)
-                made = self._made("CddGuidanceRule", f"{file}:{slug}", slug, Location(file, number, number))
+                section = open_sections[-1][1]
+                made = self._made("CddGuidanceRule", f"{section.node_id.split(':', 2)[2]}/{slug}", slug, Location(file, number, number))
                 made.set_fact("slug", slug)
                 self._own("rules", open_sections[-1][1], made)
 

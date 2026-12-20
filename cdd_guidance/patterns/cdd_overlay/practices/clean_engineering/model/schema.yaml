@@ -119,6 +119,7 @@ cddOverlayNodeType:
   - constraints?: [string]
   - found?: string
   - comments?: [string]    # the comment lines under its key, each without its #, such as how a reading recognises a node of it
+  - rules?: [string]    # the slugs of the rules that check its nodes, each under its rules:
   - belongsTo: cddPracticeOverlay [1]
   - template: cddOverlayTemplate [0..1]    # owns: what a new node of this type is written as, found by its name; none for a type the practice node's tools write alone
   - rules: cddOverlayRule [0..*]    # link: the rules its rules: block names
