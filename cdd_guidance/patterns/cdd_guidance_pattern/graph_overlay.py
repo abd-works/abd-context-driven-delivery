@@ -80,10 +80,12 @@ class GuidanceTyping:
         if (root / document).is_file():
             self._document(typed, document, (root / document).read_text(encoding="utf-8").splitlines())
         for kind_of_file, node_type, under in (("templates", "CddGuidanceTemplate", "templates"), ("examples", "CddWorkedExample", "_examples")):
-            for file in sorted((root / folder / under).glob("*")) if (root / folder / under).is_dir() else []:
-                if file.is_file():
-                    made = self._made(node_type, file.relative_to(root).as_posix(), file.name, Location(file.relative_to(root).as_posix(), 1, 1))
-                    made.set_fact("name", file.name)
+            held = root / folder / under
+            for file in sorted(held.rglob("*"), key=lambda each: each.relative_to(held).as_posix()) if held.is_dir() else []:
+                if file.is_file() and "__pycache__" not in file.parts:
+                    name = file.relative_to(held).as_posix()
+                    made = self._made(node_type, file.relative_to(root).as_posix(), name, Location(file.relative_to(root).as_posix(), 1, 1))
+                    made.set_fact("name", name)
                     self._own(kind_of_file, typed, made)
 
     def _document(self, owner: Node, document: Path, lines: list[str]) -> None:

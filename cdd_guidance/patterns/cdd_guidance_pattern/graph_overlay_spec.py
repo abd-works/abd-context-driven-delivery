@@ -50,6 +50,7 @@ _FILES = {
     "guide/shelf/shelf.py": _SHELF,
     "guide/shelf/shelf.md": _DOCUMENT,
     "guide/shelf/templates/shelf-map.md": "# {{name}}\n",
+    "guide/shelf/templates/py/shelf_test.py": "# {{name}}\n",
     "guide/shelf/_examples/two-shelves.md": "# Two shelves\n",
 }
 
@@ -109,8 +110,8 @@ with description("the CDD guidance pattern overlay reading a package that holds 
         expect([_far_ends(self.fixture, "rules", _named(self.fixture, "CddGuidanceSection", name)) for name in ("Shared rules", "Discovery")]).to(
             equal([["one-shelf"], ["shelf-named"]]))
 
-    with it("should own each template and each worked example"):
-        expect([_far_ends(self.fixture, "templates", self.guidance), _far_ends(self.fixture, "examples", self.guidance)]).to(equal([["shelf-map.md"], ["two-shelves.md"]]))
+    with it("should own each template and each worked example, those in folders under them too, named from there"):
+        expect([_far_ends(self.fixture, "templates", self.guidance), _far_ends(self.fixture, "examples", self.guidance)]).to(equal([["py/shelf_test.py", "shelf-map.md"], ["two-shelves.md"]]))
 
     with context("a toolset that is no guidance"):
         with it("should not be typed"):
