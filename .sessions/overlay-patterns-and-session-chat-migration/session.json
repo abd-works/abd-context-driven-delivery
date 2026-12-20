@@ -6,7 +6,7 @@
     "cdd_tool"
   ],
   "guidance": {
-    "version": 16,
+    "version": 18,
     "chips": {
       "diagram": false,
       "markdown": true,
