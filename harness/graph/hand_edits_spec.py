@@ -91,6 +91,85 @@ with description("a hand edit found as the graph reads a file again") as self:
         with it("should say the removal in the refresh's answer"):
             expect(self.said).to(contain("removed by hand"))
 
+    with context("a scenario added by hand to its scenarios file, before the story's last scenario, with a step"):
+
+        with before.all:
+            self.shop = Shop()
+            self.shop.said_by_the_graph()
+            self.said = _renamed_by_hand(self.shop, "#### Scenario: Open the Cart", "#### Scenario: Add two books\n\n*When* the Customer adds two books\n\n#### Scenario: Open the Cart")
+            self.changes = self.shop.graph.changes.after(0)
+
+        with it("should add it, with its step, before Open the Cart in the Python, TypeScript and JavaScript story tests, as its add tools do"):
+            texts = [self.shop.text(file) for file in (PYTHON, TYPESCRIPT, JAVASCRIPT)]
+            expect([("the Customer adds two books" in text, 0 < text.find("Add two books") < text.find("Open the Cart")) for text in texts]).to(equal([(True, True)] * 3))
+
+        with it("should keep the scenario's add, placed before Open the Cart, then its step's, in the change log as made by a hand edit"):
+            expect([(change.operation, change.node_path, change.arguments, change.source) for change in self.changes]).to(equal([
+                ("new_scenario", STORY, {"name": "Add two books", "before": OPENED}, ChangeSource.HAND_EDIT),
+                ("new_step", f"{STORY}/add-two-books", {"step_type": "When", "text": "the Customer adds two books"}, ChangeSource.HAND_EDIT),
+            ]))
+
+        with it("should say the add in the refresh's answer"):
+            expect(self.said).to(contain("added by hand"))
+
+    with context("a step added by hand at the end of a scenario"):
+
+        with before.all:
+            self.shop = Shop()
+            self.shop.said_by_the_graph()
+            self.said = _renamed_by_hand(self.shop, "*When* the Customer opens the Cart\n", "*When* the Customer opens the Cart  \n*Then* the Cart shows no book\n")
+            self.changes = self.shop.graph.changes.after(0)
+
+        with it("should add it to the scenario in the Python, TypeScript and JavaScript story tests"):
+            expect(["the Cart shows no book" in self.shop.text(file) for file in (PYTHON, TYPESCRIPT, JAVASCRIPT)]).to(equal([True] * 3))
+
+        with it("should keep the step's add, with its keyword, in the change log as made by a hand edit"):
+            expect([(change.operation, change.node_path, change.arguments, change.source) for change in self.changes]).to(equal([("new_step", OPENED, {"step_type": "Then", "text": "the Cart shows no book"}, ChangeSource.HAND_EDIT)]))
+
+    with context("a step chained by hand onto a scenario's step"):
+
+        with before.all:
+            self.shop = Shop()
+            self.shop.said_by_the_graph()
+            self.said = _renamed_by_hand(self.shop, "*Then* the Cart total is 5\n", "*Then* the Cart total is 5  \n*And* the Cart holds one line\n")
+            self.changes = self.shop.graph.changes.after(0)
+
+        with it("should chain it onto the step in the Python, TypeScript and JavaScript story tests"):
+            expect(["the Cart holds one line" in self.shop.text(file) for file in (PYTHON, TYPESCRIPT, JAVASCRIPT)]).to(equal([True] * 3))
+
+        with it("should keep the step's continuation in the change log as made by a hand edit"):
+            expect([(change.operation, change.node_path, change.arguments, change.source) for change in self.changes]).to(equal([("new_continuation", f"{ONE_BOOK}/step-3", {"keyword": "And", "text": "the Cart holds one line"}, ChangeSource.HAND_EDIT)]))
+
+    with context("a step put by hand before a step of its kind, whose path its place gives"):
+
+        with before.all:
+            self.shop = Shop()
+            self.shop.said_by_the_graph()
+            self.python = self.shop.text(PYTHON)
+            self.said = _renamed_by_hand(self.shop, "*Then* the Cart total is 5\n", "*Then* the Cart shows Tiny Tales  \n*Then* the Cart total is 5\n")
+
+        with it("should add nothing"):
+            expect([self.shop.text(PYTHON) == self.python, self.shop.graph.changes.last_position]).to(equal([True, 0]))
+
+        with it("should say the steps changed whose places do not tell which edit it was"):
+            expect(self.said).to(contain("their places not telling which edit it was"))
+
+    with context("more stories added by hand to the story map at once than one batch of node edits carries"):
+
+        with before.all:
+            self.shop = Shop()
+            self.shop.said_by_the_graph()
+            path = self.shop.root / MAP
+            stories = "".join(f"### (S) Customer --> Wrap Gift {number}\n" for number in range(51))
+            path.write_text(path.read_text(encoding="utf-8").replace("## (E) Check Out\n", f"{stories}\n## (E) Check Out\n"), encoding="utf-8")
+            self.said = self.shop.graph.refresh([MAP]).message
+
+        with it("should add none of them to the other formats"):
+            expect(self.shop.graph.changes.last_position).to(equal(0))
+
+        with it("should say they were too many to carry"):
+            expect(self.said).to(contain("51 nodes in .context/story-map.md changed by hand at once, more than the 50 one batch of node edits carries"))
+
     with context("two scenarios renamed by hand at once and swapped"):
 
         with before.all:
@@ -120,6 +199,27 @@ with description("a hand edit found as the graph reads a file again") as self:
 
         with it("should keep the rename on the class in the change log as made by a hand edit"):
             expect([(change.operation, change.node_path, change.arguments, change.source) for change in self.project.graph.changes.after(0)]).to(equal([("rename_member", "shop/ledger", {"member": "shop/ledger/record", "name": "note"}, ChangeSource.HAND_EDIT)]))
+
+        with it("should tell no failed write"):
+            expect(self.said).not_to(contain("could not write"))
+
+    with context("an operation added by hand to its class's card, before the class's last operation"):
+
+        with before.all:
+            self.project = EditedProject(CLASS_FILES)
+            card = self.project.root / SHOP_CARD
+            card.write_text(card.read_text(encoding="utf-8").replace("+ reopen(): None\n", "+ reopen(): None\n+ count(kind: str): int\n"), encoding="utf-8", newline="\n")
+            self.said = self.project.graph.refresh([SHOP_CARD]).message
+            self.code = (self.project.root / LEDGER).read_text(encoding="utf-8")
+
+        with it("should add it to the code before empty, as the class's new_member and move_member_before write it"):
+            expect(0 < self.code.find("def count(self, kind: str) -> int") < self.code.find("def empty(")).to(equal(True))
+
+        with it("should keep the add and the move on the class in the change log as made by a hand edit, its parameter with it"):
+            expect([(change.operation, change.node_path, change.arguments, change.source) for change in self.project.graph.changes.after(0)]).to(equal([
+                ("new_member", "shop/ledger", {"declaration": "count(kind: str): int"}, ChangeSource.HAND_EDIT),
+                ("move_member_before", "shop/ledger", {"member": "shop/ledger/count", "other": "shop/ledger/empty"}, ChangeSource.HAND_EDIT),
+            ]))
 
         with it("should tell no failed write"):
             expect(self.said).not_to(contain("could not write"))

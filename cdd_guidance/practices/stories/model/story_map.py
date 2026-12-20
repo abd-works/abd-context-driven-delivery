@@ -2246,6 +2246,12 @@ class Step(CodeHeld):
         return counted(len(self._ands), "step chained onto it", "steps chained onto it") if self._ands else ""
 
     @property
+    def added_with(self) -> Dict[str, str]:
+        """Its keyword and text, which its scenario's ``new_step`` takes as its step_type and a step's
+        ``new_continuation`` as its keyword."""
+        return {"step_type": self.keyword, "keyword": self.keyword, "text": self.text}
+
+    @property
     def keyword(self) -> str:
         """Gherkin keyword on the line, as its line writes it: Given, When, Then, And, or But, which every format writes
         the step with; a story test may write And on a step of its scenario."""

@@ -1994,6 +1994,13 @@ class PersistentNode(ModelNode):
         kind = type(self).kind_written_by(self._formats_writing(format).adapter_class(format))
         return self if isinstance(self, kind) else kind.named(self.name).standing_on(node)
 
+    @property
+    def added_with(self) -> dict[str, str]:
+        """What its parent's add tool takes to make this node as it stands, by the name of each argument, such as its
+        name; a kind whose add takes more, such as a step's keyword or a member's declaration, says so. A hand edit that
+        adds the node makes it with these (*HandEdits*)."""
+        return {"name": self.name}
+
     def change(self, operation: str, arguments: dict[str, str]) -> NodeChange:
         """The change operation makes on this node with arguments, made by whoever the call answering it serves."""
         call = CALLS_BEING_ANSWERED.current

@@ -212,6 +212,12 @@ class Property(InvariantHolder, OoadNode):
     def save(self) -> str:
         return name_with_type(self.name, self.type_hint)
 
+    @property
+    def added_with(self) -> dict[str, str]:
+        """Its declaration as its class's ``new_member`` takes it, `{static}` before it when it is one, so a hand edit
+        adding it to a card adds it as written there (*HandEdits*)."""
+        return {"declaration": f"{'{static} ' if self.is_static else ''}{self.save()}"}
+
     def as_record(self) -> dict:
         return {
             "name": self.name,
