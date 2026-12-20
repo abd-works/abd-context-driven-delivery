@@ -59,6 +59,31 @@ class NamesInText:
         using = self._using
         return list(dict.fromkeys(file for name in names for file in using.get(name, ())))
 
+    def keep_each(self, files: "Iterable[Path]") -> None:
+        """Search each of files not searched yet, once: the files a graph has read keep their names from then on, and a
+        refresh of one searches it again (``search_again``)."""
+        for file in files:
+            if file not in self._kept:
+                self.of(file)
+
+    def search_again(self, files: "Iterable[Path]") -> None:
+        """Search again each of files searched before that changed since, as a read of them again finds it changed."""
+        for file in files:
+            if file in self._kept:
+                self.of(file)
+
+    def search_written(self, file: Path, text: str) -> None:
+        """Search text, which an edit just wrote in file and may hold back from the disk a while, as the file's now."""
+        self._kept[file] = (_stamp_of(file), self._find(file, text), self._find_used(file, text))
+        self._using = None
+
+    def uses(self, file: Path, names: "frozenset[str]") -> bool:
+        """Whether the text of file uses one of names now, searched again only when the file changed since it was last
+        searched; false for a file that is gone."""
+        self.of(file)
+        kept = self._kept.get(file)
+        return kept is not None and not kept[2].isdisjoint(names)
+
     def used_by(self, file: Path) -> frozenset[str]:
         """The names the text of file, one ``files_using`` gave, used when it was last searched."""
         return self._kept[file][2]

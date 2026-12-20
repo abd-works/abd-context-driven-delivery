@@ -264,10 +264,11 @@ class MemberCallers:
         declaring = [each for each in map(self.code_index.class_declaring, self.overrides.members) if each is not None]
         built = dict.fromkeys(each for declared in declaring for each in (declared, *self.code_index.subclasses_of(declared)))
         named = re.compile(rf"""["'.]{re.escape(self._member.name)}["'.]""")
-        files = [path for path, text in self._references.code_texts() if path.suffix == ".py" and self._member.name in text and named.search(text)]
         for declared in built:
             naming = re.compile(rf"\b{re.escape(declared.name)}\b")
-            beside = [file for file in files if declared.name in (text := self._references.text_of(file)) and naming.search(text) and file not in self._unread]
+            # The files the graph's names say name the class, a capitalized name, of which those naming the member too.
+            asked = (path for path in self._references.files_using(declared.name) if path.suffix == ".py" and path not in self._unread)
+            beside = [file for file in asked if self._member.name in (text := self._references.text_of(file)) and named.search(text) and naming.search(text)]
             if not beside:
                 continue
             _importers, passing = self._references.importers_of(declared.name, declared.source.file)

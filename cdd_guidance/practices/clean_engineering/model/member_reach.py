@@ -47,8 +47,9 @@ class MemberReach:
         """The classes, and each name of the code a file says is of one: a function that answers one, and a field or a
         constant that holds one."""
         giving = set(self._classes)
-        for file, text in self._references.code_texts():
-            if self._named.search(text):
+        # The files the graph's names say name one of the classes, of which those whose text writes one.
+        for file in self._references.files_using(*self._classes):
+            if self._named.search(self._references.text_of(file)):
                 try:
                     giving |= self._names_in(file).names_given(self._classes)
                 except UnreadableSource:

@@ -186,6 +186,8 @@ class GraphReading(HoldsProjectTestCode, PracticeReading):
         practice reaches answers or holds (``types_before_refresh``)."""
         if not self.graph.build.links_owed.owed:
             self.calls_changed = None
+        # The names a rename finds the files using a member's name by (``ClassReferences.files_using``).
+        self.names_in_text.search_again(files)
         read_from = self.in_graph.loading.from_root(files)
         edges = self.in_graph.edge_index
         members = [node for node in self.in_graph.naming_lines_where(read_from.__contains__) if node.type in ("Operation", "Property") and node.source.file in read_from]

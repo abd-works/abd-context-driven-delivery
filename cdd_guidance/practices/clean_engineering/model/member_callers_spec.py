@@ -211,6 +211,28 @@ with description("a member renamed where code names one of its name"):
         with it("should name the calls the code does not tell"):
             expect(self.left).to(equal(["work/other.py line 5: made().run()", "work/use.py line 2: job.run()"]))
 
+    # Card bdf717056bba: every rename of a member read the text of every code file of the project from disk to find the
+    # few that name it, 10,638 files and 6.3 s of an after-edit check on this repository.
+    with context("on a graph opened by names, beside files whose code never names the member"):
+        with before.all:
+            self.listed = []
+            every_file = ClassReferences.__dict__["_code_files"].func
+
+            def counted(references):
+                self.listed.append(references.relative(references.file_at(references.code_places["python"].file)))
+                return every_file(references)
+
+            with patch.object(ClassReferences, "_code_files", property(counted)):
+                project = EditedProject({**_FOLLOWED, "work/apart.py": "def apart() -> int:\n    return 1\n", "work/aside.py": "class Aside:\n    def go(self) -> None:\n        pass\n"}, is_read=False)
+                self.left = project.call("ooad-class.rename_member", file="work/job.py", read_path="work/job", member="work/job/run", name="run_all")["calls_left_alone"]
+                projects_closed()
+
+        with it("should list no file of the project to search its text"):
+            expect(self.listed).to(equal([]))
+
+        with it("should still name the calls the code does not tell"):
+            expect(self.left).to(equal(["work/other.py line 5: made().run()", "work/use.py line 2: job.run()"]))
+
     with context("in a file that does not parse"):
         with before.all:
             self.held, self.left = _renamed("def used(job) -> None:\n    job.run(\n", "work/use.py", ("work/job.py", _JOB), ("work/trip.py", _TRIP), "job")

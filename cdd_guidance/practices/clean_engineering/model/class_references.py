@@ -14,6 +14,7 @@ from cdd_guidance.practices.clean_engineering.model.code_names import TYPED, WOR
 from cdd_guidance.practices.clean_engineering.model.kept_of_text import KeptOfText
 from cdd_guidance.practices.clean_engineering.model.names_left import python_code
 from cdd_guidance.practices.clean_engineering.reading.folder_facts import folders_of
+from cdd_guidance.practices.clean_engineering.reading.names_used import IMPORTED
 from cdd_guidance.practices.source_code import STAR, ClassReference, ImportRoots, ScriptImports, files_importing, module_name
 from harness.annotations.name import Name
 from harness.graph.file_lines import searched_text
@@ -264,7 +265,7 @@ class ClassReferences:
         for file, held in (outside or {}).items():
             kept.setdefault(file, _called(held.get("classes", []), old))
         # A graph opened by names keeps the imports of the files it has read alone: the others say theirs themselves.
-        for file in self._unread_where(lambda text: old in text or _IMPORTS_ALL.search(text) is not None):
+        for file in self._unread_where(lambda text: old in text or _IMPORTS_ALL.search(text) is not None, old, f"{IMPORTED}{old}", f"{IMPORTED}*"):
             kept[self.relative(file)] = _called(self.imports_in(file), old)
         for practice in self._persisted_on.practices.opened.values():
             for spec in practice.reading.in_graph.nodes(_SPEC):
@@ -298,17 +299,48 @@ class ClassReferences:
 
     def files_naming_member(self, name: str, declaring: "Iterable[Node]") -> list[Path]:
         """Each file of the class's languages whose text names a member called name on an object, and those that declare
-        the class, whose text an edit before this one may not have written yet, or one of declaring."""
+        the class, whose text an edit before this one may not have written yet, or one of declaring: of the files the
+        graph's names say use name (``files_using``) and those its edges to one of declaring lead from."""
         named = re.compile(rf"\.\s*{re.escape(name)}(?![\w$])")
+        declaring = list(declaring)
         own = {*(self._root / self._places[format].file for format in self.code_formats), *(self._root / each.source.file for each in declaring)}
-        return [path for path in self._code_files if path in own or name in (text := self.text_of(path)) and named.search(text)]
+        linked = {self.file_at(edge.parent.source.file) for each in declaring for edge in self.edges_to(each) if edge.parent.source is not None and edge.parent.source.file}
+        asked = [*own, *linked, *self.files_using(name)]
+        return [path for path in dict.fromkeys(asked) if path in own or path.is_file() and name in (text := self.text_of(path)) and named.search(text)]
 
     def files_giving_argument(self, field: str, classes: set[str]) -> list[Path]:
         """Each file that may give field, of one of classes, its value by name: one that writes `name=` and names one of
         the classes, or copies an object with other values (`replace(line, price=3)`)."""
         giving = re.compile(rf"\b{re.escape(field)}\s*=(?!=)")
         built = re.compile(rf"\b(?:{'|'.join(map(re.escape, sorted(classes)))}|_replace|(?:dataclasses|copy)\b[^\n]*\breplace)\b|\b(?:dataclasses|copy)\.replace\b")
-        return [path for path in self._code_files if field in (text := self.text_of(path)) and giving.search(text) and built.search(text)]
+        asked = self.files_using(*classes, "replace", "_replace")
+        return [path for path in asked if field in (text := self.text_of(path)) and giving.search(text) and built.search(text)]
+
+    def files_using(self, *names: str) -> list[Path]:
+        """Each code file of the class's languages whose code uses one of names, as the graph keeps the names each file
+        uses (``PracticeReading.names_in_text``): called, written after a dot, written with a capital, or imported. A
+        graph opened by names lists them for every file it has not read once (``GraphReads.list_every_name``), as the
+        session's warm read does, and for each file it read from the first ask on, a refresh searching again the files it
+        reads (``GraphReading.refresh_begins``); one read whole searches again only the files changed since it asked.
+        Searching the text of every file of the project for each rename read 10,638 files from disk, 6.3 s of an
+        after-edit check on this repository (card bdf717056bba)."""
+        practice = self.clean_engineering
+        if practice is None or not names:
+            return []
+        reading, asked = practice.reading, frozenset(names)
+        suffixes = self._suffixes
+        if not self.is_opened_by_names:
+            return [path for path in self._code_files if reading.names_in_text.uses(path, asked)]
+        self._persisted_on.reads.list_every_name()
+        manifest = self._persisted_on.manifest
+        if manifest is not None:
+            reading.names_in_text.keep_each(manifest.project / name for name in manifest.file_key.names if PurePosixPath(name).suffix in suffixes)
+        return [path for path in reading.names_in_text.files_using(*asked) if path.suffix in suffixes and path.is_file()]
+
+    @cached_property
+    def _suffixes(self) -> set[str]:
+        """The endings of the files that may import from one that declares the class."""
+        return {suffix for place in self.code_places.values() for suffix in files_importing(PurePosixPath(place.file).suffix)}
 
     @property
     def code(self) -> "CodeApart | CodeHeld":
@@ -527,7 +559,7 @@ class ClassReferences:
     def _code_files(self) -> list[Path]:
         """Every file that may import from one that declares the class: each of its languages a whole read of the graph
         reads, and each that no read does, such as a script in `.mjs`."""
-        suffixes = {suffix for place in self.code_places.values() for suffix in files_importing(PurePosixPath(place.file).suffix)}
+        suffixes = self._suffixes
         read = [path for path in GraphSources(self._persisted_on).files if path.suffix in suffixes]
         with WALKS.walked_once():
             unread = scanned_files(self._root, suffixes & _READ_BY_NONE) if suffixes & _READ_BY_NONE else []
@@ -556,11 +588,12 @@ class ClassReferences:
         reads = self._persisted_on.reads
         return reads.opened_by_names and not reads.has_read(path)
 
-    def _unread_where(self, is_asked: Callable[[str], bool]) -> list[Path]:
-        """Each file of the class's languages not read yet whose text is_asked says yes to."""
+    def _unread_where(self, is_asked: Callable[[str], bool], *names: str) -> list[Path]:
+        """Each file of the class's languages not read yet that uses one of names (``files_using``) and whose text
+        is_asked says yes to."""
         if not self._persisted_on.reads.opened_by_names:
             return []
-        return [path for path in self._code_files if is_asked(self.text_of(path)) and self._is_unread(path)]
+        return [path for path in self.files_using(*names) if self._is_unread(path) and is_asked(self.text_of(path))]
 
     def _unimported_read(self, name: str) -> None:
         """Have a graph opened by names read each file whose code names the class called name and imports nothing of
@@ -568,7 +601,7 @@ class ClassReferences:
         comments or strings is left unread: a read links it to no class, and the rename leaves those words as they are.
         Reading them took 0.4 s of a rename's check, and 1.0 s more once the rename's own imports were written and the
         name stood only in strings (card 70f94bcaf3b0)."""
-        self.read(path for path in self._unread_where(_naming(name)) if not _called(self.imports_in(path), name) and self.names_in(path).names_as_code(name))
+        self.read(path for path in self._unread_where(_naming(name), name, f"{IMPORTED}{name}") if not _called(self.imports_in(path), name) and self.names_in(path).names_as_code(name))
 
     def declaring_files_read(self, folder: str, name: str) -> None:
         """Have a graph opened by names read each code file under folder, by its path from the project, whose text
@@ -635,6 +668,10 @@ class ClassReferences:
                 if before != now:
                     kept[at] = (kept.get(at, (before, now))[0], now)
             self._texts.write(file, written[file])
+        # The names a later rename of the same edit finds the files by (``files_using``), as the files say them now.
+        if changed and self.clean_engineering is not None:
+            for file in changed:
+                self.clean_engineering.reading.names_in_text.search_written(file, "".join(written[file]))
         read = [file for file in changed if self.has_read(file)]
         if read:
             self._texts.write_held()

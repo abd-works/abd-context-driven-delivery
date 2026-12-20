@@ -17,6 +17,7 @@ _CAPITALIZED = re.compile(r"\b_*+[A-Z][\w$]*+")
 # An import statement whole, over the lines its brackets hold, or the file a script requires.
 _IMPORT = re.compile(r"^[ \t]*+(?:from|import|export)\b[^\n({]*+(?:\([^)]*\)|\{[^}]*\})?[^\n]*|\b(?:require|import)\(([^)\n]*)\)", re.MULTILINE)
 _WORD = re.compile(r"[^\W\d][\w$]*")
+_IMPORTS_ALL = re.compile(r"import\s*\*|\*\s*from\b|\*\s+as\b")
 
 
 def names_used_in(text: str) -> frozenset[str]:
@@ -24,6 +25,9 @@ def names_used_in(text: str) -> frozenset[str]:
     found = {*_MEMBER.findall(text), *_CALLED.findall(text), *_CAPITALIZED.findall(text)}
     for statement in _IMPORT.finditer(text):
         found.update(f"{IMPORTED}{word}" for word in _WORD.findall(statement.group()))
+        # An import of everything a module holds, which may bring in any name.
+        if _IMPORTS_ALL.search(statement.group()):
+            found.add(f"{IMPORTED}*")
     return frozenset(map(sys.intern, found))
 
 

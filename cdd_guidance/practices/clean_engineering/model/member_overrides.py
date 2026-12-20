@@ -172,7 +172,8 @@ class MemberOverrides:
         asked = [node.name for node in self._index.members_named(self._member.name) if node is self._member]
         asked += [node.name for node in self._references.nodes_of(self._member.source.file) if node.type in _MEMBERS and node.get_fact("owner") == protocol]
         declaring = [re.compile(rf"(?<![\w$.]){re.escape(each)}\s*[(:=?!]") for each in dict.fromkeys(asked) if not each.startswith("__")]
-        return {file for file, text in self._references.code_texts() if "class " in text and all(each.search(text) for each in declaring)}
+        asked = self._references.files_using(*(each for each in dict.fromkeys(asked) if not each.startswith("__")))
+        return {file for file in asked if "class " in (text := self._references.text_of(file)) and all(each.search(text) for each in declaring)}
 
     def _headings_naming(self, words: "Iterable[str]") -> "list[ClassHeading]":
         """Each class heading the code of the class's languages writes in a file whose text names one of words: a heading
@@ -181,7 +182,7 @@ class MemberOverrides:
         asked = [each for each in words if each]
         if not asked:
             return []
-        return [heading for file, text in self._references.code_texts() if any(each in text for each in asked) for heading in self._headings_of(file, text)]
+        return [heading for file in self._references.files_using(*asked) if any(each in (text := self._references.text_of(file)) for each in asked) for heading in self._headings_of(file, text)]
 
     def _headings_of(self, file: Path, text: str | None = None) -> "list[ClassHeading]":
         """Each class heading the code of file writes."""
