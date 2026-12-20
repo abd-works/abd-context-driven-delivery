@@ -524,14 +524,21 @@ class GraphReading(HoldsProjectTestCode, PracticeReading):
         """The folder node stands for and, for a class of the code, the folder of the model documents that card it, which
         a view reads (``files_viewed``): a card of theirs is its code's class only where the graph holds that class. A
         class's are the folders of the files its own file imports too, so its base and each class it uses are joined to
-        the names those files give, without reading them."""
+        the names those files give, without reading them. A class or a member of the code lists the folder of its own
+        file too, so a class beside it that its code names outright, as `Board.reread(board)` names Board, is held by
+        its name when the node is opened from a link, such as a story step that invokes it, with its package never
+        opened; ``files_linked_in`` then reads that class's file (card 1a9155e3a5cb)."""
         if node.type in FOLDER_TYPES:
             return [self._folder_of(node)]
-        if node.type != "OoadClass":
+        if node.type not in ("OoadClass", "Operation", "Property") or node.source is None or not node.source.file:
             return []
-        root, imported = Path(self.in_graph.source_root), self.code_index.file(node.source.file).imported_files_of()
+        root = Path(self.in_graph.source_root)
+        own = [(root / node.source.file).parent] if self._code_relative(whole_path(root), root / node.source.file) is not None else []
+        if node.type != "OoadClass":
+            return own
+        imported = self.code_index.file(node.source.file).imported_files_of()
         documents = [file for file in self.files_viewed(node) if file.name.endswith(MODEL_DOCUMENT_ENDING)]
-        return list({*(document.parent.parent for document in documents), *((root / file).parent for file in imported)})
+        return list({*own, *(document.parent.parent for document in documents), *((root / file).parent for file in imported)})
 
     def files_listed_in(self, folder: Path) -> list[Path]:
         """The source files of folder and, where it holds model documents, those documents and every source file under it,
