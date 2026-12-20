@@ -48,7 +48,7 @@ with story("Choose Action And Formats"):
         with and_("markdown is the only chip picked on the story_map bar"):
             pass
         with when("the Person unpicks the markdown chip"):
-            # Person -> TileActionsClient.toggleFormat(story_map tile, 'markdown') -> Ticket.choose_formats -> FidelityFormats.choose_from -> Fidelity.choose_formats -> LastFormatLeftOut
+            # Person -> TileActionsClient.toggleFormat(story_map tile, 'markdown') -> Ticket.choose_formats -> FormatChoice.choose -> Format.enable -> Fidelity.choose_formats -> LastFormatLeftOut
             pass
         with then("a toast says markdown is the only format chosen for story_map"):
             pass

@@ -1689,7 +1689,7 @@ function selectionWithRules(version: number, isOn: boolean): GuidanceSelectionDa
     covered_stages: [],
     practices: [{ name: 'clean_engineering', session_file: '', short_name: 'CE', colour: '#888', fidelity_slugs: [], enabled: true, design_view: '' }],
     violation_counts: { clean_engineering: 0 },
-    formats: [],
+    formats: { every: [], names: [], enabled: [], master: '', leading: [] },
     fidelities: [],
     files_shown: 'session',
     rules: [{ key: 'clean_engineering/code', is_on: isOn, violation_count: 0, rules: [{ slug: 'limit-operation-parameters', body: '', is_on: isOn }] }],

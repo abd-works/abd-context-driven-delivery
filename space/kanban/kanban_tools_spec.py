@@ -24,15 +24,13 @@ from harness.installation.install_target import InstallTarget  # noqa: E402
 from harness.installation.context_config import ContextConfig  # noqa: E402
 from harness.installation.data_class import DataClass  # noqa: E402
 from harness.installation.json_file import JsonFile, JsonFileUnreadable  # noqa: E402
-from space.kanban.format_choice import FormatChoice
-from space.session.practices.guidance_selection import FormatGroup
 from space.kanban.backlog_item import BacklogItem  # noqa: E402
 from space.kanban.board import Stage  # noqa: E402
 from space.kanban.story_test import refusal_of  # noqa: E402
 from space.session.session_record import SessionRecordMissingError  # noqa: E402
 from space.kanban.card_name import NAME_LENGTH_LIMIT, BacklogItemTakenError, TicketNameTakenError, TitleNamesNothingError, TitleTooLongError  # noqa: E402
 from harness.graph.violation import Violation  # noqa: E402
-from harness.chat.chat import Chats  # noqa: E402
+from harness.chat.chat import Chat  # noqa: E402
 from space.kanban.report import ReportRule, ViolationNotInReportError  # noqa: E402
 from space.kanban.session_board_examples import saved_graph, saved_practice  # noqa: E402
 from harness.graph.edge import Edge  # noqa: E402
@@ -1218,9 +1216,9 @@ with description("the board tools") as self:
             with it("should show the chip of its default format chosen until a person chooses"):
                 expect([chip["label"] for chip in self.chips if chip["is_chosen"]]).to(equal(["markdown"]))
 
-            # One chip shape: the chat bar's chip (FormatGroup) and how many fidelities have made a file in it.
-            with it("should send each chip as the format group the chat bar shows, with what it has made"):
-                expect((issubclass(FormatChoice, FormatGroup), sorted(self.chips[0]))).to(equal((True, ["behind", "failure", "formats", "is_chosen", "is_master", "label", "made", "master_at", "offered"])))
+            # A chip is one format of each fidelity the bar acts on, and how many have made a file in it.
+            with it("should send each chip with the formats it sends, whether it is chosen, and what it has made"):
+                expect(sorted(self.chips[0])).to(equal(["formats", "is_chosen", "label", "made", "offered"]))
 
             with context("that turns the diagram chip on"):
                 with before.all:
@@ -1736,7 +1734,7 @@ with description("the board tools") as self:
                 def lists_of_chats(project: ProjectTools) -> int:
                     for number in range(5):
                         project.ticket(f"ticket-{number}", *DISCOVERY_DONE, title=f"Ticket {number}")
-                    with patch.object(Chats, "list", autospec=True, side_effect=lambda chats: []) as listed:
+                    with patch.object(Chat, "every", return_value=[]) as listed:
                         project.call("board.overview")
                         return listed.call_count
 

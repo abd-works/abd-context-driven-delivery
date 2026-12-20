@@ -219,7 +219,7 @@ with story("Show Only Chosen Stages And Fidelities In Every Open UI"):
         with when("the Files app shows its format chips"):
             self.formats = self.page.guidance()["formats"]
         with then("the diagram chip ◇ is among them, standing for drawio and claude_artifact, because the UX mockup draws its design canvas as a Claude artifact"):
-            expect([group["label"] for group in self.formats]).to(contain("diagram"))
+            expect(self.formats["names"]).to(contain("diagram"))
 
     with scenario("Show a design canvas in its design-canvas folder"):
         pending("The page decides how a canvas is listed and opened: show-only-chosen-stages-by-format.story.ui_e2e_spec.py beside this file, walked 2026-12-19")

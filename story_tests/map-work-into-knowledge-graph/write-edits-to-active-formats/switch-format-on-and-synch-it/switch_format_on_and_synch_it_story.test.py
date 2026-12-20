@@ -81,8 +81,11 @@ class FormatsProject:
         return json.loads(json.dumps(answered, default=data_of))
 
     def chip(self, label: str) -> dict:
-        """The chip the guidance panel shows for the format group called label, as session.guidance_selection answers it."""
-        return next(group for group in self.call("session.guidance_selection", session=SESSION_FILE)["formats"] if group["label"] == label)
+        """The chip the guidance panel shows for the format called label, as session.guidance_selection answers the
+        session's formats: whether it is on, and how far its fidelity's format furthest behind is, with what failed."""
+        formats = self.call("session.guidance_selection", session=SESSION_FILE)["formats"]
+        named = [format for format in formats["every"] if format["name"] == label]
+        return {"is_chosen": label in formats["enabled"], "behind": max((format["behind"] for format in named), default=0), "failure": next((format["failure"] for format in named if format["failure"]), "")}
 
     def press_count(self, label: str) -> dict:
         """A press on the count of the chip of the format group called label, as the guidance panel sends it."""
@@ -108,7 +111,7 @@ with story("Switch Format On And Synch It"):
             self.project.call("story.rename", file=STORY_MAP, read_path=ADD_BOOK, name="Add One Book")
             self.project.call("story.rename", file=STORY_MAP, read_path=REMOVE_BOOK, name="Remove One Book")
         with when("the Person presses the count on the diagram format's chip in the guidance panel"):
-            # Person -> session.synch_format("diagram") -> GuidanceSelection.synch -> GuidanceSelection.toggle("format")
+            # Person -> session.synch_format("diagram") -> Formats.synch -> Formats.enable("diagram")
             #   -> Graph.synch -> Graph._synched(FidelityFormat stories/story_map/drawio) -> DrawingsCaughtUp.draw_next()
             #   -> DrawnAgain.caught_up(...) -> ChangeLog.wrote(stories/story_map/drawio, position)
             self.project.press_count("diagram")
@@ -125,7 +128,7 @@ with story("Switch Format On And Synch It"):
             for path, name in ((ADD_BOOK, "Add One Book"), (REMOVE_BOOK, "Remove One Book"), (f"{ADD_BOOK.rsplit('/', 1)[0]}/add-one-book", "Add Book")):
                 self.project.call("story.rename", file=STORY_MAP, read_path=path, name=name)
         with when("the Person opens the guidance panel"):
-            # Person -> session.guidance_selection -> GuidanceSelection.formats -> FormatGroup.behind
+            # Person -> session.guidance_selection -> GuidanceSelection.formats -> Format.behind
             #   -> Graph.format_state(stories/story_map/drawio, active) -> ChangeLog.state_of
             self.chip = self.project.chip("diagram")
         with then("the diagram format's chip shows 3, grey"):

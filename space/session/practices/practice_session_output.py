@@ -11,13 +11,13 @@ from harness.agent_tools import agent_tool, agent_toolset
 from harness.agent_tools.agent_tools import noSessionLog, tool_subject
 from harness.agent_tools.tool_call import ToolCall
 from harness.design_canvas.versions import CanvasVersions
-from harness.graph.change_log import FidelityFormat
+from harness.graph.change_log import FidelityFormat, FormatState
 from harness.guidance.declared_outputs import DeclaredFile, DeclaredOutputs
 from harness.installation.data_class import data_field, identity, language_adapter
 from harness.mcp.mcp_annotations import mcp
 from harness.whiteboard import Whiteboard
 from harness.installation.context_config import CONTEXT_FOLDER
-from harness.markdown.format import Format
+from harness.markdown import format as markdown_format
 from harness.process.answer_reads import HeldForAnswer
 from space.session.files.file_manager import DESIGN_CANVAS_KIND, WHITEBOARD_KIND, FileEntry, Publication
 from space.session.validation.validation_report import ValidationReports
@@ -36,7 +36,7 @@ _CODE_EXTENSIONS = {"typescript": (".ts", ".tsx"), "javascript": (".js", ".jsx")
 
 def code_extensions(label: str) -> tuple[str, ...]:
     """The extensions of the files a code format such as python writes."""
-    return _CODE_EXTENSIONS.get(Format(label).name, (Format(label).extension,))
+    return _CODE_EXTENSIONS.get(markdown_format.Format(label).name, (markdown_format.Format(label).extension,))
 
 
 @identity("session_file", "name")
@@ -240,8 +240,7 @@ class Fidelity:
     def __init__(self, practice: Practice, fidelity: FidelityGuidance) -> None:
         self._practice = practice
         self._fidelity = fidelity
-        # The formats it uses from each group of the formats it writes, and its validation reports in the session.
-        self.formats = FidelityFormats(self)
+        # Its validation reports in the session.
         self.validation_reports = ValidationReports(self)
         # The files it writes in the session: where each format goes, which are there, and which the branch changed.
         self.written = WrittenFiles(self)
@@ -300,7 +299,7 @@ class Fidelity:
         declared = self._fidelity.declared
         held = self._offered
         if held is None or held[0] is not declared:
-            held = self._offered = (declared, [name for name in declared.outputs if Format(name).is_offered])
+            held = self._offered = (declared, [name for name in declared.outputs if markdown_format.Format(name).is_offered])
         return list(held[1])
 
     @property
@@ -310,7 +309,7 @@ class Fidelity:
         and what a chip shows picked. Until a person or an action chooses, the formats the project switches on for it,
         else its own format."""
         chosen = self.fields.formats
-        return self.formats.switched_on if chosen is None else chosen
+        return self.switched_on if chosen is None else chosen
 
     @mcp
     @agent_tool
@@ -319,7 +318,7 @@ class Fidelity:
         """Choose format for this fidelity in its session, or leave it out when is_chosen is false, saved in its
         session.json. A format the fidelity does not write is refused, as is leaving out the last format chosen. A
         practice switched off for the session takes the choice too, since an action sent to the agent still works on it."""
-        named = Format(format).name
+        named = markdown_format.Format(format).name
         if named not in self.offered_formats:
             raise FormatNotOfferedError(self._fidelity, format)
         return self.choose_formats([named], is_chosen)
@@ -336,7 +335,7 @@ class Fidelity:
         changed = [name for name in names if (name in self.chosen_formats) != is_chosen]
         # Before the session says it is chosen, so no synch meanwhile writes it the changes it is not owed.
         self.follow_in_log(changed if is_chosen else [], [] if is_chosen else changed)
-        defaults = self.formats.switched_on
+        defaults = self.switched_on
         # Decided before the change, from the formats and files as they were: once chosen, the formats are compared.
         drawn_from_nothing = bool(changed) and bool(self.drawn_from) and not self.is_compared
 
@@ -376,7 +375,7 @@ class Fidelity:
         log = self._session.session_graph.changes
         for name in names:
             written = FidelityFormat.of(self._fidelity, name)
-            if Format(name).is_written_with_its_group or not log.waiting_for(written) or log.follows_after(written) is not None:
+            if markdown_format.Format(name).is_written_with_its_group or not log.waiting_for(written) or log.follows_after(written) is not None:
                 continue
             if any(each.written.has_any(name) for each in self._practice.fidelities if name in each.fidelity.outputs):
                 log.follow_from_now(written)
@@ -439,20 +438,57 @@ class Fidelity:
         return [self._practice.output_root]
 
     @property
+    def formats(self) -> list[Format]:
+        """Each format the fidelity writes, as its chip names it (markdown, code, diagram), in the order an action bar
+        offers them: what the session's formats group by name (*Formats*)."""
+        offered = [markdown_format.Format(name) for name in self.offered_formats]
+        names = [group for group, _ in sorted(dict.fromkeys((each.group, each.group_order) for each in offered), key=lambda group: group[1])]
+        return [Format(self, name) for name in names]
+
+    @property
+    def switched_on(self) -> list[str]:
+        """The formats the project switches on for this fidelity until its session chooses, as the ``formats`` section
+        of its ``.context/config.json`` says through the session's *FormatSettings*, each the fidelity writes and each
+        once; its own format when the project switches on none, or none it writes. A fidelity that writes nothing, such
+        as hardening, switches on nothing of its own."""
+        own = [self._fidelity.own_format.name] if self._fidelity.own_format else []
+        if not self.offered_formats:
+            return own
+        configured = self._session.format_settings.switched_on_of(self._fidelity)
+        if configured is None:
+            return own
+        offered = [name for name in dict.fromkeys(markdown_format.Format(each).name for each in configured) if name in self.offered_formats]
+        return offered or own
+
+    @property
+    def default_master(self) -> str:
+        """The format its other formats are drawn from while no person made a master for the session, as its guidance
+        names it (*FidelityGuidance.default_master*): the story map's diagram, the scenarios' markdown."""
+        return self._fidelity.default_master
+
+    @property
+    def leading_format(self) -> str:
+        """The format, by its chip's name, its other formats are drawn from, of those chosen for it: the master a person
+        made for the session (*Formats.master*), else its own default master, else the first chosen in the order its files
+        are shown (``Format.FILE_ORDER``); none while none is chosen. Format alignment and the format chips both ask it,
+        so the chip marked Master is the format the others are rendered from."""
+        chosen = list(dict.fromkeys(markdown_format.Format(name).group for name in self.chosen_formats))
+        preferred = [self._session.formats.master, self.default_master, *markdown_format.Format.FILE_ORDER]
+        return next((name for name in preferred if name and name in chosen), chosen[0] if chosen else "")
+
+    @property
     def compared_formats(self) -> list[str]:
-        """The chosen formats a render saves, which format alignment compares: those of the group the session's
-        guidance selection leads this fidelity from first (``GuidanceSelection.leading_group``), then the rest as
-        chosen."""
-        chosen = self.chosen_formats
-        leading = self._session.guidance.leading_group(self._fidelity, [Format(name).group for name in chosen])
-        return sorted((name for name in chosen if Format(name).is_saved_by_render), key=lambda name: Format(name).group != leading)
+        """The chosen formats a render saves, which format alignment compares: those of the format it is drawn from
+        first (``leading_format``), then the rest as chosen."""
+        leading = self.leading_format
+        return sorted((name for name in self.chosen_formats if markdown_format.Format(name).is_saved_by_render), key=lambda name: markdown_format.Format(name).group != leading)
 
     @property
     def is_compared(self) -> bool:
         """Whether format alignment compares this fidelity's formats: in at least one document, a file of one group a
         render saves is there beside a file of the other. Only then are its formats drawn from a master, so Align and
         the guidance selection both keep a master by this one answer."""
-        return any(len({Format(name).group for name, file in files.items() if file.is_file()}) > 1 for files in self.written.documents())
+        return any(len({markdown_format.Format(name).group for name, file in files.items() if file.is_file()}) > 1 for files in self.written.documents())
 
 
 class WrittenFiles:
@@ -661,7 +697,7 @@ class WrittenFiles:
         pattern being no file. A path widened to every ``.context`` folder that finds none lists the declared path
         itself, so a page still shows where it goes."""
         repo = self._session.repo
-        if path.endswith("/") and Format(label).is_code:
+        if path.endswith("/") and markdown_format.Format(label).is_code:
             return self._code_under_roots(label, changed)
         listed, declared = self._listed(path), self._declared(path)
         found = [] if listed.names_one_path else self._found(label, listed, searched)
@@ -708,7 +744,7 @@ class WrittenFiles:
         kept = [file for file in searched[declared.glob] if not self._listed_elsewhere(placed, file) and not placed.holds_none_of(file)]
         here = self._fidelity.files
         named = {file for file in [*kept, *here] if self._names(label, declared, file)}
-        by_content = {file for file in here if self._by_content and Format.from_extension(file.suffix) == Format(label)}
+        by_content = {file for file in here if self._by_content and markdown_format.Format.from_extension(file.suffix) == markdown_format.Format(label)}
         return sorted(named | by_content, key=lambda file: file.as_posix())
 
     def _listed_elsewhere(self, placed: PracticeFiles, file: Path) -> bool:
@@ -720,7 +756,7 @@ class WrittenFiles:
         other = self._output.practice.guidance.fidelities.entries.get(fidelity)
         if other is None:
             return False
-        written_there = self._by_content and Format.from_extension(file.suffix) in {Format(label) for label in other.outputs}
+        written_there = self._by_content and markdown_format.Format.from_extension(file.suffix) in {markdown_format.Format(label) for label in other.outputs}
         return written_there or other.declared.includes(self._session.repo.path_from_top(file))
 
     def _placed_here_by_content(self, placed: PracticeFiles | None, file: Path) -> bool:
@@ -859,61 +895,106 @@ def _once_each(entries: Iterable[FileEntry]) -> list[FileEntry]:
     return list(kept.values())
 
 
-class FidelityFormats:
-    """The formats one fidelity uses from each group of the formats it writes in a session, such as its diagram formats:
-    those chosen there, else those choosing the group would choose."""
+class Format:
+    """One format of one fidelity in a session, such as the markdown of the scenarios or the diagram of the story map,
+    named as its chip is: the formats of the fidelity's own that name stands for (a diagram's draw.io file and its
+    Claude Whiteboard board together), whether they are chosen, how far they have written, and whether the fidelity's
+    other formats are drawn from it."""
 
-    def __init__(self, output: Fidelity) -> None:
-        self._output = output
+    def __init__(self, fidelity: Fidelity, name: str) -> None:
+        self._fidelity = fidelity
+        self._name = name
 
     @property
-    def _fidelity(self) -> FidelityGuidance:
-        return self._output.fidelity
+    @data_field
+    def name(self) -> str:
+        """The format as its chip names it, such as markdown, code or diagram."""
+        return self._name
 
-    def used_from(self, group: list[str]) -> list[str]:
-        """The formats this fidelity uses from a group of the formats it writes, such as its diagram formats: those
-        chosen there, else those it would choose. A chip standing for the group does each of them."""
-        return self.chosen_from(group) or self.wanted_from(group)
+    @property
+    @data_field
+    def fidelity(self) -> str:
+        """The slug of the fidelity it is a format of, such as stories-story-map."""
+        return self._fidelity.fidelity.slug
 
-    def chosen_from(self, group: list[str]) -> list[str]:
-        """The formats chosen for this fidelity from group, in the order chosen."""
-        return [name for name in self._output.chosen_formats if name in group]
+    @property
+    def of(self) -> Fidelity:
+        """The fidelity it is a format of, as the session has it."""
+        return self._fidelity
 
-    def is_chosen_from(self, group: list[str]) -> bool:
-        """Whether group is chosen for this fidelity: every format of a diagram it writes, the draw.io file and the
-        Claude Whiteboard board, else any format of the group."""
-        chosen = self.chosen_from(group)
-        if group and Format(group[0]).is_written_with_its_group:
-            return all(name in chosen for name in group)
+    @property
+    def names(self) -> list[str]:
+        """The formats the fidelity writes that this one stands for, such as drawio and claude_artifact for a diagram."""
+        return [name for name in self._fidelity.offered_formats if markdown_format.Format(name).group == self._name]
+
+    @property
+    def chosen(self) -> list[str]:
+        """The formats of it chosen for the fidelity, in the order chosen."""
+        names = self.names
+        return [name for name in self._fidelity.chosen_formats if name in names]
+
+    @property
+    @data_field
+    def enabled(self) -> bool:
+        """Whether it is chosen for the fidelity: every format of a diagram it writes, the draw.io file and the Claude
+        Whiteboard board, else any of its formats."""
+        names, chosen = self.names, self.chosen
+        if names and markdown_format.Format(names[0]).is_written_with_its_group:
+            return all(name in chosen for name in names)
         return bool(chosen)
 
-    def wanted_from(self, group: list[str]) -> list[str]:
-        """What choosing group chooses: every format of a diagram this fidelity writes; for any other group the
-        formats the project switches on for this fidelity in it, else its own format when group holds it, else group's
-        first."""
-        if group and Format(group[0]).is_written_with_its_group:
-            return list(group)
-        defaults = [name for name in self.switched_on if name in group]
-        own = self._fidelity.own_format.name
-        return defaults or [own if own in group else group[0]]
-
-    def choose_from(self, group: list[str], is_chosen: bool) -> None:
-        """Choose every format this fidelity would use from group, or leave out every one of group chosen for it, in one
-        change, so a refusal leaves every format of the group as it was."""
-        self._output.choose_formats(self.wanted_from(group) if is_chosen else self.chosen_from(group), is_chosen)
+    @property
+    def wanted(self) -> list[str]:
+        """What enabling it chooses: every format of a diagram the fidelity writes; for any other the formats the project
+        switches on for the fidelity in it, else the fidelity's own format when it is one of them, else the first."""
+        names = self.names
+        if names and markdown_format.Format(names[0]).is_written_with_its_group:
+            return names
+        defaults = [name for name in self._fidelity.switched_on if name in names]
+        own = self._fidelity.fidelity.own_format.name
+        return defaults or [own if own in names else names[0]]
 
     @property
-    def switched_on(self) -> list[str]:
-        """The formats the project switches on for this fidelity until its session chooses, as the ``formats`` section
-        of its ``.context/config.json`` says through the session's *FormatSettings*, each the fidelity writes and each
-        once; its own format when the project switches on none, or none it writes. A fidelity that writes nothing, such
-        as hardening, switches on nothing of its own."""
-        own = [self._fidelity.own_format.name] if self._fidelity.own_format else []
-        if not self._output.offered_formats:
-            return own
-        configured = self._output.practice.session.format_settings.switched_on_of(self._fidelity)
-        if configured is None:
-            return own
-        offered = [name for name in dict.fromkeys(Format(each).name for each in configured) if name in self._output.offered_formats]
-        return offered or own
+    @data_field
+    def used(self) -> list[str]:
+        """The formats the fidelity uses of it: those chosen, else those enabling it would choose. What an action sends
+        while its chip is on."""
+        return self.chosen or self.wanted
 
+    @property
+    @data_field
+    def master(self) -> bool:
+        """Whether the fidelity's other formats are drawn from this one (*Fidelity.leading_format*)."""
+        return self._fidelity.leading_format == self._name
+
+    @property
+    @data_field
+    def behind(self) -> int:
+        """How many changes of the change log it has not written: as many as its format furthest behind, switched on or
+        off, since every fidelity of a practice writes the same changes."""
+        return max((state.behind for state in self._standings), default=0)
+
+    @property
+    @data_field
+    def failure(self) -> str:
+        """Why its last write failed, such as a file changed by hand that the waiting edit cannot be written over; empty
+        when none failed."""
+        return next((state.failure for state in self._standings if state.failure), "")
+
+    @property
+    def _standings(self) -> list[FormatState]:
+        """Where each of its formats stands against the change log: from the graph, with the files that wait to be
+        written, once it is made; from the log alone before, never making the graph."""
+        session = self._fidelity.practice.session
+        graph = session.session_graph.made
+        chosen = self._fidelity.chosen_formats
+        written = [(FidelityFormat.of(self._fidelity.fidelity, name), name in chosen) for name in self.names]
+        if graph is None:
+            return [session.session_graph.changes.state_of(each, active) for each, active in written]
+        return [graph.format_state(each, active) for each, active in written]
+
+    def enable(self, is_enabled: bool) -> Format:
+        """Choose every format of it the fidelity would use, or leave out every one chosen, in one change, so a refusal
+        leaves each as it was; leaving out the fidelity's last format is refused (*LastFormatLeftOut*)."""
+        self._fidelity.choose_formats(self.wanted if is_enabled else self.chosen, is_enabled)
+        return self

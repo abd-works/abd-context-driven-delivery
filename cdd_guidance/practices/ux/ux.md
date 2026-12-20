@@ -73,6 +73,7 @@ title: Information architecture
 short_title: Info architecture
 current: json
 stage: discovery
+default_master: diagram
 outputs:
   drawio: "{epic}/.context/information-architecture.drawio"
   claude_artifact: "{epic}/.context/information-architecture.whiteboard"
@@ -149,6 +150,7 @@ If this change will not stay here, follow `practices/ux.mdc`.
 ```yaml
 current: json
 stage: specification
+default_master: diagram
 outputs:
   html: "{epic}/{screen}.html"
   drawio: "{epic}/.context/{screen}.drawio"
@@ -260,6 +262,7 @@ If this change will not stay here, follow `practices/ux/ux-ia.mdc`.
 ```yaml
 current: code
 stage: implementation
+default_master: code
 outputs:
   typescript: "**/*View.tsx"
   javascript: "**/*View.jsx"

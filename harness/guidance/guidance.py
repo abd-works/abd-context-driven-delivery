@@ -840,6 +840,10 @@ class FidelityGuidance(Guidance):
     is titled Information architecture."""
     given_short_title: str = ""
     """The shorter title its practice document's ``short_title`` gives it, for a view with little room."""
+    default_master: str = ""
+    """The format group its other formats are drawn from until a person makes a master for the session, as its practice
+    document's ``default_master`` names it: the story map is drawn from its diagram, the scenarios from their markdown.
+    None names none, and its formats are then drawn from the first chosen in ``Format.FILE_ORDER``."""
     reviews_files_of: tuple[str, ...] = ()
     """The fidelities of its own practice whose files a person reviews for this one, as its practice document's
     ``reviews_files_of`` names them: UX's front-end code is reviewed against its information architecture and mockup,
@@ -884,6 +888,8 @@ class FidelityGuidance(Guidance):
         if "leaves_out" in block_fields:
             said = block_fields["leaves_out"] if isinstance(block_fields["leaves_out"], dict) else {}
             self.leaves_out = {str(Format(str(format))): str(words) for format, words in said.items()}
+        if "default_master" in block_fields:
+            self.default_master = str(block_fields["default_master"] or "")
         if "reviews_files_of" in block_fields:
             self.reviews_files_of = tuple(str(name) for name in block_fields["reviews_files_of"] or ())
         if "writes_through" in block_fields:

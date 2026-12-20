@@ -9,9 +9,9 @@ then renders the format that lacks from the format that holds more.
 Which format is the source when two differ:
 
 - A chosen format with no file is rendered from the fidelity's leading format, its chosen format of the master group
-  (``GuidanceSelection.leading_group``): the master a person made, the master of every fidelity, else its stage's
-  (Discovery the diagram, Specification the markdown, UX's the Claude artifact, Implementation the code), when that file
-  is there; else from the first chosen format whose file is there.
+  (``Fidelity.leading_format``): the master a person made, the master of every fidelity, else the fidelity's own
+  default master (the story map's diagram, the scenarios' markdown, UX's mockup the Claude artifact, the code's code),
+  when that file is there; else from the first chosen format whose file is there.
 - Two files that differ, where one holds every node and edge the other holds and more, are aligned from the one that
   holds more to the one that lacks, unless the one that lacks is the leading format: what another format holds and the
   source no longer holds is never written back into the source by a render. It is handed to the agent, which decides by
@@ -581,7 +581,7 @@ class _FidelityAlignment:
     @property
     def leading_format(self) -> str:
         """The chosen format the others are rendered from: of the group the session's guidance selection leads this
-        fidelity from (``GuidanceSelection.leading_group``), the master a person made or the stage's own, so the chip
+        fidelity from (``Fidelity.leading_format``), the master a person made or the fidelity's own default, so the chip
         marked Master is the format alignment starts from. None while no format is chosen."""
         return next(iter(self._led(self._output.chosen_formats)), "")
 
@@ -592,7 +592,7 @@ class _FidelityAlignment:
 
     @property
     def _leading_group(self) -> str:
-        return self._session.guidance.leading_group(self._fidelity, [Format(name).group for name in self._output.chosen_formats])
+        return self._output.leading_format
 
     def compared_nowhere(self) -> None:
         """Let go of the master this fidelity's formats were kept as drawn from, since none of them was compared."""

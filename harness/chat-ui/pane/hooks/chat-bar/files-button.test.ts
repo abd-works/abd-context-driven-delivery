@@ -36,7 +36,7 @@ const MAIN = {
 }
 const OVERVIEW = { project: 'shop', is_clone: true, folder: FOLDER, practices: [], fidelities: [], columns: [{ name: 'Discovery', tickets: [{ name: 'main' }] }], active: MAIN }
 // Seed: the session's guidance selection, covering the Discovery stage.
-const SELECTION = { version: 1, is_stage_chosen: false, stages: [], covered_stages: ['Discovery'], practices: [], fidelities: [], commands: {}, formats: [] }
+const SELECTION = { version: 1, is_stage_chosen: false, stages: [], covered_stages: ['Discovery'], practices: [], fidelities: [], commands: {}, formats: { every: [], names: [], enabled: [], master: '', leading: [] } }
 // Seed: the Graph app, running, as app.open answers it.
 const GRAPH_APP = { label: 'Graph', status: 'running', port: 6173, url: 'http://127.0.0.1:6173/', server: { folder: 'C:/cdd/guidance-page', command: ['node', 'start.ts'] } }
 

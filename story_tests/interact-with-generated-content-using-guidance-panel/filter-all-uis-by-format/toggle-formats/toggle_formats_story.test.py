@@ -9,7 +9,7 @@ sys.path.insert(0, str(next(folder for folder in Path(__file__).resolve().parent
 from expects import contain, equal, expect, raise_error
 
 from guidance_page_project import CHECKOUT_FLOW, GuidancePageProject, formats_chosen, write_checkout_flow
-from space.session.practices.guidance_selection import UnknownSelectionName
+from space.session.practices.formats import UnknownFormatError
 from space.session.session_record import SessionRecord
 from story_test import and_, but_, given, scenario, story, then, when
 
@@ -28,7 +28,8 @@ def open_panel() -> GuidancePageProject:
 
 def format_states(guidance: dict) -> dict[str, str]:
     """Each format chip of a guidance selection as the panel shows it: Off, On or Master."""
-    return {group["label"]: "Master" if group["is_master"] else "On" if group["is_chosen"] else "Off" for group in guidance["formats"]}
+    formats = guidance["formats"]
+    return {name: "Master" if name in formats["leading"] else "On" if name in formats["enabled"] else "Off" for name in formats["names"]}
 
 
 SCENARIOS_PYTHON = FidelityFormat("stories", "scenarios", "python")
@@ -95,7 +96,7 @@ with story("Toggle Formats"):
         with when("Claude Code presses the format drawio on checkout-flow's guidance selection"):
             self.pressing = lambda: self.page.press("format", "drawio")
         with then("the press is refused, naming drawio and the chips diagram and markdown"):
-            expect(self.pressing).to(raise_error(UnknownSelectionName, contain("drawio", "diagram, markdown")))
+            expect(self.pressing).to(raise_error(UnknownFormatError, contain("drawio", "diagram, markdown")))
         with but_("checkout-flow's guidance selection and its version are not changed"):
             expect(self.page.guidance()).to(equal(self.before))
 

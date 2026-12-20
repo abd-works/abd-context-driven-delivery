@@ -30,10 +30,10 @@ const MAIN = {
 // Seed: the board of the chat's folder, a git repository: in a plain folder the bar shows only Create the git repository.
 const OVERVIEW = { project: 'shop', is_clone: true, folder: FOLDER, practices: [], fidelities: [], columns: [{ name: 'Discovery', tickets: [{ name: 'main' }] }], active: MAIN }
 
-// Seed: the session's guidance selection, offering the markdown group, as session.guidance_selection answers it.
+// Seed: the session's guidance selection, offering the markdown format, as session.guidance_selection answers it.
 const selection = (version: number, isChosen: boolean) => ({
   version, is_stage_chosen: false, stages: [], covered_stages: [], practices: [], fidelities: [], commands: {},
-  formats: [{ label: 'markdown', offered: 1, formats: ['markdown'], is_chosen: isChosen }],
+  formats: { every: [{ name: 'markdown', fidelity: 'stories-scenarios', enabled: isChosen, used: ['markdown'], master: false, behind: 0, failure: '' }], names: ['markdown'], enabled: isChosen ? ['markdown'] : [], master: '', leading: [] },
 })
 
 /** A chat in FOLDER, with CDD installed there, whose session offers the markdown chip, and whose toggle answers only

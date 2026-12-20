@@ -23,7 +23,7 @@ const ticketOf = (name: string, file: string) => ({
 const overviewOf = (ticket: ReturnType<typeof ticketOf>) => ({
   project: 'shop', is_clone: true, folder: FOLDER, practices: [], fidelities: [], columns: [{ name: 'Discovery', tickets: [{ name: ticket.name }] }], active: ticket,
 })
-const SELECTION = { version: 1, is_stage_chosen: false, stages: [], covered_stages: [], practices: [], fidelities: [], commands: {}, formats: [] }
+const SELECTION = { version: 1, is_stage_chosen: false, stages: [], covered_stages: [], practices: [], fidelities: [], commands: {}, formats: { every: [], names: [], enabled: [], master: '', leading: [] } }
 
 /** A chat in FOLDER whose board names checkout-flow as its session until that session is closed, by the first guidance
  * read, after which the board names main. Returns the session each guidance read named. */

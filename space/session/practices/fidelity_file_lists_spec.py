@@ -13,7 +13,6 @@ import cdd_guidance.practices  # noqa: F401 - registers the practices with the p
 import cdd_guidance.actions  # noqa: F401 - registers the actions with the action catalogue
 from space.session import Sessions
 from space.session.files.file_manager import FileEntry
-from space.session.practices.guidance_selection import FormatGroup
 from space.session.spec_support.throwaway_project import ExampleHome
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
@@ -133,9 +132,7 @@ with description("the story map files a Discovery session lists while its other 
         session = Sessions(self.repo).current()
         session.guidance.toggle("stage", "discovery")
         story_map = session.practices["stories"].guidance.fidelities["story_map"]
-        for group in FormatGroup.every([story_map]):
-            if group.label == "diagram":
-                group.choose(True)
+        next(format for format in story_map.session_output.formats if format.name == "diagram").enable(True)
 
         def listed() -> dict[str, tuple[bool, list[str]]]:
             listing = session.guidance.listing(["stories-story-map"])

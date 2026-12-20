@@ -50,7 +50,8 @@ def chosen(page) -> list[str]:
 def written(selection: dict, action: str) -> list[str]:
     """The format groups the command the chat bar runs for action names, by the chips' labels."""
     named = selection["commands"][action].split(" format=")[1].split(",") if " format=" in selection["commands"][action] else []
-    return sorted(group["label"] for group in selection["formats"] if set(named) & set(group["formats"]))
+    formats = selection["formats"]
+    return sorted(name for name in formats["names"] if set(named) & {used for format in formats["every"] if format["name"] == name for used in format["used"]})
 
 
 with description("Story: Keep Chosen Formats Across Actions") as self:

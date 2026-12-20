@@ -58,7 +58,7 @@ const SELECTION = {
   stages: [{ name: 'Discovery', title: 'Discovery', is_selected: true }, { name: 'Specification', title: 'Specification', is_selected: true }],
   practices: [{ name: 'stories', session_file: '', short_name: 'Stories', colour: '', fidelity_slugs: [], enabled: true, design_view: '' }],
   violation_counts: { stories: 3 },
-  formats: [],
+  formats: { every: [], names: [], enabled: [], master: '', leading: [] },
   rules: [
     { key: 'stories', is_on: false, violation_count: 0, rules: [] },
     { key: 'stories/story_map', is_on: false, violation_count: 2, rules: [{ slug: 'epic-has-more-than-one-child', is_on: true, body: '' }] },

@@ -34,6 +34,7 @@ Whenever you define or change user interactions and resulting system behavior, a
 ```yaml
 current: markdown
 stage: discovery
+default_master: diagram
 outputs:
   markdown: ".context/story-map.md"
   drawio: ".context/story-map.drawio"
@@ -111,6 +112,7 @@ If this change will not stay here, follow `practices/stories.mdc`.
 ```yaml
 current: markdown
 stage: specification
+default_master: markdown
 outputs:
   python:
     - "story_tests/{epic}/{sub-epic}/{story}/{story_snake}_story.test.py"
@@ -279,6 +281,7 @@ A scenario realization is not the BDD realization. The scenario realization foll
 ```yaml
 current: code
 stage: implementation
+default_master: code
 clean_engineering: code
 outputs:
   python:
@@ -402,6 +405,7 @@ If this change will not stay here, follow `practices/stories/stories-scenarios.m
 
 ```yaml
 stage: hardening
+default_master: code
 writes_through: [scenarios, acceptance_tests]
 ```
 

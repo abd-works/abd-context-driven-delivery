@@ -10,7 +10,9 @@ import { showFailure, shownAsFailure } from '../error-display/failure-client'
 import { reasonOf } from '../shared/reason'
 import { callTool, NO_TOOL } from '../shared/cdd-tool'
 import { debugCommandOf } from '../shared/debug-command'
-import type { FormatGroupData, GuidanceSelectionData } from '@cdd/space/session/session'
+import type { GuidanceSelectionData } from '@cdd/space/session/session'
+
+import type { FormatChoice } from './format-choices-client'
 
 import { FidelityProgressClient, PracticeDotClient } from './fidelity-progress-client'
 import { FoldedReads } from './folded-reads'
@@ -160,9 +162,12 @@ export class ChatBarClient {
     })))
   }
 
-  // The format chips: each format group the selected fidelities offer, selected or not, as the session holds them.
-  get formatChoices(): FormatGroupData[] {
-    return this.guidance?.formats ?? []
+  // The format chips: each format the selected fidelities offer, by its name, on or not as the session holds it, with
+  // how many of them offer it.
+  get formatChoices(): FormatChoice[] {
+    const formats = this.guidance?.formats
+    if (!formats) return []
+    return formats.names.map(name => ({ label: name, is_chosen: formats.enabled.includes(name), offered: formats.every.filter(format => format.name === name).length }))
   }
 
   // Every fidelity of the shown stage, its practice on or off for the session: the Files app shows a toggle for each

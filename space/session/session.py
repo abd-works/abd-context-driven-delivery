@@ -29,6 +29,7 @@ from space.session.files.session_file import RuleReads, SessionFile
 from space.session.files.session_files import SessionFiles
 from space.session.handoffs import HANDOFF_FORMAT_FILE, Handoffs
 from space.session.idea_file import IdeaFile
+from space.session.practices.formats import Formats
 from space.session.practices.guidance_selection import GuidanceSelection, SelectionPart, ViolationsReport
 from space.session.practices.rules_chosen import SessionRulesChosen
 from space.session.practices.session_practices import Practices
@@ -279,7 +280,8 @@ class SessionGuidanceTools:
     @noSessionLog
     def synch_format(self, name: str, call: ToolCall | None = None) -> GuidanceSelection:
         """Write every change the format group called name (such as markdown or diagram) has not written, as a press on its count in the guidance panel asks: a group switched off is switched on first, as toggle_guidance chooses it, then every format switched on writes what it has not (graph.synch). A file changed by hand that a waiting edit cannot be written over keeps the group failed, saying why. Raise the version and return the selection, each group with how many changes it is behind and what failed on its last write."""
-        return self.guidance.synch(name, call, PaneLayout.load(project=self.checkout.root).chooses_one_format)
+        self.formats.synch(name, call, PaneLayout.load(project=self.checkout.root).chooses_one_format)
+        return self.guidance
 
     @mcp
     @skill
@@ -630,6 +632,7 @@ class Session(SessionFileTools, SessionExplorer, SessionGuidanceTools, SessionTe
         self.put_off_checks = PutOffChecks(self)
         # The practices and graph this session keeps between calls, made when first asked for.
         self._practices = Practices(self)
+        self._formats = Formats(self)
         self.session_graph = SessionGraph(self, self._practices)
 
     @classmethod
@@ -976,6 +979,13 @@ class Session(SessionFileTools, SessionExplorer, SessionGuidanceTools, SessionTe
         a board listing every session reads no saved graph, and ``practices["stories"]`` opens the graph first, so the
         practice works in it."""
         return self._practices
+
+    @property
+    def formats(self) -> Formats:
+        """The session's formats, grouped by name over the fidelities it covers (``formats["markdown"]``), with the one
+        master a person made for the whole session. No data field: reading how far each has written reads the change
+        log, so only the guidance selection sends them."""
+        return self._formats
 
     @property
     @data_field(key="handoff")

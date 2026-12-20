@@ -167,7 +167,7 @@ const CHOSEN = {
   version: 1, is_stage_chosen: true,
   stages: [{ name: 'specification', title: 'Specification', is_selected: true }], covered_stages: ['Specification'],
   practices: [['stories', 'Stories'], ['clean_engineering', 'Clean Eng']].map(([key, short_name]) => ({ key, short_name, colour: '#888', is_selected: true })),
-  formats: [], fidelities: [], files_shown: 'session', rules: [], is_cross_file: false, shows_scenarios: true, change_count: 0, changes_mark: '', commands: {},
+  formats: { every: [], names: [], enabled: [], master: '', leading: [] }, fidelities: [], files_shown: 'session', rules: [], is_cross_file: false, shows_scenarios: true, change_count: 0, changes_mark: '', commands: {},
 }
 
 // The Knowledge Graph pane as the guidance page draws it over the page's real guidance panel: what the panel has read is

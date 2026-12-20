@@ -245,7 +245,7 @@ with description("a session's story map with its markdown, drawing and whiteboar
             with before.all:
                 _open_aligned(self)
                 self.alignment.align()
-                self.session.guidance.toggle("master", "markdown")
+                self.session.formats.make_master("markdown")
                 markdown = self.project / STORY_MAP
                 markdown.write_text(markdown.read_text(encoding="utf-8").replace(REMOVE_CART_LINE, ""), encoding="utf-8")
                 self.result = self.alignment.align()
@@ -266,11 +266,11 @@ with description("a session's story map with its markdown, drawing and whiteboar
 
             with before.all:
                 _open_aligned(self)
-                self.session.guidance.toggle("format", "markdown")
+                self.session.formats.enable("markdown", "markdown" not in self.session.formats.enabled)
                 self.session.practices["stories"].guidance.fidelities.called("story_map").session_output.record_drawn_from("diagram")
                 markdown = self.project / STORY_MAP
                 markdown.write_text(markdown.read_text(encoding="utf-8").replace(REMOVE_CART_LINE, ""), encoding="utf-8")
-                self.session.guidance.toggle("master", "markdown")
+                self.session.formats.make_master("markdown")
                 self.result = self.alignment.align()
 
             with it("should not draw the drawing again from the markdown"):

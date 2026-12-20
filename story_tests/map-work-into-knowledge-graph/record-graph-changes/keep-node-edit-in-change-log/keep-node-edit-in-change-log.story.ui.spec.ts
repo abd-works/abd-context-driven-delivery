@@ -74,14 +74,15 @@ const changeLogText = (): string => {
   try { return readFileSync(file, 'utf-8') } catch { return '' }
 }
 // Each format chip of the guidance panel that is not caught up: one that counts changes its formats have not written,
-// or one whose formats failed to write the edit, read from the session's guidance selection as the panel draws it.
-type FormatChip = { label: string; behind: number; failure: string }
+// or one whose formats failed to write the edit, read from the session's formats as the panel draws them: each
+// fidelity's format of the chip's name.
+type FidelityFormat = { name: string; behind: number; failure: string }
 async function chipsBehind(page: Page): Promise<string[]> {
   const answered = await page.request.post(`/api/session/${encodeURIComponent(`.sessions/${SESSION}/session.json`)}/guidance-selection`, {
     headers: { 'x-cdd-project': fixtureRoot }, data: {},
   })
-  const chips = ((await answered.json()) as { formats: FormatChip[] }).formats
-  return chips.filter(chip => chip.behind > 0 || chip.failure !== '').map(chip => chip.label)
+  const formats = ((await answered.json()) as { formats: { every: FidelityFormat[] } }).formats.every
+  return [...new Set(formats.filter(format => format.behind > 0 || format.failure !== '').map(format => format.name))]
 }
 
 // Press Enter in the field the page focuses, and answer how long the edit's call took to come back, and the call.

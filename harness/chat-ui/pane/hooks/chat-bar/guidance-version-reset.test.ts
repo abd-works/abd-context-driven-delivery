@@ -33,7 +33,7 @@ const OVERVIEW = { project: 'shop', is_clone: true, folder: FOLDER, practices: [
 // Seed: the session's guidance selection, offering the markdown group, as session.guidance_selection answers it.
 const selection = (version: number, isChosen: boolean) => ({
   version, is_stage_chosen: false, stages: [], covered_stages: [], practices: [], fidelities: [], commands: {},
-  formats: [{ label: 'markdown', offered: 1, formats: ['markdown'], is_chosen: isChosen }],
+  formats: { every: [{ name: 'markdown', fidelity: 'stories-scenarios', enabled: isChosen, used: ['markdown'], master: false, behind: 0, failure: '' }], names: ['markdown'], enabled: isChosen ? ['markdown'] : [], master: '', leading: [] },
 })
 
 /** A chat in FOLDER whose bar last drew the selection at version 9 with markdown off, while session.json now holds

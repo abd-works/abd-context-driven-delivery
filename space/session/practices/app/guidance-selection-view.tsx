@@ -1,7 +1,7 @@
 import type { GuidanceSelectionData } from '@cdd/space/session/session'
 
 import { FilesShownView } from './files-shown-view'
-import { FormatGroupView } from './format-group-view'
+import { FormatChipView } from './format-chip-view'
 import { PracticeSelectionView } from './practice-selection-view'
 import { PracticeViolationsView } from './practice-violations-view'
 import { StageSelectionView } from './stage-selection-view'
@@ -17,7 +17,7 @@ type GuidanceSelectionViewProps = {
 }
 
 // The session's guidance selection: its stages, then its practices, each chip with the one count of its violations over
-// the fidelities the stages turn on (PracticeViolationsView), then the format groups the fidelities they cover
+// the fidelities the stages turn on (PracticeViolationsView), then the formats the fidelities they cover
 // offer, each group hidden while it has nothing to show, then which files every pane shows, then Rules, which turns
 // every count and show of a broken rule off for the session, then Cross-file.
 export function GuidanceSelectionView({ selection, onToggle, onSynch, onOpenViolations }: GuidanceSelectionViewProps) {
@@ -39,9 +39,9 @@ export function GuidanceSelectionView({ selection, onToggle, onSynch, onOpenViol
           ))}
         </div>
       )}
-      {selection.formats.length > 0 && (
+      {selection.formats.names.length > 0 && (
         <div className="format-toggles" role="group" aria-label="Formats">
-          {selection.formats.map(format => <FormatGroupView key={format.label} format={format} onToggle={part => onToggle(part, format.label)} onSynch={() => onSynch(format.label)} />)}
+          {selection.formats.names.map(name => <FormatChipView key={name} formats={selection.formats} name={name} onToggle={part => onToggle(part, name)} onSynch={() => onSynch(name)} />)}
         </div>
       )}
       <FilesShownView selection={selection} onShow={name => onToggle('files', name)} />

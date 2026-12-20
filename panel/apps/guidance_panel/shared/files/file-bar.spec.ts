@@ -23,7 +23,7 @@ const listedOf = (body: Record<string, unknown> | undefined, files: FileEntryDat
 })
 
 // The session's guidance selection, which covers the story map and never changes while the page shows.
-const selected = (path: string) => (path.endsWith('/guidance-selection') ? { version: 1, fidelities: ['stories-story-map'], stages: [], practices: [], formats: [] } : null)
+const selected = (path: string) => (path.endsWith('/guidance-selection') ? { version: 1, fidelities: ['stories-story-map'], stages: [], practices: [], formats: { every: [], names: [], enabled: [], master: '', leading: [] } } : null)
 
 // Listed, and the session's own work exactly when the branch changed it, as the session answers a file in a repository.
 const entry = (path: string, is_changed = false): FileEntryData => ({ path, exists: true, is_changed, link: '', published_kind: '', published_name: '', format: '', fidelities: [], is_listed: true, is_in_changes: is_changed, hidden_by_formats: [] }) as FileEntryData

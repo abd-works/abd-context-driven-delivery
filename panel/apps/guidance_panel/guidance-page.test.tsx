@@ -62,6 +62,17 @@ const rulesOf = (on: string[]) =>
 const CHECKOUT_CHAT: ChatData = { id: 'checkout-chat', name: 'checkout', is_busy: false, folder: WORKTREE };
 const BILLING_CHAT: ChatData = { id: 'billing-chat', name: 'billing', is_busy: true, folder: REPOSITORY };
 const session = (name: string, root: string) => ({ name, session_file: name, root, repo_name: 'abd-cdd' }) as SessionData;
+// A chip of the session's formats as a test seeds it: its name, the formats it uses, whether it is on, and whether every
+// fidelity offering it draws from it (Formats.leading), with how far it has written.
+type ChipSeed = { label: string; used: string[]; is_chosen: boolean; is_master?: boolean; behind?: number; failure?: string };
+const formatsOf = (chips: ChipSeed[]): GuidanceSelectionData['formats'] => ({
+  every: chips.map((chip) => ({ name: chip.label, fidelity: 'stories-scenarios', enabled: chip.is_chosen, used: chip.used, master: chip.is_master ?? false, behind: chip.behind ?? 0, failure: chip.failure ?? '' })),
+  names: chips.map((chip) => chip.label),
+  enabled: chips.filter((chip) => chip.is_chosen).map((chip) => chip.label),
+  master: '',
+  leading: chips.filter((chip) => chip.is_master).map((chip) => chip.label),
+});
+
 const selection = (version: number, on: string[], stages: string[] = ['Specification'], rulesOn: string[] = [], isCrossFile = false, areRulesCounted = true): GuidanceSelectionData => ({
   version,
   is_stage_chosen: true,
@@ -70,7 +81,7 @@ const selection = (version: number, on: string[], stages: string[] = ['Specifica
   practices: PRACTICES.map(([key, short_name]) => ({ name: key, session_file: '', short_name, colour: '#888', fidelity_slugs: [], enabled: on.includes(key), design_view: '' })),
   // Each practice's own count, as Practice.violation_count answers it: each violation of its rules once.
   violation_counts: Object.fromEntries(PRACTICES.map(([key]) => [key, key === 'stories' ? 2 : 0])),
-  formats: [],
+  formats: { every: [], names: [], enabled: [], master: '', leading: [] },
   fidelities: [],
   files_shown: 'session',
   rules: rulesOf(rulesOn),
@@ -218,7 +229,7 @@ class GuidancePageServer {
     // A press on a format's count writes what it has not written (Session.synch_format): caught up, the version raised.
     if (name?.[2] === 'synch-format') {
       const synched = this.selections[name[1]]!;
-      this.selections[name[1]] = { ...synched, version: synched.version + 1, formats: synched.formats.map((group) => (group.label === body.name ? { ...group, is_chosen: true, behind: 0, failure: '' } : group)) };
+      this.selections[name[1]] = { ...synched, version: synched.version + 1, formats: { ...synched.formats, enabled: [...new Set([...synched.formats.enabled, String(body.name)])], every: synched.formats.every.map((format) => (format.name === body.name ? { ...format, enabled: true, behind: 0, failure: '' } : format)) } };
       return this.selections[name[1]];
     }
     if (name?.[2] === 'graph-filter') return this.graphFilters[name[1]];
@@ -250,7 +261,7 @@ class GuidancePageServer {
 
   // The files under a session's workpath, its code among them while the code format is chosen.
   private filesUnder(session: string): ReturnType<typeof listed>[] {
-    const isCodeChosen = this.selections[session]?.formats.some((group) => group.label === 'code' && group.is_chosen);
+    const isCodeChosen = this.selections[session]?.formats.enabled.includes('code');
     return [...(FILES[session] ?? []), ...(isCodeChosen ? [{ ...listed('src/cart.py'), format: 'python' }] : [])];
   }
 
@@ -904,14 +915,17 @@ describe('the guidance panel choosing formats', () => {
     await waitFor(() => expect(formatPresses()).toHaveLength(1));
   };
 
+  // The chips every example of the format toggles starts from: the markdown on and drawn from, the code off.
+  const BASE_CHIPS: ChipSeed[] = [
+    { label: 'markdown', used: ['markdown'], is_chosen: true, is_master: true },
+    { label: 'code', used: ['python'], is_chosen: false },
+  ];
+
   beforeEach(() => {
     // A window of another page drives, so no pane is the parent until a test makes one so, as the hub lists it.
     server.parentKind = '';
     for (const each of Object.values(server.selections)) {
-      each.formats = [
-        { label: 'markdown', offered: 1, formats: ['markdown'], is_chosen: true, is_master: true, master_at: ['Specification'], behind: 0, failure: '' },
-        { label: 'code', offered: 1, formats: ['python'], is_chosen: false, is_master: false, master_at: [], behind: 0, failure: '' },
-      ];
+      each.formats = formatsOf(BASE_CHIPS);
     }
   });
 
@@ -920,7 +934,7 @@ describe('the guidance panel choosing formats', () => {
   // keeps one master at a time, so the page only shows the state and sends the press.
   const formatStates = () => within(within(panel()).getByRole('group', { name: 'Formats' })).getAllByRole('button').map((button) => button.getAttribute('aria-label'));
   const withDiagramOn = () => {
-    for (const each of Object.values(server.selections)) each.formats = [...each.formats, { label: 'diagram', offered: 1, formats: ['drawio'], is_chosen: true, is_master: false, master_at: [], behind: 0, failure: '' }];
+    for (const each of Object.values(server.selections)) each.formats = formatsOf([...BASE_CHIPS, { label: 'diagram', used: ['drawio'], is_chosen: true }]);
   };
 
   it('should show each format Off, On or Master', async () => {
@@ -930,23 +944,23 @@ describe('the guidance panel choosing formats', () => {
     expect(formatStates()).toEqual(['markdown: Master', 'code: Off', 'diagram: On']);
   });
 
-  // Card 927e1a9fa8e2: with Discovery and Specification in view and no master made, each stage follows its own, so no
-  // format is the master of both; the chip showed the first stage's master as the master of all.
-  describe('with two stages in view, each following its own master', () => {
+  // Card 927e1a9fa8e2: with Discovery and Specification in view and no master made, each fidelity is drawn from its own
+  // default, so no format is the master of both; the chip showed the first stage's master as the master of all.
+  describe('with two stages in view, each drawn from its own default', () => {
     const withStagesApart = () => {
       for (const each of Object.values(server.selections)) {
-        each.formats = [
-          { label: 'markdown', offered: 2, formats: ['markdown'], is_chosen: true, is_master: false, master_at: ['Specification'], behind: 0, failure: '' },
-          { label: 'diagram', offered: 2, formats: ['drawio'], is_chosen: true, is_master: false, master_at: ['Discovery'], behind: 0, failure: '' },
-        ];
+        each.formats = formatsOf([
+          { label: 'markdown', used: ['markdown'], is_chosen: true },
+          { label: 'diagram', used: ['drawio'], is_chosen: true },
+        ]);
       }
     };
 
-    it('should name the stage each format is the master of', async () => {
+    it('should show no format as the master', async () => {
       withStagesApart();
       await openPage();
       await within(panel()).findByTitle(/^diagram:/);
-      expect(formatStates()).toEqual(['markdown: Master at Specification', 'diagram: Master at Discovery']);
+      expect(formatStates()).toEqual(['markdown: On', 'diagram: On']);
     });
 
     it('should make a format the master of every stage when pressed', async () => {
@@ -985,7 +999,7 @@ describe('the guidance panel choosing formats', () => {
     await waitFor(() => expect(server.waitingReads.length).toBeGreaterThan(0));
     expect([within(panel()).getByTitle(/^code:/).getAttribute('aria-pressed'), within(explorer()).queryByTitle('src/cart.py') !== null]).toEqual(['false', false]);
     const pressedAt = Date.now();
-    server.changedElsewhere('graph-fixes', (selection) => ({ ...selection, version: selection.version + 1, formats: selection.formats.map((group) => ({ ...group, is_chosen: true })) }));
+    server.changedElsewhere('graph-fixes', (selection) => ({ ...selection, version: selection.version + 1, formats: { ...selection.formats, enabled: [...selection.formats.names] } }));
     await waitFor(
       () => expect([within(panel()).getByTitle(/^code:/).getAttribute('aria-pressed'), within(explorer()).queryByTitle('src/cart.py') !== null]).toEqual(['true', true]),
       { timeout: 1_000 },
@@ -1001,11 +1015,11 @@ describe('the guidance panel choosing formats', () => {
 describe('the guidance panel showing how far each format has written', () => {
   const formatsGroup = () => within(panel()).getByRole('group', { name: 'Formats' });
   const standing = (label: string) => within(formatsGroup()).queryByRole('button', { name: new RegExp(`^${label} changes not written`) });
-  const withFormats = (formats: GuidanceSelectionData['formats']) => {
-    for (const each of Object.values(server.selections)) each.formats = formats;
+  const withFormats = (chips: ChipSeed[]) => {
+    for (const each of Object.values(server.selections)) each.formats = formatsOf(chips);
   };
-  const markdown = { label: 'markdown', offered: 1, formats: ['markdown'], is_chosen: true, is_master: true, master_at: [], behind: 0, failure: '' };
-  const diagram = { label: 'diagram', offered: 1, formats: ['drawio'], is_chosen: false, is_master: false, master_at: [], behind: 0, failure: '' };
+  const markdown: ChipSeed = { label: 'markdown', used: ['markdown'], is_chosen: true, is_master: true };
+  const diagram: ChipSeed = { label: 'diagram', used: ['drawio'], is_chosen: false };
 
   it('should show on a format that is on how many changes it has not written', async () => {
     withFormats([{ ...markdown, behind: 2 }, diagram]);
@@ -1054,7 +1068,7 @@ describe('the guidance panel showing how far each format has written', () => {
     await openPage();
     await within(panel()).findByTitle(/^diagram:/);
     await waitFor(() => expect(server.waitingReads.length).toBeGreaterThan(0));
-    server.changedElsewhere('graph-fixes', (selection) => ({ ...selection, changes_at: selection.changes_at + 1, formats: selection.formats.map((group) => (group.label === 'diagram' ? { ...group, behind: 1 } : group)) }));
+    server.changedElsewhere('graph-fixes', (selection) => ({ ...selection, changes_at: selection.changes_at + 1, formats: { ...selection.formats, every: selection.formats.every.map((format) => (format.name === 'diagram' ? { ...format, behind: 1 } : format)) } }));
     await waitFor(() => expect(standing('diagram')?.textContent).toBe('1'));
   });
 });

@@ -105,7 +105,7 @@ async function isLastInFlight($: EngineInterface): Promise<boolean> {
 // or off, and the stages it covers, every stage while none is selected. The session's answer then draws what it decided.
 function turned(drawn: GuidanceSelectionData, part: SelectionPart, name: string): GuidanceSelectionData {
   if (part === 'practice') return { ...drawn, practices: drawn.practices.map(each => (each.name === name ? { ...each, enabled: !each.enabled } : each)) }
-  if (part === 'format') return { ...drawn, formats: drawn.formats.map(each => (each.label === name ? { ...each, is_chosen: !each.is_chosen } : each)) }
+  if (part === 'format') return { ...drawn, formats: { ...drawn.formats, enabled: drawn.formats.enabled.includes(name) ? drawn.formats.enabled.filter(each => each !== name) : [...drawn.formats.enabled, name] } }
   const stages = drawn.stages.map(each => (each.name === name ? { ...each, is_selected: !each.is_selected } : each))
   const selected = stages.filter(each => each.is_selected)
   return { ...drawn, is_stage_chosen: true, stages, covered_stages: (selected.length ? selected : stages).map(each => each.title) }

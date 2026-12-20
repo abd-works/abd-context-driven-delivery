@@ -178,5 +178,5 @@ class GuidancePageProject:
 
 
 def formats_chosen(guidance: dict) -> list[str]:
-    """The format groups whose chips are on, such as markdown."""
-    return [group["label"] for group in guidance["formats"] if group["is_chosen"]]
+    """The formats whose chips are on, such as markdown."""
+    return list(guidance["formats"]["enabled"])

@@ -33,7 +33,7 @@ const selection = (version: number, chosen: string[]): GuidanceSelectionData =>
     covered_stages: chosen,
     practices: [],
     violation_counts: {},
-    formats: [],
+    formats: { every: [], names: [], enabled: [], master: '', leading: [] },
     fidelities: [],
     files_shown: 'session',
     rules: [],

@@ -104,7 +104,7 @@ class FileListing:
         list the formats emptied from one with no files yet."""
         if not is_hidden_by_formats:
             return []
-        chosen = list(dict.fromkeys(group.label for slug in slugs for group in self._chosen_groups_of(slug)))
+        chosen = list(dict.fromkeys(format.name for slug in slugs for format in self._chosen_formats_of(slug)))
         shown = self._formats_shown
         return [label for label in chosen if not shown or label in shown] or shown
 
@@ -113,19 +113,19 @@ class FileListing:
         them declares it in, such as the UX mockup's Claude artifact for a design canvas's canvas.json, else the one its
         extension names; a code file is in the code format whatever language its project writes it in, and a file of no
         fidelity listed has no formats chosen for it, so no format leaves it out."""
-        groups = [group for slug in slugs for group in self._chosen_groups_of(slug)]
+        groups = [format for slug in slugs for format in self._chosen_formats_of(slug)]
         if not groups:
             return True
         shown = self._formats_shown
-        chosen = [group for group in groups if not shown or group.label in shown]
+        chosen = [format for format in groups if not shown or format.name in shown]
         formats = [declared for slug in slugs for declared in self._selection.formats_declaring(slug, entry.path)] or [entry.format]
-        return any(format in group.formats or group.label == self._CODE == Format(format).group for group in chosen for format in formats)
+        return any(format in chosen_format.used or chosen_format.name == self._CODE == Format(format).group for chosen_format in chosen for format in formats)
 
-    def _chosen_groups_of(self, slug: str) -> list:
-        """The format groups the fidelity called slug chose in the session, each read once for the listing: a fidelity's
-        own choice, as its chips show it, whatever the stage's other fidelities chose."""
+    def _chosen_formats_of(self, slug: str) -> list:
+        """The formats the fidelity called slug enabled in the session (*Format*), each read once for the listing: a
+        fidelity's own choice, as its chips show it, whatever the stage's other fidelities chose."""
         if slug not in self._chosen_by_fidelity:
-            self._chosen_by_fidelity[slug] = [group for group in self._selection.format_groups_of(slug) if group.is_chosen]
+            self._chosen_by_fidelity[slug] = [format for format in self._selection.formats_of(slug) if format.enabled]
         return self._chosen_by_fidelity[slug]
 
     def _is_in_changes(self, entry: FileEntry, is_declared: bool) -> bool:
@@ -140,8 +140,8 @@ class FileListing:
 
     @cached_property
     def _formats_shown(self) -> list[str]:
-        """The format groups no chip left out, asked once for the listing: each ask works out the ticket's stage."""
-        return self._selection.formats_shown
+        """The formats no chip left out, asked once for the listing: each ask works out the ticket's stage."""
+        return self._selection.formats.shown
 
     @cached_property
     def _is_no_practice_selected(self) -> bool:

@@ -193,11 +193,11 @@ with description("a fidelity's chosen formats in a session") as self:
             self.refund.close()
 
         with it("should be refused, naming the formats"):
-            expect(lambda: self.story_map.formats.choose_from(["drawio", "claude_artifact"], False)).to(raise_error(LastFormatLeftOut, contain("drawio, claude_artifact")))
+            expect(lambda: next(format for format in self.story_map.formats if format.name == "diagram").enable(False)).to(raise_error(LastFormatLeftOut, contain("drawio, claude_artifact")))
 
         with it("should keep every format of the group chosen"):
             try:
-                self.story_map.formats.choose_from(["drawio", "claude_artifact"], False)
+                next(format for format in self.story_map.formats if format.name == "diagram").enable(False)
             except LastFormatLeftOut:
                 pass
             expect(self.refund.output("stories", "story_map").chosen_formats).to(equal(["drawio", "claude_artifact"]))

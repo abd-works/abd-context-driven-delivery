@@ -70,6 +70,7 @@ Use these rules when defining domain logic in code, a model, or language.
 ```yaml
 current: markdown
 stage: discovery
+default_master: diagram
 clean_engineering: modules
 outputs:
   markdown: [".context/bounded-context-map.md", "{bounded_context}/.context/bounded-context.md"]
@@ -177,6 +178,7 @@ Whenever you create, alter, or delete bounded contexts, aggregates, or the langu
 ```yaml
 current: markdown
 stage: specification
+default_master: markdown
 judged_on: graph
 clean_engineering: model
 outputs:
@@ -293,6 +295,7 @@ If this change will not stay here, follow `practices/ddd/ddd-bounded-context.mdc
 ```yaml
 current: code
 stage: implementation
+default_master: code
 clean_engineering: code
 outputs:
   python: ["{bounded_context}/{aggregate}/", "{bounded_context}/{aggregate}/{aggregate}.py"]

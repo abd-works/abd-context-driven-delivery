@@ -530,7 +530,7 @@ class SessionGraph(WriteFailuresTold):
         filter's choices, kept to the practices switched on for the session (of those the node filter chooses, when it
         chooses any), to the files listed, each named from the project, which the filter names as the graph names its
         files, from its folder, a file above it with ``..``, to the node types and the format groups the session's
-        guidance selection shows (``node_types_shown``, ``formats_shown``), of every type for a view that follows a node
+        guidance selection shows (``node_types_shown``, ``Formats.shown``), of every type for a view that follows a node
         already chosen (every_type), and to the session's areas when it holds any (*Filter* ``areas``). None when the view keeps no node: no
         file is listed, or no practice it would show is switched on."""
         practices = self._shown_practices(node_filter or {})
@@ -551,7 +551,7 @@ class SessionGraph(WriteFailuresTold):
                 return None
         areas = chosen.get("areas") or self._session.filter.shown_areas
         left_out = self._overlays_left_out
-        return {**chosen, "practices": practices, "paths": paths, "types": types or wanted, "formats": guidance.formats_shown if is_narrowed else [], **({"areas": areas} if areas else {}), **({"overlays_left_out": left_out} if left_out else {})}
+        return {**chosen, "practices": practices, "paths": paths, "types": types or wanted, "formats": self._session.formats.shown if is_narrowed else [], **({"areas": areas} if areas else {}), **({"overlays_left_out": left_out} if left_out else {})}
 
     @property
     def _overlays_left_out(self) -> list[str]:

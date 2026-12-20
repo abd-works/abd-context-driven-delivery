@@ -123,11 +123,12 @@ class FakeFilesServer implements CddApi {
   }
 
   private labelsSelected(): string[] {
-    return this.selection().formats.filter(format => format.is_chosen).map(format => format.label)
+    return [...this.selection().formats.enabled]
   }
 
   private formatsSelected(): string[] {
-    return this.selection().formats.filter(format => format.is_chosen).flatMap(format => format.formats)
+    const formats = this.selection().formats
+    return formats.every.filter(format => formats.enabled.includes(format.name)).flatMap(format => format.used)
   }
 
   // A press, as Session.toggle_guidance answers it: the one named taken out of those selected, or put in.
@@ -166,6 +167,16 @@ class FakeFilesServer implements CddApi {
   selection(): GuidanceSelectionData {
     const chosen = this.stages ?? []
     const fidelities = this.listed()
+    const formats: GuidanceSelectionData['formats'] = {
+      every: fidelities.flatMap(fidelity => [
+        { name: 'markdown', fidelity, enabled: this.formats.includes('markdown'), used: ['markdown'], master: false, behind: 0, failure: '' },
+        { name: 'diagram', fidelity, enabled: this.formats.includes('diagram'), used: ['drawio', 'claude_artifact'], master: false, behind: 0, failure: '' },
+      ]),
+      names: ['markdown', 'diagram'],
+      enabled: ['markdown', 'diagram'].filter(name => this.formats.includes(name)),
+      master: '',
+      leading: [],
+    }
     return {
       version: this.version,
       is_stage_chosen: this.stages !== null,
@@ -173,10 +184,7 @@ class FakeFilesServer implements CddApi {
       covered_stages: (chosen.length ? chosen : Object.keys(FIDELITIES)).map(name => name.charAt(0).toUpperCase() + name.slice(1)),
       practices: PRACTICES.map(practice => ({ ...practice, enabled: this.practices.includes(practice.name) })),
       violation_counts: Object.fromEntries(PRACTICES.map(practice => [practice.name, 0])),
-      formats: [
-        { label: 'markdown', formats: ['markdown'], offered: fidelities.length, is_chosen: this.formats.includes('markdown') },
-        { label: 'diagram', formats: ['drawio', 'claude_artifact'], offered: fidelities.length, is_chosen: this.formats.includes('diagram') },
-      ],
+      formats,
       rules: ['stories/story_map', 'ddd/bounded_context'].map((key): RulesCollectionData => ({ key, is_on: this.rulesOn.includes(key), violation_count: 0, rules: [] })),
       is_cross_file: this.isCrossFile,
       shows_scenarios: true,
