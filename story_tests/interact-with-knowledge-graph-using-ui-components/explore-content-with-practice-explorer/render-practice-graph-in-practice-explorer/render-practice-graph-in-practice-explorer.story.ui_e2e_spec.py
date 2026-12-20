@@ -50,7 +50,9 @@ with description("Story: Render Practice Graph In Practice Explorer") as self:
             self.stack = FilesStack()
 
         with after.all:
-            self.stack.close()
+            if getattr(self, "stack", None) is not None:
+                self.stack.close()
+                self.stack = None
 
         with context("Scenario: The graph view shows the practice trees of the listed files"):
             with before.all:
@@ -92,7 +94,9 @@ with description("Story: Render Practice Graph In Practice Explorer") as self:
             self.stack = FilesStack.on_a_project_that_measures_its_code()
 
         with after.all:
-            self.stack.close()
+            if getattr(self, "stack", None) is not None:
+                self.stack.close()
+                self.stack = None
 
         with context("Scenario: An operation lists its metrics, each with its value and its limit"):
             with context("Given the Files app shows checkout-flow's graph with Ticket opened"):
@@ -122,7 +126,9 @@ with description("Story: Render Practice Graph In Practice Explorer") as self:
             self.stack = FilesStack.on_another_project()
 
         with after.all:
-            self.stack.close()
+            if getattr(self, "stack", None) is not None:
+                self.stack.close()
+                self.stack = None
 
         with context("Scenario: The graph view shows the practice trees of the listed files, Example: another project"):
             with before.all:
