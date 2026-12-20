@@ -8,6 +8,8 @@
 
 *GeneratedPatterns* is handed the *PatternOverlays* of harness/graph, which it names only for typing. Nothing in the framework imports this module, and it imports nothing above the framework.
 
+Overlays and the session's saved choice differ by action. Validate's overlays (`session.overlay_for_call`) stay laid on the checkout's shared graph for the life of the process and are never saved: a later call on the same checkout, naming other overlays or none, still sees them, and session.json is left as it was so nothing is committed. Satisfy still chooses its overlays and saves them (`session.choose_overlays`), and so commits session.json and pushes it.
+
 ## Constraint
 
 Subclass *GuidanceAction* for a new action and annotate its operations `@agent_tool` or `@agent_instructions`; take `guidance: GuidanceArg` as the parameter rather than parsing slugs yourself, so every action reads guidance the same way. Read the guidance through `listed()` and the session through `session`; never reach for a current session, because one cdd server answers every chat and a call must act on its own session. Start an inner action from the running action, never with its own `for_call`, so it is made for this action's session and works on the same practice objects. An action whose result is not an edit, such as Document, sets `injects_rules = False`, so its hook adds no rules. Pass `paths` to name files on an MCP call and let the action read them; leave the document body out of the call.

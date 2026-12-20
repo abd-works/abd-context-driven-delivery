@@ -9,7 +9,7 @@ from expects import be_below, equal, expect
 from mamba import before, description, it
 
 from harness.graph.graph import Graph
-from harness.graph.node_filter import Filter
+from harness.graph.node_filter import Filter, _placed_above
 from harness.installation.data_class import data_of
 import cdd_guidance.practices  # noqa: F401 - registers the practices a graph holds
 
@@ -63,6 +63,56 @@ with description("a filter of a practice's explorer tree"):
 
             with it("should name the class above the first operation as the way to it"):
                 expect(self.found[0].ancestors[-1]).to(equal(self.cart.node_id))
+
+
+def _cart_and_till() -> tuple[Graph, object, dict]:
+    """A graph of a cart holding its add and a till holding its charge: the graph, the practice's part and the nodes by name."""
+    graph = Graph()
+    part = graph.practices.named("clean_engineering").reading.in_graph
+    nodes = {
+        "Cart": part.add_file("OoadClass", "shop/cart.py", "Cart"),
+        "Till": part.add_file("OoadClass", "shop/till.py", "Till"),
+        "add": part.add_file("Operation", "shop/cart_add.py", "add"),
+        "charge": part.add_file("Operation", "shop/till_charge.py", "charge"),
+    }
+    for parent, child in ((part.root, "Cart"), (part.root, "Till"), ("Cart", "add"), ("Till", "charge")):
+        graph.edges.link("owns", parent if not isinstance(parent, str) else nodes[parent], nodes[child])
+    return graph, part, nodes
+
+
+with description("a node's ancestors in a tree whose nodes relate to each other"):
+    with description("that invoke each other in a loop"):
+        with before.all:
+            graph, part, nodes = _cart_and_till()
+            graph.edges.relate("invokes", nodes["add"], nodes["charge"])
+            graph.edges.relate("invokes", nodes["charge"], nodes["add"])
+            part.root.tree.rebuild()
+            self.root, self.nodes = part.root, nodes
+            self.found = Filter(graph, {"types": ["Operation"]}).collect([part.root])
+
+        with it("should end, collecting each operation once"):
+            expect(sorted(found.node.name for found in self.found)).to(equal(["add", "charge"]))
+
+        with it("should name as the ancestors of each the nodes its tree places it under"):
+            expect({found.node.name: found.ancestors for found in self.found}).to(
+                equal({"add": [self.root.node_id, self.nodes["Cart"].node_id], "charge": [self.root.node_id, self.nodes["Till"].node_id]})
+            )
+
+    with description("where one operation invokes another of a class of its own"):
+        with before.all:
+            graph, part, nodes = _cart_and_till()
+            graph.edges.relate("invokes", nodes["add"], nodes["charge"])
+            part.root.tree.rebuild()
+            self.root, self.nodes = part.root, nodes
+            self.found = Filter(graph, {"name": "charge"}).collect([part.root])
+
+        with it("should name as the invoked operation's ancestors its own place in the tree, not the invoker's"):
+            expect(self.found[0].ancestors).to(equal([self.root.node_id, self.nodes["Till"].node_id]))
+
+    with description("of a practice's root, which sits above every node"):
+        with it("should be none"):
+            _, part, _ = _cart_and_till()
+            expect(_placed_above(part.root)).to(equal([]))
 
 
 def _shop() -> tuple[Graph, object, object]:

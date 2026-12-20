@@ -117,6 +117,39 @@ with description("an action command that names pattern overlays"):
         with it("should not hold the report to the pattern the content was generated with"):
             expect(self.report).not_to(contain("## Pattern overlay: lern_domain_driven"))
 
+    with context("sent to validate twice with the same overlay"):
+        with before.all:
+            self.twice, _, twice_file = project_with_session()
+            self.twice_json = Path(twice_file)
+            (self.twice / "shop").mkdir()
+            (self.twice / "shop" / "cart.py").write_text("class Cart:\n    def add(self, book):\n        return book\n", encoding="utf-8")
+            self.twice_before = self.twice_json.read_bytes()
+            arguments = {"guidance": "clean-engineering-code", "session": twice_file, "overlays": "cdd_architecture", "paths": ["shop"]}
+            answered(self.twice, Validate, Validate.validate, arguments)
+            self.second = answered(self.twice, Validate, Validate.validate, arguments)
+
+        with it("should hold the second report to the pattern too"):
+            expect(self.second).to(contain(ARCHITECTURE))
+
+        with it("should still leave the session's session.json as it was"):
+            expect(self.twice_json.read_bytes()).to(equal(self.twice_before))
+
+    with context("sent to validate naming a pattern that is none of the project's"):
+        with before.each:
+            self.arguments = {"guidance": "clean-engineering-code", "session": self.session_file, "overlays": "cdd_architectur", "paths": []}
+
+        with it("should refuse it, naming the patterns there are"):
+            expect(lambda: answered(self.project, Validate, Validate.validate, self.arguments)).to(
+                raise_error(NotAPatternError, contain("the patterns are", "cdd_architecture"))
+            )
+
+        with it("should leave the session's overlays as they were"):
+            try:
+                answered(self.project, Validate, Validate.validate, self.arguments)
+            except NotAPatternError:
+                pass
+            expect(overlays_of(self.project)).to(equal([]))
+
     with context("typed in the guidance and sent as an argument, naming different overlays"):
         with it("should refuse the call, naming both"):
             from harness.guidance_actions.guidance_actions import OverlaysDisagree
