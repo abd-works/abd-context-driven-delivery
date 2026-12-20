@@ -83,12 +83,23 @@ class RuleReach:
     @cached_property
     def reached(self) -> set[int]:
         """The ids of the nodes the graph holds now that the change reaches."""
-        reached = {id(end) for edge in self._changed_edges for end in (edge.parent, edge.child)}
+        return set(self.reached_nodes)
+
+    @cached_property
+    def reached_nodes(self) -> dict[int, Node]:
+        """The nodes the change reaches (``reached``), by their ids, so a practice checks them without walking every node
+        it holds to find them: walking every node of every practice took 0.19 s of an after-edit check of one file on
+        this repository (card bdf717056bba). A node is among them as the change left it: a practice checks only those it
+        holds still."""
+        reached = {id(end): end for edge in self._changed_edges for end in (edge.parent, edge.child)}
         moved = self._moved
-        reached |= moved.keys()
+        reached.update(moved)
         for node in moved.values():
-            reached |= {id(edge.parent if edge.child is node else edge.child) for edge in self._edges_touching(node)}
-        return reached | self._inheriting(moved)
+            for edge in self._edges_touching(node):
+                other = edge.parent if edge.child is node else edge.child
+                reached[id(other)] = other
+        reached.update(self._inheriting(moved))
+        return reached
 
     def changes(self, practice: PracticeGuidance) -> bool:
         """Whether the change reached what practice holds: a node of it came, went, or holds another place or other
@@ -369,11 +380,11 @@ class RuleReach:
             found.extend(index.reaching(node))
         return found
 
-    def _inheriting(self, moved: dict[int, Node]) -> set[int]:
+    def _inheriting(self, moved: dict[int, Node]) -> dict[int, Node]:
         """Each node a direct edge hangs below a moved node, however deep, that reads one of the facts that changed there
-        from it, since it holds no fact of that name itself."""
+        from it, since it holds no fact of that name itself, by its id."""
         indexes = [practice.reading.in_graph.edge_index for practice in self._graph.practices.opened.values()]
-        found: set[int] = set()
+        found: dict[int, Node] = {}
         waiting = [(node, self._changed_facts(node)) for node in moved.values()]
         while waiting:
             node, facts = waiting.pop()
@@ -382,7 +393,7 @@ class RuleReach:
             for child in (child for index in indexes for child in index.direct_children(node)):
                 inherited = {fact for fact in facts if not child.has_fact(fact)}
                 if inherited and id(child) not in found:
-                    found.add(id(child))
+                    found[id(child)] = child
                     waiting.append((child, inherited))
         return found
 

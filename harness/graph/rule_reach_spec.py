@@ -594,3 +594,73 @@ with description("a graph refreshed with no rules on a change that reaches a nod
 
     with it("should hold the violations a fresh build of the changed files finds"):
         expect(_violations(self.held)).to(equal(_violations(self.fresh)))
+
+
+# Card bdf717056bba: conforms-to-schema judges each node by its own facts and the nodes one edge away, so a refresh
+# checks it only on the nodes the change reached; run over the whole practice on every edit that changed an edge, it
+# took 0.42 s of each after-edit check of one file on this repository.
+_SCHEMA_CHECK = "conforms-to-schema"
+
+with description("a graph refreshed with one file whose operation took another name, which changes the edges of the practice"):
+    with before.all:
+        self.held, self.progress = _refreshed(_SHOP, _PRICE_LIST_RENAMED)
+        self.fresh = practice_from_files({**_SHOP, "shop/price_list.py": _PRICE_LIST_RENAMED})
+
+    with it("should not run the schema check over the whole practice"):
+        expect(_checks_run(self.progress)).not_to(contain(_SCHEMA_CHECK))
+
+    with it("should not check again a node the change does not reach"):
+        expect([name for name in _checked_nodes(self.progress) if name in {"Ledger", "record"}]).to(be_empty)
+
+    with it("should hold the violations a fresh build of the changed files finds"):
+        expect(_violations(self.held)).to(equal(_violations(self.fresh)))
+
+
+_TWO_STORIES = """\
+# Story Map — Checkout
+
+(E) Check Out
+    (E) Pay
+        (S) Shopper --> Pay For Order
+        (S) Shopper --> Keep Receipt
+"""
+
+_PAY_TEST = """\
+# Sub-epic: Pay
+
+## Story: Pay For Order
+
+#### Scenario: Pay by card
+
+*Given* the cart holds a book
+*When* the Shopper pays by card
+*Then* the order is paid
+"""
+
+
+def _stories_refreshed_at_a_later_stage() -> RuleFixture:
+    """Two stories read at the story map, one with a scenario in its story test, checked; then the practice worked at
+    scenarios, and the story test of the other story refreshed with a comment, which reaches no node of the story with no
+    scenarios."""
+    from cdd_guidance.practices.stories.stories import Stories
+
+    held = RuleFixture(Stories, {"story-map.md": _TWO_STORIES, "check-out/pay/pay_story.test.md": _PAY_TEST})
+    fidelities = held.practice.fidelities
+    fidelities.current = fidelities.entries["story_map"]
+    held.practice.reading.in_graph.rule_run.check()
+    fidelities.current = fidelities.entries["scenarios"]
+    written = held.root / "check-out/pay/pay_story.test.md"
+    written.write_text(_PAY_TEST + "\n<!-- paid in cents -->\n", encoding="utf-8")
+    held.practice.reading.graph.refresh([str(written)])
+    return held
+
+
+with description("a graph refreshed with one file after its practice moved to a later fidelity"):
+    with before.all:
+        self.held = _stories_refreshed_at_a_later_stage()
+
+    with it("should hold each node the change did not reach to what the later fidelity requires"):
+        keep = next(node for node in self.held.practice.reading.in_graph.nodes() if node.name == "Keep Receipt")
+        expect([violation.message for violation in keep.rules.violations if violation.rule == _SCHEMA_CHECK]).to(equal([
+            "Story 'Keep Receipt' has no scenarios relationship to Scenario, which the stories practice schema requires."
+        ]))

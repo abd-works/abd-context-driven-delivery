@@ -82,6 +82,13 @@ class PracticeGraphRule:
     def check(self, node: Node, context: RuleCheckContext) -> list[Finding]:
         return []
 
+    def judged_against(self, practice: PracticeGuidance) -> object:
+        """What the node check judges practice's nodes against beside each node and the nodes one edge away, such as the
+        stage of the fidelity practice works at; none for a check that judges nothing more. A refresh checks a node rule
+        only on the nodes its change reached, and on every node when this changed since the rule last ran
+        (``PracticeRuleRun.check``)."""
+        return None
+
     def check_practice(self, context: RuleCheckContext) -> list[Finding]:
         """Optional whole-practice pass: each finding on the node it names."""
         return []

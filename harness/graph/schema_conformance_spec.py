@@ -53,8 +53,9 @@ def stories_fixture(files: dict[str, str]) -> RuleFixture:
 
 
 def _gaps(practice) -> list[str]:
-    """Each gap the rule finds in practice, as it records them."""
-    return [finding.message for finding in ConformsToSchema().check_practice(RuleCheckContext(practice))]
+    """Each gap the rule finds on the nodes of practice, node by node."""
+    rule, context = ConformsToSchema(), RuleCheckContext(practice)
+    return [finding.message for node in practice.reading.in_graph.nodes() for finding in rule.check(node, context)]
 
 
 with description("conforms to schema"):

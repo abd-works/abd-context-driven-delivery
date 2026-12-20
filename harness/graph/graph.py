@@ -2497,6 +2497,9 @@ class PracticeRuleRun:
         self._part = part
         self._schemas: dict[tuple[GraphOverlay, ...], PracticeSchema] = {}
         self._checks: dict[tuple[GraphOverlay, ...], GraphChecks] = {}
+        # What each node rule judged the practice's nodes against when it last ran (``PracticeGraphRule.judged_against``),
+        # by its slug.
+        self._judged_against: dict[str, object] = {}
 
     @property
     def schema(self) -> PracticeSchema:
@@ -2541,7 +2544,8 @@ class PracticeRuleRun:
         with those the graph's pattern overlays add; which of them apply to one node, the node says (``node.rules``).
         After a refresh, reach says what its change reached (*RuleReach*): each node it reached is checked again from
         nothing, and every other node keeps what the node rules found on it before, since nothing they read there
-        changed. A check over the whole practice runs again only when the change reached what it reads, and finds again
+        changed, but for a node rule whose ``judged_against`` changed since it last ran, which runs on every node again.
+        A check over the whole practice runs again only when the change reached what it reads, and finds again
         everywhere what it found; every node keeps what the others found. What the refreshes that ran no rules since
         changed (*RulesNotRun*) is checked as well, as far as rules_batch says (*RulesBatchNotYetRun*), and is then run: every rule not yet run;
         after a check after an edit, only the not yet run node rules of the nodes read from the files it read, and every other
@@ -2560,16 +2564,19 @@ class PracticeRuleRun:
         not_run_checks, not_run_nodes = self._not_run_by(not_run, EVERY_RULE_NOT_YET_RUN if reach is None else rules_batch)
         run = [check for check in whole if reach is None or check.slug in not_run_checks or reach.reaches(check, practice)]
         reached = None if reach is None else self._reached_with_not_run(reach, not_run_nodes)
+        judged_against = {check.slug: check.judged_against(practice) for check in checks if check.checks_each_node}
+        everywhere = {slug for slug, now in judged_against.items() if self._judged_against.get(slug) != now}
         if reach is not None:
             kept = frozenset(check.slug for check in whole) - {check.slug for check in run}
-            self._forget_found(reached, {check.slug for check in run}, kept)
+            self._forget_found(reached, {check.slug for check in run} | everywhere, kept)
             self._keep_found(reach, kept)
         for index, check in enumerate(run, start=1):
             report_progress(f"{practice.key} · rule {check.slug} · {index}/{len(run)}")
             for finding in check.check_practice(context):
                 finding.node.rules.record(check, finding)
         both = {check.slug for check in run if check.checks_each_node}
-        self._check_each_node(context, reached, both)
+        self._check_each_node(context, reached, both | everywhere)
+        self._judged_against.update(judged_against)
         # Marked run only once they ran: a rule that fails leaves them not yet run for the next check to run.
         not_run.run_for(set(not_run_nodes), not_run_checks)
 
@@ -2618,16 +2625,24 @@ class PracticeRuleRun:
         whole = [check for check in checks if check.checks_whole_practice]
         reached_checks = {check.slug for check in whole if reach.reaches(check, practice)}
         self._keep_found(reach, frozenset(check.slug for check in whole) - reached_checks)
-        reached = reach.reached
-        reached_nodes = {node.node_id for node in self._part.nodes() if id(node) in reached}
+        reached_nodes = {node.node_id for node in self._held_of(reach.reached_nodes)}
         RulesNotRun(self._part.root).add(reached_checks, reached_nodes)
         return frozenset(reached_checks), frozenset(reached_nodes)
 
-    def _reached_with_not_run(self, reach: RuleReach, not_run_nodes: frozenset[str]) -> set[int]:
-        """The nodes reach reached, with each node held now of not_run_nodes, those whose node rules the check runs."""
-        if not not_run_nodes:
-            return reach.reached
-        return reach.reached | {id(node) for node_id in not_run_nodes if (node := self._part.node(node_id)) is not None}
+    def _reached_with_not_run(self, reach: RuleReach, not_run_nodes: frozenset[str]) -> dict[int, Node]:
+        """The nodes of the practice reach reached, with each node held now of not_run_nodes, those whose node rules the
+        check runs, by their ids."""
+        reached = {id(node): node for node in self._held_of(reach.reached_nodes)}
+        for node_id in not_run_nodes:
+            node = self._part.node(node_id)
+            if node is not None:
+                reached[id(node)] = node
+        return reached
+
+    def _held_of(self, nodes: dict[int, Node]) -> list[Node]:
+        """Those of nodes the practice holds now."""
+        part = self._part
+        return [node for node in nodes.values() if part.holds_this(node)]
 
     def _keep_found(self, reach: RuleReach, kept: frozenset[str]) -> None:
         """Give each node read again the violations the checks over the whole practice that do not run again (kept)
@@ -2640,15 +2655,19 @@ class PracticeRuleRun:
                 if violation.rule in kept:
                     now.rules.restore(violation.moved(before.source, now.source))
 
-    def _forget_found(self, reached: set[int], run: set[str], kept: frozenset[str]) -> None:
+    def _forget_found(self, reached: dict[int, Node], run: set[str], kept: frozenset[str]) -> None:
         """Forget every violation on the nodes reached and the practice's root but those of the checks over the whole
         practice that do not run again (kept), and on every other node those of the checks over the whole practice that
-        run again (run), so each check finds them again."""
+        run again (run), so each check finds them again. With none to run again, only the nodes reached are touched."""
         self._part.root.forget_rules(kept)
+        if not run:
+            for node in reached.values():
+                node.forget_rules(kept)
+            return
         for node in self._part.ruled_nodes():
             if id(node) in reached:
                 node.forget_rules(kept)
-            elif run:
+            else:
                 node.forget_found(run)
 
     def offer_overlay_types(self, overlays: list[GraphOverlay]) -> None:
@@ -2662,22 +2681,24 @@ class PracticeRuleRun:
             # A kind no edge was recorded under is listed after the ones the tree shows.
             part.edge_index.offer(EdgeType(kind, EdgeType.from_kind(kind, "relationship").order, display))
 
-    def _check_each_node(self, context: RuleCheckContext, reached: set[int] | None, both: set[str]) -> None:
+    def _check_each_node(self, context: RuleCheckContext, reached: dict[int, Node] | None, both: set[str]) -> None:
         """Run the node rules on every node, or, after a refresh, on the nodes reached, and on every other node only the
-        rules of both, which check each node as well as the whole practice, so their findings there were forgotten. A
+        rules of both: those that check each node as well as the whole practice, and those whose ``judged_against``
+        changed, so their findings there were forgotten. A
         node another practice's class covers skips that practice's checks, which already ran on the class."""
+        checked = self._part.nodes() if reached is None else list(reached.values())
+        if not checked and not both:
+            return
         covering = self._covering_classes()
-        nodes = self._part.nodes()
-        checked = nodes if reached is None else [node for node in nodes if id(node) in reached]
         key = self._part.practice.key
         for index, node in enumerate(checked, start=1):
             report_progress(f"{key} · rules · {index}/{len(checked)} · {node.type} {node.name}")
             self._check_node(node, context, covering, None)
         if reached is not None and both:
-            for node in self._carrying(nodes, reached, both):
+            for node in self._carrying(self._part.nodes(), reached, both):
                 self._check_node(node, context, covering, both)
 
-    def _carrying(self, nodes: list[Node], reached: set[int], slugs: set[str]) -> list[Node]:
+    def _carrying(self, nodes: list[Node], reached: dict[int, Node], slugs: set[str]) -> list[Node]:
         """The nodes outside reached whose type carries a rule of slugs under the practice's schema with every overlay,
         which holds each rule a node's own schema can give it: the others run none of them, and making their rules only
         to find that took seconds on a large graph for a refresh of one file (#187)."""

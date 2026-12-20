@@ -1,6 +1,8 @@
 """ConformsToSchema. The framework's own graph rule, which every practice checks on every graph build: content conforms
 to its schema, so every node has each relationship its schema type requires, up to the fidelity being worked, and leads to
-one node by each relationship the schema lets lead to one.
+one node by each relationship the schema lets lead to one. It judges each node alone, by its own type and facts and the
+nodes one edge away, so a refresh checks it only on the nodes its change reached; every node is checked again when what
+it judges against beside them changed (``judged_against``).
 
 A practice's schema, with the schemas of the patterns its graph applies, says which relationships each of its types
 requires (*RequiredRelationship*, made by ``PracticeSchema.requirements``), and which lead to one node at most
@@ -15,7 +17,6 @@ import weakref
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from harness.graph.earlier_reads import EarlierReads
 from harness.graph.practice_rule import PracticeGraphRule
 from harness.graph.practice_node_types import NODE_TYPE_TABLES
 from harness.graph.schema_edges import SchemaKey
@@ -25,7 +26,7 @@ from harness.guidance.rule import Rule
 if TYPE_CHECKING:
     from harness.graph.graph import Node
     from harness.graph.rule_context import RuleCheckContext
-    from harness.graph.rule_reach import ChangeSoFar
+    from harness.graph.schema_rules import PracticeSchema
     from harness.guidance.guidance import PracticeGuidance
 
 
@@ -45,13 +46,12 @@ class JudgedRelationship:
     targets: tuple[str, ...]
     source: str
 
-    def findings(self, context: RuleCheckContext) -> list[Finding]:
-        """Each node of the owner type that breaks it (``fault_of``), with what it breaks; none when the graph cannot
-        judge it."""
+    def findings_on(self, node: Node, context: RuleCheckContext) -> list[Finding]:
+        """What node, one of the owner type, breaks of it (``fault_of``); none when the graph cannot judge it."""
         if not self.judged_in(context):
             return []
-        faults = ((node, self.fault_of(node, context)) for node in self.owners(context))
-        return [Finding(node, fault) for node, fault in faults if fault]
+        fault = self.fault_of(node, context)
+        return [Finding(node, fault)] if fault else []
 
     def judged_in(self, context: RuleCheckContext) -> bool:
         """Whether the graph can judge it: some practice open in the graph names one of its target types. A link into a
@@ -114,14 +114,12 @@ class CountedRelationship(JudgedRelationship):
         """Always: a node it leads to is in the graph, whatever practices are open."""
         return True
 
-    def findings(self, context: RuleCheckContext) -> list[Finding]:
-        """For each node of the owner type, its count outside the cardinality, then each node it leads to of a type the
+    def findings_on(self, node: Node, context: RuleCheckContext) -> list[Finding]:
+        """For node, one of the owner type, its count outside the cardinality, then each node it leads to of a type the
         relationship does not name."""
-        found: list[Finding] = []
-        for node in self.owners(context):
-            counted = self.fault_of(node, context)
-            found.extend([Finding(node, counted)] if counted else [])
-            found.extend(Finding(node, self._type_fault(node, target)) for target in self._untyped(node, context))
+        counted = self.fault_of(node, context)
+        found = [Finding(node, counted)] if counted else []
+        found.extend(Finding(node, self._type_fault(node, target)) for target in self._untyped(node, context))
         return found
 
     def fault_of(self, node: Node, context: RuleCheckContext) -> str:
@@ -207,40 +205,46 @@ class ConformsToSchema(PracticeGraphRule):
             "the AI judge weighs them."
         ),
     )
-    # It reads the phase and exempt relationships of its practice's nodes and the ends of every edge they keep: an edge
-    # is kept on its parent's practice, so the edges leaving them are the practice's own.
-    reads = EarlierReads(frozenset({"phase", EXEMPT_FACT}), edge_kinds=None)
 
     def __init__(self) -> None:
-        # What each practice was last checked against (``_checked_against``), by the practice, so a refresh after its
-        # fidelity, or the practices the graph holds, changed checks it again though no node did.
-        self._checked: weakref.WeakKeyDictionary[PracticeGuidance, tuple] = weakref.WeakKeyDictionary()
-
-    def changed_by(self, change: ChangeSoFar, practice: PracticeGuidance) -> bool:
-        """Whether a refresh changed what the check reads (``reads``), or what it last checked practice against."""
-        return self._checked.get(practice) != self._checked_against(practice) or super().changed_by(change, practice)
+        # The relationships each node type is judged by, worked out once for each schema at each stage of its fidelity,
+        # since every node asks (``_judging``).
+        self._judging: weakref.WeakKeyDictionary[PracticeSchema, dict[tuple[int | None, str], tuple[JudgedRelationship, ...]]] = weakref.WeakKeyDictionary()
 
     def applies_to(self, node_type: str) -> bool:
         """Every node type: every type a schema names may require a relationship."""
         return True
 
-    def check_practice(self, context: RuleCheckContext) -> list[Finding]:
-        """Each node missing a relationship its schema requires at the practice's current fidelity, with what it lacks,
-        and each that leads to more nodes than the one its schema lets it."""
-        self._checked[context.practice] = self._checked_against(context.practice)
+    def check(self, node: Node, context: RuleCheckContext) -> list[Finding]:
+        """What node lacks of each relationship its schema requires at the practice's current fidelity, and each it leads
+        to more nodes by than the one its schema lets it."""
         if self._reads_only_named_files(context):
             return []
         schema = context.practice.reading.in_graph.rule_run.schema
-        return [finding for relationship in (*schema.requirements_due, *schema.limits, *schema.counts) for finding in relationship.findings(context)]
+        return [finding for relationship in self._judging_of(schema, node.type) if relationship.owns(node) for finding in relationship.findings_on(node, context)]
 
-    def _checked_against(self, practice: PracticeGuidance) -> tuple:
-        """What the check judges practice against beside its nodes and edges: the stage of the fidelity it works at, which
-        relationships are due, whether the graph holds the whole working copy, and the practices it holds, whose types a
-        relationship can lead to."""
+    def judged_against(self, practice: PracticeGuidance) -> tuple:
+        """What the check judges practice's nodes against beside each node and the nodes one edge away: the stage of the
+        fidelity it works at, which says which relationships are due, whether the graph holds the whole working copy, and
+        the practices it holds, whose types a relationship can lead to. When it changed since the check last ran, every
+        node is checked again."""
         graph = practice.reading.graph
         opened = frozenset(graph.practices.opened) if graph is not None else frozenset()
         over_whole = graph is not None and graph.scope.over_whole
         return practice.reading.in_graph.rule_run.schema.current_stage, over_whole, opened
+
+    def _judging_of(self, schema: PracticeSchema, node_type: str) -> tuple[JudgedRelationship, ...]:
+        """The relationships schema judges a node of node_type by at the stage its practice works at now: those due, those
+        that lead to one node, and those with a cardinality, whose owner type is node_type."""
+        kept = self._judging.get(schema)
+        if kept is None:
+            kept = self._judging[schema] = {}
+        asked = (schema.current_stage, node_type)
+        judging = kept.get(asked)
+        if judging is None:
+            every = (*schema.requirements_due, *schema.limits, *schema.counts)
+            judging = kept[asked] = tuple(relationship for relationship in every if node_type in relationship.owner.node_types)
+        return judging
 
     def _reads_only_named_files(self, context: RuleCheckContext) -> bool:
         """Whether the graph holds only the files a load named (`graph.load_files`), not the session's whole working

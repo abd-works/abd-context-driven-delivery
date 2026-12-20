@@ -233,7 +233,8 @@ with description("the CDD tool overlay reading a package of annotated classes") 
             expect(plain.path).to(equal("store/shop/plain"))
 
         with it("should be reported by the schema check, which narrows a domain class's base classes to shared bases"):
-            gaps = [finding.message for finding in ConformsToSchema().check_practice(RuleCheckContext(self.fixture.practice))]
+            rule, checked = ConformsToSchema(), RuleCheckContext(self.fixture.practice)
+            gaps = [finding.message for node in self.fixture.practice.reading.in_graph.nodes() for finding in rule.check(node, checked)]
             expect(gaps).to(contain(
                 "CddDomainClass 'Shelf' leads by baseClass to OoadClass 'Plain', and the cdd_tool pattern schema narrows baseClass from the base type to cddSharedBase."
             ))
