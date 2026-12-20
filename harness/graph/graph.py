@@ -2379,9 +2379,13 @@ class PracticeLoading:
         kept = {id(node) for node in self._part.practice.reading.nodes_kept(files)}
         forgotten = [node for node in self._part.naming_lines_where(is_forgotten) if is_forgotten(node.source.file) and id(node) not in kept]
         # What the refresh dropped, by type and name: a call elsewhere that named one of them may join another node now,
-        # as one of two members of a name joins the other once its file is deleted.
-        self.forgotten_names = Counter((node.type, node.name) for node in forgotten)
-        self.forgotten_owners = [(node.type, node.name, node.get_fact("owner")) for node in forgotten]
+        # as one of two members of a name joins the other once its file is deleted. A node held by its name alone, its
+        # file not read yet (``add_named``), declared nothing a call could join, so its file's first read declares the
+        # name anew: counted as dropped, the class read in its place was a name declared as often as before, and a call
+        # naming it outright in a file read earlier, `Board.reread(board)`, stayed joined to nothing (card ae4342470feb).
+        declared = [node for node in forgotten if not node.is_named_only]
+        self.forgotten_names = Counter((node.type, node.name) for node in declared)
+        self.forgotten_owners = [(node.type, node.name, node.get_fact("owner")) for node in declared]
         self.unlinked_files = set()
         self.lost_leading = {}
         return self._part.drop(forgotten)
