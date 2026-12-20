@@ -16,6 +16,7 @@ from harness.graph.practice_files import PracticeFiles
 from space.session import Sessions
 from space.session.spec_support.throwaway_project import ExampleHome
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
+from space.session.spec_support.guidance_presses import press
 
 _SIGNATURES = 'from mamba import description, it\n\nwith description("a basket"):\n    with it("should total its lines"):\n        # BDD: SIGNATURE\n        pass\n'
 _BODIES = 'from expects import equal, expect\nfrom mamba import description, it\n\nwith description("a basket"):\n    with it("should total its lines"):\n        expect(1).to(equal(1))\n'
@@ -34,8 +35,8 @@ with description("a BDD spec checked after an edit gives its examples bodies") a
         self.session = Sessions(self.repo).current()
         # Behavior is a Discovery fidelity and development an Implementation one, so the session shows every stage.
         for stage in ("discovery", "specification", "implementation"):
-            if stage not in [chosen.name for chosen in self.session.guidance.stages if chosen.is_selected]:
-                self.session.toggle_guidance("stage", stage)
+            if stage not in self.session.stages.enabled:
+                press(self.session, "stage", stage)
         self.session.graph.load_files(str(work), ["bdd"], ["."])
         self.before_edit = self.session.check_changed_artifact("work/basket/basket_spec.py").checked
         spec.write_text(_BODIES, encoding="utf-8")

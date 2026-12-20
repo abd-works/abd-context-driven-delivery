@@ -1,5 +1,5 @@
-"""A session's guidance selection pressed by two callers at the same moment, such as the chat bar and the Files app: what
-only real threads waiting on the real lock of one session.json answer (GuidanceSelection.toggle, guidance_selection.py)."""
+"""A session's practices turned off by two callers at the same moment, such as the chat bar and the Files app: what only
+real threads waiting on the real lock of one session.json answer (Practice.enable, harness/guidance/practice.py)."""
 
 import shutil
 import threading
@@ -20,8 +20,8 @@ _START_SECONDS = 0.5
 
 
 def _pressed(repo: Path, name: str) -> threading.Thread:
-    """A caller of its own, as a page of another chat or process is, pressing practice name."""
-    caller = threading.Thread(target=lambda: Sessions(repo).named("alpha").toggle_guidance("practice", name))
+    """A caller of its own, as a page of another chat or process is, turning practice name off."""
+    caller = threading.Thread(target=lambda: Sessions(repo).named("alpha").practices.named(name).enable(False))
     caller.start()
     return caller
 
@@ -41,7 +41,7 @@ def _pressed_while_held(session, repo: Path, names: list[str]) -> None:
         caller.join()
 
 
-with description("a session's guidance selection pressed by two callers at once") as self:
+with description("a session's practices turned off by two callers at once") as self:
     with before.each:
         self.home = ExampleHome()
         self.repo = Path(SPEC_FOLDERS.made(prefix="session-guidance-twice-")).resolve()
@@ -49,7 +49,9 @@ with description("a session's guidance selection pressed by two callers at once"
         (self.repo / "work").mkdir()
         Sessions(self.repo).switch("alpha", self.repo / "work", create=True)
         self.session = Sessions(self.repo).named("alpha")
-        self.session.guidance.select(None, ["stories", "ddd", "ux"], None)
+        for practice in self.session.practices.every:
+            practice.enable(practice.name in ("stories", "ddd", "ux"))
+        self.version = self.session.guidance_version.number
 
     with after.each:
         shutil.rmtree(self.repo, ignore_errors=True)
@@ -58,10 +60,10 @@ with description("a session's guidance selection pressed by two callers at once"
     with context("that turns UX off and DDD off while session.json is held"):
         with before.each:
             _pressed_while_held(self.session, self.repo, ["ux", "ddd"])
-            self.selected = Sessions(self.repo).named("alpha").guidance_selection()
+            self.pressed = Sessions(self.repo).named("alpha")
 
         with it("should keep both practices off"):
-            expect([practice.name for practice in self.selected.practices if practice.enabled]).to(equal(["stories"]))
+            expect([practice.name for practice in self.pressed.practices.every if practice.enabled]).to(equal(["stories"]))
 
         with it("should raise the version once for each press"):
-            expect(self.selected.version).to(equal(3))
+            expect(self.pressed.guidance_version.number).to(equal(self.version + 2))

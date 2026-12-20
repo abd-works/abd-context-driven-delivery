@@ -29,7 +29,7 @@ from harness.graph.saved_graph import GRAPH_FILE_NAME, SavedGraph, SavedPractice
 from harness.graph.violation import UNKNOWN_LOCATION
 from harness.guidance.guidance import PracticeGuidance
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
-from space.session.practices.guidance_selection import ALL_FILES
+from space.session.practices.files_filter import ALL_FILES
 from space.session.validation.violation_identity import ViolationIdentity
 from space.work_state import SESSIONS_FOLDER
 
@@ -407,13 +407,13 @@ class SessionGraph(WriteFailuresTold):
         f2646756f570). A graph let go of meanwhile writes nothing."""
         read.wait()
         graph.reads.saving.wait_until_saved()
-        self._session.guidance.changed()
+        self._session.guidance_version.changed()
 
     def _counts_kept_current(self) -> None:
         """With Rules on, check in the background the files changed since the graph's saved check, as the session's
         graph opens from it (*WholeCheck.saved_check_held*), so its counts are right with no one turning Rules on again
         (card f2646756f570); the files the check judged as they are now are not read again."""
-        if self._session.rules_chosen.are_counted and self.graph.reads.whole_check.saved_check_held:
+        if self._session.rules.are_counted and self.graph.reads.whole_check.saved_check_held:
             self.count_rules_over_every_file()
 
     def warm(self, call: ToolCall | None = None) -> None:
@@ -540,10 +540,10 @@ class SessionGraph(WriteFailuresTold):
         folder = graph.folder
         paths = self._session.paths.named_from(folder, listed)
         chosen = {key: value for key, value in (node_filter or {}).items() if key not in ("practice", "practices", "path", "paths", "formats")}
-        guidance = self._session.guidance
-        is_narrowed = guidance.files_shown != ALL_FILES
+        files_filter = self._session.files_filter
+        is_narrowed = files_filter.value != ALL_FILES
         # The stages narrow the node types whatever files show: All files widens the files and formats alone.
-        types = [] if every_type else guidance.node_types_shown
+        types = [] if every_type else files_filter.node_types_shown
         wanted = chosen.pop("types", None) or ([chosen.pop("type")] if chosen.get("type") else [])
         if types and wanted:
             types = [node_type for node_type in types if node_type in wanted]

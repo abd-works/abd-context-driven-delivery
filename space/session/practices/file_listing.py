@@ -1,4 +1,5 @@
-"""FileListing - which of a session's files a page lists for the guidance selection and the fidelities its link names."""
+"""FileListing - which of a session's files a page lists for the stages, practices and formats chosen and the fidelities
+its link names."""
 
 from __future__ import annotations
 
@@ -12,7 +13,7 @@ from space.session.files.file_manager import FileEntry
 if TYPE_CHECKING:
     from space.session.area_files import AreaFiles
     from space.session.files.session_files import UncommittedFiles
-    from space.session.practices.guidance_selection import GuidanceSelection
+    from space.session.session import Session
     from space.session.session_filter import SessionFilter
     from space.session.session_paths import SessionPaths
 
@@ -30,8 +31,8 @@ class FileListing:
 
     _CODE = Format("python").group
 
-    def __init__(self, selection: GuidanceSelection, linked: list[str], uncommitted: UncommittedFiles | None, paths: SessionPaths, session_filter: SessionFilter) -> None:
-        self._selection = selection
+    def __init__(self, session: Session, linked: list[str], uncommitted: UncommittedFiles | None, paths: SessionPaths, session_filter: SessionFilter) -> None:
+        self._session = session
         self._linked = list(linked)
         # The files changed since the last commit; none for a project in no git repository.
         self._uncommitted = uncommitted
@@ -45,9 +46,10 @@ class FileListing:
         then covers every practice's fidelities for the actions and the trees, so no file of a practice is listed."""
         if self._is_no_practice_selected:
             return []
-        if self._selection.is_stage_chosen:
-            return self._selection.fidelities
-        of_practices = self._selection.fidelities_of_practices
+        stages = self._session.stages
+        if stages.is_chosen:
+            return [fidelity.slug for fidelity in stages.covered]
+        of_practices = [fidelity.slug for fidelity in stages.of_practices]
         return [slug for slug in self._linked if slug in of_practices]
 
     @cached_property
@@ -118,14 +120,14 @@ class FileListing:
             return True
         shown = self._formats_shown
         chosen = [format for format in groups if not shown or format.name in shown]
-        formats = [declared for slug in slugs for declared in self._selection.formats_declaring(slug, entry.path)] or [entry.format]
+        formats = [declared for slug in slugs for declared in self._session.stages.formats_declaring(slug, entry.path)] or [entry.format]
         return any(format in chosen_format.used or chosen_format.name == self._CODE == Format(format).group for chosen_format in chosen for format in formats)
 
     def _chosen_formats_of(self, slug: str) -> list:
         """The formats the fidelity called slug enabled in the session (*Format*), each read once for the listing: a
         fidelity's own choice, as its chips show it, whatever the stage's other fidelities chose."""
         if slug not in self._chosen_by_fidelity:
-            self._chosen_by_fidelity[slug] = [format for format in self._selection.formats_of(slug) if format.enabled]
+            self._chosen_by_fidelity[slug] = [format for format in self._session.stages.formats_of(slug) if format.enabled]
         return self._chosen_by_fidelity[slug]
 
     def _is_in_changes(self, entry: FileEntry, is_declared: bool) -> bool:
@@ -141,8 +143,8 @@ class FileListing:
     @cached_property
     def _formats_shown(self) -> list[str]:
         """The formats no chip left out, asked once for the listing: each ask works out the ticket's stage."""
-        return self._selection.formats.shown
+        return self._session.formats.shown
 
     @cached_property
     def _is_no_practice_selected(self) -> bool:
-        return not any(practice.enabled for practice in self._selection.practices)
+        return not any(practice.enabled for practice in self._session.practices.every)

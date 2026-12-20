@@ -30,7 +30,7 @@ CHAT = "knowledge-graph-chat"
 # domain model of the shop holds the aggregate Cart.
 DDD = "cdd_guidance.practices.ddd.model"
 REPO = next(folder for folder in Path(__file__).resolve().parents if folder.name == "story_tests").parent
-SERVED_BESIDE = ("space.session.session:Session", "space.kanban.ticket:Ticket", f"{DDD}.building_blocks:DomainClass", f"{DDD}.nodes:Aggregate", f"{DDD}.nodes:BoundedContext")
+SERVED_BESIDE = ("space.session.session:Session", "harness.guidance.session_stages:Stage", "space.kanban.ticket:Ticket", f"{DDD}.building_blocks:DomainClass", f"{DDD}.nodes:Aggregate", f"{DDD}.nodes:BoundedContext")
 # The stage chips pressed on the guidance panel: Specification, which a session nobody chose stages for turns on beside
 # the stage its ticket stands in, Discovery for the new shop, so the panes show the story map's nodes and the scenarios'.
 SHOWN_STAGES = ("specification",)
@@ -73,7 +73,7 @@ class KnowledgeGraphPage:
         # The panes show the story map's and the scenarios' stages, chosen on the guidance panel's stage chips: a session
         # nobody chose stages for shows only the stage its ticket stands in, Discovery for the new shop, with no scenarios.
         for stage in SHOWN_STAGES:
-            self.answered("session.toggle_guidance", session=SESSION_NAME, part="stage", name=stage)
+            self.answered("session-stage.enable", session=SESSION_NAME, stage=stage, is_enabled=True)
         self.story_editor()
         self.tree()
 

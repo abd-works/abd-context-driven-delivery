@@ -19,6 +19,7 @@ from space.repo.mock_repo import MockGit
 from space.repo.repo import SERVED_CHECKOUTS
 from space.session.files.working_copy_files import WORKING_COPY_FILES
 from space.session.spec_support.throwaway_project import ThrowawayProject
+from space.session.spec_support.guidance_presses import press_through
 import cdd_guidance.actions  # noqa: F401 - registers the actions with the action catalogue
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 
@@ -37,6 +38,11 @@ CHECKOUT_FLOW_PRACTICES = {"stories": True, "ddd": True, "clean_engineering": Fa
 TOOLSETS = (
     "space.session.sessions:Sessions",
     "space.session.session:Session",
+    "harness.guidance.session_stages:Stage",
+    "harness.guidance.practice:Practice",
+    "harness.guidance.formats:Formats",
+    "space.session.practices.rules_chosen:SessionRulesChosen",
+    "space.session.practices.files_filter:FilesFilter",
     "harness.guidance.practice:Fidelity",
     "space.kanban.ticket:Ticket",
     "harness.panes.panes:PaneLayout",
@@ -114,8 +120,9 @@ class GuidancePageProject:
 
     def press(self, part: str, name: str) -> dict:
         """What a press on the stage, practice or format chip name leaves of checkout-flow's guidance selection, in the
-        panel or on the chat bar: the same call from both, the session deciding whether a format is chosen alone."""
-        return self.ask(self.repository, "session.toggle_guidance", {"session": "checkout-flow", "part": part, "name": name})
+        panel or on the chat bar: the same call from both, to the stage, practice or formats it changes, the session
+        deciding whether a format is chosen alone."""
+        return press_through(lambda tool, arguments: self.ask(self.repository, tool, arguments), "checkout-flow", part, name)
 
     def guidance(self) -> dict:
         """checkout-flow's guidance selection, as a page opened now reads it."""

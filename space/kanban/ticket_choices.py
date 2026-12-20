@@ -41,7 +41,7 @@ class TicketChoices:
     @noSessionLog
     def fidelity_files(self, fidelities: list[str], linked: list[str] | None = None) -> dict[str, dict[str, list[FileEntry]]]:
         """Return the files a person reviews for each of fidelities, slugs such as stories-story-map, on ticket, by slug and then by format, as each fidelity-progress.files answers them: one call for a page listing many fidelities, sharing one look at what the branch changed. Each file says whether a page lists it (is_listed) for the stages, practices and formats the session selected and linked, the fidelities the page's link names (fidelities when none are named), and whether it changed since the last commit (is_in_changes)."""
-        listing = self.session.guidance.listing(fidelities if linked is None else linked)
+        listing = self.session.files_filter.listing(fidelities if linked is None else linked)
         return {
             slug: {format: [listing.of_fidelity(slug, entry) for entry in entries] for format, entries in self.work.progress_of(slug).files().items()}
             for slug in fidelities
@@ -55,7 +55,7 @@ class TicketChoices:
     def files_under_workpath(self, linked: list[str] | None = None) -> list[FileEntry]:
         """Return every file under the folder ticket's session works in, each with its path from the project, whether the branch changed it, its format, and the fidelities whose files it is (none for a file no fidelity declares), the link a design canvas or a whiteboard is published at, whether a page lists it (is_listed) for the stages, practices and formats the session selected and linked, the fidelities the page's link names, and, once the session has areas, only when one of them holds it, and whether it changed since the last commit (is_in_changes)."""
         files = self.session.session_files
-        return files.listed_by(self.session.guidance.listing(linked or []), files.under_root())
+        return files.listed_by(self.session.files_filter.listing(linked or []), files.under_root())
 
     @mcp
     @agent_tool

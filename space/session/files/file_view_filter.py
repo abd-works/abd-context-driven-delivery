@@ -42,7 +42,7 @@ class FileViewFilter:
     def shows_violation(self, violation: Violation) -> bool:
         """Whether a broken rule of the file shows: every one while the read does not follow the selection, as an
         agent's; else only a rule the session's panes show (*SessionRulesChosen*)."""
-        return not self._follows_selection or self._session.rules_chosen.shows(violation)
+        return not self._follows_selection or self._session.rules.shows(violation)
 
     def shows(self, connector: str, reached: Node) -> bool:
         """Whether what a step reaches by connector, such as invokes or observes, shows: the file it sits in shows."""
@@ -51,8 +51,7 @@ class FileViewFilter:
     @property
     def _selection_listing(self) -> FileListing:
         if self._listing is None:
-            guidance = self._session.guidance
-            self._listing = guidance.listing(guidance.fidelities)
+            self._listing = self._session.files_filter.listing([fidelity.slug for fidelity in self._session.stages.covered])
         return self._listing
 
     def _fidelities_holding(self, path: str) -> list[str]:

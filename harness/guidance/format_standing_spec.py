@@ -11,6 +11,7 @@ from mamba import before, context, description, it
 
 from harness.graph.change_log import FidelityFormat, FormatState
 from harness.guidance.fixtures.formats_session import FormatsSession
+from space.session.practices.guidance_selection import GuidanceSelection
 
 HAND_EDIT = ".context/story-map.md was changed by hand"
 
@@ -95,7 +96,7 @@ with description("how far each format of a session has written") as self:
 
     with context("asked where the change log stands"):
         with it("should answer the log's last position"):
-            expect(_session(("markdown",), None, _Log(9, {})).guidance.changes_at).to(equal(9))
+            expect(GuidanceSelection(_session(("markdown",), None, _Log(9, {}))).changes_at).to(equal(9))
 
     with context("with the drawing switched off and its changes written from its chip"):
         with before.each:
@@ -116,18 +117,18 @@ with description("how far each format of a session has written") as self:
         with before.each:
             self.graph = _Graph({"markdown": 1}, {})
             self.session = _session(("markdown",), self.graph)
-            self.version = self.session.guidance.version
+            self.version = self.session.guidance_version.number
             self.session.formats.synch("markdown", call=None)
 
         with it("should leave the markdown on"):
             expect("markdown" in self.session.formats.enabled).to(equal(True))
 
         with it("should raise the version, so every page hears the formats caught up"):
-            expect(self.session.guidance.version).to(equal(self.version + 1))
+            expect(self.session.guidance_version.number).to(equal(self.version + 1))
 
     with context("that a page waits on, having drawn the change log at a position it has moved past"):
         with it("should answer at once"):
-            guidance = _session(("markdown",), None, _Log(9, {})).guidance
+            version = _session(("markdown",), None, _Log(9, {})).guidance_version
             started = time.monotonic()
-            guidance.wait_past(guidance.version, changes_at=8)
+            version.wait_past(version.number, changes_at=8)
             expect(time.monotonic() - started).to(be_below(0.5))

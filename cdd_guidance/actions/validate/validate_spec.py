@@ -37,6 +37,7 @@ import cdd_guidance.practices  # noqa: F401 - registers the practices with the p
 import cdd_guidance.actions  # noqa: F401 - registers the actions with the action catalogue
 import cdd_guidance.patterns  # noqa: F401 - registers the patterns a session can overlay
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
+from space.session.spec_support.guidance_presses import press
 
 
 
@@ -301,7 +302,7 @@ with description("a validate action on practice guidance") as self:
             _write(self.hardened, "src/orders/order.ts", OVER_LIMIT.format(name="Order"))
             _write(self.hardened, "src/billing/invoice.ts", OVER_LIMIT.format(name="Invoice"))
             session = working_in(self.hardened_project, self.hardened, self.hardened)
-            session.toggle_guidance("stage", "hardening")
+            press(session, "stage", "hardening")
             Validate(session=session).validate(guidance=["clean-engineering-code"], paths=["src/orders/order.ts"])
             session.graph.reads.every_file_read.wait()
             self.hardened_report = Validate(session=session).validate(guidance=["clean-engineering-code"], paths=["src/orders/order.ts"])

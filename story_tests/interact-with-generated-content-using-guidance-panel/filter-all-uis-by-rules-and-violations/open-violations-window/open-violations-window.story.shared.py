@@ -171,7 +171,7 @@ def _(s):
     @s.when("the Person opens the story map's violations from its count")
     def _(world):
         world.told = []
-        with patch("space.session.practices.guidance_selection.report_progress", world.told.append):
+        with patch("space.session.practices.violations.report_progress", world.told.append):
             world.report = world.data_of(session_of(world).open_report(practice="stories", fidelities=["story_map"]))
 
     @s.then("while the session reads the report, the right panel is headed *Violations report* and lists each step the session tells, *Reading 1 of 2 files: .context/story-map.md* then *Reading 2 of 2 files: harness/.context/stories/story-map.md*")

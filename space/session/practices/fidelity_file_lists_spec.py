@@ -130,12 +130,12 @@ with description("the story map files a Discovery session lists while its other 
         work.mkdir()
         Sessions(self.repo).switch("alpha", work, create=True)
         session = Sessions(self.repo).current()
-        session.guidance.toggle("stage", "discovery")
+        session.stages["discovery"].enable(True)
         story_map = session.practices["stories"].guidance.fidelities["story_map"]
         next(format for format in story_map.session_output.formats if format.name == "diagram").enable(True)
 
         def listed() -> dict[str, tuple[bool, list[str]]]:
-            listing = session.guidance.listing(["stories-story-map"])
+            listing = session.files_filter.listing(["stories-story-map"])
             entries = {format: listing.of_fidelity("stories-story-map", FileEntry(f".context/story-map.{extension}", True)) for format, extension in (("markdown", "md"), ("drawio", "drawio"))}
             return {format: (entry.is_listed, entry.hidden_by_formats) for format, entry in entries.items()}
 

@@ -30,7 +30,11 @@ from space.session.files.session_files import SessionFiles
 from space.session.handoffs import HANDOFF_FORMAT_FILE, Handoffs
 from space.session.idea_file import IdeaFile
 from harness.guidance.formats import Formats
-from space.session.practices.guidance_selection import GuidanceSelection, SelectionPart, ViolationsReport
+from harness.guidance.guidance_version import GuidanceVersion
+from harness.guidance.session_stages import Stages
+from space.session.practices.files_filter import FilesFilter
+from space.session.practices.guidance_selection import GuidanceSelection
+from space.session.practices.violations import Violations, ViolationsReport
 from space.session.practices.rules_chosen import SessionRulesChosen
 from harness.guidance.practices import Practices
 from space.session.practices.written_files import WrittenFiles
@@ -51,7 +55,8 @@ from space.work_state import COMPLETE_FOLDER, SESSIONS_FOLDER
 
 if TYPE_CHECKING:
     # Named only for typing: a toolset the module holds at run time would be published again as this toolset's tools.
-    from harness.guidance.practice import Fidelity
+    from harness.guidance.practice import Fidelity, Practice
+    from harness.guidance.rule import RulesCollection
     from space.session.sessions import Sessions
 
 MAIN_SESSION_NAME = "main"
@@ -108,7 +113,7 @@ class SessionFileTools:
     def all_files(self) -> list[FileEntry]:
         """List every file in this session's folders, the folder it works in and the folder each of its practices writes in, each once with its path from the project, its format and where it is published: what the guidance panel's All files shows. Every one is listed (is_listed) whatever stages, practices, fidelities and formats are selected: those filters apply to Session files (ticket.files_under_workpath) and Changes, never to All files, so no file names its fidelities here and the listing never waits on the session's knowledge graph. Each says too whether the branch changed it, and whether it changed since the last commit (is_in_changes). What git ignores, such as node_modules, is left out."""
         files = self.session_files
-        return files.every_one_by(self.guidance.listing(self.guidance.fidelities_of_practices), files.in_roots())
+        return files.every_one_by(self.files_filter.listing([fidelity.slug for fidelity in self.stages.of_practices]), files.in_roots())
 
     @idempotent
     @mcp
@@ -215,7 +220,7 @@ class SessionFileTools:
     @noSessionLog
     def listed_files(self, fidelities: list[str]) -> ListedFiles:
         """List the files the Files app shows for Session files and Changes: those a person reviews for each of fidelities, slugs such as stories-story-map that the page's link or the guidance selection names, then every other file under the folder the session works in, each once, keeping only those a page lists (is_listed) for the stages, practices and formats selected and those fidelities, each saying whether it changed since the last commit (is_in_changes); with the formats that left out a file it would list, when the formats chosen did, so the page says why its list is empty."""
-        listing = self.guidance.listing(fidelities)
+        listing = self.files_filter.listing(fidelities)
         outputs = {output.fidelity.slug: output for practice in self.practices.every for output in practice.fidelities}
         of_fidelities = [listing.of_fidelity(slug, entry) for slug in fidelities if slug in outputs for entries in outputs[slug].written.files_to_review().values() for entry in entries]
         return ListedFiles([*of_fidelities, *self.session_files.listed_by(listing, self.session_files.under_root())])
@@ -267,23 +272,7 @@ class SessionGuidanceTools:
     @noSessionLog
     def graph_filter(self) -> dict[str, list[str]] | None:
         """Return what the session's guidance selection narrows every view of the knowledge graph to, as graph.explorer_trees takes it as its filter: the node types the chosen stages and practices write, the format groups shown, and, while a stage is off or only the changes show, the files a node must be written in, named from the folder the session works in. Empty while nothing narrows it, as with All files; none when no file shows, so no node does. A page reads it again whenever the guidance selection changes."""
-        return self.guidance.graph_filter
-
-    @mcp
-    @agent_tool
-    @noSessionLog
-    def toggle_guidance(self, part: SelectionPart, name: str) -> GuidanceSelection:
-        """Select the stage (such as discovery), practice (such as stories), or format group (such as markdown) called name beside those selected, or no longer, as a press on the chat bar or the guidance panel asks; part is stage, practice, format, or files. Which rules every pane shows is the session's too: part rules turns the collection whose key is name on or off, a practice's shared rules (stories) or one fidelity's (stories/story_map); part rule turns one rule of it on or off alone (stories/story_map/verb-noun-format); part cross_file, with name empty, turns on or off the rules only the whole working copy finds. Which files every pane shows is one choice, all, session or changes: the one pressed takes the place of the one before, and pressed again leaves session. Save it in session.json, raise the version once, and return the selection. Before anyone chose stages, a stage toggles beside the one the session's ticket stands in. A practice selected is one the session works on; a format group selected is chosen for every selected fidelity offering it. A format group pressed while a pane other than the File Explorer is the parent (*PaneLayout.chooses_one_format*) takes the place of the others in the same change, whichever page it was pressed on, the guidance panel or the chat bar. Part master makes the format group called name the master, the one chosen format the others follow, choosing it as well when it was left out; the former master stays chosen, and a master left out is the master no longer."""
-        return self.guidance.toggle(part, name, part == "format" and PaneLayout.load(project=self.checkout.root).chooses_one_format)
-
-    @long_call
-    @mcp
-    @agent_tool
-    @noSessionLog
-    def synch_format(self, name: str, call: ToolCall | None = None) -> GuidanceSelection:
-        """Write every change the format group called name (such as markdown or diagram) has not written, as a press on its count in the guidance panel asks: a group switched off is switched on first, as toggle_guidance chooses it, then every format switched on writes what it has not (graph.synch). A file changed by hand that a waiting edit cannot be written over keeps the group failed, saying why. Raise the version and return the selection, each group with how many changes it is behind and what failed on its last write."""
-        self.formats.synch(name, call, PaneLayout.load(project=self.checkout.root).chooses_one_format)
-        return self.guidance
+        return self.files_filter.graph_filter
 
     @mcp
     @skill
@@ -306,7 +295,7 @@ class SessionGuidanceTools:
     @noSessionLog
     def guidance_selection_after(self, version: int, changes_mark: str = "", changes_at: int = -1) -> GuidanceSelection:
         """Return the session's guidance selection once its version is past version, or, with changes_mark as the page last read it, once other files are changed since the last commit, or, with changes_at as the page last read it, once the session graph's change log holds a change past it, so each format's count of changes behind is drawn after every edit: at once when it already is, else as soon as a change raises it, else after GUIDANCE_WAIT_SECONDS with it unchanged. A page holds one such call open, so a selection made anywhere reaches it in a fraction of a second."""
-        self.guidance.wait_past(version, changes_mark, changes_at)
+        self.guidance_version.wait_past(version, changes_mark, changes_at)
         return self.guidance
 
     @idempotent
@@ -621,8 +610,12 @@ class Session(SessionFileTools, SessionExplorer, SessionGuidanceTools, SessionTe
         self.checkout = SessionCheckout(self)
         self.folder = SessionFolder(self)
         self.hierarchy = SessionHierarchy(self)
+        self.guidance_version = GuidanceVersion(self)
+        self.stages = Stages(self)
+        self.rules = SessionRulesChosen(self)
+        self.files_filter = FilesFilter(self)
+        # The one read the chat bar and the guidance panel follow, over the resources above (decision 51).
         self.guidance = GuidanceSelection(self)
-        self.rules_chosen = SessionRulesChosen(self)
         self.test_tiers = TestTiers(self)
         self.filter = SessionFilter(self)
         self.decision_records = DecisionRecords(self.work_root / CONTEXT_FOLDER / _DECISION_RECORDS_FOLDER)
@@ -997,6 +990,21 @@ class Session(SessionFileTools, SessionExplorer, SessionGuidanceTools, SessionTe
         master a person made for the whole session. No data field: reading how far each has written reads the change
         log, so only the guidance selection sends them."""
         return self._formats
+
+    @property
+    def chooses_one_format(self) -> bool:
+        """Whether a format chip turned on takes the place of the others: while a pane other than the File Explorer is
+        the parent (*PaneLayout.chooses_one_format*), whichever page it was pressed on."""
+        return PaneLayout.load(project=self.checkout.root).chooses_one_format
+
+    @property
+    def changed(self) -> int:
+        """How many files of the session's folders changed since the last commit, whatever is chosen."""
+        return len(self.session_files.uncommitted.files())
+
+    def violations_of(self, owner: Practice | RulesCollection) -> Violations:
+        """The violations of owner, one of its practices or a collection of their rules, that the session counts."""
+        return Violations(self, owner)
 
     @property
     @data_field(key="handoff")

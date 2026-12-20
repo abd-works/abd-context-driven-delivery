@@ -16,6 +16,7 @@ from story_test import and_, but_, given, scenario, story, then, when
 from cdd_guidance.practices.stories.model.fixtures.edited_bookshop import CHOSEN, EPIC, FILES, JAVASCRIPT, MAP, ONE_BOOK, PYTHON, SCENARIOS, STORY, Shop
 from harness.agent_tools.tool_call import ToolCall
 from harness.graph.change_log import FidelityFormat
+from space.session.spec_support.guidance_presses import choose, press
 
 # Epic: Filter All UIs By Format
 
@@ -137,9 +138,9 @@ with story("Toggle Formats"):
     with scenario("Start a format chosen by its chip where the change log stands"):
         with given("checkout-flow's scenarios are chosen in markdown alone and its story tests in Python, and a scenario was renamed since"):
             self.shop = edited_shop()
-            self.shop.session.guidance.select(["specification"], None, ["markdown"])
+            choose(self.shop.session, ["specification"], None, ["markdown"])
         with when("the Person presses the code chip on the guidance panel"):
-            self.shop.session.toggle_guidance("format", "code")
+            press(self.shop.session, "format", "code")
         with then("the scenarios' Python starts where the change log stands, owed none of the edits made before"):
             expect(self.shop.graph.changes.behind(SCENARIOS_PYTHON)).to(equal(0))
         with and_("the next synch writes no story test"):

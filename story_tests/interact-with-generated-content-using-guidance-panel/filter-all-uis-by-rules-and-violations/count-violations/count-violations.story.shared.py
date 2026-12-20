@@ -17,6 +17,7 @@ from space.kanban.story_test import SharedStories
 from space.kanban.board_tools_examples import ticket_of, violation_counts_of
 from space.kanban.graph_view_examples import BOARD_CODE, BOARD_TEXT, CHECKOUT_FLOW, LISTED, STORY_MAP, STORY_MAP_TEXT, TICKET_CODE, TICKET_TEXT, seed_checkout_flow_with_graph_files, session_of
 from space.kanban.session_board_examples import BILLING_REPORT
+from space.session.spec_support.guidance_presses import choose, press
 
 shared_stories = SharedStories("Count Violations")
 
@@ -184,7 +185,7 @@ def _(s):
     @s.given("checkout-flow's live graph holds 2 violations of the Stories story map's rules and 1 of the Clean Engineering code's, and the Person chose the Discovery stage alone")
     def _(world):
         seed_counted(world)
-        session_of(world).guidance.select(["discovery"], None, None)
+        choose(session_of(world), ["discovery"], None)
 
     @s.when("the Person opens checkout-flow's practice trees in the Knowledge Graph app")
     def _(world):
@@ -209,8 +210,8 @@ def _(s):
     def _(world):
         seed_counted(world)
         session = session_of(world)
-        session.guidance.toggle("files", "all")
-        session.guidance.select(["discovery"], None, None)
+        press(session, "files", "all")
+        choose(session, ["discovery"], None)
         world.filter_before = session.graph_filter()
         trees = world.data_of(session.graph_trees())["trees"]
         world.totals_before = practice_totals_of(trees)
@@ -220,7 +221,7 @@ def _(s):
     @s.when("the Person chooses the Implementation stage beside Discovery in the guidance panel")
     def _(world):
         session = session_of(world)
-        session.toggle_guidance("stage", "implementation")
+        press(session, "stage", "implementation")
         world.filter_after = session.graph_filter()
         counted = session.graph_violation_totals(list(world.roots.values()))
         world.totals = {practice: counted[node_id] for practice, node_id in world.roots.items()}
@@ -251,7 +252,7 @@ def _(s):
         session.graph_trees()
         for path in LISTED:
             world.data_of(session.file(path=path, rules=True))
-        session.guidance.select(["specification", "implementation"], None, None)
+        choose(session, ["specification", "implementation"], None)
 
     @s.when("the Person opens checkout-flow's practice trees in the Knowledge Graph app")
     def _(world):
@@ -268,7 +269,7 @@ def _(s):
         # The model's rules count other violations of the seeded code too; the practice counts each of them once.
         rules = [rules for rules in session_of(world).guidance.rules if rules.key.split("/")[0] == "clean_engineering"]
         distinct = {violation for collection in rules for violation in collection.violations_counted}
-        practice_counted = [violation.rule for violation in session_of(world).guidance.violations_counted if violation.practice == "clean_engineering"]
+        practice_counted = [violation.rule for violation in session_of(world).rules.violations_counted if violation.practice == "clean_engineering"]
         expect((practice_totals_of(world.trees).get("clean_engineering"), practice_counts_of(world.selection).get("clean_engineering"), practice_counted.count(SHARED_RULE))).to(
             equal((len(distinct), len(distinct), 1))
         )
@@ -313,7 +314,7 @@ def checked_with_rules_on(world) -> None:
     world.project.seed_file(TICKET_CODE, TICKET_WITH_UNNAMED_NUMBER)
     session = session_of(world)
     session.graph_trees()
-    session.rules_chosen.count(True)
+    session.rules.count(True)
     session.session_graph.rules_counting.join(60)
 
 

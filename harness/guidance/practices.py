@@ -50,6 +50,16 @@ class Practices:
             self._made()
             return self._every
 
+    def named(self, key: str) -> Practice:
+        """The practice whose key is key, on or off for the session, as every lists it, without opening the session's
+        graph: what a press of its dot turns on or off, which reads nothing of the graph. A key the session has no
+        practice of is refused."""
+        with self.lock:
+            found = self._made().get(key)
+        if found is None:
+            raise UnknownPracticeError(key)
+        return found
+
     def __getitem__(self, key: str) -> Practice:
         """The practice whose key is key, on or off for the session: the session's one instance of it, so a practice
         turned off can be turned on again. It is opened in the session's graph first, which holds every practice; a key

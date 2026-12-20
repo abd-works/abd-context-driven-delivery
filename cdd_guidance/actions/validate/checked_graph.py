@@ -317,7 +317,7 @@ class CheckedGraph:
         2026-12-16), so the check begins the read of every file in the background (*EveryFileRead*)."""
         if any(checked.fidelity.stage == HARDENING for checked in self._checked_fidelities):
             return True
-        return any(stage.name == HARDENING and stage.is_selected for stage in self._session.guidance.stages)
+        return any(stage.name == HARDENING and stage.enabled for stage in self._session.stages.every)
 
     @property
     def every_file_said(self) -> str:

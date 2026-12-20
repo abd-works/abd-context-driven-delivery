@@ -58,6 +58,7 @@ from space.session.files.graph_changes import ChangedNode, GraphChanges
 from space.session.spec_support.session_graph_holding import SessionGraphHolding
 from space.session.spec_support.throwaway_project import ExampleHome
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
+from space.session.spec_support.guidance_presses import choose
 
 PRACTICE_CATALOGUE.create_all()
 
@@ -102,7 +103,7 @@ def _session_with_code():
     for practice in session.practices.every:
         if practice.name != "clean_engineering":
             practice.enable(False)
-    session.guidance.select(["implementation"], None, None)
+    choose(session, ["implementation"], None)
     return session
 
 
@@ -506,7 +507,7 @@ with description("a session's graph"):
         with before.all:
             def counts(session):
                 ticket = _entry_named(session, session.graph_trees().trees, "Ticket")
-                session.rules_chosen.count(False)
+                session.rules.count(False)
                 made_current = []
                 carried_out = type(session.session_graph).current
                 with patch.object(type(session.session_graph), "current", lambda graph, *arguments, **named: made_current.append(True) or carried_out(graph, *arguments, **named)):
@@ -545,9 +546,9 @@ with description("a session's graph"):
     with context("asked for the trees of both code files while only Discovery is chosen"):
         with before.all:
             def trees(session):
-                session.guidance.select(["discovery"], None, None)
+                choose(session, ["discovery"], None)
                 names = _flattened(_opened_down_to(session, session.graph_trees().trees))
-                return names, _entry_named(session, session.graph_trees().trees, "Ticket").node.type, session.guidance.node_types_shown
+                return names, _entry_named(session, session.graph_trees().trees, "Ticket").node.type, session.files_filter.node_types_shown
 
             self.names, self.class_type, self.types = _read_once(trees)
 
@@ -1040,7 +1041,7 @@ with description("a session's graph"):
 
         with context("with a stage left out of the guidance selection"):
             with before.all:
-                self.builds, _ = _builds_after(lambda session: session.guidance.select(["discovery"], None, None) or session.graph_trees())
+                self.builds, _ = _builds_after(lambda session: choose(session, ["discovery"], None) or session.graph_trees())
 
             with it("should build nothing"):
                 expect(self.builds).to(equal([]))
@@ -1174,7 +1175,7 @@ with description("a session's graph"):
                 (root / path).write_text(text, encoding="utf-8")
             next(practice for practice in self.session.practices.every if practice.name == "stories").enable(True)
             next(practice for practice in self.session.practices.every if practice.name == "clean_engineering").enable(False)
-            self.session.guidance.select(["discovery", "specification"], None, None)
+            choose(self.session, ["discovery", "specification"], None)
             paths = [path for path, _ in texts]
             story = _entry_named(self.session, self.session.graph_trees().trees, "Delete Ticket")
             self.ranges = [each.path for each in self.session.graph_node_ranges(story.node.node_id, paths)]
@@ -1204,7 +1205,7 @@ with description("a session's graph"):
                 (root / path).write_text(text, encoding="utf-8")
             next(practice for practice in self.session.practices.every if practice.name == "stories").enable(True)
             next(practice for practice in self.session.practices.every if practice.name == "clean_engineering").enable(False)
-            self.session.guidance.select(["discovery", "specification"], None, None)
+            choose(self.session, ["discovery", "specification"], None)
             story = _entry_named(self.session, self.session.graph_trees().trees, "Delete Ticket")
             self.source = self.session.graph_source(story.node.node_id)
             self.unknown = self.session.graph_source("no-such-node")
@@ -1233,7 +1234,7 @@ with description("a session's graph"):
                 (root / path).parent.mkdir(parents=True, exist_ok=True)
                 (root / path).write_text(text, encoding="utf-8")
             next(practice for practice in self.session.practices.every if practice.name == "stories").enable(True)
-            self.session.guidance.select(["specification", "implementation"], None, None)
+            choose(self.session, ["specification", "implementation"], None)
             self.session.graph_trees()
             self.scenarios_read = self.session.graph.reads.has_read(root / scenarios)
 

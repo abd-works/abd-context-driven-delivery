@@ -27,7 +27,7 @@ FILES_SHOWN_LOOKED_AT_SECONDS = 1.0
 
 if TYPE_CHECKING:
     from harness.graph.graph import Graph, Node
-    from space.session.practices.guidance_selection import GuidanceSelection
+    from space.session.practices.rules_chosen import SessionRulesChosen
     from space.session.session_graph import SessionGraph
     from space.session.files.session_file import SessionFile
     from space.session.files.session_files import SessionFiles
@@ -47,7 +47,7 @@ class SessionExplorer:
     work_root: Path
     work_folder: Path | None
     session_graph: SessionGraph
-    guidance: GuidanceSelection
+    rules: SessionRulesChosen
     file: Callable[[str], SessionFile]
     session_files: SessionFiles
     # The open nodes of each page of this session, read once a page first asks (open_nodes_of).
@@ -178,7 +178,7 @@ class SessionExplorer:
     @noSessionLog
     def graph_violation_totals(self, node_ids: list[str]) -> dict[str, int]:
         """Return how many violations each node of node_ids holds with every node under it, by its id, as graph_trees and graph_branch total their entries (violation_total); 0 for a node that holds none or that the graph no longer holds. The Knowledge Graph app reads it when Rules is turned on or off or a check of the rules ends, and draws the counts on the tree it holds, never reading its trees again (the person, 2026-12-17: "it should not redraw the tree just the violation counts"). While Rules is off every count is 0, answered without making the graph current, so no file is read and nothing measured: with Rules off nothing is checked (card 9b39e3b56078)."""
-        if not self.guidance.are_rules_counted:
+        if not self.rules.are_counted:
             return {node_id: 0 for node_id in node_ids}
         self.session_graph.current(None, [])
         with self.graph.reads.taken():
@@ -284,11 +284,11 @@ class SessionExplorer:
 
     def _violation_totals(self) -> ViolationTotals:
         # Each entry's count of the violations on its node and every node under it, from the violations the guidance
-        # panel's counts count for the session's chosen stages and practices (*GuidanceSelection.violations_counted*), so
+        # panel's counts count for the session's chosen stages and practices (*SessionRulesChosen.violations_counted*), so
         # a practice's root counts what its chip counts (the person, 2026-12-16: "violations should show on graph nodes
         # and aggregate up"; card e187f9643de7). It makes no graph and reads no file.
         def root_of(practice: str) -> Node | None:
             opened = self.graph.practices.opened.get(practice)
             return opened.reading.in_graph.root if opened is not None and opened.reading.in_graph.is_open else None
 
-        return ViolationTotals(self.graph.node, self.guidance.violations_counted, root_of)
+        return ViolationTotals(self.graph.node, self.rules.violations_counted, root_of)

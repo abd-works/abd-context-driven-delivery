@@ -6,7 +6,7 @@ from types import SimpleNamespace
 
 from harness.markdown import format as markdown_format
 from harness.guidance.formats import Formats
-from space.session.practices.guidance_selection import GuidanceSelection
+from harness.guidance.guidance_version import GuidanceVersion
 from harness.guidance.practice import Fidelity
 
 # The formats a session's fidelities offer, in the order a page shows them: diagrams, prose, code.
@@ -97,7 +97,10 @@ class FormatsSession:
         masters = {**DEFAULT_MASTERS, **({"specification": "diagram"} if practice == "ux" else {})}
         self.fidelities = [StandInFidelity(owner, stage, (offered or {}).get(stage, ("drawio", "markdown", "python")), chosen, masters[stage]) for stage in stages]
         self.session_graph = session_graph
-        self.guidance = CoveringSelection(self, [SimpleNamespace(session_output=fidelity) for fidelity in self.fidelities])
+        self.guidance_version = GuidanceVersion(self)
+        # The stages cover the fidelities given; no pane other than the File Explorer is the parent.
+        self.stages = SimpleNamespace(covered=[SimpleNamespace(session_output=fidelity) for fidelity in self.fidelities])
+        self.chooses_one_format = False
 
     def validation_reports_of(self, fidelity: object) -> None:
         """A stand-in fidelity keeps no validation reports."""
@@ -117,16 +120,3 @@ class FormatsSession:
     def keep_drawn_from(self, group: str) -> None:
         self.record.fields.practice("stories").fidelity("discovery_work").drawn_from = group
 
-
-
-
-class CoveringSelection(GuidanceSelection):
-    """The session's guidance selection, covering the fidelities given."""
-
-    def __init__(self, session: FormatsSession, covered: list) -> None:
-        super().__init__(session)
-        self._covered_given = covered
-
-    @property
-    def covered(self):
-        return list(self._covered_given)

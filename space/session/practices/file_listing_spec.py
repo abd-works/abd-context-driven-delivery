@@ -18,7 +18,7 @@ CANVAS = ".sessions/_complete/fill-cart/design-canvas/version-1/project/canvas.j
 
 
 def selection(fidelities: list[str], formats: list[list[str]] | None = None, *, is_stage_chosen: bool = True, practices: tuple[bool, ...] = (True,), of_practices: list[str] | None = None, offered: dict[str, list[list[str]]] | None = None, chosen_by: dict[str, list[list[str]]] | None = None, formats_shown: list[str] | None = None, declared: dict[str, list[str]] | None = None):
-    """A guidance selection as the listing reads it: the fidelities it covers, the formats each of them enabled,
+    """A session as the listing reads it: the fidelities its stages cover, the formats each of them enabled,
     whether stages were chosen, whether each practice is selected, the fidelities of the practices selected in every
     stage (those it covers when none are given), the formats a fidelity it does not cover enabled, and the formats one
     fidelity enabled apart from the others, by slug; the formats left on once a chip was pressed off; and the formats a
@@ -28,15 +28,14 @@ def selection(fidelities: list[str], formats: list[list[str]] | None = None, *, 
         return [SimpleNamespace(name=group[0], used=group, enabled=True) for group in each]
 
     of_fidelity = {**{slug: chosen(each) for slug, each in (offered or {}).items()}, **{slug: chosen(each) for slug, each in (chosen_by or {}).items()}}
-    return SimpleNamespace(
-        fidelities=fidelities,
-        is_stage_chosen=is_stage_chosen,
-        formats=SimpleNamespace(shown=formats_shown or []),
-        practices=[SimpleNamespace(enabled=on) for on in practices],
-        fidelities_of_practices=fidelities if of_practices is None else of_practices,
+    stages = SimpleNamespace(
+        is_chosen=is_stage_chosen,
+        covered=[SimpleNamespace(slug=slug) for slug in fidelities],
+        of_practices=[SimpleNamespace(slug=slug) for slug in (fidelities if of_practices is None else of_practices)],
         formats_of=lambda slug: of_fidelity.get(slug, chosen(formats or []) if slug in fidelities else []),
         formats_declaring=lambda slug, path: list((declared or {}).get(path, [])),
     )
+    return SimpleNamespace(stages=stages, formats=SimpleNamespace(shown=formats_shown or []), practices=SimpleNamespace(every=[SimpleNamespace(enabled=on) for on in practices]))
 
 
 def listing_of(selection, linked: list[str] | None = None, *, is_repository: bool = True, changed: tuple[str, ...] = (), areas: AreaFiles | None = None) -> FileListing:

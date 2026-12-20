@@ -35,7 +35,7 @@ with story("Show Guidance Panel Across The Top"):
             self.guidance = self.page.ask(Path(self.shown["root"]), "session.guidance_selection", {"session": GRAPH_FIXES})
         with then("the [guidance panel](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) spans the top of the page with the selected repo abd-cdd, its open session graph-fixes, its stage Specification, Stories and Clean Engineering enabled, and UX, DDD and BDD disabled"):
             expect((self.shown["repo_name"], self.shown["name"])).to(equal((REPO, GRAPH_FIXES)))
-            expect([stage["name"] for stage in self.guidance["stages"] if stage["is_selected"]]).to(equal(["specification"]))
+            expect([stage["name"] for stage in self.guidance["stages"] if stage["enabled"]]).to(equal(["specification"]))
             expect({practice["name"]: practice["enabled"] for practice in self.guidance["practices"]}).to(equal(PRACTICES_ON))
         with and_("it shows the switches of all seven panes off"):
             expect([pane["is_on"] for pane in self.panes]).to(equal([False] * 7))

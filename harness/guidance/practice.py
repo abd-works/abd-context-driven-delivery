@@ -23,6 +23,7 @@ if TYPE_CHECKING:
     from harness.guidance.guidance import FidelityGuidance, PracticeGuidance
     from harness.guidance.rule import RulesCollection
     from harness.guidance.worked_session import FidelityValidationReports, WrittenOutput
+    from space.session.practices.violations import Violations
     from space.session.session import Session
     from space.session.session_record import FidelityFields, PracticeFields
 
@@ -48,7 +49,7 @@ class Practice:
     def load(cls, session: str, practice: str, *, call: ToolCall) -> Practice:
         """The practice named practice in the session whose session.json is session, a path from the project the call
         names."""
-        return call.session_named(session).practices[practice]
+        return call.session_named(session).practices.named(practice)
 
     @property
     @data_field
@@ -126,11 +127,11 @@ class Practice:
         return self.fields.enabled
 
     @property
-    def violation_count(self) -> int:
-        """How many violations of this practice's rules the session counts, each once however many of its chosen
-        collections carry its rule: what its chip shows, and what the Knowledge Graph app counts on its root. It is no
-        data field, so an answer sending the session's practices counts nothing."""
-        return len(self._session.guidance.violations_counted_on(self.name))
+    def violations(self) -> Violations:
+        """The violations of this practice's rules the session counts, each once however many of its chosen collections
+        carry its rule: what its chip shows, and what the Knowledge Graph app counts on its root. It is no data field,
+        so an answer sending the session's practices counts nothing."""
+        return self._session.violations_of(self)
 
     @mcp
     @agent_tool
@@ -138,7 +139,7 @@ class Practice:
     def enable(self, is_enabled: bool) -> Practice:
         """Turn this practice on or off for its session, saved in its session.json; its guidance selection changes."""
         self.change(lambda fields: setattr(fields, "enabled", is_enabled), f"enabled {is_enabled}")
-        self._session.guidance.changed()
+        self._session.guidance_version.changed()
         return self
 
     @property
@@ -340,7 +341,7 @@ class Fidelity:
                 fields.drawn_from = ""
 
         self._change(chosen, f"format {', '.join(names)} {'chosen' if is_chosen else 'left out'}")
-        self._session.guidance.changed()
+        self._session.guidance_version.changed()
         return self
 
     def follow_in_log(self, chosen: list[str], left_out: list[str]) -> None:

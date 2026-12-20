@@ -270,7 +270,7 @@ def opened_entries(world, paths: list[str], node_filter: dict | None = None) -> 
     the guidance panel chose (``Session.graph_filter``) and to node_filter by what each entry names of itself
     (``shown_by_page``), and every entry is opened on the way, as a person opening the trees reads the files below each."""
     session = session_of(world)
-    panel = session.guidance.graph_filter
+    panel = world.data_of(session.graph_filter())
     if panel is None:
         # No file shows, so no node does.
         return

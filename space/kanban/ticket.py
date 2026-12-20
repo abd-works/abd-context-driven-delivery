@@ -43,7 +43,7 @@ from space.repo.repo import Branch
 from space.session import Session
 from space.kanban.progress_cache import ACCEPTED_COUNT, HAS_OUTPUT, JUDGED_COUNT, NAMED_FILES, PROGRESS_CACHES, VIOLATION_COUNT, FidelityAnswers
 from space.session.session_log import LogLine, LogReading
-from space.session.practices.guidance_selection import GuidanceSelection
+from harness.guidance.session_stages import Stages
 from space.session.session_record import OwnedFields, RecordChange, RecordChanges, SessionFields
 from harness.chat.comments import CommentSubject
 from space.session.files.file_manager import FileEntry
@@ -98,7 +98,7 @@ def _ticket_stage_of(session: Session) -> str:
 
 
 # Before anyone chose stages for a session, its guidance selection shows its ticket's stage selected.
-GuidanceSelection.start_on_ticket_stage_with(_ticket_stage_of)
+Stages.start_on_ticket_stage_with(_ticket_stage_of)
 
 # What the lines a comment's subject tells the chat are joined with.
 _LINE = "\n"
@@ -1432,7 +1432,7 @@ class Work(ABC):
     def commands(self) -> dict[str, str]:
         """The command a chat runs for each action its stage offers on its fidelities, such as
         ``/actions-generate ux-mockup session=.sessions/checkout-flow/session.json format=html``."""
-        return self._ticket.session.guidance.commands_on(self.fidelities)
+        return self._ticket.session.stages.commands_on(self.fidelities)
 
     def command(self, action: str) -> str:
         """The command that runs action on its fidelities in its ticket's session, with the formats chosen there for an
@@ -1614,7 +1614,7 @@ class FidelityProgress(Work):
         which no graph holds: what the chat bar's dot and the board's tile show."""
         rules = self._required.fidelity.rules
         broken = self._ticket.rules_broken(rules.practice_key)
-        return rules.violation_count_among(broken, self._required.output.practice.session.rules_chosen) + self._judged_count
+        return rules.violation_count_among(broken, self._required.output.practice.session.rules) + self._judged_count
 
     @cached_property
     def _violation_count(self) -> int:

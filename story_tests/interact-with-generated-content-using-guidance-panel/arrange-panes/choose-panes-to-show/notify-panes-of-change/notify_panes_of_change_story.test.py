@@ -39,7 +39,7 @@ class Clock:
 
 
 def stages_on(selection: dict) -> list[str]:
-    return [stage["name"] for stage in selection["stages"] if stage["is_selected"]]
+    return [stage["name"] for stage in selection["stages"] if stage["enabled"]]
 
 # Epic: Choose Panes To Show
 # Orders: 0.9.12.2.3
@@ -54,7 +54,8 @@ with story("Notify Panes Of Change"):
             self.page = KnowledgeGraphPage()
         with and_("that repo's [session](../../../../space/session/.context/session-model.md#session) [filtered to Discovery](#interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/toggle-pane-on-or-off/filtered-to-discovery) is open, showing only Discovery work, with Stories and Clean Engineering on"):
             # The Bookshop shows Discovery and Specification; the stage chip pressed once leaves Discovery alone.
-            self.selection = self.page.answered("session.toggle_guidance", session=SESSION_NAME, part="stage", name="specification")
+            self.page.answered("session-stage.enable", session=SESSION_NAME, stage="specification", is_enabled=False)
+            self.selection = self.page.answered("session.guidance_selection", session=SESSION_NAME)
             expect(stages_on(self.selection)).to(equal(["discovery"]))
         with and_("the Story UI [pane](../../../../harness/panes/.context/panes-model.md#pane) is on"):
             # The guidance page hands the Story UI it frames whether the stages chosen show scenarios (MapFramed).
@@ -67,7 +68,7 @@ with story("Notify Panes Of Change"):
             expect(self.page.under(STANDS_IN)).not_to(contain("Add one book"))
         with when("the Person turns the Specification stage on in the [guidance panel](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel), changing the [session](../../../../space/session/.context/session-model.md#session)'s filter"):
             self.version = self.selection["version"]
-            self.page.answered("session.toggle_guidance", session=SESSION_NAME, part="stage", name="specification")
+            self.page.answered("session-stage.enable", session=SESSION_NAME, stage="specification", is_enabled=True)
             # Each page holds one call open past the version it drew; told, the Knowledge Graph reads its tree again and
             # the guidance page hands the Story UI whether scenarios now show.
             self.told = [self.page.answered("session.guidance_selection_after", session=SESSION_NAME, version=self.version) for _pane in ("Story UI", "Knowledge Graph")]

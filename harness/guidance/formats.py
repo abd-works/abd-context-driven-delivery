@@ -5,12 +5,15 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Callable
 
-from harness.installation.data_class import data_field
+from harness.agent_tools import agent_tool, agent_toolset
+from harness.agent_tools.agent_tools import noSessionLog, tool_subject
+from harness.agent_tools.tool_call import ToolCall
+from harness.installation.data_class import data_field, identity, language_adapter
 from harness.graph.change_log import FidelityFormat, FormatState
 from harness.markdown import format as markdown_format
+from harness.mcp.mcp_annotations import long_call, mcp
 
 if TYPE_CHECKING:
-    from harness.agent_tools.tool_call import ToolCall
     from harness.guidance.practice import Fidelity
     from space.session.session import Session
     from space.session.session_record import SessionFields
@@ -131,6 +134,9 @@ class UnknownFormatError(LookupError):
         self.offered = offered
 
 
+@identity("session_file")
+@language_adapter(language="typescript")
+@agent_toolset
 class Formats:
     """The formats of the session, grouped by name over the fidelities its stages and practices cover:
     ``session.formats["markdown"]`` is the markdown *Format* of every covered fidelity offering it. Its chip is on as a
@@ -139,6 +145,18 @@ class Formats:
 
     def __init__(self, session: Session) -> None:
         self._session = session
+
+    @classmethod
+    @tool_subject
+    def load(cls, session: str, *, call: ToolCall) -> Formats:
+        """The formats of the session whose session.json is session, a path from the project the call names."""
+        return call.session_named(session).formats
+
+    @property
+    @data_field
+    def session_file(self) -> str:
+        """Its session's session.json as a path from the project."""
+        return self._session.session_file_from_project
 
     @property
     @data_field
@@ -199,12 +217,17 @@ class Formats:
         on = self._enabled_among(formats, self._chips if fidelities is None else {})
         return list(dict.fromkeys(name for format in formats if format.name in on for name in format.used))
 
-    def enable(self, name: str, is_enabled: bool, alone: bool = False) -> Formats:
-        """Turn the chip called name on beside those on, or alone in their place, or off: each covered fidelity offering
-        it enables or leaves out its format of that name, in one write of session.json. A fidelity it would leave no
-        format keeps those it has, while the others follow. A name no covered fidelity offers is refused
-        (*UnknownFormatError*)."""
+    @mcp
+    @agent_tool
+    @noSessionLog
+    def enable(self, name: str, is_enabled: bool) -> Formats:
+        """Turn the chip called name on beside those on, or off: each covered fidelity offering it enables or leaves out
+        its format of that name, in one write of session.json, raising the guidance version once. A chip turned on while
+        a pane other than the File Explorer is the parent (*PaneLayout.chooses_one_format*) takes the place of the others,
+        whichever page it was pressed on. A fidelity it would leave no format keeps those it has, while the others follow.
+        A name no covered fidelity offers is refused (*UnknownFormatError*)."""
         self._refuse_unknown(name)
+        alone = self._session.chooses_one_format
 
         def chosen() -> list[str]:
             on = [each for each in self.enabled if each != name]
@@ -213,6 +236,9 @@ class Formats:
         self._choose_while_held(chosen, f"format {name} {'enabled' if is_enabled else 'left out'}")
         return self
 
+    @mcp
+    @agent_tool
+    @noSessionLog
     def make_master(self, name: str) -> Formats:
         """Make the format called name the master of the whole session, enabling it when it was left out: every other
         format's master is set off, and every fidelity offering it draws its other formats from it."""
@@ -225,16 +251,32 @@ class Formats:
         self._choose_while_held(lambda: list(names), f"formats {names} chosen")
         return self
 
-    def synch(self, name: str, call: ToolCall | None, alone: bool = False) -> Formats:
-        """Write every change the format called name has not written, as a press on its chip's count asks: a chip off is
-        turned on first, as enable does, since only a format switched on writes; then the graph writes what each format
-        switched on has not (graph.synch), and every page hears how far each now stands."""
+    @long_call
+    @mcp
+    @agent_tool
+    @noSessionLog
+    def synch(self, name: str, call: ToolCall | None = None) -> Formats:
+        """Write every change the format called name, such as markdown or diagram, has not written, as a press on its
+        chip's count asks: a chip off is turned on first, as enable does, since only a format switched on writes; then
+        the graph writes what each format switched on has not (graph.synch), and every page hears how far each now
+        stands. A file changed by hand that a waiting edit cannot be written over keeps the format failed, saying why."""
         self._refuse_unknown(name)
         if name not in self.enabled:
-            self.enable(name, True, alone)
+            self.enable(name, True)
         self._session.session_graph.graph.synch(call)
-        self._session.guidance.changed()
+        self._session.guidance_version.changed()
         return self
+
+    @property
+    def leading_told(self) -> list[str]:
+        """The stage:group pairs, such as `Discovery:diagram`, the person was told format alignment draws from."""
+        return self._session.record.fields.guidance.leading_told
+
+    def told_once(self, text: str, told: list[str]) -> str:
+        """text, kept as told with the stage:group pairs told, so the person hears it once; none for no text."""
+        if text:
+            self._session.record.update(lambda fields: setattr(fields.guidance, "leading_told", told), "told which stages are drawn from another format")
+        return text
 
     def _refuse_unknown(self, name: str) -> None:
         names = self.names
@@ -271,7 +313,7 @@ class Formats:
         self._session.record.update(selected, said)
         for failure in not_followed:
             self._session.log.by(None).failure(failure, tool="session.formats")
-        self._session.guidance.changed()
+        self._session.guidance_version.changed()
 
     def _keep_drawn_from(self, fields: SessionFields, is_master_made: bool) -> None:
         """Keep, for each covered fidelity whose formats format alignment compares (``Fidelity.is_compared``, the one
@@ -332,7 +374,7 @@ class Formats:
     @property
     def _covered(self) -> list[Fidelity]:
         """The fidelities the session's stages and practices cover, as the session has them."""
-        return [fidelity.session_output for fidelity in self._session.guidance.covered]
+        return [fidelity.session_output for fidelity in self._session.stages.covered]
 
     @property
     def _chips(self) -> dict[str, bool]:

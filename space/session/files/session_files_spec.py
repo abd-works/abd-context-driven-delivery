@@ -23,6 +23,7 @@ from space.session.session_filter import SessionFilter
 from space.session.spec_support.attempts import attempted, raised
 from space.session.spec_support.throwaway_project import OPEN_PROJECTS, ThrowawayProject
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
+from space.session.spec_support.guidance_presses import choose
 
 # Seed: the report the debug skill writes in a session's folder, named as it names it.
 DEBUG_REPORT = "debug/debug-20261116T225500.md"
@@ -812,7 +813,7 @@ with description("session.all_files") as self:
         with context("that leaves Stories turned off"):
             with before.all:
                 session = _board_session()
-                session.guidance.select(None, ["clean_engineering"], None)
+                choose(session, None, ["clean_engineering"])
                 self.shown_without_stories = {entry.path: entry.is_listed for entry in session.all_files()}
 
             with it("should still show the story map"):
@@ -827,7 +828,7 @@ with description("session.all_files") as self:
                 from cdd_guidance.practices.ddd.ddd import Ddd
 
                 session = _board_session()
-                session.guidance.select(None, ["stories"], None)
+                choose(session, None, ["stories"])
                 self.asked = []
                 with patch.object(Ddd, "claims_among", lambda practice, files: self.asked.append(files) or []):
                     session.all_files()

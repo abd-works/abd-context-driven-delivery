@@ -21,7 +21,7 @@ class _Record:
 
 
 class _Guidance:
-    """A session's guidance selection, counting the changes that raise its version."""
+    """A session's guidance version, counting the changes that raise it."""
 
     def __init__(self) -> None:
         self.changes = 0
@@ -47,7 +47,7 @@ with description("the rules a session's panes show") as self:
         self.guidance = _Guidance()
         self.graph = None
         self.session_graph = _graph("", [])
-        self.chosen = SessionRulesChosen(SimpleNamespace(record=self.record, guidance=self.guidance, session_graph=self.session_graph))
+        self.chosen = SessionRulesChosen(SimpleNamespace(record=self.record, guidance_version=self.guidance, session_graph=self.session_graph))
 
     with it("should have every collection off before the person turns one on"):
         expect(self.chosen.collection_on("stories/story_map")).to(equal(False))
@@ -62,7 +62,7 @@ with description("the rules a session's panes show") as self:
         with it("should keep it on in session.json"):
             expect(SessionRulesChosen(SimpleNamespace(record=self.record)).collection_on("stories/story_map")).to(equal(True))
 
-        with it("should raise the guidance selection's version, so every open page hears it"):
+        with it("should raise the session's guidance version, so every open page hears it"):
             expect(self.guidance.changes).to(equal(1))
 
         with it("should have it off once it is turned off again"):
@@ -97,7 +97,7 @@ with description("the rules a session's panes show") as self:
         with it("should keep them off in session.json"):
             expect(SessionRulesChosen(SimpleNamespace(record=self.record)).are_counted).to(equal(False))
 
-        with it("should raise the guidance selection's version, so every open page hears it"):
+        with it("should raise the session's guidance version, so every open page hears it"):
             expect(self.guidance.changes).to(equal(1))
 
         with it("should count them again once Rules is turned on again"):
@@ -112,7 +112,7 @@ with description("the rules a session's panes show") as self:
     with context("with a live graph that has read the practice"):
         with before.each:
             graph = _graph("stories", [_node("verb-noun-format", "verb-noun-format"), _node("plain-english-gwt-steps")])
-            self.chosen = SessionRulesChosen(SimpleNamespace(record=self.record, guidance=self.guidance, session_graph=graph))
+            self.chosen = SessionRulesChosen(SimpleNamespace(record=self.record, guidance_version=self.guidance, session_graph=graph))
 
         with it("should hand over the violations of the rules asked about"):
             expect([violation.rule for violation in self.chosen.violations_of("stories", ["verb-noun-format"])]).to(equal(["verb-noun-format", "verb-noun-format"]))
@@ -136,9 +136,9 @@ def _practices(*keys: str) -> SimpleNamespace:
 
 with description("a broken rule a page of the session reads") as self:
     with before.each:
-        session = SimpleNamespace(record=_Record(), guidance=_Guidance(), session_graph=_graph("", []))
+        session = SimpleNamespace(record=_Record(), guidance_version=_Guidance(), session_graph=_graph("", []))
         session.practices = _practices("stories")
-        session.rules_chosen = self.chosen = SessionRulesChosen(session)
+        session.rules = self.chosen = SessionRulesChosen(session)
         session.practices.every[0].guidance.session = session
         self.found = Violation(FoundBy("verb-noun-format", "stories", FoundOn("", "")), "broken")
 

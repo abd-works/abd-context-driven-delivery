@@ -716,7 +716,7 @@ with description("a ticket") as self:
 
         # Before anyone chose stages for its session, the chat bar and the Files app show the stage it stands in.
         with it("should show its stage selected in its session's guidance selection"):
-            expect([stage.title for stage in self.ticket.session.guidance.stages if stage.is_selected]).to(equal([self.ticket.column.name]))
+            expect([stage.title for stage in self.ticket.session.stages.every if stage.enabled]).to(equal([self.ticket.column.name]))
 
         # Card 0bcd3fe6578c: the board read for the stage began an answer of its own, so a list of a session's files,
         # which asks the selection about each file, read the whole board again for each, minutes in all.

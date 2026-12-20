@@ -614,7 +614,7 @@ class SessionAlignment:
         # A diagnosis reads the files as they are now: a search made a moment ago does not hold a file written since,
         # such as one an alignment just rendered.
         self._session.session_files.file_manager.search_again()
-        covered = self._session.guidance.covered
+        covered = self._session.stages.covered
         comparison = DocumentGraph(PRACTICE_CATALOGUE.create_all())
         try:
             alignments = [_FidelityAlignment(fidelity, self._session, comparison) for fidelity in covered]
@@ -636,10 +636,10 @@ class SessionAlignment:
         for gap in (gap for gap in self.diagnose().gaps if gap.is_alignable):
             renders.took(gap, self._rendered(gap, Render(self._session, self._call)))
         after = self.diagnose()
-        alignments = [_FidelityAlignment(fidelity, self._session, None) for fidelity in self._session.guidance.covered]
+        alignments = [_FidelityAlignment(fidelity, self._session, None) for fidelity in self._session.stages.covered]
         renders.keep_masters(after, alignments)
-        leading = LeadingNote(self._leads(alignments), self._session.guidance.leading_told)
-        note = self._session.guidance.told_once(leading.text, leading.told)
+        leading = LeadingNote(self._leads(alignments), self._session.formats.leading_told)
+        note = self._session.formats.told_once(leading.text, leading.told)
         return AlignmentResult(renders.aligned, renders.failures, after, note)
 
     def _leads(self, alignments: list[_FidelityAlignment]) -> dict[str, set[str]]:

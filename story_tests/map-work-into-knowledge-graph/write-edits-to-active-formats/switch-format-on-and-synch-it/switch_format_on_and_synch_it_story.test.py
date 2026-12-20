@@ -36,6 +36,11 @@ SESSION_FILE = f".sessions/{SESSION}/session.json"
 TOOLSETS = (
     "space.session.sessions:Sessions",
     "space.session.session:Session",
+    "harness.guidance.session_stages:Stage",
+    "harness.guidance.practice:Practice",
+    "harness.guidance.formats:Formats",
+    "space.session.practices.rules_chosen:SessionRulesChosen",
+    "space.session.practices.files_filter:FilesFilter",
     "harness.graph.graph:Graph",
     "cdd_guidance.practices.stories.model.story_map:StoryMap",
     "cdd_guidance.practices.stories.model.story_map:Story",
@@ -70,12 +75,12 @@ class FormatsProject:
     def switch(self, label: str, is_chosen: bool) -> None:
         """Switch the format group called label on or off, as a press on its chip in the guidance panel does."""
         if self.chip(label)["is_chosen"] != is_chosen:
-            self.call("session.toggle_guidance", session=SESSION_FILE, part="format", name=label)
+            self.call("formats.enable", session=SESSION_FILE, name=label, is_enabled=is_chosen)
 
     def diagram_off(self) -> None:
         self.switch("diagram", False)
 
-    def call(self, tool: str, **arguments: str) -> dict:
+    def call(self, tool: str, **arguments: object) -> dict:
         """tool called as the Story UI calls it."""
         answered = self.server.answer(tool, ToolCall(arguments, self.root, ToolRequest(tool=tool)))
         return json.loads(json.dumps(answered, default=data_of))
@@ -89,7 +94,7 @@ class FormatsProject:
 
     def press_count(self, label: str) -> dict:
         """A press on the count of the chip of the format group called label, as the guidance panel sends it."""
-        return self.call("session.synch_format", session=SESSION_FILE, name=label)
+        return self.call("formats.synch", session=SESSION_FILE, name=label)
 
     @property
     def drawn(self) -> str:
@@ -111,7 +116,7 @@ with story("Switch Format On And Synch It"):
             self.project.call("story.rename", file=STORY_MAP, read_path=ADD_BOOK, name="Add One Book")
             self.project.call("story.rename", file=STORY_MAP, read_path=REMOVE_BOOK, name="Remove One Book")
         with when("the Person presses the count on the diagram format's chip in the guidance panel"):
-            # Person -> session.synch_format("diagram") -> Formats.synch -> Formats.enable("diagram")
+            # Person -> formats.synch("diagram") -> Formats.synch -> Formats.enable("diagram")
             #   -> Graph.synch -> Graph._synched(FidelityFormat stories/story_map/drawio) -> DrawingsCaughtUp.draw_next()
             #   -> DrawnAgain.caught_up(...) -> ChangeLog.wrote(stories/story_map/drawio, position)
             self.project.press_count("diagram")
@@ -139,8 +144,8 @@ with story("Switch Format On And Synch It"):
             self.project = FormatsProject()
             self.drawn = self.project.drawn
         with when("the Person switches the diagram format off in the guidance panel"):
-            # Person -> session.toggle_guidance("format", "diagram") -> GuidanceSelection.toggle
-            self.project.call("session.toggle_guidance", session=SESSION_FILE, part="format", name="diagram")
+            # Person -> formats.enable("diagram", False) -> Formats.enable
+            self.project.call("formats.enable", session=SESSION_FILE, name="diagram", is_enabled=False)
         with and_("the Person renames Add Book to Add One Book"):
             # Person -> story.rename -> PersistentNode.persist(change) -> PersistentNode.write_in("drawio", change)
             #   -> no fidelity of the node has drawio switched on, so nothing passes stories/story_map/drawio

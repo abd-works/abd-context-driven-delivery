@@ -109,7 +109,7 @@ class ChangedArtifact:
         if not path.exists():
             return []
         files = self._to_check(self._files_at(path))
-        shown = self._session.guidance.covered
+        shown = self._session.stages.covered
         return [fidelity for fidelity in shown if fidelity.session_output.is_enabled and any(fidelity.session_output.written.checks_after_edit(file) for file in files)]
 
     def _in_roots(self) -> Path | None:

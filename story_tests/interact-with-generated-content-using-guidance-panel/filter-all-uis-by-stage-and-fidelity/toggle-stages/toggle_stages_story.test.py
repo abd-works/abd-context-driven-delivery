@@ -28,7 +28,7 @@ SCENARIOS_ENDING_AT_WHEN = SCENARIOS_TEXT + "*When* the Person restores the tick
 
 def chosen(selection: dict) -> list[str]:
     """The stages the guidance panel draws pressed, by title, in the board's order."""
-    return [stage["title"] for stage in selection["stages"] if stage["is_selected"]]
+    return [stage["title"] for stage in selection["stages"] if stage["enabled"]]
 
 
 def stories_on(selection: dict) -> bool:

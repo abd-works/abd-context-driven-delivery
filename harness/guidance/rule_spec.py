@@ -254,7 +254,7 @@ class SessionChoosingRules:
     """A session as a practice's rules ask it which of them are on."""
 
     def __init__(self, chosen: ChosenRules) -> None:
-        self.rules_chosen = chosen
+        self.rules = chosen
 
 
 with description("a fidelity's rules in a session"):

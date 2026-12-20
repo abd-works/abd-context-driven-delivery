@@ -11,6 +11,7 @@ from space.kanban.graph_view_examples import (
     session_of,
 )
 from story_test import but_, given, scenario, story, then, when
+from space.session.spec_support.guidance_presses import press
 
 STEP_STORY_THEN_LINE = 17
 
@@ -32,7 +33,7 @@ with story("Filter Step Callouts By Practice"):
             seed_checkout_flow_with_graph_files(self)
             session_of(self).graph_trees()
         with when("the Person views the shared story test with Clean Engineering turned off"):
-            session_of(self).toggle_guidance(part="practice", name="clean_engineering")
+            press(session_of(self), "practice", "clean_engineering")
             steps = self.data_of(session_of(self).file(path=STEP_STORY, rules=True, follows_selection=True))["steps"]
             self.reached = callouts_by_line(steps)
         with then("the Then's line carries CHECKOUT_TICKET"):
