@@ -6,8 +6,9 @@ choose_session_practices_and_overlays_in_chat_bar_story.test.md (List Available 
 Overlay Icons).
 Map: .context/story-map.md#e-choose-session-practices-and-overlays-in-chat-bar.
 
-Steps reach the session's pattern overlays only through the namespace a tier hands them (`world.PatternOverlays`), so the domain spec and the cdd tools
-spec replay the same steps. Display Overlay Icons is drawn by the chat bar's TypeScript, whose story tests were removed
+Steps reach the session's pattern overlays only through the namespaces a tier hands them (`world.PatternOverlays` to read
+them, `world.PatternOverlay` to lay one on or take it off), so the domain spec and the cdd tools spec replay the same
+steps. Display Overlay Icons is drawn by the chat bar's TypeScript, whose story tests were removed
 (commit 8c56ab052); its icons come from the pattern overlays the Thens here assert.
 """
 
@@ -97,7 +98,8 @@ def _(s):
 
     @s.when("the Person chooses lern_domain_driven as an overlay of checkout-flow")
     def _(world):
-        world.choices = every_of(world, world.PatternOverlays.load(CHECKOUT_FLOW.name).choose(names=[LERN]))
+        world.PatternOverlay.load(CHECKOUT_FLOW.name, LERN).apply(is_applied=True)
+        world.choices = every_of(world, world.PatternOverlays.load(CHECKOUT_FLOW.name).show())
 
     @s.then("checkout-flow's overlay choices show lern_domain_driven chosen")
     def _(world):
@@ -117,7 +119,8 @@ def _(s):
 
     @s.when("the Person also chooses cdd_architecture")
     def _(world):
-        world.choices = every_of(world, world.PatternOverlays.load(CHECKOUT_FLOW.name).choose(names=[LERN, ARCHITECTURE]))
+        world.PatternOverlay.load(CHECKOUT_FLOW.name, ARCHITECTURE).apply(is_applied=True)
+        world.choices = every_of(world, world.PatternOverlays.load(CHECKOUT_FLOW.name).show())
 
     @s.then("checkout-flow's overlay choices show lern_domain_driven and cdd_architecture chosen")
     def _(world):
@@ -133,7 +136,8 @@ def _(s):
 
     @s.when("the Person takes lern_domain_driven out of checkout-flow's overlays")
     def _(world):
-        world.choices = every_of(world, world.PatternOverlays.load(CHECKOUT_FLOW.name).choose(names=[ARCHITECTURE]))
+        world.PatternOverlay.load(CHECKOUT_FLOW.name, LERN).apply(is_applied=False)
+        world.choices = every_of(world, world.PatternOverlays.load(CHECKOUT_FLOW.name).show())
 
     @s.then("checkout-flow's overlay choices show only cdd_architecture chosen")
     def _(world):
@@ -145,12 +149,11 @@ def _(s):
     @s.given("checkout-flow's session has its graph open with no overlays")
     def _(world):
         world.project.seed_session(CHECKOUT_FLOW)
-        world.overlays = world.PatternOverlays.load(CHECKOUT_FLOW.name)
         world.graph = world.Ticket.load(CHECKOUT_FLOW.name).session.graph
 
     @s.when("the Person chooses lern_domain_driven as an overlay of checkout-flow")
     def _(world):
-        world.overlays.choose(names=[LERN])
+        world.PatternOverlay.load(CHECKOUT_FLOW.name, LERN).apply(is_applied=True)
 
     @s.then("checkout-flow's graph applies lern_domain_driven")
     def _(world):
@@ -165,7 +168,7 @@ def _(s):
 
     @s.when("the Person chooses astrology as an overlay of checkout-flow")
     def _(world):
-        world.refused = refusal_of(lambda: world.PatternOverlays.load(CHECKOUT_FLOW.name).choose(names=[NO_PATTERN]))
+        world.refused = refusal_of(lambda: world.PatternOverlay.load(CHECKOUT_FLOW.name, NO_PATTERN).apply(is_applied=True))
 
     @s.then("the choice is refused, naming astrology as no pattern")
     def _(world):

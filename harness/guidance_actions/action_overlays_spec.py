@@ -106,13 +106,13 @@ with description("an action command that names pattern overlays"):
 
     with context("with no word naming them, on a session whose ticket chose the architecture"):
         # One project for the context, whose checkout's graph is read once for every action's answer; each example
-        # chooses the architecture again, so one whose call cleared it cannot pass the next.
+        # lays the architecture on again, so one whose call cleared it cannot pass the next.
         with before.all:
             self.chosen, self.chosen_session, chosen_file = project_with_session()
             self.arguments = {"guidance": FIDELITIES, "session": chosen_file}
 
         with before.each:
-            self.chosen_session.pattern_overlays.choose(["cdd_architecture"])
+            self.chosen_session.pattern_overlays["cdd_architecture"].apply()
 
         with it("should hold generate's agent to the architecture's rules"):
             expect(answered(self.chosen, Generate, Generate.generate, self.arguments)).to(contain(ARCHITECTURE))

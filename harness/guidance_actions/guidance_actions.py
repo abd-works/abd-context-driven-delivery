@@ -448,9 +448,18 @@ class WorkList:
 
     def take(self, command: GuidanceCommand) -> None:
         """Work on the guidance command names, read once into the practices and fidelities of the action's set. The
-        overlays the command names are chosen on the session first, so the action runs with them."""
+        overlays the command names are laid on the session first, in place of those applied, so the action runs with
+        them: each pattern pressed by its own *PatternOverlay*, only when not already as asked, after every name is
+        found, so a name that is no pattern is refused with NotAPatternError before any is laid on or taken off."""
         if command.overlays is not None and self._session is not None:
-            self._session.pattern_overlays.choose(list(command.overlays))
+            overlays = self._session.pattern_overlays
+            named = [overlays[name] for name in command.overlays]
+            for overlay in overlays.every:
+                if overlay.applied and overlay.name not in command.overlays:
+                    overlay.apply(False)
+            for overlay in named:
+                if not overlay.applied:
+                    overlay.apply(True)
         argument = GuidanceArgument(command, self.practice_set)
         self.worked_on = command.written
         self._listed = None

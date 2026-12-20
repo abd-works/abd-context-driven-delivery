@@ -54,7 +54,7 @@ function chatWithOverlays(on: TestOn) {
     if (tool === 'board.overview') return answer(OVERVIEW)
     if (tool === 'pattern-overlays.show') return answer(sent.length ? AFTER_THE_PRESS : READ_BY_THE_BAR)
     if (tool === 'session.guidance_selection_after') return new Promise(() => undefined)
-    if (tool === 'pattern-overlay.apply' || tool === 'pattern-overlays.choose') {
+    if (tool === 'pattern-overlay.apply') {
       sent.push({ tool, args })
       return answer(AFTER_THE_PRESS.every[0])
     }

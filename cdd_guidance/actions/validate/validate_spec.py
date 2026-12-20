@@ -136,8 +136,8 @@ def _report_of(guidance: list[str], overlays: tuple[str, ...] = (), **asked) -> 
     project = ThrowawayProject()
     try:
         action = Validate(session=ToolCall(project=project.root).session)
-        if overlays:
-            action.session.pattern_overlays.choose(list(overlays))
+        for name in overlays:
+            action.session.pattern_overlays[name].apply()
         return action.validate(guidance=guidance, **asked)
     finally:
         project.close()

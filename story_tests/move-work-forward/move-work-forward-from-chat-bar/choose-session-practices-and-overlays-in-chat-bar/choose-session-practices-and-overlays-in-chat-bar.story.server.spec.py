@@ -1,5 +1,5 @@
 """Choose Session Practices And Overlays In Chat Bar at the server tier: the shared scenarios through the cdd tools
-pattern-overlays.show and pattern-overlays.choose, on a cdd server started on a throwaway project."""
+pattern-overlays.show and pattern-overlay.apply, on a cdd server started on a throwaway project."""
 
 from space.kanban.session_board_tiers import ServerTier
 from space.kanban.story_test import load_shared, replay

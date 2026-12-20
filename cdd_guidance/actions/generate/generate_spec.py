@@ -133,7 +133,7 @@ with description("a generate action on practice guidance") as self:
         with context("whose session overlays a pattern"):
             with before.each:
                 session = Sessions(self.project).current()
-                session.pattern_overlays.choose(["lern_domain_driven"])
+                session.pattern_overlays["lern_domain_driven"].apply()
                 self.prose = _expanded_generate(_made_for(self.project), {"guidance": ["stories-story-map"]}).instructions
 
             with it("should record the pattern in the patterns file of the folder it writes"):
@@ -266,7 +266,7 @@ with description("a generate action on practice guidance") as self:
             with before.each:
                 ContextConfig(self.project).update(practice_folders={"stories": "harness/**/.context"})
                 session = Sessions(self.project).current()
-                session.pattern_overlays.choose(["lern_domain_driven"])
+                session.pattern_overlays["lern_domain_driven"].apply()
 
             with it("should still answer, leaving the patterns of that folder to the agent"):
                 prose = _expanded_generate(_made_for(self.project), {"guidance": ["stories-story-map"]}).instructions

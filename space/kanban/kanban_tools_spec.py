@@ -228,6 +228,12 @@ def _applied(project: ProjectTools) -> list[str]:
     return sorted(overlay["name"] for overlay in project.call("pattern-overlays.show", session=session_file_of("pet-visits"))["every"] if overlay["applied"])
 
 
+def _only_architecture(project: ProjectTools) -> None:
+    """pet-visits' session laying cdd_architecture alone on its graph, each pattern pressed by its own chip."""
+    project.call("pattern-overlay.apply", session=session_file_of("pet-visits"), name="lern_domain_driven", is_applied=False)
+    project.call("pattern-overlay.apply", session=session_file_of("pet-visits"), name="cdd_architecture", is_applied=True)
+
+
 with description("the board tools") as self:
     with before.each:
         self.project = ProjectTools.fresh()
@@ -666,14 +672,14 @@ with description("the board tools") as self:
         # (session.pattern_overlays), reached by the ticket's session.json; pet-visits' session is the one they work in.
         with context("that overlays a pattern nobody registered on a session's graph"):
             with it("should refuse it, naming the pattern and the patterns there are"):
-                choosing = lambda: self.project.call("pattern-overlays.choose", session=session_file_of("pet-visits"), names=["no_such_pattern"])
+                choosing = lambda: self.project.call("pattern-overlay.apply", session=session_file_of("pet-visits"), name="no_such_pattern", is_applied=True)
                 expect(choosing).to(raise_error(NotAPatternError, contain("no_such_pattern", "lern_domain_driven")))
 
         # (S) Person --> Choose Session Practices And Overlays: a press on a pattern's chip, in the guidance panel or the
         # chat bar, lays that pattern alone on or takes it off, so a press in one window never undoes another window's choice.
         with context("that presses a pattern's chip while another pattern is applied"):
             with before.each:
-                self.project.call("pattern-overlays.choose", session=session_file_of("pet-visits"), names=["cdd_architecture"])
+                _only_architecture(self.project)
 
             with it("should lay a pattern not applied beside the one applied"):
                 self.project.call("pattern-overlay.apply", session=session_file_of("pet-visits"), name="lern_domain_driven", is_applied=True)
@@ -695,7 +701,7 @@ with description("the board tools") as self:
         # in the folder picked.
         with context("that adds a pattern's folder"):
             with before.each:
-                self.project.call("pattern-overlays.choose", session=session_file_of("pet-visits"), names=["cdd_architecture"])
+                _only_architecture(self.project)
 
             with it("should lay the pattern the folder keeps beside the one applied"):
                 self.project.call("pattern-overlays.add_from_folder", session=session_file_of("pet-visits"), folder=str(PATTERNS_FOLDER / "lern_domain_driven"))

@@ -28,7 +28,8 @@ def _session(project: Path, overlays: list[str]):
     """A session of project overlaying overlays, and the session word a call names it by."""
     (project / ".git").mkdir()
     session = Sessions(project).create("models", project)
-    session.pattern_overlays.choose(overlays)
+    for name in overlays:
+        session.pattern_overlays[name].apply()
     return session, f"session={(project / '.sessions' / 'models' / 'session.json').as_posix()}"
 
 
@@ -50,7 +51,7 @@ with description("an action in a session that overlays its project's own pattern
             expect(self.session.pattern_overlays.names).to(contain("acme_domain_driven"))
 
         with it("should refuse the pattern the project disables"):
-            expect(lambda: self.session.pattern_overlays.choose(["lern_domain_driven"])).to(raise_error(NotAPatternError))
+            expect(lambda: self.session.pattern_overlays["lern_domain_driven"].apply()).to(raise_error(NotAPatternError))
 
         with it("should hold the agent to the pattern's shared rules"):
             expect(self.generate.brief.overlay_rules()).to(contain("root-saves-itself"))

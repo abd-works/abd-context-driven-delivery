@@ -81,6 +81,7 @@ class DomainTier:
             Comments=Comments,
             Comment=Comment,
             PatternOverlays=SimpleNamespace(load=lambda session: sessions.named(session).pattern_overlays),
+            PatternOverlay=SimpleNamespace(load=lambda session, name: sessions.named(session).pattern_overlays[name]),
             sessions=sessions,
             Validate=lambda: Validate(sessions.current()),
             Generate=lambda: Generate(sessions.current()),
@@ -151,6 +152,7 @@ class ServerTier:
             Comments=CommentsTools(cdd),
             Comment=CommentTools(cdd),
             PatternOverlays=PatternOverlaysTools(cdd),
+            PatternOverlay=PatternOverlayTools(cdd),
             Board=BoardTools(cdd),
             Stage=StageTools(cdd),
             Ticket=TicketTools(cdd),
@@ -573,6 +575,31 @@ class PatternOverlaysHandle:
         if operation.startswith("_"):
             raise AttributeError(operation)
         return lambda **arguments: self._cdd.call(f"pattern-overlays.{operation}", session=self.session_file, **arguments)
+
+
+class PatternOverlayTools:
+    """The pattern-overlay tools: each takes the session by its session.json and the pattern by its name."""
+
+    def __init__(self, cdd: CddTools) -> None:
+        self._cdd = cdd
+
+    def load(self, session: str, name: str) -> PatternOverlayHandle:
+        return PatternOverlayHandle(self._cdd, session, name)
+
+
+class PatternOverlayHandle:
+    """One pattern a session can lay on its graph, by the session's name and the pattern's. Each operation is the
+    pattern-overlay tool of its name, called with the session's session.json and the pattern's name."""
+
+    def __init__(self, cdd: CddTools, session: str, name: str) -> None:
+        self._cdd = cdd
+        self.session_file = f".sessions/{session}/session.json"
+        self.name = name
+
+    def __getattr__(self, operation: str) -> Any:
+        if operation.startswith("_"):
+            raise AttributeError(operation)
+        return lambda **arguments: self._cdd.call(f"pattern-overlay.{operation}", session=self.session_file, name=self.name, **arguments)
 
 
 class CommentTools:

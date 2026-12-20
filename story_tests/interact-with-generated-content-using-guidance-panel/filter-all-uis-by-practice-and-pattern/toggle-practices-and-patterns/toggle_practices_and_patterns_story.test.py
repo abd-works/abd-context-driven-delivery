@@ -50,8 +50,11 @@ def overlays_of(page: GuidancePageProject) -> list[dict]:
 
 
 def choose_patterns(page: GuidancePageProject, *patterns: str) -> list[dict]:
-    """What the session answers once the patterns named are the only ones on, as the chat bar's chips choose them."""
-    return page.ask(page.repository, "pattern-overlays.choose", {"session": SESSION, "names": list(patterns)})["every"]
+    """What the session answers once the patterns named are the only ones on, each pressed on or off by its own chip."""
+    for overlay in overlays_of(page):
+        if overlay["applied"] != (overlay["name"] in patterns):
+            page.ask(page.repository, "pattern-overlay.apply", {"session": SESSION, "name": overlay["name"], "is_applied": overlay["name"] in patterns})
+    return overlays_of(page)
 
 
 def toggle_pattern(page: GuidancePageProject, pattern: str) -> list[dict]:

@@ -161,7 +161,7 @@ with story("Generate With Overlay Rules"):
     with scenario("Hold each action's agent to the overlays the ticket chose"):
         with given("checkout-flow's session overlays cdd_architecture, chosen on its ticket"):
             self.project, session, self.session_file = project_with_session()
-            session.pattern_overlays.choose(["cdd_architecture"])
+            session.pattern_overlays["cdd_architecture"].apply()
         with when("the Agent satisfies, iterates, sketches, grills or diagnoses stories-acceptance-tests with no overlays word"):
             arguments = {"guidance": FIDELITIES, "session": self.session_file}
             self.answers = [answered(self.project, action, recipe, arguments) for action, recipe in ((Satisfy, Satisfy.satisfy), (Iterate, Iterate.iterate), (Sketch, Sketch.sketch), (GrillContext, GrillContext.grill))]
@@ -171,7 +171,7 @@ with story("Generate With Overlay Rules"):
     with scenario("Keep the ticket's overlays when the overlays value holds no name"):
         with given("checkout-flow's session overlays cdd_architecture, chosen on its ticket"):
             self.project, session, self.session_file = project_with_session()
-            session.pattern_overlays.choose(["cdd_architecture"])
+            session.pattern_overlays["cdd_architecture"].apply()
         with when("the Agent generates stories-acceptance-tests sending an overlays value that is empty or only spaces, as an argument or typed as overlays="):
             sent = [{"guidance": FIDELITIES, "session": self.session_file, "overlays": value} for value in ("", "  , ")]
             sent.append({"guidance": f"{' '.join(FIDELITIES)} session={self.session_file} overlays="})
