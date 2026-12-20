@@ -2547,13 +2547,17 @@ class PracticeRuleRun:
         after a check after an edit, only the not yet run node rules of the nodes read from the files it read, and every other
         rule not yet run stays not yet run for the catch-up to run in the background: the first check after a restart run the rules of
         25,339 Clean Engineering nodes and 18 checks over the whole practice, and an edited_only validate of two files
-        took 92 s (card 369967716e8d); or the batch the catch-up runs."""
+        took 92 s (card 369967716e8d); or the batch the catch-up runs. In an after-edit check's rules stage it stops part
+        way for a call that comes to wait for the graph's reads (``GraphBuild.give_way_inside_step``), before each rule
+        over the whole practice and each node, marking nothing run, so the next build runs it again from the start."""
         practice = self._part.practice
         not_run = RulesNotRun(self._part.root)
         checks = list(practice.reading.checks().values())
         if not checks:
             not_run.all_run()
             return
+        build = self._part.graph.build
+        build.give_way_inside_step()
         practice.reading.rules_about_to_run()
         context = RuleCheckContext(practice)
         whole = [check for check in checks if check.checks_whole_practice]
@@ -2565,6 +2569,7 @@ class PracticeRuleRun:
             self._forget_found(reached, {check.slug for check in run}, kept)
             self._keep_found(reach, kept)
         for index, check in enumerate(run, start=1):
+            build.give_way_inside_step()
             report_progress(f"{practice.key} · rule {check.slug} · {index}/{len(run)}")
             for finding in check.check_practice(context):
                 finding.node.rules.record(check, finding)
@@ -2670,11 +2675,14 @@ class PracticeRuleRun:
         nodes = self._part.nodes()
         checked = nodes if reached is None else [node for node in nodes if id(node) in reached]
         key = self._part.practice.key
+        build = self._part.graph.build
         for index, node in enumerate(checked, start=1):
+            build.give_way_inside_step()
             report_progress(f"{key} · rules · {index}/{len(checked)} · {node.type} {node.name}")
             self._check_node(node, context, covering, None)
         if reached is not None and both:
             for node in self._carrying(nodes, reached, both):
+                build.give_way_inside_step()
                 self._check_node(node, context, covering, both)
 
     def _carrying(self, nodes: list[Node], reached: set[int], slugs: set[str]) -> list[Node]:

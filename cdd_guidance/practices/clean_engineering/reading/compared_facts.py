@@ -84,7 +84,9 @@ class ComparedFacts:
         """Record, in their order, the parts a read that ran no rule left waiting (``PARTS_WAITING``), now that the rules
         that read their facts are about to run: a run of the rules that reads no file, as each after a graph opened by
         names read its files, otherwise ran with none of them recorded, and found no copy at all (card e44671887e4f).
-        Each compares only what changed since it last ran when it keeps the operations it compares (*KeptOperations*)."""
+        Each compares only what changed since it last ran when it keeps the operations it compares (*KeptOperations*).
+        Each part is taken off the waiting once recorded, so an after-edit check's step that a waiting call stops between
+        parts (``GraphBuild.give_way_inside_step``) records only those left the next time."""
         waiting = self._waiting()
         if not waiting:
             return
@@ -92,8 +94,10 @@ class ComparedFacts:
         build = self._reading.graph.build
         for part, made in self._parts(lambda: build.change_so_far(self._reading.practice)):
             if part.__name__ in waiting:
+                build.give_way_inside_step()
                 made().record()
-        self._keep_waiting(set())
+                waiting.discard(part.__name__)
+                self._keep_waiting(waiting)
 
     def left_after(self, edited: "ChangeSoFar") -> None:
         """Leave to the next read each part that reads what edited, an edit of a class made on the graph itself, changed,
