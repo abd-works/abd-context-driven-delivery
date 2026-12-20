@@ -46051,3 +46051,63 @@ Traceback (most recent call last):
   File "C:\dev\abd-cdd-graph-fixes-live\space\session\fix_sending.py", line 151, in chosen_chat
     raise NoChatChosenError(self._chosen)
 space.session.fix_sending.NoChatChosenError: Pick the chat to send to in the chat list first.
+2026-12-20T06:53:24Z session.file PathOutsideRootsError: C:\dev\abd-context-driven-delivery-worktrees\overlay-migrate-b1b26c\.sessions\overlay-patterns-and-session-chat-migration\robot-brief.md is outside the session's roots
+Traceback (most recent call last):
+  File "C:\dev\abd-cdd-graph-fixes-live\harness\mcp\mcp_server.py", line 1043, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes-live\harness\mcp\mcp_server.py", line 629, in answer
+    return published.answer(call)
+           ~~~~~~~~~~~~~~~~^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes-live\harness\agent_tools\agent_tools.py", line 1114, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes-live\harness\agent_tools\agent_tools.py", line 931, in on_subject
+    return self._operation(found, **arguments, **({SERVED_CALL: call} if self._takes_call else {}))
+           ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes-live\space\session\session.py", line 169, in file
+    return SessionFile(self, path, RuleReads(rules, cross_file, folds), FileViewFilter(self, follows_selection))
+  File "C:\dev\abd-cdd-graph-fixes-live\space\session\files\session_file.py", line 226, in __init__
+    self._text = session.session_files.read(path)
+                 ~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes-live\space\session\files\session_files.py", line 363, in read
+    return self._from_project.read(path)
+           ~~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes-live\space\session\files\file_manager.py", line 420, in read
+    target = self._inside(path)
+  File "C:\dev\abd-cdd-graph-fixes-live\space\session\files\file_manager.py", line 487, in _inside
+    return self._within_roots(path, (self._workpath / path).resolve())
+           ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes-live\space\session\files\file_manager.py", line 493, in _within_roots
+    raise PathOutsideRootsError(path)
+space.session.files.file_manager.PathOutsideRootsError: C:\dev\abd-context-driven-delivery-worktrees\overlay-migrate-b1b26c\.sessions\overlay-patterns-and-session-chat-migration\robot-brief.md is outside the session's roots
+2026-12-20T06:53:24Z session.file PathOutsideRootsError: C:\dev\abd-context-driven-delivery-worktrees\overlay-migrate-b1b26c\.sessions\overlay-patterns-and-session-chat-migration\robot-brief.md is outside the session's roots
+Traceback (most recent call last):
+  File "C:\dev\abd-cdd-graph-fixes-live\harness\mcp\mcp_server.py", line 1043, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes-live\harness\mcp\mcp_server.py", line 629, in answer
+    return published.answer(call)
+           ~~~~~~~~~~~~~~~~^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes-live\harness\agent_tools\agent_tools.py", line 1114, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes-live\harness\agent_tools\agent_tools.py", line 931, in on_subject
+    return self._operation(found, **arguments, **({SERVED_CALL: call} if self._takes_call else {}))
+           ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes-live\space\session\session.py", line 169, in file
+    return SessionFile(self, path, RuleReads(rules, cross_file, folds), FileViewFilter(self, follows_selection))
+  File "C:\dev\abd-cdd-graph-fixes-live\space\session\files\session_file.py", line 226, in __init__
+    self._text = session.session_files.read(path)
+                 ~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes-live\space\session\files\session_files.py", line 363, in read
+    return self._from_project.read(path)
+           ~~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes-live\space\session\files\file_manager.py", line 420, in read
+    target = self._inside(path)
+  File "C:\dev\abd-cdd-graph-fixes-live\space\session\files\file_manager.py", line 487, in _inside
+    return self._within_roots(path, (self._workpath / path).resolve())
+           ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes-live\space\session\files\file_manager.py", line 493, in _within_roots
+    raise PathOutsideRootsError(path)
+space.session.files.file_manager.PathOutsideRootsError: C:\dev\abd-context-driven-delivery-worktrees\overlay-migrate-b1b26c\.sessions\overlay-patterns-and-session-chat-migration\robot-brief.md is outside the session's roots
