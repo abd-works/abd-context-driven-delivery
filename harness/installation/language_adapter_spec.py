@@ -36,6 +36,7 @@ from harness.installation.language_adapter import (  # noqa: E402
     MissingIdentityError,
     NodeClassNotNamedByPlace,
     PublishedSchema,
+    ToolsetNameSharedError,
 )
 from harness.agent_tools import agent_tool, agent_toolset  # noqa: E402
 from harness.mcp.mcp_annotations import mcp  # noqa: E402
@@ -367,9 +368,31 @@ with description("a language adapter"):
                 finally:
                     setattr(ticket_class, _IDENTITY_FLAG, named)
 
+        with context("beside another toolset of the same class name in another module"):
+            with it("should refuse, naming both with their modules, since one client would otherwise replace the other unwritten"):
+                from cdd_guidance.practices.stories.model.story_map import Scenario
+
+                @agent_toolset
+                class Stage(Scenario):
+                    pass
+
+                first = Stage
+
+                @agent_toolset
+                class Stage(Scenario):  # noqa: F811
+                    pass
+
+                first.__module__ = "session.stage"
+                Stage.__module__ = "space.kanban.stage"
+                out = Path(SPEC_FOLDERS.made(prefix="language-adapter-same-name-"))
+                adapters = LanguageAdapters.into(InstallTarget(IdeLayout("Claude"), out), RepositoryToolsets(_REPO))
+                adapters.record(ToolsetReference.of(first).made())
+                adapters.record(ToolsetReference.of(Stage).made())
+                expect(adapters.write_all).to(raise_error(ToolsetNameSharedError, contain("Stage", "session.stage", "space.kanban.stage")))
+
         with description("its connection"):
             with before.all:
-                self.connection = (self.root / "cdd-connection.ts").read_text(encoding="utf-8")
+                self.connection =(self.root / "cdd-connection.ts").read_text(encoding="utf-8")
 
             with it("should be one class that carries every call"):
                 expect(self.connection).to(contain("export class CddConnection {"))

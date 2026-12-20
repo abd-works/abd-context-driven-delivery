@@ -229,6 +229,14 @@ class MissingIdentityError(ValueError):
         super().__init__(f"{toolset_name} loads one object by name; annotate its class @identity(<field>), one field for each argument of its loader")
 
 
+class ToolsetNameSharedError(ValueError):
+    """Two annotated toolsets of one class name in different modules: the writer finds a toolset by its class name, so one client would replace the other unwritten."""
+
+    def __init__(self, first: type, second: type) -> None:
+        self.first, self.second = first, second
+        super().__init__(f"two toolsets are both named {first.__name__}: {first.__module__}.{first.__qualname__} and {second.__module__}.{second.__qualname__}; rename one, since a client is written and imported by its class name")
+
+
 class PublishedSchema:
     """One argument's published JSON Schema, as TypeScript reads it."""
 
@@ -1808,7 +1816,16 @@ class LanguageAdapters(InstallPlace):
         note = _STYLE_NOTE.format(source="the installer")
         return f"{note}\n{(_TEMPLATES / file_name).read_text(encoding='utf-8')}"
 
+    def _refuse_shared_names(self) -> None:
+        seen: dict[str, type] = {}
+        for toolset in self._recorded:
+            kind = type(toolset)
+            held = seen.setdefault(kind.__name__, kind)
+            if held is not kind:
+                raise ToolsetNameSharedError(held, kind)
+
     def _typescript_toolsets(self) -> dict[str, TypeScriptToolset]:
+        self._refuse_shared_names()
         folders = {type(toolset).__name__: self.relative_folder(toolset.install_folder) for toolset in self._recorded}
         self._places = places = GeneratedPlaces(self.path / _FOLDER / _TYPESCRIPT, self._generated_folders(folders))
         peers: dict[str, TypeScriptToolset] = {}
