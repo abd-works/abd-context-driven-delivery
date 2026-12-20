@@ -10,7 +10,7 @@ import threading
 import time
 import zlib
 from pathlib import Path
-from typing import Literal, TypedDict
+from typing import TYPE_CHECKING, Literal, TypedDict
 from urllib.parse import quote
 
 from harness.agent_tools import agent_toolset
@@ -22,6 +22,9 @@ from harness.mcp.mcp_annotations import idempotent, long_call, mcp, waits_for_ne
 from harness.process.lock_file import LockFile
 from harness.agent_tools.chat_pointer import ChatPointer
 from harness.agent_tools.tool_call import ToolCall
+
+if TYPE_CHECKING:
+    from harness.chat.comments import Comments
 
 # An idle chat's mod checks in this often; one that works checks in every second.
 IDLE_CHECK_IN_SECONDS = 5
@@ -533,6 +536,18 @@ class Chat:
     @property
     def is_connected(self) -> bool:
         return self.clock() - self._state.get("seen", 0) < CHAT_GONE_SECONDS
+
+    @property
+    def own_folder(self) -> Path:
+        """The chat's own folder, where its state, its messages and its comments are kept."""
+        return self._folder
+
+    @property
+    def comments(self) -> Comments:
+        """The comments a person wrote for the chat, on any pane, kept in its own folder."""
+        from harness.chat.comments import Comments
+
+        return Comments(self)
 
     @property
     def silent_seconds(self) -> float | None:

@@ -19,8 +19,23 @@ if TYPE_CHECKING:
 NamedPaths = list[str] | str | None
 
 
+class _FileText(Protocol):
+    """A file of a session as it reads now: its text, and whether it is there at all."""
+
+    @property
+    def text(self) -> str:
+        """The file's text; empty for a file that is not there."""
+
+    @property
+    def exists(self) -> bool:
+        """Whether the file is there."""
+
+
 class _SessionFiles(Protocol):
-    """The files under a session's root, which the session finds for guidance."""
+    """The files under a session's root, which the session finds for guidance, and reads for the comments on them."""
+
+    def read(self, path: str) -> _FileText:
+        """The file at path, named from the project, as it reads now."""
 
     def find(self, pattern: str) -> list[Path]:
         """Each file under the session's root that the glob pattern matches."""
@@ -37,6 +52,9 @@ class _SessionPaths(Protocol):
 
     def path_named(self, named: str | Path) -> Path:
         """The path a call names, read from the session's project."""
+
+    def from_project(self, path: Path | str) -> str:
+        """path, named from the session's project."""
 
 
 class _InjectedRules(Protocol):
@@ -88,6 +106,50 @@ class _SessionGraph(Protocol):
     def read_again(self, files: list[Path]) -> None:
         """Read again exactly files, which the call has just written, waiting while another call changes the graph."""
 
+    def node_at(self, practice: str, path: str) -> object | None:
+        """The node of practice at path, as every pane names it, typed as *Node* only inside harness/graph; none when no
+        node is at it now."""
+
+
+class _FixSending(Protocol):
+    """How the repository sends a chat its fixes: into its prompt for the person to send, or straight to it."""
+
+    @property
+    def kind(self) -> str:
+        """The kind of command a fix goes to a chat as."""
+
+
+class _Sessions(Protocol):
+    """Every session of a session's repository, and how they send fixes to a chat."""
+
+    @property
+    def fix_sending(self) -> _FixSending:
+        """How fixes are sent to a chat."""
+
+
+class _BrokenPlace(Protocol):
+    """One place in a file a rule breaks: its lines, the violation, and the words Fix this one comments with."""
+
+    @property
+    def range(self) -> object:
+        """The lines it is on, typed as *Range* only inside harness/chat."""
+
+    @property
+    def violation(self) -> object:
+        """The violation, with the rule it breaks."""
+
+    @property
+    def correction_comment(self) -> str:
+        """What a comment asking for its fix says."""
+
+
+class _CheckedFile(Protocol):
+    """One file of a session, read with the rules it breaks."""
+
+    @property
+    def violations(self) -> Sequence[_BrokenPlace]:
+        """Each place in the file a rule breaks."""
+
 
 class _SessionFilter(Protocol):
     """The three areas a session works in: what its work changes, what uses that, and what that uses."""
@@ -120,7 +182,8 @@ class WorkedSession(CallSession, Protocol):
     """The session a practice or a guidance action works in: its name and record, the checkout it works in, the folder
     it works in, its paths, which read the document a call names from its project, the files under its root, its log,
     which notes the rules an edit was checked against, the practices it works on, its graph, and the areas it narrows
-    them to."""
+    them to; and what a chat's comments read of it: its files and the rules they break, its nodes, and how it sends a chat
+    its fixes."""
 
     @property
     def name(self) -> str:
@@ -193,6 +256,18 @@ class WorkedSession(CallSession, Protocol):
     @property
     def log(self) -> _SessionLog:
         """The session's log."""
+
+    @property
+    def session_file_from_project(self) -> str:
+        """Its session.json, named from the project, as a comment's prompt names the session it was written in."""
+
+    @property
+    def sessions(self) -> _Sessions:
+        """Every session of its repository, and how they send fixes to a chat."""
+
+    def file(self, path: str, rules: bool = False, cross_file: bool = False) -> _CheckedFile:
+        """The file at path, named from the project, with the rules it breaks when rules is asked; with cross_file, the
+        rules only the whole working copy finds count too."""
 
 
 class SessionFile(Protocol):

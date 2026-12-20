@@ -51,7 +51,9 @@ Reach a Claude Code chat from outside it, send it a command, and keep the commen
 
 // Comments
 + << composition >> comments: Comments
-	// moved here from Session's file_comments
+	// moved here from Session's file_comments; kept in comments.json in own_folder, with no carry-over from the session's file-comments.json
++ own_folder: Path
+	// the chat's own folder, where its state, its messages and its comments are kept
 ---<<loads>>--> ChatPointer
 ---<<reads and writes its state with>>--> JsonFile
 ---<<creates>>--> ChatCommand
@@ -133,8 +135,16 @@ The Comments keep each comment in the chat's own folder, so they stay when a pag
 + [index: int]: Comment
 	// see question 1: the person's model addresses a comment by its place; every caller today addresses it by its anchor
 + count: int
-+ add(node: Node, text: str, selection: Range | None = None, subject: CommentSubject | None = None): Comment
-	// a FileComment on the lines selection names, when given, else a SubjectComment on node, about subject when given (a violation or a ticket); a new comment on the same lines, or the same node and subject, replaces the one there
++ at(anchor: str): Comment
+	// the comment at anchor (decision 29.1: a comment is addressed by its anchor); refused once none is
+	---<<raises>>--> CommentNotFoundError
++ add_on(node: Node, text: str, selection: Range | None = None, subject: CommentSubject | None = None): Comment
+	// a FileComment on the lines selection names, when given, else a SubjectComment on node, about subject when given (a violation or a ticket); a new comment on the same lines, or the same node and subject, replaces the one there; a selection and a subject together are refused. Named add_on, not add, because the published add takes a path (decision 34) and Python has one operation to a name
+	---<<raises>>--> SelectionAndSubjectError
++ add(practice: str, path: str, text: str, start_line: int = 0, end_line: int = 0, subject: str = "", about: str = ""): Comments
+	// the published comments.add (decision 34): finds the node, the innermost node whose lines hold start_line to end_line of the file at path, else the node of practice at path, then add_on
+	---<<raises>>--> NoNodeOnLinesError
+	---<<raises>>--> NoNodeAtPathError
 + version: int
 	// kept from FileComments.version: one number that changes whenever a comment is written, edited, removed or moved along by the chat; 0 while there are none
 + show_after(version: int, wait_seconds: float = COMMENTS_WAIT_SECONDS): Comments
@@ -271,6 +281,23 @@ Raised when a FileComment is sent once its file no longer holds the text it was 
 ------
 + anchor: str
 + path: str
+
+## NoNodeOnLinesError : LookupError
+
+Raised when a comment is asked for on lines no practice reads a node from, such as plain notes: those lines have no node, and a comment is always on one (decision 29.4).
+
++ NoNodeOnLinesError(anchor: str)
+------
++ anchor: str
+
+## SelectionAndSubjectError : ValueError
+
+Raised when a comment is asked for on a text selection and about a subject at once: a comment is on lines, or about a subject on its node, never both (decision 29.3).
+
++ SelectionAndSubjectError(anchor: str, subject: str)
+------
++ anchor: str
++ subject: str
 
 ## NoNodeAtPathError : LookupError
 
