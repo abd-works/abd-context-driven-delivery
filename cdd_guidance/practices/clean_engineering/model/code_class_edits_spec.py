@@ -74,6 +74,17 @@ PYTHON_ANNOTATED = [
     "        return self.file.name",
 ]
 
+# A class whose fields are class attributes written without an annotation, beside a getter of its own, as Pattern
+# writes `pattern = ""` beside graph_overlay.
+PYTHON_CLASS_ATTRIBUTES = [
+    "class ChangeLog:",
+    '    kind = ""',
+    "",
+    "    @property",
+    "    def name(self) -> str:",
+    "        return self.kind",
+]
+
 # A class whose constructor sets each property it declares from the parameter of that name, as a rendered
 # constructor sets it.
 PYTHON_FIELDS = [
@@ -255,6 +266,16 @@ with description("a class's declaration rendered again for one edit of its class
         with context("that adds a property to a dataclass whose fields are annotations"):
             with it("should declare the property as an annotation"):
                 expect(_changed(PYTHON_ANNOTATED, _member_added(PYTHON_ANNOTATED, "position: int"))).to(equal(["position: int"]))
+
+        # Card 0a1680370efc: ooad-class.new_member of `builds_on: tuple[str, ...] = ()` on Pattern, whose fields are
+        # class attributes beside its getter graph_overlay, wrote a getter raising NotImplementedError, its default lost.
+        with context("that adds a property to a class whose fields are class attributes beside a getter"):
+            with it("should declare the property as a field, not a getter"):
+                expect(_changed(PYTHON_CLASS_ATTRIBUTES, _card_member_added(PYTHON_CLASS_ATTRIBUTES, "names: tuple[str, ...]"))).to(equal(["", "names: tuple[str, ...]"]))
+
+        with context("that adds a property with a default"):
+            with it("should declare the property with its default"):
+                expect(_changed(PYTHON_ANNOTATED, _card_member_added(PYTHON_ANNOTATED, "names: tuple[str, ...] = ()"))).to(equal(["names: tuple[str, ...] = ()"]))
 
         # Card 1d714c1b67d9: ooad-class.new_member of `default: str` on Parameter's card failed to write operation.py:
         # "AttributeError: 'Property' object has no attribute 'note_lines'", the card's own property handed to the

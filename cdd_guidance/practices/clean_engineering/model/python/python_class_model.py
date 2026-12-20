@@ -11,6 +11,7 @@ import warnings
 import io
 import re
 import tokenize
+import textwrap
 from pathlib import Path
 from typing import Iterator, List, Optional
 
@@ -241,9 +242,17 @@ class PythonClass(CodeClass):
 
     def writes_properties_as_getters(self) -> bool:
         """Whether the class writes its properties with ``@property``: it has a getter, and no field it annotates in its
-        body, as a dataclass or a TypedDict does, nor a public one its constructor assigns."""
+        body, as a dataclass or a TypedDict does, nor a public one its constructor assigns, nor a class attribute its body
+        assigns without an annotation, as Pattern's `pattern = ""` beside its getter graph_overlay."""
         has_getter = any(operation.is_property for operation in self.operations)
-        return has_getter and not self.properties and not self.source_facts.assigned_fields()
+        if not has_getter or self.properties or self.source_facts.assigned_fields():
+            return False
+        try:
+            body = ast.parse(textwrap.dedent(self.source_facts.span.text)).body
+        except SyntaxError:
+            return True
+        declared = body[0].body if body and isinstance(body[0], ast.ClassDef) else []
+        return not any(isinstance(statement, ast.Assign) and any(isinstance(target, ast.Name) and not target.id.startswith("_") for target in statement.targets) for statement in declared)
 
     def opening(self, known_names: List[str]) -> List[str]:
         bases = ", ".join(self.language.type_name(base) for base in self.declared_bases(known_names) or (["ABC"] if self.is_contract else []))

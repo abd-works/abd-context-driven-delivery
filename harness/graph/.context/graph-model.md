@@ -480,6 +480,8 @@ The pattern overlays one graph applies. The patterns package registers its patte
 + checks_of(practice: Any, overlays: list[str] | None = None): dict[str, PracticeGraphRule]
 + root_of(overlay: str): Path
 	// what the explorer's overlay_of asks of a folder; apply chooses only registered patterns
+- _with_bases(name: str, patterns: list[PracticeGuidance], seen: tuple[str, ...]): None
+	// Put the pattern called name on patterns after each pattern it builds on, each once; seen are the patterns that build on it, so a pattern that builds on itself through others stops there.
 ---<<creates>>--> PracticeGuidance
 ---<<reads graph_overlay of>>--> GraphOverlay
 ---<<finds the folder of a pattern with>>--> class_folder
