@@ -13,7 +13,7 @@ for _root in (_REPO_ROOT, _REPO_ROOT / "tools"):
 from expects import be_empty, equal, expect
 from mamba import after, before, context, description, it
 
-from harness.chat.chat import Chat, Chats
+from harness.chat.chat import Chat
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 CHAT = "ad6c04ab-chat"
@@ -66,7 +66,7 @@ with description("a chat") as self:
                 expect(self.failures).to(be_empty)
 
             with it("should still be listed"):
-                expect([chat.id for chat in Chats.load().list()]).to(equal([CHAT]))
+                expect([chat.id for chat in Chat.every()]).to(equal([CHAT]))
 
         with context("that has been sent a command"):
             with before.each:

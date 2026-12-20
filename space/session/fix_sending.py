@@ -15,7 +15,7 @@ from harness.agent_tools import agent_toolset
 from harness.agent_tools.thread_waits import THREAD_WAITS
 from harness.agent_tools.agent_tools import agent_tool, noSessionLog, tool_subject
 from harness.agent_tools.tool_call import ToolCall
-from harness.chat.chat import Chat, ChatMessage, Chats
+from harness.chat.chat import Chat, ChatMessage
 from harness.installation.data_class import data_field, language_adapter
 from harness.installation.json_file import JsonFile
 from harness.mcp.mcp_annotations import idempotent, long_call, mcp, waits_for_news
@@ -54,9 +54,8 @@ class FixSending:
     first, off until a person turns it on. Read from the board's file each time, so a choice made in one window holds in
     every other at once."""
 
-    def __init__(self, board_file: Path, chats: Chats) -> None:
+    def __init__(self, board_file: Path) -> None:
         self._file = JsonFile(board_file)
-        self._chats = chats
 
     @classmethod
     @tool_subject
@@ -78,7 +77,7 @@ class FixSending:
     @data_field
     def chats(self) -> list[Chat]:
         """The chats a person can choose, those checking in now, each saying whether it runs a turn."""
-        return self._chats.list()
+        return Chat.every()
 
     @property
     @data_field

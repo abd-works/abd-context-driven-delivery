@@ -198,12 +198,12 @@ export async function queueIsOnlyTalk($: EngineInterface, message: string): Prom
   return (await callTool<{ is_only_talk: boolean }>($, 'queue.is_only_talk', { message })).is_only_talk
 }
 
-/** The chats connected now, as chats.list answers them; it takes no chat, since it lists every chat. */
-export async function chatsList<T>($: EngineInterface): Promise<T[]> {
-  const result = await answerOf($, 'chats.list', {})
+/** The chats connected now, as chat.every answers them; it takes no chat, since it lists every chat. */
+export async function chatEvery<T>($: EngineInterface): Promise<T[]> {
+  const result = await answerOf($, 'chat.every', {})
   const listed = result.content[0]?.text ?? '[]'
   if (result.isError) {
-    throw new QueueCallFailed('chats.list', listed)
+    throw new QueueCallFailed('chat.every', listed)
   }
   return JSON.parse(listed) as T[]
 }

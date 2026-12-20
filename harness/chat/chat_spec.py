@@ -157,7 +157,7 @@ with description("a chat") as self:
             self.looked = []
             self.busy = patch.object(Path, "stat", _waiting_on_a_busy_disk(self.looked, self.chats, Path.stat))
             self.busy.start()
-            self.listed = [chat.id for chat in Chats.load().list()]
+            self.listed = [chat.id for chat in Chat.every()]
 
         with after.each:
             self.busy.stop()
@@ -169,7 +169,7 @@ with description("a chat") as self:
         with before.each:
             Chat.load("silent").check_in(is_busy=False, name="old words")
             CLOCK[0] += FORGOTTEN_SECONDS + 1
-            self.listed = Chats.load().list()
+            self.listed = Chat.every()
 
         with it("should no longer mark it as checked in"):
             expect((self.chats / CHECKED_IN_FOLDER / "silent").exists()).to(equal(False))
@@ -179,11 +179,11 @@ with description("a chat") as self:
                 Chat.load("silent").check_in(is_busy=False, name="new words")
 
             with it("should list it again"):
-                expect([chat.id for chat in Chats.load().list()]).to(equal(["silent"]))
+                expect([chat.id for chat in Chat.every()]).to(equal(["silent"]))
 
     with context("with no chat checked in"):
         with it("should list no chats"):
-            expect(Chats.load().list()).to(be_empty)
+            expect(Chat.every()).to(be_empty)
 
         with it("should refuse a command for a chat that is not connected"):
             expect(lambda: Chat.load(CHAT).send("command", "/actions-validate")).to(raise_error(ChatNotConnectedError))
@@ -235,14 +235,14 @@ with description("a chat") as self:
             (damaged / "chat.json").write_text('{"name": "old", "seen": 1000.0}}', encoding="utf-8")
 
         with it("should list the chat that reads"):
-            expect([chat.id for chat in Chats.load().list()]).to(equal([CHAT]))
+            expect([chat.id for chat in Chat.every()]).to(equal([CHAT]))
 
         with context("that has checked in again"):
             with before.each:
                 Chat.load("damaged-chat").check_in(is_busy=False, name="repo · second words")
 
             with it("should list the chat again"):
-                expect([chat.id for chat in Chats.load().list()]).to(equal([CHAT, "damaged-chat"]))
+                expect([chat.id for chat in Chat.every()]).to(equal([CHAT, "damaged-chat"]))
 
     # Card b11a00a8e062: a cdd server left hung behind the front door kept a chat's chat.json open, and each check-in on
     # the new server retried its read for about 100 s under the chat's check-in lock, so the check-ins arriving every
@@ -268,7 +268,7 @@ with description("a chat") as self:
                 pass
             self.held.stop()
             Chat.load(CHAT).check_in(is_busy=True)
-            expect(Chats.load().list()[0].is_busy).to(equal(True))
+            expect(Chat.every()[0].is_busy).to(equal(True))
 
     # #137: ~/.claude/cdd-chats keeps a folder for every chat that ever checked in, and every board reading parsed each
     # one's state to find the few open. A chat the person archived or closed has no Claude Code process any more.
@@ -287,10 +287,10 @@ with description("a chat") as self:
             self.reading.stop()
 
         with it("should list the live one"):
-            expect([chat.id for chat in Chats.load().list()]).to(equal([CHAT]))
+            expect([chat.id for chat in Chat.every()]).to(equal([CHAT]))
 
         with it("should read the state of none gone long ago"):
-            [chat.name for chat in Chats.load().list()]
+            [chat.name for chat in Chat.every()]
             expect(set(self.read)).to(equal({CHAT}))
 
     # (S) Chat --> Check In With Board
@@ -299,16 +299,16 @@ with description("a chat") as self:
             Chat.load(CHAT).check_in(is_busy=True, name="repo · first words")
 
         with it("should be listed by its id"):
-            expect([chat.id for chat in Chats.load().list()]).to(equal([CHAT]))
+            expect([chat.id for chat in Chat.every()]).to(equal([CHAT]))
 
         with it("should say a turn is running"):
-            expect(Chats.load().list()[0].is_busy).to(equal(True))
+            expect(Chat.every()[0].is_busy).to(equal(True))
 
         with it("should go by the name its mod sent while the app has given it no title"):
-            expect(Chats.load().list()[0].name).to(equal("repo · first words"))
+            expect(Chat.every()[0].name).to(equal("repo · first words"))
 
         with it("should name no folder while its mod has sent none"):
-            expect(Chats.load().list()[0].folder).to(equal(""))
+            expect(Chat.every()[0].folder).to(equal(""))
 
         # The board finds a ticket's chat by the worktree the chat works in.
         with context("from the folder it works in"):
@@ -316,7 +316,7 @@ with description("a chat") as self:
                 Chat.load(CHAT).check_in(is_busy=False, name="repo · first words", folder="C:/dev/repo-checkout-flow")
 
             with it("should name that folder"):
-                expect(Chats.load().list()[0].folder).to(equal("C:/dev/repo-checkout-flow"))
+                expect(Chat.every()[0].folder).to(equal("C:/dev/repo-checkout-flow"))
 
         with context("with a title the app wrote into its transcript, read at a later check-in"):
             with before.each:
@@ -327,7 +327,7 @@ with description("a chat") as self:
                 Chat.load(CHAT).check_in(is_busy=False, name="repo · first words")
 
             with it("should go by the latest title"):
-                expect(Chats.load().list()[0].name).to(equal("Session board handoff review"))
+                expect(Chat.every()[0].name).to(equal("Session board handoff review"))
 
             # The chat keeps the transcript it found, so a later title read does not search the projects folder again.
             with context("that the chat renamed, read at a later check-in after the projects folder moved"):
@@ -340,7 +340,7 @@ with description("a chat") as self:
                     Chat.load(CHAT).check_in(is_busy=False, name="repo · first words")
 
                 with it("should go by the new title from the transcript it kept"):
-                    expect(Chats.load().list()[0].name).to(equal("Renamed review"))
+                    expect(Chat.every()[0].name).to(equal("Renamed review"))
 
             # Card 1994f1f8d0bb: a long chat's transcript reached 423 MB, and reading it whole every half minute held a
             # check-in for a minute on a busy cdd server, so the chat looked gone and sends to it were refused.
@@ -358,7 +358,7 @@ with description("a chat") as self:
                     expect(_read_to()).to(equal(self.whole_lines))
 
                 with it("should keep its title, since the line being written is not whole yet"):
-                    expect(Chats.load().list()[0].name).to(equal("Session board handoff review"))
+                    expect(Chat.every()[0].name).to(equal("Session board handoff review"))
 
                 with context("once that line is whole"):
                     with before.each:
@@ -367,7 +367,7 @@ with description("a chat") as self:
                         Chat.load(CHAT).check_in(is_busy=False, name="repo · first words")
 
                     with it("should go by the title it names"):
-                        expect(Chats.load().list()[0].name).to(equal("Half written"))
+                        expect(Chat.every()[0].name).to(equal("Half written"))
 
         # An idle chat's mod checks in every IDLE_CHECK_IN_SECONDS, and a cdd server restarting, as a repin restarts it,
         # drops the check-ins made while it is down: the chat's mod is still loaded, so a send must still reach it.
@@ -376,7 +376,7 @@ with description("a chat") as self:
                 CLOCK[0] += IDLE_CHECK_IN_SECONDS * 2 + 1
 
             with it("should still be listed"):
-                expect([chat.id for chat in Chats.load().list()]).to(equal([CHAT]))
+                expect([chat.id for chat in Chat.every()]).to(equal([CHAT]))
 
             with it("should take a command sent to it"):
                 Chat.load(CHAT).send("fill", "Comment on ticket main: send me")
@@ -388,7 +388,7 @@ with description("a chat") as self:
                 CLOCK[0] += CHAT_GONE_SECONDS
 
             with it("should leave the list"):
-                expect(Chats.load().list()).to(be_empty)
+                expect(Chat.every()).to(be_empty)
 
             with it("should refuse a command sent to it"):
                 expect(lambda: Chat.load(CHAT).send("fill", "a comment")).to(raise_error(ChatNotConnectedError))

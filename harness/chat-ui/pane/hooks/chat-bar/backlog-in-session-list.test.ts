@@ -81,7 +81,7 @@ function mainChat(on: TestOn, items: unknown[], refused: { start?: string; activ
       return answer(startedTicket(nameOf(String(args.backlog_item))))
     }
     if (tool === 'ticket.activate') return refused.activate ? refusal(refused.activate) : answer(startedTicket(String(args.ticket)))
-    if (tool === 'chats.list') return answer([])
+    if (tool === 'chat.every') return answer([])
     return refusal('not stubbed')
   })
   // The system's folder picker answers the folder the Person picks, or none.

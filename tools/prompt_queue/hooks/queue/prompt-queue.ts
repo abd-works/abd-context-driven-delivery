@@ -12,7 +12,7 @@ import { robotBriefJoin } from './brief-client'
 import { itemAddInterruption, itemAddStep, itemAnswer, itemAssign, itemAttach, itemDone, itemEdit, itemMove, itemRemove, itemReopen, itemSetDecisionOpen, itemSetOpen, itemSetSteps, itemSplit, type AnswerHandled, type AnswerOutcome } from './item-client'
 import { itemStepBack, itemStepDone, itemStepEdit, itemStepMove, itemStepRemove, itemStepReviewDone } from './item-step-client'
 import { askOverConversation } from './ask-over-conversation'
-import { QueueCallFailed, SERVERS, chatsList, queueAcceptReviews, queueChatStarted, queueAskFullRun, queueFlush, queueIsOnlyTalk, queueNewItem, queueRecordLeadRun, queueSendToChat, queueShowWhole, queueHandOut, queueSwitchOff, queueSwitchOn, queueSwitchSubAgentModeOff, queueSwitchSubAgentModeOn, queueCloseChoicesOfRobots, queueSwitchSessionPerRobotOff, ticketClose, type Answered, type HandOut, type HandOutCard, type HandedCard, type ReviewsAccepted } from './queue-client'
+import { QueueCallFailed, SERVERS, chatEvery, queueAcceptReviews, queueChatStarted, queueAskFullRun, queueFlush, queueIsOnlyTalk, queueNewItem, queueRecordLeadRun, queueSendToChat, queueShowWhole, queueHandOut, queueSwitchOff, queueSwitchOn, queueSwitchSubAgentModeOff, queueSwitchSubAgentModeOn, queueCloseChoicesOfRobots, queueSwitchSessionPerRobotOff, ticketClose, type Answered, type HandOut, type HandOutCard, type HandedCard, type ReviewsAccepted } from './queue-client'
 
 const GROUPING_MODEL = 'sonnet'
 const GROUPING_TOKENS = 4096
@@ -368,7 +368,7 @@ function selectedOn(prompts: QueuedPrompt[], chosen: string[]): string[] {
   return prompts.filter(prompt => chosen.includes(prompt.id)).map(prompt => prompt.id)
 }
 
-/** A chat the selected cards may be sent to, as chats.list answers it: its id, and the name the app shows for it. */
+/** A chat the selected cards may be sent to, as chat.every answers it: its id, and the name the app shows for it. */
 export type ChatChoice = { id: string; name: string }
 
 export async function currentQueue($: EngineInterface): Promise<QueueState> {
@@ -1122,10 +1122,10 @@ export async function toggleChatChoices($: EngineInterface): Promise<void> {
   }
   try {
     const own = await $.session.id()
-    const chats = (await chatsList<ChatChoice>($)).filter(chat => chat.id !== own)
+    const chats = (await chatEvery<ChatChoice>($)).filter(chat => chat.id !== own)
     await update($, chatChoices, () => chats.map(chat => ({ id: chat.id, name: chat.name || chat.id })))
   } catch (thrown) {
-    await showFailure($, `No chats to send to: ${reasonOf(thrown)}`, 'Listing the chats with chats.list on the cdd server')
+    await showFailure($, `No chats to send to: ${reasonOf(thrown)}`, 'Listing the chats with chat.every on the cdd server')
   }
 }
 

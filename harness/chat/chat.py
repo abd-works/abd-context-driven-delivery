@@ -310,7 +310,8 @@ class NewChat:
 @language_adapter(language="typescript")
 @agent_toolset
 class Chats:
-    """The Claude Code chats on this machine: list the ones connected now, and open a new one in the Claude app.
+    """The Claude Code chats on this machine: open a new one in the Claude app; *Chat* lists the ones connected now
+    (``Chat.every``).
 
     Every chat runs its own cdd server and the board runs another, so the chats are folders every process can read,
     one a chat; a new chat's link is handed to the opener the chats hold, and a new chat is opened beside the chat that
@@ -334,20 +335,6 @@ class Chats:
         """A new chat on folder with prompt filled in, opened from the chat that asked, when one did."""
         opened_from = Chat(self._folder / self._asking) if self._asking else None
         return NewChat(folder, prompt, opened_from, self._opener)
-
-    @mcp
-    @agent_tool
-    @noSessionLog
-    def list(self) -> list[Chat]:
-        """List the live chats, those whose cdd-board mod has checked in within the last CHAT_GONE_SECONDS: each one's id, the title the app shows for it, whether a turn is running, and the folder it works in. A chat closed in the Claude app stops checking in and leaves the list, freeing any ticket it worked on, though the app may keep its process running."""
-        return [chat for chat in (Chat(folder) for folder in self._checked_in_lately()) if chat.is_connected]
-
-    def _checked_in_lately(self) -> list[Path]:
-        """The folders of the chats that checked in within the time a chat may go without checking in. The folder keeps
-        one for every chat that ever checked in, thousands on a machine used for weeks, so each check-in marks its chat
-        in the folder of recent check-ins instead (*CheckIns*), which holds only the chats seen within a day: a busy
-        disk makes each look at a file slow, and one look per chat ever made held the board for seconds (#137, #212)."""
-        return [self._folder / chat for chat in CheckIns(self._folder).since(Chat.clock() - CHAT_GONE_SECONDS)]
 
     @mcp
     @agent_tool
@@ -413,6 +400,23 @@ class Chat:
     @tool_subject
     def load(cls, chat: str) -> Chat:
         return cls(CHATS_FOLDER.path / chat)
+
+    @classmethod
+    @mcp
+    @agent_tool
+    @noSessionLog
+    def every(cls) -> list[Chat]:
+        """List the live chats, those whose cdd-board mod has checked in within the last CHAT_GONE_SECONDS: each one's id, the title the app shows for it, whether a turn is running, and the folder it works in. A chat closed in the Claude app stops checking in and leaves the list, freeing any ticket it worked on, though the app may keep its process running."""
+        return [chat for chat in (cls(folder) for folder in cls._checked_in_lately()) if chat.is_connected]
+
+    @classmethod
+    def _checked_in_lately(cls) -> list[Path]:
+        """The folders of the chats that checked in within the time a chat may go without checking in. The folder keeps
+        one for every chat that ever checked in, thousands on a machine used for weeks, so each check-in marks its chat
+        in the folder of recent check-ins instead (*CheckIns*), which holds only the chats seen within a day: a busy
+        disk makes each look at a file slow, and one look per chat ever made held the board for seconds (#137, #212)."""
+        chats = CHATS_FOLDER.path
+        return [chats / chat for chat in CheckIns(chats).since(cls.clock() - CHAT_GONE_SECONDS)]
 
     @mcp
     @agent_tool

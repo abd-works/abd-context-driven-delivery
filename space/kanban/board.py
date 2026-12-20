@@ -14,7 +14,7 @@ from harness.agent_tools.agent_tools import agent_tool, noSessionLog, tool_subje
 from harness.agent_tools.thread_waits import THREAD_WAITS
 from harness.agent_tools.tool_call import ToolCall
 from harness.catalog_generator.catalog_examples import CatalogFidelity
-from harness.chat.chat import Chat, Chats
+from harness.chat.chat import Chat
 from harness.apps.app import App
 from harness.guidance.guidance import FidelityGuidance, PracticeGuidance
 from harness.installation.data_class import data_field, identity, language_adapter
@@ -522,7 +522,7 @@ class BoardReads:
 
     @cached_property
     def chats(self) -> list[Chat]:
-        return Chats.load().list()
+        return Chat.every()
 
     @cached_property
     def active_name(self) -> str:

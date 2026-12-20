@@ -3,12 +3,12 @@
 *Chat* is a Claude Code chat reached from outside it, so the session board can see which chats are connected and send one a command; *ChatCommand* is a command a chat takes at its check-in, and *ChatMessage* is a command as the board lists it. A chat holds the *Comments* a person wrote for it on any pane, each a *Comment* on a knowledge graph node: a *FileComment* on a text selection, a *SubjectComment* on a subject a pane names by its path.
 
 - **Purpose:** Let the board drive any connected chat — send it a command and follow that command until the chat has shown and finished it — and keep the comments a person writes for that chat until the chat has worked on them, without the chats and the board sharing a process.
-- **Seam (terms):** Chats, Chat, ChatCommand, ChatMessage, ChatMessages, ChatNotConnectedError, ChatMessageMayBeShowing, Comments, Comment, FileComment, SubjectComment, CommentSubject, CommentState; the MCP operations `chats.open`, `chat.list`, `chat.send`, `chat.messages`, `chat.messages_after`, `chat.remove`, `chat.resend`, `chat.check_in`, `chat.confirm`, `chat.finish`, and the comments' operations (`comments.*`, `comment.*`), which step 4 of card a3aaf73b9434 publishes
+- **Seam (terms):** Chats, Chat, ChatCommand, ChatMessage, ChatMessages, ChatNotConnectedError, ChatMessageMayBeShowing, Comments, Comment, FileComment, SubjectComment, CommentSubject, CommentState; the MCP operations `chats.open`, `chat.every`, `chat.send`, `chat.messages`, `chat.messages_after`, `chat.remove`, `chat.resend`, `chat.check_in`, `chat.confirm`, `chat.finish`, and the comments' operations (`comments.*`, `comment.*`), which step 4 of card a3aaf73b9434 publishes
 - **Dependencies (one-way):** harness/agent_tools (*SessionOpening*, which finds the session a chat's folder has open), harness/installation, harness/mcp, harness/guidance (*WorkedSession*, the session a comment's file is read through), harness/graph (*Node*, which every comment is on)
 
 ## Chats
 
-The Claude Code chats on this machine, and a new one opened in the Claude app through the opener the chats hold. Listing the chats moves to *Chat* (`Chat.list()`).
+The Claude Code chats on this machine, and a new one opened in the Claude app through the opener the chats hold. Listing the chats moves to *Chat* (`Chat.every()`).
 
 + Chats(folder: Path, opener: ChatOpener, asking: str = "")
 ------
@@ -35,7 +35,7 @@ Reach a Claude Code chat from outside it, send it a command, and keep the commen
 + is_connected: bool
 
 // Listing the Chats
-+ {static} list(): list[Chat]
++ {static} every(): list[Chat]
 	// from Claude's list of chats: the chats folder's check-in marks, never every chat folder ever made; replaces Chats.list
 + {static} load(chat: str): Chat
 

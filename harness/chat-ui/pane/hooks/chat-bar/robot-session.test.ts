@@ -71,7 +71,7 @@ function leadChat(on: TestOn) {
     if (tool === 'backlog-item.start') return answer(openedTicket(String(args.backlog_item).toLowerCase().replace(/ /g, '-')))
     if (tool === 'ticket.activate') return answer(openedTicket(String(args.ticket)))
     if (tool === 'bot.open_session' || tool === 'queue.switch_session_per_robot_on') return answer({ ok: true })
-    if (tool === 'chats.list') return answer([])
+    if (tool === 'chat.every') return answer([])
     return { value: { content: [{ type: 'text', text: 'not stubbed' }], isError: true } }
   })
   on('process.run', () => ({ value: { exitCode: 0, stdout: '', stderr: '' } }))

@@ -251,7 +251,7 @@ Your context window is {percent}% full, past half, so do not take the next card.
 {robot}'s sub-agent {agent} has stopped, and its card [{card}] is not done. Nothing a sub-agent started runs once its turn ends, so do not take its word that work is still running.
 
 - Read its last report. If it says the card is finished, check the result and mark it done with item.done(chat="{chat}", item="{card}").
-- If it waits on another robot's card that is not done, leave it and say so. If it waits on the person's answer, file its question as a [human review] step on the card with item.add_step(chat="{chat}", item="{card}", text=..., title=<the question in one line>), unless it is there already, in the form the person reads, and tell the person it waits among the decisions; if it waits on another chat's work, mark it with item.wait_on_chat(chat="{chat}", item="{card}", on_chat=<that chat's id from chats.list>): either keeps this check quiet until item.stop_waiting clears the wait.
+- If it waits on another robot's card that is not done, leave it and say so. If it waits on the person's answer, file its question as a [human review] step on the card with item.add_step(chat="{chat}", item="{card}", text=..., title=<the question in one line>), unless it is there already, in the form the person reads, and tell the person it waits among the decisions; if it waits on another chat's work, mark it with item.wait_on_chat(chat="{chat}", item="{card}", on_chat=<that chat's id from chat.every>): either keeps this check quiet until item.stop_waiting clears the wait.
 - Otherwise resume it with SendMessage to {agent}, telling it to finish card [{card}] in its own turn and report.
 
 ## Check on a stalled robot
