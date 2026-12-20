@@ -6,11 +6,11 @@
     "cdd_tool"
   ],
   "guidance": {
-    "version": 18,
+    "version": 19,
     "chips": {
       "diagram": false,
-      "markdown": true,
-      "code": false
+      "markdown": false,
+      "code": true
     },
     "master_format": "",
     "stages": [
@@ -35,14 +35,13 @@
         "modules": {
           "formats": [
             "drawio",
-            "claude_artifact",
-            "markdown"
+            "claude_artifact"
           ]
         },
         "model": {
           "formats": [
             "drawio",
-            "markdown"
+            "python"
           ]
         },
         "code": {
