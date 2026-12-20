@@ -102,7 +102,7 @@
     }
   },
   "guidance": {
-    "version": 404,
+    "version": 405,
     "stages": [
       "discovery",
       "specification"
@@ -116,7 +116,7 @@
     "rules_on": [],
     "master_format": "",
     "cross_file": false,
-    "rules_counted": false
+    "rules_counted": true
   },
   "chat": "0443b336-2eba-4ae8-a94d-42548d4b3a24",
   "overlays": [
