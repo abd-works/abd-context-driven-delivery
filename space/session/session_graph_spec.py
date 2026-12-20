@@ -25,6 +25,7 @@ from mamba import after, before, context, description, it
 import cdd_guidance.patterns  # noqa: F401 - registers the patterns a session overlays on its graph
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 import cdd_guidance.actions  # noqa: F401 - registers the actions with the action catalogue, which a ticket's stage reads
+from harness.process.background_worker import BACKGROUND_WORKER
 from harness.agent_tools.chat_pointer import ChatPointer
 from harness.agent_tools.progress import report_progress
 from harness.agent_tools.thread_waits import BACKGROUND_RUNS, THREAD_WAITS
@@ -818,10 +819,16 @@ with description("a session's graph"):
                 session = _session_with_code()
                 session.session_graph.current()
                 self.version_before = session.guidance.version
+                go = threading.Event()
+                held = BACKGROUND_WORKER.run("long work given before", go.wait)
                 session.session_graph.count_rules_over_every_file()
                 session.session_graph.count_rules_over_every_file()
+                self.counting_while = (session.session_graph.is_counting, session.guidance_selection().is_counting, BACKGROUND_WORKER.waiting)
+                go.set()
+                held.join(30)
                 session.session_graph.rules_counting.join(30)
                 self.counted = (session.graph.reads.holds_whole_read, session.graph.reads.every_file_read.is_running)
+                self.counting_after = session.guidance_selection().is_counting
                 self.version_after = session.guidance.version
                 self.saved_after = session.session_graph.saved_file.exists()
 
@@ -831,8 +838,14 @@ with description("a session's graph"):
             with it("should read every file and run every rule in the background, once"):
                 expect(self.counted).to(equal((True, False)))
 
-            with it("should raise the guidance selection's version once the rules have run, so each page reads the counts again"):
-                expect(self.version_after).to(equal(self.version_before + 1))
+            with it("should give the count to the one background worker, after the work given before, and say the counts are not yet counted meanwhile"):
+                expect(self.counting_while).to(equal((True, True, 1)))
+
+            with it("should say the counts are counted once it ended"):
+                expect(self.counting_after).to(equal(False))
+
+            with it("should raise the guidance selection's version as it begins and once the rules have run, so each page reads the counts again"):
+                expect(self.version_after).to(equal(self.version_before + 2))
 
             # Card f2646756f570: the check's results were kept in memory only, until the process ended, so a server stopped
             # before then counted nothing when it started again, and read every file again.
@@ -910,8 +923,8 @@ with description("a session's graph"):
         with it("should read no whole graph, since it opens by names"):
             expect(self.logged.count("graph opened the graph again")).to(equal(0))
 
-    # #216: the first graph.return_nodes after a restore placed every practice's explorer tree on the call's own thread,
-    # about 8 s of Python on this repository that every other call waited behind. The warm read places them.
+    # The warm read only makes the graph current: placing every practice's tree there held every call made current about
+    # 4.3 s longer on this repository (card bdf717056bba, E). The first call that reads a place places that tree.
     with context("warmed, then read by a call that reads nodes' places in the explorer trees"):
         with before.all:
             def warmed_then_read(session):
@@ -931,11 +944,11 @@ with description("a session's graph"):
 
             self.by_the_warm_read, self.by_the_call = _read_once(warmed_then_read)
 
-        with it("should have the warm read place the trees"):
-            expect(self.by_the_warm_read).to(contain("warm-graph-checkout-flow"))
+        with it("should have the warm read place no tree"):
+            expect(self.by_the_warm_read).to(equal([]))
 
-        with it("should leave no tree for the call to place"):
-            expect(self.by_the_call).to(equal([]))
+        with it("should have the call place the trees it reads"):
+            expect(self.by_the_call).not_to(equal([]))
 
     # A warm read a chat's call starts reads as that call (#157): its build runs in the worker, and the changes it makes
     # are written to the graph's file once they stop, so the next server after a restart loads them instead of reading

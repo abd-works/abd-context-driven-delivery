@@ -29,6 +29,7 @@ from harness.graph.saved_graph import GRAPH_FILE_NAME, SavedGraph, SavedPractice
 from harness.graph.violation import UNKNOWN_LOCATION
 from harness.guidance.guidance import PracticeGuidance
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
+from harness.process.background_worker import WorkerJob
 from space.session.practices.guidance_selection import ALL_FILES
 from space.session.validation.violation_identity import ViolationIdentity
 from space.work_state import SESSIONS_FOLDER
@@ -164,7 +165,7 @@ class SessionGraph(WriteFailuresTold):
         # whose last progress a call waiting for it tells its own caller.
         self._warming: threading.Thread | None = None
         # The thread that waits for the read of every file and its rules, begun as Rules was turned on, to tell the pages.
-        self.rules_counting: threading.Thread | None = None
+        self.rules_counting: WorkerJob | None = None
         self._warm_call = ToolCall()
         # The checkout's one graph this session holds, with the checkout it was found for (``checkout_graph``).
         self._checkout_graph_held: tuple[Path, CheckoutGraph | None] | None = None
@@ -385,27 +386,31 @@ class SessionGraph(WriteFailuresTold):
         return self._made_current(call, [practice_key], files)
 
     def count_rules_over_every_file(self) -> None:
-        """Begin, in the background, the read of every file the graph has not read and the running of every rule not yet
-        run (``EveryFileRead``), as turning Rules on asks, and raise the guidance selection's version once it ended, so
-        each page reads the counts again and draws nothing else anew. A graph opened by names has run no rule, so its
-        counts stay zero until this has run once (the person, 2026-12-17: "Yes, run it once"); its results are saved
-        with the graph, and a later start reads only the files changed since. Asked again while it runs, it starts
-        nothing."""
+        """Give the background worker the read of every file the graph has not read and the running of every rule not yet
+        run (``EveryFileRead``), as turning Rules on asks: work long by nature, which reuses the nodes the graph holds and
+        takes its reads one file at a time, so no call waits on it. While it runs the counts show as not yet counted
+        (``is_counting``); once it ended, what its rules found is written into the graph's file and the guidance
+        selection's version is raised, so each page reads the counts again and draws nothing else anew. A graph opened by
+        names has run no rule, so its counts stay zero until this has run once (the person, 2026-12-17: "Yes, run it
+        once"); its results are saved with the graph, and a later start reads only the files changed since. Asked again
+        while it runs, it starts nothing."""
         with self._practices.lock:
-            if self.rules_counting is not None and self.rules_counting.is_alive():
+            if self.is_counting:
                 return
             graph = self.graph
-            read = graph.reads.every_file_read
-            read.start()
-            self.rules_counting = threading.Thread(target=self._counts_told_after, args=(graph, read), name=f"rules-counted-{self._session.name}", daemon=True)
-            self.rules_counting.start()
+            self.rules_counting = graph.reads.every_file_read.start(then=lambda: self._counts_told(graph))
+        self._session.guidance.changed()
 
-    def _counts_told_after(self, graph: Graph, read) -> None:
-        """Once read ended, write what its rules found into the graph's file, then raise the guidance selection's
-        version. The save is otherwise put off until the process ends (*PutOffSave*), so a server stopped or let go of
-        before then lost minutes of checking, and the next opened a graph with no count and read every file again (card
-        f2646756f570). A graph let go of meanwhile writes nothing."""
-        read.wait()
+    @property
+    def is_counting(self) -> bool:
+        """Whether the rules are being counted over every file now (``count_rules_over_every_file``)."""
+        return self.rules_counting is not None and self.rules_counting.is_alive()
+
+    def _counts_told(self, graph: Graph) -> None:
+        """Write what the rules found into the graph's file, then raise the guidance selection's version. The save is
+        otherwise put off until the process ends (*PutOffSave*), so a server stopped or let go of before then lost
+        minutes of checking, and the next opened a graph with no count and read every file again (card f2646756f570). A
+        graph let go of meanwhile writes nothing."""
         graph.reads.saving.wait_until_saved()
         self._session.guidance.changed()
 

@@ -1154,15 +1154,8 @@ class NodeTree:
         """Put the node under parent in the explorer tree, then each node its edges lead to under it, depth first, in
         the order its edges sit. The walk keeps its own stack: a chain of edges, such as operations each invoking the
         next, runs deeper than Python's call stack would let a node populating its children call itself. The edge kinds
-        each practice offers are put in order once for the walk (*OfferedKinds*), not once a node. On a run in the
-        background, as the warm read places the trees after restoring a saved graph, the walk gives way to the calls
-        beside it as it goes (``BACKGROUND_RUNS.through``): this repository's trees take seconds to place (#216)."""
-        for _ in BACKGROUND_RUNS.through(self._placed_in_turn(parent)):
-            pass
-
-    def _placed_in_turn(self, parent: Node | None) -> Iterator[Node]:
-        """Place the node under parent and the nodes below it, as ``populate`` does, answering each node as it is asked
-        to place it."""
+        each practice offers are put in order once for the walk (*OfferedKinds*), not once a node. A practice's tree is
+        placed by the first call that reads a place in it (*GraphPractices.place_trees*), on that call's thread."""
         offered = OfferedKinds()
         pending: list[Iterator[tuple[Node, Node | None]]] = [iter([(self._node, parent)])]
         while pending:
@@ -1173,7 +1166,6 @@ class NodeTree:
             node, holder = step
             if node.tree._placed_under(holder):
                 pending.append(node.tree._placements(offered))
-            yield node
 
     def leave(self) -> None:
         """Take the node out of the explorer tree, so the next populate places it again from its practice's edges, and let

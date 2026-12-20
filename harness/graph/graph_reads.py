@@ -228,8 +228,6 @@ class GraphReads:
         # The threads whose reads run in the background, giving way to every call (``in_background``), and how many
         # times each is marked so.
         self._background: dict[int, int] = {}
-        # Those of them that give way to the others too (``in_background`` behind_every_read).
-        self._behind_every_read: set[int] = set()
         self._background_guard = threading.Lock()
         # The save of the graph's changes, put off until they stop or its file is read (``PutOffSave``).
         self.saving = PutOffSave(self, graph)
@@ -1241,17 +1239,12 @@ class GraphReads:
         return {key: practice.reading.in_graph.root for key, practice in self._graph.practices.opened.items()}
 
     @contextmanager
-    def in_background(self, behind_every_read: bool = False) -> Iterator[None]:
+    def in_background(self) -> Iterator[None]:
         """Run this thread's reads in the background while inside, as the links an edit's read left are made: they give
-        way to every call waiting for the graph's reads (``give_way``, ``must_give_way``). One behind_every_read, as the
-        read of every file (*EveryFileRead*), gives way to the other reads run in the background too: the check after an
-        edit runs its read in the background and waits for the reads so, and waited out the whole read of every file,
-        about four minutes on this repository (card 2f1875cbc1c0). Only one such read runs on a graph at a time."""
+        way to every call waiting for the graph's reads (``give_way``, ``must_give_way``)."""
         thread = threading.get_ident()
         with self._background_guard:
             self._background[thread] = self._background.get(thread, 0) + 1
-            if behind_every_read:
-                self._behind_every_read.add(thread)
         try:
             yield
         finally:
@@ -1259,19 +1252,18 @@ class GraphReads:
                 self._background[thread] -= 1
                 if not self._background[thread]:
                     del self._background[thread]
-                    self._behind_every_read.discard(thread)
 
     @property
     def must_give_way(self) -> bool:
         """Whether this thread runs its reads in the background and a call waits now for the graph's reads: a thread
         that is not run in the background, other runs in the background left out, since two of them giving way to each
-        other would take turns for ever; for a read behind every read (``in_background``), any other thread."""
+        other would take turns for ever."""
         thread = threading.get_ident()
         with self._background_guard:
-            background, behind = set(self._background), thread in self._behind_every_read
+            background = set(self._background)
         if thread not in background:
             return False
-        return bool(self.changing.waiters - ({thread} if behind else background))
+        return bool(self.changing.waiters - background)
 
     def give_way(self) -> None:
         """On a thread whose reads run in the background, let the graph's reads go while a call waits for them

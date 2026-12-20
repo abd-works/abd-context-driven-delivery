@@ -1,27 +1,25 @@
-"""The read of every file a check at hardening, or with the Cross-file switch on, begins on a graph opened by names
-(*EveryFileRead*), held after its first step while another call comes: it reads a step of files at a time on a thread of
-its own, and gives way before each step to every call waiting for the graph's reads, so no call waits out the whole read,
-which took this repository about four minutes (card 2f1875cbc1c0). Each step here is one file, so a call given way to
-is seen to go ahead of the read's second step. every_file_read_heavy_spec makes the same calls during a read of a copy
-of this repository."""
+"""The read of every file a check at hardening, or Rules turned on, begins on a graph opened by names (*EveryFileRead*),
+held after its first file while another call comes: it runs on the process's one background worker and takes the
+graph's reads for one file at a time, holding none between two files, so a call made while it runs waits on no file of
+it. The whole read took this repository about four minutes (card 2f1875cbc1c0). every_file_read_heavy_spec makes the
+same calls during a read of a copy of this repository."""
 
 import threading
-import time
 from collections.abc import Callable
 from pathlib import Path
 from unittest.mock import patch
 
-from expects import be_below_or_equal, contain, equal, expect
+from expects import contain, equal, expect
 from mamba import after, before, context, description, it
 
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
-from harness.graph import every_file_read
 from harness.graph.graph import Graph
 from harness.graph.graph_reads import GraphReads
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
+from harness.process.background_worker import BACKGROUND_WORKER, WORKER_THREAD
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
-_READ_THREAD = "every-file-read"
+_READ_THREAD = WORKER_THREAD
 _FILES = {"shop/cart.py": "class Cart:\n    def add(self, title: str) -> str:\n        return title\n"}
 _FILES.update({f"shop/shelf{at}.py": f"class Shelf{at}:\n    def put(self, book: str) -> str:\n        return book\n" for at in range(8)})
 # The longest a thread of an example waits for another to get where the example needs it; never reached when it works.
@@ -29,8 +27,8 @@ _WAITED_AT_MOST_SECONDS = 2.0
 
 
 class HeldRead:
-    """A shop of code files, its graph opened by names, and the read of every file begun on it, one file a step, held
-    after its first step until ``go``: what each other call meets while the read runs."""
+    """A shop of code files, its graph opened by names, and the read of every file begun on it, held after its first
+    file until ``go``: what each other call meets while the read runs."""
 
     def __init__(self, after_first_step: Callable[["HeldRead", list[Path]], None] = lambda _read, _files: None) -> None:
         self._folder = SPEC_FOLDERS.temporary(prefix="every-file-read-")
@@ -47,10 +45,7 @@ class HeldRead:
         self.noted: dict[str, int] = {}
         self._first_step_read, self._go = threading.Event(), threading.Event()
         opened = GraphReads.open_files
-        self._patches = [
-            patch.object(every_file_read, "FILES_A_STEP", 1),
-            patch.object(GraphReads, "open_files", lambda reads, files: self._step_read(opened, reads, files)),
-        ]
+        self._patches = [patch.object(GraphReads, "open_files", lambda reads, files: self._step_read(opened, reads, files))]
         for each in self._patches:
             each.start()
         self.read = self.graph.reads.every_file_read
@@ -67,6 +62,7 @@ class HeldRead:
             return
         self.steps += 1
         if self.steps == 1:
+            self.reads_held_between_files = self.graph.reads.changing.is_held_here
             self._after_first_step(self, files)
             self._first_step_read.set()
             self._go.wait(_WAITED_AT_MOST_SECONDS)
@@ -76,13 +72,12 @@ class HeldRead:
         self.noted[what] = self.steps
 
     def beside(self, call: Callable[[], object]) -> threading.Thread:
-        """Begin call on a thread of its own once the read holds its first step, and let the read go on once call waits
-        for the graph's reads."""
+        """Make call on a thread of its own while the read holds its first file, and note whether it ended before the
+        read went on."""
         thread = threading.Thread(target=call, name="call beside the read")
         thread.start()
-        waited_until = time.monotonic() + _WAITED_AT_MOST_SECONDS
-        while not self.graph.reads.changing.waiters and time.monotonic() < waited_until:
-            time.sleep(0.001)
+        thread.join(_WAITED_AT_MOST_SECONDS)
+        self.ended_while_held = not thread.is_alive()
         return thread
 
     def go(self) -> None:
@@ -122,9 +117,9 @@ def checked_after_edit(held: HeldRead) -> None:
 
 
 def started_again(held: HeldRead, _files: list[Path]) -> None:
-    """Start the read again after its first step, noting the reads then running."""
+    """Start the read again after its first file, noting the reads then waiting for the worker."""
     held.read.start()
-    held.running = [thread.name for thread in threading.enumerate() if thread.name == _READ_THREAD]
+    held.waiting = BACKGROUND_WORKER.waiting
 
 
 def changed_by_hand(held: HeldRead, files: list[Path]) -> None:
@@ -134,7 +129,7 @@ def changed_by_hand(held: HeldRead, files: list[Path]) -> None:
 
 
 with description("the read of every file in the background"):
-    with context("with an edit waiting for the reads of the graph"):
+    with context("with an edit made while it runs"):
         with before.all:
             self.held = HeldRead()
             self.held.ended(self.held.beside(lambda: edited(self.held)))
@@ -142,10 +137,16 @@ with description("the read of every file in the background"):
         with after.all:
             self.held.removed()
 
-        with it("should give way to it before its next step"):
-            expect(self.held.noted.get("edit", len(_FILES))).to(be_below_or_equal(1))
+        with it("should run on the process's one background worker"):
+            expect(self.held.steps).to(equal(len(_FILES)))
 
-    with context("with the check after an edit waiting for the reads of the graph"):
+        with it("should hold none of the graph's reads between two files"):
+            expect(self.held.reads_held_between_files).to(equal(False))
+
+        with it("should let the edit answer while it holds its first file, waiting on none of it"):
+            expect((self.held.ended_while_held, self.held.noted.get("edit"))).to(equal((True, 1)))
+
+    with context("with the check after an edit made while it runs"):
         with before.all:
             self.held = HeldRead()
             self.held.ended(self.held.beside(lambda: checked_after_edit(self.held)))
@@ -153,8 +154,8 @@ with description("the read of every file in the background"):
         with after.all:
             self.held.removed()
 
-        with it("should give way to it before its next step"):
-            expect(self.held.noted.get("check", len(_FILES))).to(be_below_or_equal(1))
+        with it("should let the check answer while it holds its first file, waiting on none of it"):
+            expect((self.held.ended_while_held, self.held.noted.get("check"))).to(equal((True, 1)))
 
     with context("that is started again while it runs"):
         with before.all:
@@ -164,8 +165,8 @@ with description("the read of every file in the background"):
         with after.all:
             self.held.removed()
 
-        with it("should leave one read running"):
-            expect(self.held.running).to(equal([_READ_THREAD]))
+        with it("should give the worker no second read"):
+            expect(self.held.waiting).to(equal(0))
 
         with it("should read each file once"):
             expect(self.held.steps).to(equal(len(_FILES)))
@@ -191,7 +192,7 @@ with description("the read of every file in the background"):
         with after.all:
             self.held.removed()
 
-        with it("should stop before its next step"):
+        with it("should stop before its next file"):
             expect((self.held.steps, self.held.read.is_running)).to(equal((1, False)))
 
         with it("should say nothing failed"):

@@ -454,6 +454,13 @@ class GuidanceSelection:
 
     @property
     @data_field
+    def is_counting(self) -> bool:
+        """Whether the rules are being counted over every file now (*SessionGraph.count_rules_over_every_file*): every
+        count shows as not yet counted until it ends and the selection's version is raised."""
+        return self._session.session_graph.is_counting
+
+    @property
+    @data_field
     def is_cross_file(self) -> bool:
         """Whether every pane shows, beside each file's own broken rules, those only the whole working copy finds."""
         return self._session.rules_chosen.is_cross_file
