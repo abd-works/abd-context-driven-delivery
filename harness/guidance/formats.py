@@ -1,18 +1,124 @@
-"""The formats of a session, grouped by name over the fidelities it covers, and the one master format a person made."""
+"""Each format of each fidelity in a session, and the formats of the session grouped by name over the fidelities it
+covers, with the one master format a person made."""
 
 from __future__ import annotations
 
 from typing import TYPE_CHECKING, Callable
 
 from harness.installation.data_class import data_field
+from harness.graph.change_log import FidelityFormat, FormatState
 from harness.markdown import format as markdown_format
-from space.session.practices.practice_session_output import Format
 
 if TYPE_CHECKING:
     from harness.agent_tools.tool_call import ToolCall
-    from space.session.practices.practice_session_output import Fidelity
+    from harness.guidance.practice import Fidelity
     from space.session.session import Session
     from space.session.session_record import SessionFields
+
+
+class Format:
+    """One format of one fidelity in a session, such as the markdown of the scenarios or the diagram of the story map,
+    named as its chip is: the formats of the fidelity's own that name stands for (a diagram's draw.io file and its
+    Claude Whiteboard board together), whether they are chosen, how far they have written, and whether the fidelity's
+    other formats are drawn from it."""
+
+    def __init__(self, fidelity: Fidelity, name: str) -> None:
+        self._fidelity = fidelity
+        self._name = name
+
+    @property
+    @data_field
+    def name(self) -> str:
+        """The format as its chip names it, such as markdown, code or diagram."""
+        return self._name
+
+    @property
+    @data_field
+    def fidelity(self) -> str:
+        """The slug of the fidelity it is a format of, such as stories-story-map."""
+        return self._fidelity.fidelity.slug
+
+    @property
+    def of(self) -> Fidelity:
+        """The fidelity it is a format of, as the session has it."""
+        return self._fidelity
+
+    @property
+    def names(self) -> list[str]:
+        """The formats the fidelity writes that this one stands for, such as drawio and claude_artifact for a diagram."""
+        return [name for name in self._fidelity.offered_formats if markdown_format.Format(name).group == self._name]
+
+    @property
+    def chosen(self) -> list[str]:
+        """The formats of it chosen for the fidelity, in the order chosen."""
+        names = self.names
+        return [name for name in self._fidelity.chosen_formats if name in names]
+
+    @property
+    @data_field
+    def enabled(self) -> bool:
+        """Whether it is chosen for the fidelity: every format of a diagram it writes, the draw.io file and the Claude
+        Whiteboard board, else any of its formats."""
+        names, chosen = self.names, self.chosen
+        if names and markdown_format.Format(names[0]).is_written_with_its_group:
+            return all(name in chosen for name in names)
+        return bool(chosen)
+
+    @property
+    def wanted(self) -> list[str]:
+        """What enabling it chooses: every format of a diagram the fidelity writes; for any other the formats the project
+        switches on for the fidelity in it, else the fidelity's own format when it is one of them, else the first."""
+        names = self.names
+        if names and markdown_format.Format(names[0]).is_written_with_its_group:
+            return names
+        defaults = [name for name in self._fidelity.switched_on if name in names]
+        own = self._fidelity.fidelity.own_format.name
+        return defaults or [own if own in names else names[0]]
+
+    @property
+    @data_field
+    def used(self) -> list[str]:
+        """The formats the fidelity uses of it: those chosen, else those enabling it would choose. What an action sends
+        while its chip is on."""
+        return self.chosen or self.wanted
+
+    @property
+    @data_field
+    def master(self) -> bool:
+        """Whether the fidelity's other formats are drawn from this one (*Fidelity.leading_format*)."""
+        return self._fidelity.leading_format == self._name
+
+    @property
+    @data_field
+    def behind(self) -> int:
+        """How many changes of the change log it has not written: as many as its format furthest behind, switched on or
+        off, since every fidelity of a practice writes the same changes."""
+        return max((state.behind for state in self._standings), default=0)
+
+    @property
+    @data_field
+    def failure(self) -> str:
+        """Why its last write failed, such as a file changed by hand that the waiting edit cannot be written over; empty
+        when none failed."""
+        return next((state.failure for state in self._standings if state.failure), "")
+
+    @property
+    def _standings(self) -> list[FormatState]:
+        """Where each of its formats stands against the change log: from the graph, with the files that wait to be
+        written, once it is made; from the log alone before, never making the graph."""
+        session = self._fidelity.practice.session
+        graph = session.session_graph.made
+        chosen = self._fidelity.chosen_formats
+        written = [(FidelityFormat.of(self._fidelity.fidelity, name), name in chosen) for name in self.names]
+        if graph is None:
+            return [session.session_graph.changes.state_of(each, active) for each, active in written]
+        return [graph.format_state(each, active) for each, active in written]
+
+    def enable(self, is_enabled: bool) -> Format:
+        """Choose every format of it the fidelity would use, or leave out every one chosen, in one change, so a refusal
+        leaves each as it was; leaving out the fidelity's last format is refused (*LastFormatLeftOut*)."""
+        self._fidelity.choose_formats(self.wanted if is_enabled else self.chosen, is_enabled)
+        return self
 
 
 class UnknownFormatError(LookupError):

@@ -12,7 +12,7 @@ from mamba import before, context, description, it
 from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngineering
 from harness.agent_tools.thread_waits import THREAD_WAITS
 from space.session.practices.guidance_selection import GuidanceSelection, ViolationsReport
-from space.session.practices.practice_session_output import Practice
+from harness.guidance.practice import Practice
 
 # Long enough to measure; short enough to keep each example inside the unit tier's budget.
 WAIT_SECONDS = 0.01

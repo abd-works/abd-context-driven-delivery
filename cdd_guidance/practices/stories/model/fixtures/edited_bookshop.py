@@ -22,7 +22,7 @@ from space.session.spec_support.throwaway_project import ThrowawayProject  # noq
 _NODES = "cdd_guidance.practices.stories.model.story_map"
 TOOLSETS = (
     *(f"{_NODES}:{kind}" for kind in ("StoryMap", "Epic", "Story", "Scenario", "Step", "Background", "Example", "Increment")),
-    "space.session.practices.practice_session_output:Fidelity",
+    "harness.guidance.practice:Fidelity",
     "space.session.sessions:Sessions",
     "harness.graph.graph:Graph",
 )

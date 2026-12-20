@@ -37,7 +37,7 @@ from cdd_guidance.practices.stories.model.opened_story_map import OpenedStoryMap
 from cdd_guidance.practices.stories.model.story_map import StoryMap, StoryNode, StoryNodeNotFound  # noqa: E402
 from cdd_guidance.practices.stories.stories import Stories  # noqa: E402
 from space.session import Sessions  # noqa: E402
-from space.session.practices.practice_session_output import FormatNotOfferedError  # noqa: E402
+from harness.guidance.practice import FormatNotOfferedError  # noqa: E402
 from space.session.session_graph import IDLE_GRAPH_SECONDS, SessionGraph  # noqa: E402
 from harness.guidance.practice_formats import RenderRequest  # noqa: E402
 from harness.installation.data_class import data_of  # noqa: E402
@@ -63,7 +63,7 @@ TOOLSETS = (
     "cdd_guidance.practices.stories.model.story_map:Step",
     "cdd_guidance.practices.stories.model.story_map:Example",
     "cdd_guidance.practices.stories.model.story_map:Increment",
-    "space.session.practices.practice_session_output:Fidelity",
+    "harness.guidance.practice:Fidelity",
     "space.session.sessions:Sessions",
     "harness.graph.graph:Graph",
 )

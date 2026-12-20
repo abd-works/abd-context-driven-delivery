@@ -18,7 +18,7 @@ from space.repo.cdd_written import CDD_WRITTEN
 from space.session.files.file_deletion import FileDeletion
 from space.session.files.file_manager import FileEntry, FileManager, FileText, PathOutsideRootsError, inside_version_control, is_link
 from space.session.files.working_copy_files import WORKING_COPY_FILES
-from space.session.practices.practice_session_output import publication_of
+from space.session.practices.written_files import publication_of
 from space.session.session_log import LOG_FILE
 from space.session.session_record import SESSION_FILE
 

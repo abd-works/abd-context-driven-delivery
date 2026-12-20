@@ -29,10 +29,11 @@ from space.session.files.session_file import RuleReads, SessionFile
 from space.session.files.session_files import SessionFiles
 from space.session.handoffs import HANDOFF_FORMAT_FILE, Handoffs
 from space.session.idea_file import IdeaFile
-from space.session.practices.formats import Formats
+from harness.guidance.formats import Formats
 from space.session.practices.guidance_selection import GuidanceSelection, SelectionPart, ViolationsReport
 from space.session.practices.rules_chosen import SessionRulesChosen
-from space.session.practices.session_practices import Practices
+from harness.guidance.practices import Practices
+from space.session.practices.written_files import WrittenFiles
 from space.session.session_checkout import SessionCheckout
 from harness.panes.panes import PaneLayout
 from space.session.session_folder import SessionFolder
@@ -45,10 +46,12 @@ from space.session.session_filter import Area, AreaFileAdded, AreaNode, SessionF
 from space.session.test_tiers import TestTiers
 from space.session.validation.accepted_violations import ACCEPTED_VIOLATIONS_FILE, AcceptedViolations
 from space.session.validation.changed_artifact import ChangedArtifact, PutOffChecks
+from space.session.validation.validation_report import ValidationReports
 from space.work_state import COMPLETE_FOLDER, SESSIONS_FOLDER
 
 if TYPE_CHECKING:
     # Named only for typing: a toolset the module holds at run time would be published again as this toolset's tools.
+    from harness.guidance.practice import Fidelity
     from space.session.files.file_comments import FileComments
     from space.session.sessions import Sessions
 
@@ -971,6 +974,15 @@ class Session(SessionFileTools, SessionExplorer, SessionGuidanceTools, SessionTe
     def reports_folder(self) -> Path:
         """Where Validate saves its reports in this session, each with the graph it checked beside it."""
         return self.work_folder / VALIDATION_REPORTS_FOLDER
+
+    def validation_reports_of(self, fidelity: Fidelity) -> ValidationReports:
+        """The validation reports of fidelity, one of its practices' fidelities, in this session."""
+        return ValidationReports(fidelity)
+
+    def written_files_of(self, fidelity: Fidelity) -> WrittenFiles:
+        """The files fidelity, one of its practices' fidelities, writes in this session, read through its file manager.
+        The fidelity asks once and holds them."""
+        return WrittenFiles(fidelity)
 
     @property
     @data_field

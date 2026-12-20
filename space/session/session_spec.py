@@ -40,7 +40,7 @@ from tools.prompt_queue.prompt_queue import ARCHIVE_FOLDER, WHOLE_FILE_COPY, Que
 from space.repo.repo import Repo
 from harness.graph.open_nodes import OpenNode
 from space.session import Session, Sessions
-from space.session.practices.formats import Formats, UnknownFormatError
+from harness.guidance.formats import Formats, UnknownFormatError
 from space.session.practices.guidance_selection import UnknownSelectionName, UnknownSelectionPart
 from harness.agent_tools.chat_pointer import ChatPointer
 from space.session.session_log import LogLine, LoopNotFoundError

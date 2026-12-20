@@ -10,7 +10,7 @@ from harness.markdown import format as markdown_format
 if TYPE_CHECKING:
     from harness.guidance.guidance import FidelityGuidance
     from space.session.files.file_manager import FileEntry
-    from space.session.practices.practice_session_output import Format
+    from harness.guidance.formats import Format
 
 
 class FormatChoice:

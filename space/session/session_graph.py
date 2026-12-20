@@ -43,7 +43,7 @@ if TYPE_CHECKING:
     from harness.graph.graph_rebuilt import GraphRebuilt
     from space.session.checkout_graph import CheckoutGraph
     from space.session.session import Session
-    from space.session.practices.session_practices import Practices
+    from harness.guidance.practices import Practices
 
 
 class DocumentGraph:

@@ -36,7 +36,7 @@ _SESSION = "budgets"
 _SESSION_FILE = f".sessions/{_SESSION}/session.json"
 _TOOLSETS = (
     "space.session.sessions:Sessions",
-    "space.session.practices.practice_session_output:Fidelity",
+    "harness.guidance.practice:Fidelity",
     "harness.graph.graph:Graph",
     "cdd_guidance.practices.stories.model.story_map:Step",
     "cdd_guidance.practices.stories.model.story_map:Story",

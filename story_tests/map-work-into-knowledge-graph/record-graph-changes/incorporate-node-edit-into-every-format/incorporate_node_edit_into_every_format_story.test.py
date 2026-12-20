@@ -30,7 +30,7 @@ TWO_SUB_EPICS = {
     CLOSE_SHARED: 'shared_stories = SharedStories("Close Boards")\n\n\n@shared_stories.scenario("Close Any Board", "Close a board")\ndef _(s):\n'
     '    @s.when("the Person closes the board")\n    def _(world):\n        world.close()\n',
 }
-FORMATS_CHOSEN = ("space.session.practices.practice_session_output:Fidelity",)
+FORMATS_CHOSEN = ("harness.guidance.practice:Fidelity",)
 
 # The shop of the Clean Engineering class facts, with the module desk beside shop, and a spec of Ledger that imports it
 # through its module and patches one of its operations by its whole dotted name, which no import rewrite reaches.

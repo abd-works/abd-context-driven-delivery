@@ -7,8 +7,8 @@ defaults?"). Each format button of the guidance panel is one three-way toggle, O
 from expects import equal, expect, raise_error
 from mamba import before, context, description, it
 
-from space.session.practices.fixtures.formats_session import FormatsSession
-from space.session.practices.formats import UnknownFormatError
+from harness.guidance.fixtures.formats_session import FormatsSession
+from harness.guidance.formats import UnknownFormatError
 
 
 def _states(session: FormatsSession) -> dict[str, str]:

@@ -36,7 +36,7 @@ _MAP_TEXT = "# (E) Sell Books\n## (E) Fill Cart\n### (S) Shopper --> Add Book\n#
 _DRAWIO = FidelityFormat("stories", "story_map", "drawio")
 _TOOLSETS = (
     "space.session.sessions:Sessions",
-    "space.session.practices.practice_session_output:Fidelity",
+    "harness.guidance.practice:Fidelity",
     "harness.graph.graph:Graph",
     "cdd_guidance.practices.stories.model.story_map:StoryMap",
     "cdd_guidance.practices.stories.model.story_map:Story",

@@ -26,7 +26,7 @@ _FORMATS = ("drawio", "claude_artifact")
 _DRAWING = ".context/story-map.drawio"
 _TOOLSETS = (
     "space.session.sessions:Sessions",
-    "space.session.practices.practice_session_output:Fidelity",
+    "harness.guidance.practice:Fidelity",
     "harness.graph.graph:Graph",
     "cdd_guidance.practices.stories.model.story_map:StoryMap",
     "cdd_guidance.practices.stories.model.story_map:Epic",

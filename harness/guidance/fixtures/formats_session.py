@@ -5,9 +5,9 @@ keeps, and the graph and log are given."""
 from types import SimpleNamespace
 
 from harness.markdown import format as markdown_format
-from space.session.practices.formats import Formats
+from harness.guidance.formats import Formats
 from space.session.practices.guidance_selection import GuidanceSelection
-from space.session.practices.practice_session_output import Fidelity
+from harness.guidance.practice import Fidelity
 
 # The formats a session's fidelities offer, in the order a page shows them: diagrams, prose, code.
 OFFERED = ["diagram", "markdown", "code"]
@@ -98,6 +98,14 @@ class FormatsSession:
         self.fidelities = [StandInFidelity(owner, stage, (offered or {}).get(stage, ("drawio", "markdown", "python")), chosen, masters[stage]) for stage in stages]
         self.session_graph = session_graph
         self.guidance = CoveringSelection(self, [SimpleNamespace(session_output=fidelity) for fidelity in self.fidelities])
+
+    def validation_reports_of(self, fidelity: object) -> None:
+        """A stand-in fidelity keeps no validation reports."""
+        return None
+
+    def written_files_of(self, fidelity: object) -> None:
+        """A stand-in fidelity writes no files."""
+        return None
 
     def press(self, name: str) -> None:
         """A press of the format's chip that is On or Off: on turns it off, off turns it on."""

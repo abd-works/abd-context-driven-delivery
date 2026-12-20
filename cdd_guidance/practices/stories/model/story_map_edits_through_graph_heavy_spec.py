@@ -27,7 +27,7 @@ from space.session.spec_support.throwaway_project import OPEN_PROJECTS, Throwawa
 from space.session.spec_support.copied_tree import copy_tree
 
 _TOOLSETS = tuple(f"cdd_guidance.practices.stories.model.story_map:{name}" for name in ("StoryMap", "Epic", "Story", "Increment")) + (
-    "space.session.practices.practice_session_output:Fidelity",
+    "harness.guidance.practice:Fidelity",
     "space.session.sessions:Sessions",
 )
 _SNAPSHOT = Path(__file__).resolve().parent / "fixtures" / "repository-story-map"

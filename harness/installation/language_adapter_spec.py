@@ -49,7 +49,7 @@ _KANBAN = (
     "space.kanban.ticket:Ticket",
     "space.kanban.ticket:FidelityProgress",
     "space.kanban.backlog_item:BacklogItem",
-    "space.session.practices.practice_session_output:Practice",
+    "harness.guidance.practice:Practice",
 )
 _ADAPTERS = "language-adapters/typescript"
 # Where a practice's generated files go in the checkout an install writes the practices' web packages into.
@@ -66,7 +66,7 @@ def _install(install_path, references=_KANBAN, web_packages=None):
 
 
 # The toolsets a practice node's data names besides its own, which its install is given so their types resolve.
-_NODE_PEERS = ("space.session.practices.practice_session_output:Fidelity",)
+_NODE_PEERS = ("harness.guidance.practice:Fidelity",)
 
 
 def _install_made_up(toolset_class):
@@ -252,7 +252,7 @@ with description("a language adapter"):
             self.board = (self.root / "space/kanban/board.ts").read_text(encoding="utf-8")
             self.backlog_item = (self.root / "space/kanban/backlog-item.ts").read_text(encoding="utf-8")
             self.progress = (self.root / "space/kanban/fidelity-progress.ts").read_text(encoding="utf-8")
-            self.practice = (self.root / "space/session/practices/practice.ts").read_text(encoding="utf-8")
+            self.practice = (self.root / "harness/guidance/practice.ts").read_text(encoding="utf-8")
 
         with after.all:
             made = getattr(self, "made_all", None)
@@ -268,6 +268,8 @@ with description("a language adapter"):
                 "cdd-repeatable-routes.ts",
                 "cdd-shared.ts",
                 "cdd-views.tsx",
+                "harness/guidance/practice-views.tsx",
+                "harness/guidance/practice.ts",
                 "space/kanban/backlog-item-views.tsx",
                 "space/kanban/backlog-item.ts",
                 "space/kanban/board-views.tsx",
@@ -276,8 +278,6 @@ with description("a language adapter"):
                 "space/kanban/fidelity-progress.ts",
                 "space/kanban/ticket-views.tsx",
                 "space/kanban/ticket.ts",
-                "space/session/practices/practice-views.tsx",
-                "space/session/practices/practice.ts",
             ]))
 
         with it("should declare ES modules, so Node loads the files wherever the install sits"):
@@ -788,7 +788,7 @@ with description("a language adapter"):
         with before.all:
             self.made_all = SPEC_FOLDERS.since()
             out = Path(SPEC_FOLDERS.made(prefix="language-adapter-control-"))
-            _install(out, ["cdd_guidance.practices.ux.model.nodes:Control", "harness.graph.graph:Graph", "space.session.practices.practice_session_output:Fidelity"], web_packages=out)
+            _install(out, ["cdd_guidance.practices.ux.model.nodes:Control", "harness.graph.graph:Graph", "harness.guidance.practice:Fidelity"], web_packages=out)
             self.control = _generated(out, "ux", "model/control.ts")
 
         with after.all:
@@ -818,7 +818,7 @@ with description("a language adapter"):
                 "cdd_guidance.practices.ddd.model.nodes:ContextMapping",
                 "harness.graph.graph:Graph",
                 "space.session.session:Session",
-                "space.session.practices.practice_session_output:Fidelity",
+                "harness.guidance.practice:Fidelity",
             ], web_packages=self.web)
             self.session = (out / _ADAPTERS / "space/session/session-views.tsx").read_text(encoding="utf-8")
             self.context_mapping = _generated(self.web, "ddd", "model/context-mapping-views.tsx")
@@ -870,7 +870,7 @@ with description("a language adapter"):
                 expect([
                     "import type { CddConnection } from '@cdd/cdd-connection'" in self.epic_classes,
                     "from '@cdd/cdd-shared'" in self.epic_classes,
-                    "from '@cdd/space/session/practices/fidelity'" in self.epic_classes,
+                    "from '@cdd/harness/guidance/fidelity'" in self.epic_classes,
                 ]).to(equal([True, True, True]))
 
             with it("should list a practice's kinds from beside its base view, and the kind type through the install's alias"):
@@ -891,7 +891,7 @@ with description("a language adapter"):
             with context("written whole over a practice's generated folder that holds a file it no longer writes"):
                 with before.all:
                     out = Path(SPEC_FOLDERS.made(prefix="language-adapter-stale-practice-"))
-                    references = ("cdd_guidance.practices.stories.model.story_map:Epic", "space.session.practices.practice_session_output:Fidelity")
+                    references = ("cdd_guidance.practices.stories.model.story_map:Epic", "harness.guidance.practice:Fidelity")
                     _install(out, references, web_packages=out)
                     self.stale = out / _GENERATED.format(practice="stories") / "model/retired-node.ts"
                     self.stale.write_text("// a node class since removed", encoding="utf-8")

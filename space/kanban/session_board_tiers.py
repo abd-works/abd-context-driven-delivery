@@ -47,7 +47,7 @@ TOOLSETS = (
     "space.kanban.ticket:FidelityProgress",
     "space.session.session:Session",
     "space.session.sessions:Sessions",
-    "space.session.practices.practice_session_output:Practice",
+    "harness.guidance.practice:Practice",
     "space.session.files.file_comments:FileComments",
     "harness.chat.chat:Chat",
     "space.kanban.backlog_item:BacklogItem",

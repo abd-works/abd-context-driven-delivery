@@ -40,7 +40,7 @@ SESSION = "write-whiteboard"
 SESSION_FILE = f".sessions/{SESSION}/session.json"
 TOOLSETS = (
     "space.session.sessions:Sessions",
-    "space.session.practices.practice_session_output:Fidelity",
+    "harness.guidance.practice:Fidelity",
     "harness.graph.graph:Graph",
     "cdd_guidance.practices.clean_engineering.model.base_class_model:OoadClass",
     "cdd_guidance.practices.ux.model.nodes:Screen",

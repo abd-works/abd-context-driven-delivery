@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING
 
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
 from harness.installation.data_class import data_field
-from space.session.practices.practice_session_output import Practice
+from harness.guidance.practice import Practice
 
 if TYPE_CHECKING:
     from space.session.session import Session

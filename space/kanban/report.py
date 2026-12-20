@@ -20,7 +20,7 @@ from space.session.validation.validation_report import ValidationReport
 if TYPE_CHECKING:
     from space.repo.repo import Repo
     from space.session import Session
-    from space.session.practices.practice_session_output import Fidelity
+    from harness.guidance.practice import Fidelity
     from space.session.validation.accepted_violations import AcceptedViolations
 
 

@@ -9,7 +9,7 @@ import cdd_guidance.practices  # noqa: F401 - registers the practices with the p
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
 from space.session import Sessions
 from space.session.sessions import SERVED_SESSIONS
-from space.session.practices.practice_session_output import Fidelity
+from harness.guidance.practice import Fidelity
 from space.session.session import Session
 from space.session.spec_support.folder_reaper import remove_folder
 from space.session.spec_support.throwaway_project import ExampleHome

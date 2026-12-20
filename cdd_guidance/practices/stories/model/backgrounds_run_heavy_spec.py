@@ -28,7 +28,7 @@ _REPOSITORY = Path(__file__).resolve().parents[4]
 # An app the repository installs with Vitest, which runs the throwaway project's story tests.
 _APP_MODULES = "space/kanban/app/node_modules"
 _NODES = "cdd_guidance.practices.stories.model.story_map"
-_TOOLSETS = (f"{_NODES}:StoryMap", f"{_NODES}:Story", f"{_NODES}:Scenario", "space.session.practices.practice_session_output:Fidelity", "space.session.sessions:Sessions")
+_TOOLSETS = (f"{_NODES}:StoryMap", f"{_NODES}:Story", f"{_NODES}:Scenario", "harness.guidance.practice:Fidelity", "space.session.sessions:Sessions")
 _SESSION = ".sessions/shop/session.json"
 _FOLDER = "story_tests/sell-books/fill-cart"
 _SCENARIOS = f"{_FOLDER}/fill_cart_story.test.md"

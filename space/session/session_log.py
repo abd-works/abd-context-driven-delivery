@@ -24,7 +24,7 @@ if TYPE_CHECKING:
     from harness.graph.graph_rebuilt import GraphRebuilt
     from harness.guidance.guidance import FidelityGuidance
     from harness.guidance.rule import RulesCollection
-    from space.session.practices.practice_session_output import Fidelity
+    from harness.guidance.practice import Fidelity
     from space.session.session import Session
 
 logger = logging.getLogger(__name__)

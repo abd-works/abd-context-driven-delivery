@@ -14,7 +14,7 @@ from expects import equal, expect
 from mamba import after, before, context, description, it
 
 from space.session.files.file_manager import FileEntry
-from space.session.practices.practice_session_output import publication_of
+from space.session.practices.written_files import publication_of
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 CANVAS_LINK = "https://claude.ai/artifact/canvas"

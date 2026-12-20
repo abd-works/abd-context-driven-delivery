@@ -84,7 +84,7 @@ if TYPE_CHECKING:
     from .story_test_blocks import StoryTestBlock
     from harness.guidance.guidance import FidelityGuidance, PracticeGuidance
 
-    from space.session.practices.practice_session_output import Fidelity
+    from harness.guidance.practice import Fidelity
 
 # The group of formats that draw a story map, such as drawio and whiteboard.
 DRAWN_GROUP = "diagram"

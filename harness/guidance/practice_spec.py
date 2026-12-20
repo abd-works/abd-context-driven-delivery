@@ -14,7 +14,7 @@ from expects import contain, equal, expect, raise_error
 from mamba import after, before, context, description, it
 
 from harness.installation.context_config import ContextConfig
-from space.session.practices.practice_session_output import LastFormatLeftOut
+from harness.guidance.practice import LastFormatLeftOut
 from space.session.spec_support.refund_order_examples import REFUND_CODE, REFUND_POLICY, REFUND_STORIES, RefundOrderSession
 
 

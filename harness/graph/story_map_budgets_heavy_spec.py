@@ -55,7 +55,7 @@ _MAPS = [f".context/{name}.{suffix}" for name in ("story-map", "thin-slice") for
 _CHOSEN = {"story_map": ("markdown", "drawio", "claude_artifact"), "scenarios": ("markdown",)}
 _TOOLSETS = (
     "space.session.sessions:Sessions",
-    "space.session.practices.practice_session_output:Fidelity",
+    "harness.guidance.practice:Fidelity",
     "harness.graph.graph:Graph",
     "cdd_guidance.practices.stories.model.story_map:StoryMap",
     "cdd_guidance.practices.stories.model.story_map:Story",

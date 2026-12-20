@@ -269,6 +269,13 @@ class WorkedSession(CallSession, Protocol):
         """The file at path, named from the project, with the rules it breaks when rules is asked; with cross_file, the
         rules only the whole working copy finds count too."""
 
+    def written_files_of(self, fidelity: object) -> WrittenOutput:
+        """The files fidelity, a *Fidelity* of one of its practices, writes in the session, made once for it: they are
+        read through the session's file manager, which harness/guidance does not import."""
+
+    def validation_reports_of(self, fidelity: object) -> FidelityValidationReports:
+        """The validation reports of fidelity, a *Fidelity* of one of its practices, in the session."""
+
 
 class SessionFile(Protocol):
     """One file a fidelity declares in a session, as space/session's *FileEntry* answers it."""
@@ -296,6 +303,28 @@ class WrittenOutput(Protocol):
 
     def every_file(self) -> list[Path]:
         """Every file the fidelity declares that is in the session."""
+
+    def holds(self, file: Path) -> bool:
+        """Whether file is one of the files the fidelity writes in the session."""
+
+    def has_any(self, format: str) -> bool:
+        """Whether any file of format the fidelity declares is there yet."""
+
+    def documents(self) -> list[dict[str, Path]]:
+        """Each document the fidelity writes, as its file in each format a render saves."""
+
+
+class FidelityValidationReports(Protocol):
+    """One fidelity's validation reports in a session, as space/session's *ValidationReports* keeps them."""
+
+    def listed(self) -> list[object]:
+        """The fidelity's reports in the session, oldest first."""
+
+    def new(self) -> object:
+        """A report of the fidelity made now."""
+
+    def drop_older(self, saved: object) -> None:
+        """Remove every report of the fidelity made before the one before saved."""
 
 
 class FidelityOutput(Protocol):

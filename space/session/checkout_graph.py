@@ -25,7 +25,7 @@ if TYPE_CHECKING:
     from harness.graph.edits_taken_out import EditsTakenOutTold
     from harness.graph.graph_rebuilt import GraphRebuilt
     from harness.guidance.guidance import FidelityGuidance, PracticeGuidance
-    from space.session.practices.practice_session_output import Fidelity, Practice
+    from harness.guidance.practice import Fidelity, Practice
     from space.session.sessions import Sessions
 
 

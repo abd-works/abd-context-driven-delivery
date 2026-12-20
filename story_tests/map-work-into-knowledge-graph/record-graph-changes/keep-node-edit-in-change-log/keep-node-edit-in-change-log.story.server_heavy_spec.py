@@ -80,7 +80,7 @@ _LEDGER_MODEL_TEXT = "# Ledger Model\n\n## Ledger\n\nEvery entry, in order.\n\n#
 _WARM_SECONDS = 120
 _TOOLSETS = (
     "space.session.sessions:Sessions",
-    "space.session.practices.practice_session_output:Fidelity",
+    "harness.guidance.practice:Fidelity",
     "harness.graph.graph:Graph",
     "cdd_guidance.practices.stories.model.story_map:StoryMap",
     "cdd_guidance.practices.stories.model.story_map:Story",

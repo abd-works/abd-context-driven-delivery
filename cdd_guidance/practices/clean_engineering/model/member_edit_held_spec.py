@@ -33,7 +33,7 @@ from space.session.spec_support.throwaway_project import ThrowawayProject  # noq
 _TOOLSETS = (
     "cdd_guidance.practices.clean_engineering.model.base_class_model:OoadClass",
     "harness.graph.graph:Graph",
-    "space.session.practices.practice_session_output:Fidelity",
+    "harness.guidance.practice:Fidelity",
     "space.session.sessions:Sessions",
 )
 _SESSION_FILE = ".sessions/shop/session.json"

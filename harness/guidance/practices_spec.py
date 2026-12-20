@@ -11,7 +11,7 @@ if str(_REPO_ROOT) not in sys.path:
 from expects import be, be_none, equal, expect, raise_error
 from mamba import after, before, context, description, it
 
-from space.session.practices.session_practices import UnknownPracticeError
+from harness.guidance.practices import UnknownPracticeError
 from space.session.spec_support.refund_order_examples import RefundOrderSession
 
 

@@ -10,7 +10,7 @@ import { fidelityProgressRoutes } from '@cdd/space/kanban/fidelity-progress'
 import { ticketRoutes } from '@cdd/space/kanban/ticket'
 import { fileCommentsRoutes } from '@cdd/space/session/files/file-comments'
 import { FixSendingAdapter, fixSendingRoutes } from '@cdd/space/session/fix-sending'
-import { practiceRoutes } from '@cdd/space/session/practices/practice'
+import { practiceRoutes } from '@cdd/harness/guidance/practice'
 import { SessionAdapter, sessionRoutes } from '@cdd/space/session/session'
 import { SessionsAdapter } from '@cdd/space/session/sessions'
 

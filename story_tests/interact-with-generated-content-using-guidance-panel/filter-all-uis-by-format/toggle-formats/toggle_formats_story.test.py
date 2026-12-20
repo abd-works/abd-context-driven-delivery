@@ -9,7 +9,7 @@ sys.path.insert(0, str(next(folder for folder in Path(__file__).resolve().parent
 from expects import contain, equal, expect, raise_error
 
 from guidance_page_project import CHECKOUT_FLOW, GuidancePageProject, formats_chosen, write_checkout_flow
-from space.session.practices.formats import UnknownFormatError
+from harness.guidance.formats import UnknownFormatError
 from space.session.session_record import SessionRecord
 from story_test import and_, but_, given, scenario, story, then, when
 

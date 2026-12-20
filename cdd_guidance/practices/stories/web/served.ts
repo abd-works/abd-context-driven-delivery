@@ -7,7 +7,7 @@
 import { cddProgressRoutes, type CddRoute } from '@cdd/cdd-shared'
 import { graphPaths, graphRoutes } from '@cdd/harness/graph/graph'
 import { fixSendingRoutes } from '@cdd/space/session/fix-sending'
-import { fidelityRoutes } from '@cdd/space/session/practices/fidelity'
+import { fidelityRoutes } from '@cdd/harness/guidance/fidelity'
 
 import { STORIES_NODE_ROUTES } from './generated/stories-node-routes'
 

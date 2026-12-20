@@ -30,7 +30,7 @@ TOOLSETS = (
     "cdd_guidance.practices.stories.model.story_map:Scenario",
     "cdd_guidance.practices.stories.model.story_map:Step",
     "cdd_guidance.practices.stories.model.story_map:Example",
-    "space.session.practices.practice_session_output:Fidelity",
+    "harness.guidance.practice:Fidelity",
     "space.session.sessions:Sessions",
 )
 MAP_FILE = ".context/story-map.md"

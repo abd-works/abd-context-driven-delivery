@@ -26,13 +26,13 @@ from harness.installation.data_class import data_field
 from harness.markdown import format as markdown_format
 from harness.process.answer_reads import HeldForAnswer
 from space.session.practices.file_listing import FileListing
-from space.session.practices.formats import Formats
-from space.session.practices.practice_session_output import Format
+from harness.guidance.formats import Formats
+from harness.guidance.formats import Format
 
 if TYPE_CHECKING:
     from harness.guidance.guidance import FidelityGuidance
     from space.session.files.session_files import UncommittedFiles
-    from space.session.practices.practice_session_output import Practice
+    from harness.guidance.practice import Practice
     from space.session.session import Session
     from space.session.session_record import SessionFields
 

@@ -1,6 +1,6 @@
 import { ViolationCount } from '@guidance-app/violation-count'
 
-import type { PracticeData } from '@cdd/space/session/practices/practice'
+import type { PracticeData } from '@cdd/harness/guidance/practice'
 
 // The count of one practice's violations, inside its chip beside its name: the session's count over every fidelity the
 // chosen stages turn on (Practice.violation_count, sent as the selection's violation_counts), so a rule two of them carry counts once. A press opens the

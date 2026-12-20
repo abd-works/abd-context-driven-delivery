@@ -24,7 +24,7 @@ from space.session.validation.validation_judgment import JUDGMENT_SECTION, Repor
 
 if TYPE_CHECKING:
     from harness.guidance.guidance import FidelityGuidance
-    from space.session.practices.practice_session_output import Fidelity
+    from harness.guidance.practice import Fidelity
 
 logger = logging.getLogger(__name__)
 

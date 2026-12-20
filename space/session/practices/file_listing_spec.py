@@ -7,7 +7,7 @@ from mamba import before, context, description, it
 from space.session.area_files import AreaFiles
 from space.session.practices.file_listing import FileListing
 from space.session.files.file_manager import FileEntry
-from space.session.practices.practice_session_output import Publication
+from space.session.files.file_manager import Publication
 from space.session.session_paths import SessionPaths
 
 STORY_MAP = "stories-story-map"

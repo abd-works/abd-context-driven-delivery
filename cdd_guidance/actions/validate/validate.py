@@ -20,7 +20,7 @@ from cdd_guidance.actions.validate.checked_graph import CheckedGraph, NamedToChe
 from cdd_guidance.actions.validate.report_text import ReportText
 
 if TYPE_CHECKING:
-    from space.session.practices.practice_session_output import Fidelity
+    from harness.guidance.practice import Fidelity
     from space.session.session import Session
 
 _VALIDATE_MARKDOWN = Path(__file__).with_name("validate.md").read_text(encoding="utf-8")

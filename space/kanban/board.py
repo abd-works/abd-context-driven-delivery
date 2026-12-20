@@ -36,7 +36,7 @@ if TYPE_CHECKING:
     from space.kanban.ticket import Ticket
     from space.repo.repo import Branch, Repo
     from space.session import Session
-    from space.session.practices.practice_session_output import Fidelity
+    from harness.guidance.practice import Fidelity
 
 BACKLOG_COLUMN = "Backlog"
 COMPLETE_COLUMN = "Complete"

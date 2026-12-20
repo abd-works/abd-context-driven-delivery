@@ -40,15 +40,15 @@ from space.kanban.ticket import FidelityProgress, NoReportToAcceptInError, Ticke
 from space.session.session_graph import SessionGraph  # noqa: E402
 from harness.graph.graph import Source  # noqa: E402
 from space.session.session import MainStaysOpenError  # noqa: E402
-from space.session.practices.practice_session_output import LastFormatLeftOut  # noqa: E402
+from harness.guidance.practice import LastFormatLeftOut  # noqa: E402
 from space.kanban.board import FolderOutsideRepositoryError, NotAStageError  # noqa: E402
 from space.kanban.ticket_tree import NotAChildError, ParentMovesWithChildrenError  # noqa: E402
 from space.kanban.ticket_choices import FormatNotOfferedError as TicketFormatNotOfferedError  # noqa: E402
-from space.session.practices.practice_session_output import FidelityNotInPractice, FormatNotOfferedError as SessionFormatNotOfferedError  # noqa: E402
+from harness.guidance.practice import FidelityNotInPractice, FormatNotOfferedError as SessionFormatNotOfferedError  # noqa: E402
 from space.kanban.board_practices import PracticeNotFoundError  # noqa: E402
 from space.session import Sessions  # noqa: E402
 from space.session.session import NotAPatternError
-from space.session.practices.session_practices import UnknownPracticeError  # noqa: E402
+from harness.guidance.practices import UnknownPracticeError  # noqa: E402
 
 from space.kanban.board_tools_examples import CHECKED_GRAPH, DISCOVERY_DONE, JUDGED_REPORT, ProjectTools, STORY_MAP_GRAPH, WHOLE_STORIES_GRAPH, column_of, next_action_of, reports_of, files_listed_under_workpath, session_file_of, sign_up, ticket_names_in, ticket_of, violation_counts_of, write_judged_files  # noqa: E402
 from space.session.spec_support.throwaway_project import OPEN_PROJECTS

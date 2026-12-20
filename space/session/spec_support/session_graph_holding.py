@@ -9,7 +9,7 @@ from space.session.session_graph import SessionGraph
 
 if TYPE_CHECKING:
     from space.session.session import Session
-    from space.session.practices.session_practices import Practices
+    from harness.guidance.practices import Practices
 
 
 class SessionGraphHolding(SessionGraph):

@@ -10,7 +10,7 @@ from expects import be_below, equal, expect
 from mamba import before, context, description, it
 
 from harness.graph.change_log import FidelityFormat, FormatState
-from space.session.practices.fixtures.formats_session import FormatsSession
+from harness.guidance.fixtures.formats_session import FormatsSession
 
 HAND_EDIT = ".context/story-map.md was changed by hand"
 

@@ -24,7 +24,7 @@ from cdd_guidance.align.format_alignment import SessionAlignment
 from space.session.spec_support.throwaway_project import ExampleHome
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
-TOOLSETS = ("space.session.session:Session", "space.session.practices.practice_session_output:Fidelity", "space.session.sessions:Sessions", "cdd_guidance.actions.render.render:Render", "cdd_guidance.align.format_alignment:FormatAlignment")
+TOOLSETS = ("space.session.session:Session", "harness.guidance.practice:Fidelity", "space.session.sessions:Sessions", "cdd_guidance.actions.render.render:Render", "cdd_guidance.align.format_alignment:FormatAlignment")
 STORY_MAP = ".context/story-map.md"
 DRAWING = ".context/story-map.drawio"
 BOARD = ".context/story-map.whiteboard"

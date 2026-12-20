@@ -13,7 +13,7 @@ import type { BatchAnsweredData } from '@cdd/harness/graph/graph'
 import { batchKept } from '@cdd/harness/graph/node-edits'
 import type { NodeEdited, NodeEntry, NodeReference } from '@cdd/harness/graph/node-view'
 import { EnteredEdits, MoveRefused, NotMovable, RootShownWhole, childOfType, kindOfType, kindSentOn, movedInOrder, onRoot, removedOn, renamedOn, sentOn, useEnteredEdits, useNodeBeingNamed, useRootShown, type MadeNode, type NamesNewNodes, type NodeOfType, type RootClient, type ShownOn, type Side } from '@cdd/harness/graph/root-shown-whole'
-import type { FidelityData } from '@cdd/space/session/practices/fidelity'
+import type { FidelityData } from '@cdd/harness/guidance/fidelity'
 import { AnsweringApi, batchAnswered, editsSent, madeInTree, serverAnswering, type Posted } from '@practices/stories/web/story-map-spec-support'
 
 const FILE = 'shelf.md'
