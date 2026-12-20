@@ -112,7 +112,7 @@ def _(s):
 
     @s.then("the Stories chip shows one count, 3, the violations of the story map's and the scenarios' rules together, and no fidelity is drawn in the guidance panel with a chip or a count of its own")
     def _(world):
-        expect([practice["violation_count"] for practice in world.selection["practices"] if practice["key"] == "stories"]).to(equal([3]))
+        expect(world.selection["violation_counts"]["stories"]).to(equal(3))
 
     @s.and_("the count is inside the Stories chip, beside its name, in the look every count of violations wears")
     def _(world):

@@ -32,12 +32,12 @@ def chosen(selection: dict) -> list[str]:
 
 
 def stories_on(selection: dict) -> bool:
-    return next(practice["is_selected"] for practice in selection["practices"] if practice["key"] == "stories")
+    return next(practice["enabled"] for practice in selection["practices"] if practice["name"] == "stories")
 
 
 def stories_count(selection: dict) -> int:
-    """The one count the Stories chip shows (PracticeSelection.violation_count)."""
-    return next(practice["violation_count"] for practice in selection["practices"] if practice["key"] == "stories")
+    """The one count the Stories chip shows (Practice.violation_count)."""
+    return selection["violation_counts"]["stories"]
 
 
 def rules_offered(selection: dict) -> list[str]:
@@ -161,7 +161,7 @@ with story("Toggle Stages"):
             for path in (STORY_MAP, SCENARIOS):
                 self.page.ask(self.page.repository, "session.file", {"session": "checkout-flow", "path": path, "rules": True})
         with and_("the Stories chip in the guidance panel counts 3 violations"):
-            # PracticeViolationsView draws PracticeSelection.violation_count inside the Stories chip.
+            # PracticeViolationsView draws Practice.violation_count inside the Stories chip.
             expect(stories_count(self.page.guidance())).to(equal(3))
         with when("the **Person** turns the stage Specification off in the guidance panel"):
             # Every When of a scenario runs before its first Then (story_test), so each keeps its own answer.

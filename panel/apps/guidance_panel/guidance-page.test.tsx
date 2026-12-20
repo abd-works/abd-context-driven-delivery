@@ -67,14 +67,9 @@ const selection = (version: number, on: string[], stages: string[] = ['Specifica
   is_stage_chosen: true,
   stages: ['Discovery', 'Specification', 'Implementation', 'Hardening'].map((title) => ({ name: title.toLowerCase(), title, is_selected: stages.includes(title) })),
   covered_stages: stages,
-  practices: PRACTICES.map(([key, short_name]) => ({
-    key,
-    short_name,
-    colour: '#888',
-    is_selected: on.includes(key),
-    // The practice's own count, as PracticeSelection.violation_count answers it: each violation of its rules once.
-    violation_count: key === 'stories' ? 2 : 0,
-  })),
+  practices: PRACTICES.map(([key, short_name]) => ({ name: key, session_file: '', short_name, colour: '#888', fidelity_slugs: [], enabled: on.includes(key), design_view: '' })),
+  // Each practice's own count, as Practice.violation_count answers it: each violation of its rules once.
+  violation_counts: Object.fromEntries(PRACTICES.map(([key]) => [key, key === 'stories' ? 2 : 0])),
   formats: [],
   fidelities: [],
   files_shown: 'session',

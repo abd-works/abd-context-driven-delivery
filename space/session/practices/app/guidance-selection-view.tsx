@@ -32,9 +32,9 @@ export function GuidanceSelectionView({ selection, onToggle, onSynch, onOpenViol
       {selection.practices.length > 0 && (
         <div className="practice-toggles" role="group" aria-label="Practices">
           {selection.practices.map(practice => (
-            <span key={practice.key} className="practice-chip">
-              <PracticeSelectionView practice={practice} onToggle={() => onToggle('practice', practice.key)} />
-              <PracticeViolationsView practice={practice} onOpen={() => onOpenViolations(practice.key)} />
+            <span key={practice.name} className="practice-chip">
+              <PracticeSelectionView practice={practice} onToggle={() => onToggle('practice', practice.name)} />
+              <PracticeViolationsView practice={practice} count={selection.violation_counts[practice.name] ?? 0} onOpen={() => onOpenViolations(practice.name)} />
             </span>
           ))}
         </div>

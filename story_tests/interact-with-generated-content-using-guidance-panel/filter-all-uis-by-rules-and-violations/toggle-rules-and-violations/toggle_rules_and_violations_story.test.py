@@ -102,7 +102,7 @@ def rules_checked(world) -> None:
 
 def practice_counts(selection: dict) -> dict[str, int]:
     """Each practice's count of violations, as the guidance panel's practice chips show it."""
-    return {practice["key"]: practice["violation_count"] for practice in selection["practices"]}
+    return dict(selection["violation_counts"])
 
 
 def rule_switches_of(selection: dict, collection: str) -> list[str]:

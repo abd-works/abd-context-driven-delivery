@@ -137,6 +137,13 @@ class Practice:
         """Whether the session works on this practice: true until a person turns it off."""
         return self.fields.enabled
 
+    @property
+    def violation_count(self) -> int:
+        """How many violations of this practice's rules the session counts, each once however many of its chosen
+        collections carry its rule: what its chip shows, and what the Knowledge Graph app counts on its root. It is no
+        data field, so an answer sending the session's practices counts nothing."""
+        return len(self._session.guidance.violations_counted_on(self.name))
+
     @mcp
     @agent_tool
     @noSessionLog

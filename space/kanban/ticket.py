@@ -939,7 +939,7 @@ class PracticeProgress:
         """The progress of each practice with a fidelity in the stages selection shows, in the order progress names
         them."""
         shown = set(selection.covered_stages)
-        on = {practice.key for practice in selection.practices if practice.is_selected}
+        on = {practice.name for practice in selection.practices if practice.enabled}
         by_practice: dict[PracticeGuidance, list[FidelityProgress]] = {}
         for each in progress:
             if each.stage.name in shown:

@@ -2007,7 +2007,7 @@ with description("a session's guidance selection") as self:
             expect(self.session.guidance_selection().is_stage_chosen).to(equal(False))
 
         with it("should have every practice selected, as the session works on each until one is turned off"):
-            expect(all(practice.is_selected for practice in self.session.guidance_selection().practices)).to(equal(True))
+            expect(all(practice.enabled for practice in self.session.guidance_selection().practices)).to(equal(True))
 
     # Requested 2026-11-16: "make sure design canvas is a filter option for UX". Since CDR 0006 the design canvas is the
     # Claude artifact the UX mockup draws, filtered as a diagram.
@@ -2070,7 +2070,7 @@ with description("a session's guidance selection") as self:
             expect([stage.name for stage in self.session.toggle_guidance("stage", "discovery").stages if stage.is_selected]).to(equal(["discovery"]))
 
         with it("should still switch a practice pressed next"):
-            expect([practice.key for practice in self.session.toggle_guidance("practice", "ux").practices if practice.is_selected]).to(equal(["ux"]))
+            expect([practice.name for practice in self.session.toggle_guidance("practice", "ux").practices if practice.enabled]).to(equal(["ux"]))
 
     # Requested 2026-12-07 (issue #146): "toggles need to be independant of the filtering if the filter fails for ny
     # reason the chips still need to toggle". A press records the chip, stage or practice first; changing each fidelity's
@@ -2132,7 +2132,7 @@ with description("a session's guidance selection") as self:
 
         with context("that has Stories pressed"):
             with it("should turn Stories off, leaving no practice selected"):
-                expect([practice.key for practice in self.session.toggle_guidance("practice", "stories").practices if practice.is_selected]).to(equal([]))
+                expect([practice.name for practice in self.session.toggle_guidance("practice", "stories").practices if practice.enabled]).to(equal([]))
 
         # Reported 2026-11-26 (pip-1): two presses at the same moment, from two chats or the chat bar and the Files app,
         # each worked out the selection from what it read before the other wrote, so the second put the first back.

@@ -133,7 +133,7 @@ export class ChatBarClient {
 
   // Whether the session works on a practice, as its guidance selection says.
   isPracticeOn(key: string): boolean {
-    return this.guidance?.practices.find(each => each.key === key)?.is_selected ?? false
+    return this.guidance?.practices.find(each => each.name === key)?.enabled ?? false
   }
 
   // The fidelities the session's guidance selection covers, in its order: the stages shown, the practices on, no

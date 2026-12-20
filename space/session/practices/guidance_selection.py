@@ -104,42 +104,6 @@ class StageSelection:
         return self._is_selected
 
 
-class PracticeSelection:
-    """One practice, selected or not: selected is the session working on it, so its fidelities of the stages selected
-    show and are acted on."""
-
-    def __init__(self, output: Practice, selection: GuidanceSelection) -> None:
-        self._output = output
-        self._selection = selection
-
-    @property
-    @data_field
-    def key(self) -> str:
-        return self._output.name
-
-    @property
-    @data_field
-    def short_name(self) -> str:
-        return self._output.short_name
-
-    @property
-    @data_field
-    def colour(self) -> str:
-        return self._output.colour
-
-    @property
-    @data_field
-    def is_selected(self) -> bool:
-        return self._output.enabled
-
-    @property
-    @data_field
-    def violation_count(self) -> int:
-        """How many violations the counts of this practice's rules count, each once however many of its chosen
-        collections carry its rule: what its chip shows, and what the Knowledge Graph app counts on its root."""
-        return len(self._selection.violations_counted_on(self.key))
-
-
 class FormatGroup:
     """One group of formats some fidelities offer, such as markdown, code, or a diagram's drawio and whiteboard, as each
     of them works in it in the session: chosen as its chip was last pressed on the chat bar, and before anyone pressed
@@ -309,8 +273,16 @@ class GuidanceSelection:
 
     @property
     @data_field
-    def practices(self) -> list[PracticeSelection]:
-        return [PracticeSelection(output, self) for output in self._outputs]
+    def practices(self) -> list[Practice]:
+        """Every practice of the session, on or off, as the session holds it."""
+        return self._outputs
+
+    @property
+    @data_field
+    def violation_counts(self) -> dict[str, int]:
+        """How many violations each practice's chip shows, by the practice's key (*Practice.violation_count*). It is
+        sent here rather than with the practice, so an answer that sends the session's practices counts nothing."""
+        return {practice.name: practice.violation_count for practice in self._outputs}
 
     @property
     @data_field
@@ -431,7 +403,7 @@ class GuidanceSelection:
         selected practice's shared rules and each covered fidelity's, whatever is shown, once: a rule two chosen fidelities
         of a practice carry, such as Clean Engineering's model and code, counts on each fidelity's rules, but a violation
         of it is one violation, told apart by what it breaks and where. The Knowledge Graph app adds these up on its nodes
-        and each practice's chip counts them (*PracticeSelection.violation_count*), so the two show one count."""
+        and each practice's chip counts them (*Practice.violation_count*), so the two show one count."""
         return [violation for counted in self._counted.values() for violation in counted]
 
     def violations_counted_on(self, practice: str) -> list[HeldViolation]:
@@ -689,7 +661,7 @@ class GuidanceSelection:
         as they are; selected alone, it takes the place of the others of its part. A name the part does not offer is refused (*UnknownSelectionName*), so nothing is written."""
         offered = {
             "stage": lambda: [(stage.name, stage.is_selected) for stage in self.stages],
-            "practice": lambda: [(practice.key, practice.is_selected) for practice in self.practices],
+            "practice": lambda: [(practice.name, practice.enabled) for practice in self.practices],
             "format": lambda: [(group.label, group.is_chosen) for group in self.formats],
         }[part]()
         if name not in [each for each, _ in offered]:

@@ -52,7 +52,7 @@ export class SelectionFollowed {
 
   // The practices on, as one text, so a pane that reads them can tell when they changed; null until they are read.
   get practicesOn(): string | null {
-    return this.guidance?.practices.filter((practice) => practice.is_selected).map((practice) => practice.key).join(',') ?? null;
+    return this.guidance?.practices.filter((practice) => practice.enabled).map((practice) => practice.name).join(',') ?? null;
   }
 
   // The fidelities of practice whose rules the selection counts, by their names, empty for the practice's shared rules,

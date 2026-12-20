@@ -23,8 +23,8 @@ const FIDELITIES: Record<string, Record<string, string>> = {
   implementation: { clean_engineering: 'clean-engineering-code' },
 }
 const PRACTICES = [
-  { key: 'stories', short_name: 'Stories', colour: '#c0392b' },
-  { key: 'clean_engineering', short_name: 'Clean Engineering', colour: '#2471a3' },
+  { name: 'stories', session_file: '', short_name: 'Stories', colour: '#c0392b', fidelity_slugs: [] as string[], design_view: '' },
+  { name: 'clean_engineering', session_file: '', short_name: 'Clean Engineering', colour: '#2471a3', fidelity_slugs: [] as string[], design_view: '' },
 ]
 
 // Seed: checkout-flow's files, as ticket.files_under_workpath answers them, the branch having changed the story map and ticket.py.
@@ -257,7 +257,8 @@ class FakeFilesServer implements CddApi {
       is_stage_chosen: true,
       stages: Object.keys(FIDELITIES).map(name => ({ name, title: name, is_selected: this.stages.includes(name) })),
       covered_stages: this.stages,
-      practices: PRACTICES.map(practice => ({ ...practice, is_selected: this.practices.includes(practice.key), violation_count: 0 })),
+      practices: PRACTICES.map(practice => ({ ...practice, enabled: this.practices.includes(practice.name) })),
+      violation_counts: Object.fromEntries(PRACTICES.map(practice => [practice.name, 0])),
       formats: [],
       files_shown: 'session',
       rules: [CODE_RULES].map(key => ({ key, is_on: this.rulesOn.includes(key), violation_count: 0, rules: ACTIVATE_RULES.map(rule => ({ slug: rule.slug, body: '', is_on: this.rulesOn.includes(key) })) })),

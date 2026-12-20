@@ -88,7 +88,7 @@ with story("Toggle Fidelities"):
         with when("the **Person** opens the guidance page on checkout-flow"):
             self.drawn = self.page.guidance()
         with then("the guidance panel draws a switch for each stage, Discovery, Specification, Implementation and Hardening, and one for each practice"):
-            expect(([stage["title"] for stage in self.drawn["stages"]], [practice["key"] for practice in self.drawn["practices"]])).to(equal((["Discovery", "Specification", "Implementation", "Hardening"], ["stories", "ddd", "ux", "clean_engineering", "bdd"])))
+            expect(([stage["title"] for stage in self.drawn["stages"]], [practice["name"] for practice in self.drawn["practices"]])).to(equal((["Discovery", "Specification", "Implementation", "Hardening"], ["stories", "ddd", "ux", "clean_engineering", "bdd"])))
         with but_("no switch for a fidelity, since a stage and a practice together name each fidelity"):
             expect(lambda: self.page.press("fidelity", "stories-story-map")).to(raise_error(UnknownSelectionPart))
         with and_("the fidelities that count are ++story map++ and ++bounded context++, those Discovery names of Stories and DDD"):

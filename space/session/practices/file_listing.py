@@ -145,4 +145,4 @@ class FileListing:
 
     @cached_property
     def _is_no_practice_selected(self) -> bool:
-        return not any(practice.is_selected for practice in self._selection.practices)
+        return not any(practice.enabled for practice in self._selection.practices)

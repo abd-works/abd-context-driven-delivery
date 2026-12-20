@@ -32,6 +32,7 @@ const selection = (version: number, chosen: string[]): GuidanceSelectionData =>
     stages: STAGES.map((title) => ({ name: title.toLowerCase(), title, is_selected: chosen.includes(title) })),
     covered_stages: chosen,
     practices: [],
+    violation_counts: {},
     formats: [],
     fidelities: [],
     files_shown: 'session',

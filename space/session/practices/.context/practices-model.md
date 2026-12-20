@@ -20,6 +20,8 @@ What one practice has in one session: the session's one instance of the practice
 + enabled: bool
 + << association >> rules: RulesCollection
 	// the practice's shared rules, as its guidance holds them, turned on and off for this session
++ violation_count: int
+	// each violation of its rules the session counts, once; no data field
 + << composition >> fidelities: list[Fidelity]
 	// each fidelity of its guidance as the session has it, in the guidance's order, each held once
 + folder: Path
@@ -93,6 +95,8 @@ The guidance one session shows in every pane: the stages chosen, the practices a
 + << composition >> stages: list[StageSelection]
 + << aggregation >> practices: list[Practice]
 	// the practices and the patterns, a pattern marked as one
++ violation_counts: dict[str, int]
+	// each practice's Practice.violation_count by its key, sent here so an answer sending the session's practices counts nothing
 + << composition >> formats: list[FormatGroup]
 + formats_shown: list[str]
 	// the format groups every pane shows, by label, once a person pressed a chip off; empty, so every format shows, until then and while no chip is on

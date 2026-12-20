@@ -12,6 +12,7 @@ from mamba import before, context, description, it
 from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngineering
 from harness.agent_tools.thread_waits import THREAD_WAITS
 from space.session.practices.guidance_selection import GuidanceSelection, ViolationsReport
+from space.session.practices.practice_session_output import Practice
 
 # Long enough to measure; short enough to keep each example inside the unit tier's budget.
 WAIT_SECONDS = 0.01
@@ -102,10 +103,19 @@ def _selection_choosing(practice, stages: list[str], chosen: _LiveGraphRules, ov
     practice.session = SimpleNamespace(rules_chosen=chosen)
     record = _Record()
     record.fields.guidance.stages = stages
-    output = SimpleNamespace(name=practice.key, enabled=True, guidance=practice)
-    session = SimpleNamespace(record=record, answer=ANSWER, rules_chosen=chosen, practices=SimpleNamespace(every=[output]), session_graph=SimpleNamespace(checkout_graph=None), overlays=list(overlays))
+    session = SimpleNamespace(record=record, answer=ANSWER, rules_chosen=chosen, session_graph=SimpleNamespace(checkout_graph=None), overlays=list(overlays))
+    session.practices = SimpleNamespace(every=[_EnabledPractice(practice, session)])
     session.pattern_overlays = lambda: _PatternsMade.of(tuple(session.overlays))
-    return GuidanceSelection(session)
+    session.guidance = GuidanceSelection(session)
+    return session.guidance
+
+
+class _EnabledPractice(Practice):
+    """A session's practice that is on, whatever its session's record keeps."""
+
+    @property
+    def enabled(self) -> bool:
+        return True
 
 
 class _PatternsMade:
@@ -131,7 +141,7 @@ with description("the violations a guidance selection counts on each practice") 
         with before.each:
             self.chosen = _LiveGraphRules("clean_engineering", "refuse-unreadable-input")
             self.selection = _selection_choosing(self.clean_engineering, ["specification", "implementation"], self.chosen)
-            self.practice = next(practice for practice in self.selection.practices if practice.key == "clean_engineering")
+            self.practice = next(practice for practice in self.selection.practices if practice.name == "clean_engineering")
 
         with it("should count it on each of the two fidelities' rules"):
             counts = {collection.key: collection.violation_count for collection in self.selection.rules}

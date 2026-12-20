@@ -137,7 +137,7 @@ class GuidancePageProject:
         graph_filter = self.graph_filter()
         if graph_filter is None:
             return []
-        wanted = {"practices": [practice["key"] for practice in self.guidance()["practices"] if practice["is_selected"]], **graph_filter}
+        wanted = {"practices": [practice["name"] for practice in self.guidance()["practices"] if practice["enabled"]], **graph_filter}
         if not wanted["practices"]:
             return []
         self.ask(self.repository, "graph.load_practice_roots")

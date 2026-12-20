@@ -61,7 +61,7 @@ with description("a session's guidance selection pressed by two callers at once"
             self.selected = Sessions(self.repo).named("alpha").guidance_selection()
 
         with it("should keep both practices off"):
-            expect([practice.key for practice in self.selected.practices if practice.is_selected]).to(equal(["stories"]))
+            expect([practice.name for practice in self.selected.practices if practice.enabled]).to(equal(["stories"]))
 
         with it("should raise the version once for each press"):
             expect(self.selected.version).to(equal(3))

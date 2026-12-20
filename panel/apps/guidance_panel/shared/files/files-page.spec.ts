@@ -17,8 +17,8 @@ const FIDELITIES: Record<string, Record<string, string>> = {
   specification: { stories: 'stories-scenarios' },
 }
 const PRACTICES = [
-  { key: 'stories', short_name: 'Stories', colour: '#c0392b', violation_count: 0 },
-  { key: 'ddd', short_name: 'DDD', colour: '#2471a3', violation_count: 0 },
+  { name: 'stories', session_file: '', short_name: 'Stories', colour: '#c0392b', fidelity_slugs: [] as string[], design_view: '' },
+  { name: 'ddd', session_file: '', short_name: 'DDD', colour: '#2471a3', fidelity_slugs: [] as string[], design_view: '' },
 ]
 
 // The Files app's page against a fake of its own server: each post answers what the route would, and is kept in order.
@@ -171,7 +171,8 @@ class FakeFilesServer implements CddApi {
       is_stage_chosen: this.stages !== null,
       stages: Object.keys(FIDELITIES).map(name => ({ name, title: name.charAt(0).toUpperCase() + name.slice(1), is_selected: chosen.includes(name) })),
       covered_stages: (chosen.length ? chosen : Object.keys(FIDELITIES)).map(name => name.charAt(0).toUpperCase() + name.slice(1)),
-      practices: PRACTICES.map(practice => ({ ...practice, is_selected: this.practices.includes(practice.key) })),
+      practices: PRACTICES.map(practice => ({ ...practice, enabled: this.practices.includes(practice.name) })),
+      violation_counts: Object.fromEntries(PRACTICES.map(practice => [practice.name, 0])),
       formats: [
         { label: 'markdown', formats: ['markdown'], offered: fidelities.length, is_chosen: this.formats.includes('markdown') },
         { label: 'diagram', formats: ['drawio', 'claude_artifact'], offered: fidelities.length, is_chosen: this.formats.includes('diagram') },
@@ -186,7 +187,7 @@ class FakeFilesServer implements CddApi {
   // A filter with nothing selected filters nothing: no stage lists every stage, no practice every practice.
   private listed(): string[] {
     const stages = this.stages?.length ? this.stages : Object.keys(FIDELITIES)
-    const practices = this.practices.length ? this.practices : PRACTICES.map(practice => practice.key)
+    const practices = this.practices.length ? this.practices : PRACTICES.map(practice => practice.name)
     return stages.flatMap(stage => practices.map(key => FIDELITIES[stage]![key]).filter((slug): slug is string => Boolean(slug)))
   }
 
@@ -306,7 +307,7 @@ describe('Select Guidance In Files App', () => {
         server.update({ practices: ['stories'] })
         await settled()
         stop()
-        expect(page.state.guidance?.practices.map(practice => `${practice.key}:${practice.is_selected}`)).toEqual(['stories:true', 'ddd:false'])
+        expect(page.state.guidance?.practices.map(practice => `${practice.name}:${practice.enabled}`)).toEqual(['stories:true', 'ddd:false'])
       })
     })
 

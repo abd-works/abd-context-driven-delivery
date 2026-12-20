@@ -56,7 +56,8 @@ const reportOf = (fidelities: string[]): ViolationsReportData => ({
 // The guidance selection the session answers with Discovery and Specification chosen and Stories on.
 const SELECTION = {
   stages: [{ name: 'Discovery', title: 'Discovery', is_selected: true }, { name: 'Specification', title: 'Specification', is_selected: true }],
-  practices: [{ key: 'stories', short_name: 'Stories', colour: '', is_selected: true, violation_count: 3 }],
+  practices: [{ name: 'stories', session_file: '', short_name: 'Stories', colour: '', fidelity_slugs: [], enabled: true, design_view: '' }],
+  violation_counts: { stories: 3 },
   formats: [],
   rules: [
     { key: 'stories', is_on: false, violation_count: 0, rules: [] },
