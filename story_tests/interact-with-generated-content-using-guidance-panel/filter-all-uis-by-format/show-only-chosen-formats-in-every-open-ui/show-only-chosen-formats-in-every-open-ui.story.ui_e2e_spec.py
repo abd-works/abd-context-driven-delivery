@@ -6,7 +6,7 @@ step for step with the walk's checks.
 Each example opens the guidance page on checkout-flow, whose story map is written in markdown and in drawio, with
 Session files chosen, since All files lists every file whatever the formats, and the File Explorer the parent the other
 panes follow, since only then can two formats be chosen together. A press on the chat bar is posted to the session's
-formats.enable, as the chat bar's press reaches it. What the Knowledge Graph app holds is read from the
+toggle-guidance, as the chat's session.toggle_guidance reaches it. What the Knowledge Graph app holds is read from the
 filter the pane reads its trees with (the session's graph-filter).
 
 Scenarios: the story's section of filter_all_uis_by_format_story.test.md, one folder up."""
@@ -30,10 +30,9 @@ POSTED = """async ([url, body]) => {
 }"""
 
 
-def session_url(stack: FilterPageStack, route: str, resource: str = "session") -> str:
-    """Where the page posts route of checkout-flow's resource, the session or one of its own, such as its formats."""
+def session_url(stack: FilterPageStack, route: str) -> str:
     session_file = (stack.project / ".sessions" / CHECKOUT_FLOW / "session.json").as_posix()
-    return f"/api/{resource}/{urllib.parse.quote(session_file, safe='')}/{route}"
+    return f"/api/session/{urllib.parse.quote(session_file, safe='')}/{route}"
 
 
 def opened(formats: tuple[str, ...]) -> tuple[FilterPageStack, object]:
@@ -103,7 +102,7 @@ with description("Story: Show Only Chosen Formats In Every Open UI") as self:
             self.given = listed_as(self.page, [STORY_MAP, DRAWING])
             # When the Person turns the diagram format off on the chat bar
             self.pressed_at = time.monotonic()
-            self.status, _ = self.page.evaluate(POSTED, [session_url(self.stack, "enable", "formats"), {"name": "diagram", "is_enabled": False}])
+            self.status, _ = self.page.evaluate(POSTED, [session_url(self.stack, "toggle-guidance"), {"part": "format", "name": "diagram"}])
             self.chip = settled(lambda: format_said(self.page, "diagram"), lambda said: said == "Off", seconds=1)
             self.chip_seconds = time.monotonic() - self.pressed_at
 
