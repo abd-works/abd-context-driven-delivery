@@ -148,15 +148,16 @@ class Validate(GuidanceAction):
         return worked.checked_rules_text(self.brief.replaced_rules(self._graph.edited or self._graph.files_built_from))
 
     def _overlay_section(self) -> str:
-        """The rules of the patterns the checked content was generated with; none when it names none. A call that names
-        one rule gets that rule alone, when it is a pattern's, and no other pattern rule."""
+        """The rules of the patterns the checked content was generated with, then what their Action guidance says about
+        validating at this fidelity; none when it names none. A call that names one rule gets that rule alone, when it
+        is a pattern's, and no other pattern rule."""
         checked = self._graph.edited or self._graph.files_built_from
         if self._rule is not None:
             return self._rule.validate() if self._rule in self.brief.pattern_rules(checked) else ""
         overlay_rules = self.brief.overlay_rules(checked)
-        if not overlay_rules:
-            return ""
-        return f"Judge the work against these overlaid patterns' rules too, as you judge the practices' rules.\n\n{overlay_rules}"
+        guidance = self.brief.action_guidance(checked)
+        judged = f"Judge the work against these overlaid patterns' rules too, as you judge the practices' rules.\n\n{overlay_rules}" if overlay_rules else ""
+        return "\n\n".join(part for part in (judged, guidance) if part)
 
     def _fidelities(self) -> list[FidelityGuidance]:
         """The fidelity each listed guidance is validated at. A listed practice is the one this action's session holds,

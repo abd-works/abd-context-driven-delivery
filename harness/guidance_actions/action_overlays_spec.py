@@ -18,6 +18,7 @@ from cdd_guidance.actions.iterate.iterate import Iterate
 from cdd_guidance.actions.render.render import Render
 from cdd_guidance.actions.satisfy.satisfy import Satisfy
 from cdd_guidance.actions.sketch.sketch import Sketch
+from cdd_guidance.actions.validate.validate import Validate
 from harness.agent_tools.tool_call import ToolCall
 from harness.guidance_actions.guidance_actions import GuidanceCommand
 from harness.guidance_actions.spec_support.action_calls import ARCHITECTURE, FIDELITIES, answered, overlays_of, project_with_session
@@ -148,3 +149,24 @@ with description("an action command that names pattern overlays"):
             with it("should keep the ticket's overlays when each listed entry's word is empty"):
                 guidance = [f"{name} overlays= session={self.arguments['session']}" for name in FIDELITIES]
                 expect(answered(self.chosen, Generate, Generate.generate, {"guidance": guidance})).to(contain(ARCHITECTURE))
+
+    # Card 3dc24bb100e7: an overlay adds prose to one action at one fidelity of one practice, from the blocks of its
+    # document's Action guidance section; the CDD tool's are the first.
+    with context("on a session whose ticket chose the CDD tool"):
+        with before.all:
+            self.tooled, self.tooled_session, tooled_file = project_with_session()
+            self.model = {"guidance": ["clean-engineering-model"], "session": tooled_file}
+            self.story_map = {"guidance": ["stories-story-map"], "session": tooled_file}
+
+        with before.each:
+            self.tooled_session.pattern_overlays["cdd_tool"].apply()
+
+        with it("should hand generate's agent at Clean Engineering's model the CDD tool's guidance for it"):
+            expect(answered(self.tooled, Generate, Generate.generate, self.model)).to(contain("### Model the domain as resources"))
+
+        with it("should hand generate's agent at the story map none of the CDD tool's action guidance"):
+            expect(answered(self.tooled, Generate, Generate.generate, self.story_map)).not_to(contain("## Action guidance: cdd_tool"))
+
+        with it("should hand validate's agent at Clean Engineering's model the CDD tool's guidance for it"):
+            action = Validate().for_call(ToolCall(self.model, self.tooled))
+            expect(action.brief.action_guidance()).to(contain("### Model the domain as resources"))

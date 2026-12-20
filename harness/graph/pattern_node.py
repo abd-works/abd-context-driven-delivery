@@ -330,6 +330,42 @@ def _own_end(lines: list[str], start: int, limit: int) -> int:
     return next((index for index, line in _unfenced(lines, start + 1, limit) if _HEADING.match(line)), limit)
 
 
+_ONE_FIELD = re.compile(r"^([^{]*)\{\{(\w+)\}\}([^{]*)$")
+
+
+class HeldValues:
+    """The values a markdown block already holds, read back against the template it was written from, so an edit of one
+    field writes the block again with every other field as it was: a field with text of its own around it on its line,
+    such as a fence's ``action: {{action}}``, from the block's line that has that text; a field that is a whole line,
+    such as ``{{text}}``, from the block's lines no other template line wrote. Its first line, which names it, is its
+    owner's to read, and blank lines are the body's."""
+
+    def __init__(self, template_lines: list[str]) -> None:
+        self._fixed = {line for line in template_lines[1:] if line.strip() and "{{" not in line}
+        self._framed = [match.groups() for match in map(_ONE_FIELD.match, template_lines[1:]) if match and (match.group(1) or match.group(3))]
+        self._body = next((match.group(2) for match in map(_ONE_FIELD.match, template_lines[1:]) if match and not match.group(1) and not match.group(3)), "")
+
+    def read(self, own_lines: list[str]) -> dict[str, str]:
+        """The field values own_lines, the block's lines after its first, hold."""
+        values: dict[str, str] = {}
+        body: list[str] = []
+        for line in own_lines:
+            if line in self._fixed:
+                continue
+            framed = next(((name, before, after) for before, name, after in self._framed if name not in values and self._frames(line, before, after)), None)
+            if framed is None:
+                body.append(line)
+                continue
+            name, before, after = framed
+            values[name] = line[len(before):len(line) - len(after)]
+        if self._body:
+            values[self._body] = "\n".join(body).strip("\n")
+        return values
+
+    def _frames(self, line: str, before: str, after: str) -> bool:
+        return line.startswith(before) and line.endswith(after) and len(line) >= len(before) + len(after)
+
+
 class PatternNode:
     """The built verbs of every node type of one overlay schema, on one project."""
 
@@ -361,12 +397,15 @@ class PatternNode:
         return self._placed_new(child, f"{identity}/{part}", values, owner).shown(self.project)
 
     def edit(self, tool: NodeTool, identity: str, value) -> dict:
-        """Write the node at identity again from its template with its field tool.target set to value, over its own
-        lines only: its first line and its text, never a block under it."""
+        """Write the node at identity again from its template with its field tool.target set to value and every other
+        field as it holds it (*HeldValues*), over its own lines only: its first line and its text, never a block under
+        it."""
         placed = self.placed(tool.node_type, identity)
         template = self.files.template(self.practice, tool.node_type)
-        own_end = _own_end(placed.lines(), placed.start, placed.end)
-        self.files.replace(placed.file, placed.start, own_end, self.files.filled(template, {**placed.values, tool.target: value}))
+        lines = placed.lines()
+        own_end = _own_end(lines, placed.start, placed.end)
+        held = HeldValues(template.read_text(encoding="utf-8").splitlines()).read(lines[placed.start + 1:own_end])
+        self.files.replace(placed.file, placed.start, own_end, self.files.filled(template, {**held, **placed.values, tool.target: value}))
         return self.placed(tool.node_type, identity).shown(self.project)
 
     def rename(self, tool: NodeTool, identity: str, name: str) -> dict:

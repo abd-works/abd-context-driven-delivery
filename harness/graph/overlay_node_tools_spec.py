@@ -324,3 +324,36 @@ with description("the CDD overlay's node tools") as self:
             _tool(self.toolsets, "cdd-overlay-document.new_cdd_overlay_section", self.project, node="demo_tool/cddOverlayDocument", heading="Overview", text="What it lays over.")
             shown = _tool(self.toolsets, "cdd-overlay-section.show", self.project, node="demo_tool/cddOverlayDocument/Overview")
             expect([shown["type"], shown["text"]]).to(equal(["cddOverlaySection", "What it lays over."]))
+
+    # Card 3dc24bb100e7: an overlay adds prose to one action at one fidelity of one practice, kept in its document's
+    # Action guidance section as a ### block whose ```yaml fence names where it applies.
+    with description("an overlay's action guidance, called on a project"):
+        with before.each:
+            self.project = Path(SPEC_FOLDERS.made(prefix="overlay-action-guidance-"))
+            _tool(self.toolsets, "cdd-overlay.new", self.project, name="demo_tool")
+            _tool(self.toolsets, "cdd-overlay.new_cdd_overlay_document", self.project, node="demo_tool")
+            _tool(self.toolsets, "cdd-overlay-document.new_cdd_overlay_section", self.project, node="demo_tool/cddOverlayDocument", heading="Action guidance")
+            _tool(self.toolsets, "cdd-overlay-section.new_cdd_overlay_action_guidance", self.project, node="demo_tool/cddOverlayDocument/Action guidance",
+                  heading="Model the domain", practice="clean_engineering", fidelity="model", action="generate", text="Model resources first.")
+            self.document = self.project / "cdd_guidance/patterns/demo_tool/demo_tool.md"
+            self.block = "demo_tool/cddOverlayDocument/Action guidance/Model the domain"
+
+        with after.each:
+            shutil.rmtree(self.project, ignore_errors=True)
+
+        with it("should write the block under its section, its fence naming the practice, fidelity and action"):
+            expect(self.document.read_text(encoding="utf-8")).to(equal(
+                "## Action guidance\n\n### Model the domain\n\n```yaml\npractice: clean_engineering\nfidelity: model\naction: generate\n```\n\nModel resources first.\n"))
+
+        with it("should change the block's prose, keeping its fence"):
+            _tool(self.toolsets, "cdd-overlay-action-guidance.edit_text", self.project, node=self.block, text="Model resources,\nthen operations.")
+            expect(self.document.read_text(encoding="utf-8")).to(contain("action: generate\n```\n\nModel resources,\nthen operations.\n"))
+
+        with it("should change the actions it applies to, keeping its prose"):
+            _tool(self.toolsets, "cdd-overlay-action-guidance.edit_action", self.project, node=self.block, action="[generate, validate]")
+            expect(self.document.read_text(encoding="utf-8")).to(contain("fidelity: model\naction: [generate, validate]\n```\n\nModel resources first.\n"))
+
+        with it("should refuse a second block of a heading the section holds"):
+            again = lambda: _tool(self.toolsets, "cdd-overlay-section.new_cdd_overlay_action_guidance", self.project, node="demo_tool/cddOverlayDocument/Action guidance",
+                                  heading="Model the domain", practice="clean_engineering", fidelity="code", action="generate")
+            expect(again).to(raise_error(NodeAlreadyHeld))

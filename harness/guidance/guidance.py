@@ -12,6 +12,7 @@ from harness.annotations.annotation import hosted_only
 from harness.annotations.class_folder import class_folder
 from harness.annotations.name import Name
 from harness.guidance.action_catalogue import ACTION_CATALOGUE, FidelityActions
+from harness.guidance.action_guidance import ActionGuidanceBlocks
 from harness.guidance.declared_outputs import DeclaredOutputs
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
 from harness.guidance.guidance_instructions import GuidanceInstructions
@@ -527,6 +528,13 @@ class PracticeGuidance(Guidance):
         shares (*ReadDocuments*, *ParsedTexts*), so a session that makes its practices parses no document again."""
         read = READ_DOCUMENTS.of(self.domain_markdown_path)
         return PARSED_TEXTS.of(self.markdown_scope.filled(read.text) if read is not None else "")
+
+    @cached_property
+    def action_guidance(self) -> ActionGuidanceBlocks:
+        """The prose its document adds to one action at one fidelity of one practice, the blocks of its Action guidance
+        section; none for a document without one. A pattern's are handed to each action that works at a fidelity a block
+        names while the pattern is applied (``SessionBrief.action_guidance``)."""
+        return ActionGuidanceBlocks(self.document)
 
     @cached_property
     def schema(self) -> Schema:

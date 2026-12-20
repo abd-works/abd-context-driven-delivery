@@ -101,6 +101,8 @@ reading: PracticeReading
 	// made once, as the kind reading_type names; the graph that holds the practice talks to it
 schema: Schema
 	// {practice}/model/schema.yaml, read once
+action_guidance: ActionGuidanceBlocks
+	// the ### blocks of its document's Action guidance section, read once; a pattern's are what each action appends at the fidelity a block names (card 3dc24bb100e7)
 working_set: WorkingSet
 	// made once, as the kind working_set_type names: the practices of its set it works with
 	Invariant: an unsupported fidelity or format raises ValueError at construction
@@ -144,6 +146,36 @@ shares_reading_of(practice: PracticeGuidance): None
 	// takes part in the knowledge graph through practice's reading and formats, as a subclass of practice does in a graph holding both
 reads_file_at(fidelity: str | None): FileFilter | None
 	// which files of its folders it reads at fidelity; every file, and Stories' story map examples alone at the story map
+
+## ActionGuidance (frozen)
+
+The prose a document adds to one action at one fidelity of one practice: a `###` block of its `## Action guidance` section, whose ```yaml fence names where it applies, read by the parser a fidelity's block is read with (`PARSED_TEXTS.of(body).yaml_fields`).
+
+ActionGuidance(heading, practice, fidelity, actions, text)
+------
+heading: str
+practice: str
+	// a practice's key, such as clean_engineering
+fidelity: str
+	// one of that practice's fidelities, as its document heads its block
+actions: tuple[str, ...]
+	// the fence's action: one name, or a list of them
+text: str
+	// the prose after the fence
+instructions: str
+	// its heading, then its prose
+----
+from_block(heading: str, body: str): ActionGuidance
+applies_to(fidelity: FidelityGuidance, action: AgentToolSet): bool
+	// the fidelity it names, of the practice it names, and an action whose slug it names
+
+## ActionGuidanceBlocks
+
+ActionGuidanceBlocks(document: MarkdownText)
+------
+----
+applying_to(fidelity: FidelityGuidance, action: AgentToolSet): list[ActionGuidance]
+	// the blocks action follows at fidelity, in the order written; none for a document without the section
 
 ## WorkingSet
 
