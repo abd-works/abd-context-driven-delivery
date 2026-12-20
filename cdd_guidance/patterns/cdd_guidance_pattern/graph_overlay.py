@@ -191,17 +191,19 @@ class GuidanceTyping:
         return held
 
     def _graph_rules(self, read: Node, folder: Path, root: Path) -> None:
-        """Each class of the guidance's rules/ folder that derives from PracticeGraphRule, as a graph rule with the slug
+        """Each class of the guidance's rules/ folder that derives from PracticeGraphRule and declares a slug, as a graph rule with the slug
         and judging its class declares, linked to the named rule of that slug and owning the failing and repaired
         examples kept in a folder named by it."""
         rules_folder = f"{folder.as_posix()}/rules/"
         named = {rule.get_fact("slug"): rule for rule in self.nodes.nodes("CddGuidanceRule") if rule.source_file.startswith(folder.as_posix() + "/")}
         sides = [side for name in _EXAMPLE_SIDES for side in (root / folder).rglob(name) if side.is_dir()] if (root / folder).is_dir() else []
         for cls in self.nodes.nodes("OoadClass"):
-            if not cls.source_file.startswith(rules_folder) or _GRAPH_RULE_BASE not in (cls.get_fact("bases") or []):
+            if not cls.source_file.startswith(rules_folder) or not self._derives_from_graph_rule(cls):
                 continue
             declared = _declared(root / cls.source_file, cls.source)
             slug = declared.get("slug", "")
+            if not slug:
+                continue
             rule = self.typing.root("CddGraphRule", cls, {"slug": slug, "requiresJudge": declared.get("requires_judge") == "True"})
             stated = named.get(slug)
             if stated is not None:
@@ -212,6 +214,10 @@ class GuidanceTyping:
                 example = self._made("CddRuleExample", file, f"{slug}/{side.name}", Location(file, 1, 1))
                 example.set_fact("failing", _EXAMPLE_SIDES[side.name])
                 self._own("examples", rule, example)
+
+    def _derives_from_graph_rule(self, cls: Node) -> bool:
+        """Whether cls derives from PracticeGraphRule, at any depth: a base such as StepRule shares what its rules do."""
+        return any(_GRAPH_RULE_BASE in (each.get_fact("bases") or []) for each in self._chain(cls))
 
     def _catalogue(self, typed: Node, read: Node, folder: Path, root: Path) -> None:
         """The catalogue the __init__.py of the guidance's package, or of its own folder, registers read in."""

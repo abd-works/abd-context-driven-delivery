@@ -90,6 +90,16 @@ class OneShelf(PracticeGraphRule):
 
     slug = "one-shelf"
     requires_judge = True
+
+
+class ShelfRule(PracticeGraphRule):
+    """What every rule on a shelf shares: it declares no slug of its own."""
+
+
+class ShelfNamed(ShelfRule):
+    """Each shelf has a name."""
+
+    slug = "shelf-named"
 '''
 
 _CATALOGUE = '''from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
@@ -209,6 +219,9 @@ with description("the CDD guidance pattern overlay reading a package that holds 
     with it("should type each class of its rules/ folder that derives from PracticeGraphRule as a graph rule, with the slug and judging it declares"):
         rule = _named(self.fixture, "CddGraphRule", "OneShelf")
         expect([rule.get_fact("slug"), rule.get_fact("requiresJudge"), _ends(self.fixture, "refines", rule)]).to(equal(["one-shelf", True, [("OoadClass", "OneShelf")]]))
+
+    with it("should type a class deriving from PracticeGraphRule through another as a graph rule, and no base that declares no slug"):
+        expect(_names(self.fixture, "CddGraphRule")).to(equal(["OneShelf", "ShelfNamed"]))
 
     with it("should link the graph rule to the named rule its slug names, and that rule back to it"):
         rule = _named(self.fixture, "CddGraphRule", "OneShelf")
