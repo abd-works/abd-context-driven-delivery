@@ -6,7 +6,7 @@
     "cdd_tool"
   ],
   "guidance": {
-    "version": 6
+    "version": 7
   },
   "practices": {
     "stories": {
@@ -16,7 +16,7 @@
       "enabled": false
     },
     "ux": {
-      "enabled": true
+      "enabled": false
     },
     "clean_engineering": {
       "enabled": true
