@@ -665,7 +665,8 @@ class Node:
         if schema is None:
             return ""
         declaring = schema.declaring(self.type, "path")
-        folders = (declaring.folder if declaring is not None else "", self.practice.reading.file_in_path(self))
+        in_file = self.practice.reading.file_in_path(self) if self.practice is not None else ""
+        folders = (declaring.folder if declaring is not None else "", in_file)
         return "/".join(folder for folder in folders if folder)
 
     def _place_in_tree(self) -> tuple[Node | None, list[Node]]:
