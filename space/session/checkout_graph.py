@@ -25,7 +25,7 @@ if TYPE_CHECKING:
     from harness.graph.edits_taken_out import EditsTakenOutTold
     from harness.graph.graph_rebuilt import GraphRebuilt
     from harness.guidance.guidance import FidelityGuidance, PracticeGuidance
-    from space.session.practices.practice_session_output import FidelitySessionOutput, Practice
+    from space.session.practices.practice_session_output import Fidelity, Practice
     from space.session.sessions import Sessions
 
 
@@ -191,7 +191,7 @@ class CheckoutGraph(WriteFailuresTold):
             return None
         return next((output for output in calling.practices.every if output.guidance is practice), None)
 
-    def session_output_of(self, fidelity: FidelityGuidance) -> FidelitySessionOutput | None:
+    def session_output_of(self, fidelity: FidelityGuidance) -> Fidelity | None:
         """What fidelity, of one of the graph's practices, has in the calling session (*SessionOutputs*): the formats it
         chose, its folders and its reports. None where its practice has no output of the calling session's own
         (``practice_output_of``)."""

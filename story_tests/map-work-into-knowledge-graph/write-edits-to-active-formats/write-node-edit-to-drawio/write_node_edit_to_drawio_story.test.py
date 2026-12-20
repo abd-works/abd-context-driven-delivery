@@ -44,7 +44,7 @@ SESSION = "write-drawio"
 SESSION_FILE = f".sessions/{SESSION}/session.json"
 TOOLSETS = (
     "space.session.sessions:Sessions",
-    "space.session.practices.practice_session_output:FidelitySessionOutput",
+    "space.session.practices.practice_session_output:Fidelity",
     "harness.graph.graph:Graph",
     "cdd_guidance.practices.stories.model.story_map:StoryMap",
     "cdd_guidance.practices.stories.model.story_map:Story",
@@ -85,7 +85,7 @@ class DrawioProject:
         own = Format.from_extension(Path(file).suffix)
         # A format no person picks, such as a UX map's JSON, is written whatever is chosen, so only drawio is chosen.
         for chosen in ((own.name, "drawio") if own.is_offered else ("drawio",)):
-            self.server.invoke("fidelity-session-output.choose_format", {"session": SESSION_FILE, "practice": practice, "fidelity": fidelity, "format": chosen, "is_chosen": True})
+            self.server.invoke("fidelity.choose_format", {"session": SESSION_FILE, "practice": practice, "fidelity": fidelity, "format": chosen, "is_chosen": True})
 
     def rendered(self) -> DrawioProject:
         """The project with its drawing drawn by the Render action, as a person asks for one: each cell linked to where
@@ -101,7 +101,7 @@ class DrawioProject:
         for path, written in files.items():
             (self.root / path).parent.mkdir(parents=True, exist_ok=True)
             (self.root / path).write_text(written, encoding="utf-8")
-        self.server.invoke("fidelity-session-output.choose_format", {"session": SESSION_FILE, "practice": practice, "fidelity": fidelity, "format": "python", "is_chosen": True})
+        self.server.invoke("fidelity.choose_format", {"session": SESSION_FILE, "practice": practice, "fidelity": fidelity, "format": "python", "is_chosen": True})
         return self
 
     def call_from_chat(self, tool: str, **arguments: str) -> dict:
@@ -440,7 +440,7 @@ with story("Write Node Edit To Drawio"):
     with scenario("A removal the drawing missed is taken off it by a later synch, the node already off the graph | Clean Engineering | class NodeChange | harness/graph/.context/change-log-persistence-model.drawio"):
         with given("the drawio format is switched off for the Clean Engineering practice's model"):
             self.project = DrawioProject(CLASS_MODEL, CLASS_MODEL_TEXT, CLASS_MODEL_DRAWING, drawn_by(CleanEngineering, CLASS_MODEL_TEXT), "clean_engineering", "model").rendered()
-            self.project.server.invoke("fidelity-session-output.choose_format", {"session": SESSION_FILE, "practice": "clean_engineering", "fidelity": "model", "format": "drawio", "is_chosen": False})
+            self.project.server.invoke("fidelity.choose_format", {"session": SESSION_FILE, "practice": "clean_engineering", "fidelity": "model", "format": "drawio", "is_chosen": False})
         with and_("the Agent removed the class NodeChange, which the drawing still draws"):
             # Agent -> ooad-class.remove -> PersistentNode.persist -> PersistentNode._with_places_kept (the drawing and
             #   the cells that drew it, kept with the change while the node is on the graph) -> ChangeLog.append
@@ -449,7 +449,7 @@ with story("Write Node Edit To Drawio"):
         with when("the drawio format is switched on and the graph synchs it"):
             # graph.synch -> Graph._synched -> DrawingsCaughtUp.draw_next -> DrawnBefore.from_said -> DrawnAgain.taken_out
             #   -> ChangeLog.wrote("drawio")
-            self.project.server.invoke("fidelity-session-output.choose_format", {"session": SESSION_FILE, "practice": "clean_engineering", "fidelity": "model", "format": "drawio", "is_chosen": True})
+            self.project.server.invoke("fidelity.choose_format", {"session": SESSION_FILE, "practice": "clean_engineering", "fidelity": "model", "format": "drawio", "is_chosen": True})
             self.project.call_from_chat("graph.synch")
         with then("`harness/graph/.context/change-log-persistence-model.drawio` no longer draws the class NodeChange and keeps the model document as the file holds it now, every other line as it was"):
             expect(self.project.written).to(equal(marked(self.project.documented(without_cells(self.project.drawn, "change-log-persistence-model--nodechange")))))

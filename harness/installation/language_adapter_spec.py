@@ -66,7 +66,7 @@ def _install(install_path, references=_KANBAN, web_packages=None):
 
 
 # The toolsets a practice node's data names besides its own, which its install is given so their types resolve.
-_NODE_PEERS = ("space.session.practices.practice_session_output:FidelitySessionOutput",)
+_NODE_PEERS = ("space.session.practices.practice_session_output:Fidelity",)
 
 
 def _install_made_up(toolset_class):
@@ -788,7 +788,7 @@ with description("a language adapter"):
         with before.all:
             self.made_all = SPEC_FOLDERS.since()
             out = Path(SPEC_FOLDERS.made(prefix="language-adapter-control-"))
-            _install(out, ["cdd_guidance.practices.ux.model.nodes:Control", "harness.graph.graph:Graph", "space.session.practices.practice_session_output:FidelitySessionOutput"], web_packages=out)
+            _install(out, ["cdd_guidance.practices.ux.model.nodes:Control", "harness.graph.graph:Graph", "space.session.practices.practice_session_output:Fidelity"], web_packages=out)
             self.control = _generated(out, "ux", "model/control.ts")
 
         with after.all:
@@ -818,7 +818,7 @@ with description("a language adapter"):
                 "cdd_guidance.practices.ddd.model.nodes:ContextMapping",
                 "harness.graph.graph:Graph",
                 "space.session.session:Session",
-                "space.session.practices.practice_session_output:FidelitySessionOutput",
+                "space.session.practices.practice_session_output:Fidelity",
             ], web_packages=self.web)
             self.session = (out / _ADAPTERS / "space/session/session-views.tsx").read_text(encoding="utf-8")
             self.context_mapping = _generated(self.web, "ddd", "model/context-mapping-views.tsx")
@@ -870,7 +870,7 @@ with description("a language adapter"):
                 expect([
                     "import type { CddConnection } from '@cdd/cdd-connection'" in self.epic_classes,
                     "from '@cdd/cdd-shared'" in self.epic_classes,
-                    "from '@cdd/space/session/practices/fidelity-session-output'" in self.epic_classes,
+                    "from '@cdd/space/session/practices/fidelity'" in self.epic_classes,
                 ]).to(equal([True, True, True]))
 
             with it("should list a practice's kinds from beside its base view, and the kind type through the install's alias"):
@@ -891,7 +891,7 @@ with description("a language adapter"):
             with context("written whole over a practice's generated folder that holds a file it no longer writes"):
                 with before.all:
                     out = Path(SPEC_FOLDERS.made(prefix="language-adapter-stale-practice-"))
-                    references = ("cdd_guidance.practices.stories.model.story_map:Epic", "space.session.practices.practice_session_output:FidelitySessionOutput")
+                    references = ("cdd_guidance.practices.stories.model.story_map:Epic", "space.session.practices.practice_session_output:Fidelity")
                     _install(out, references, web_packages=out)
                     self.stale = out / _GENERATED.format(practice="stories") / "model/retired-node.ts"
                     self.stale.write_text("// a node class since removed", encoding="utf-8")

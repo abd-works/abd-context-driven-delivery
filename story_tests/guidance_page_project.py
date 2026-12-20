@@ -37,7 +37,7 @@ CHECKOUT_FLOW_PRACTICES = {"stories": True, "ddd": True, "clean_engineering": Fa
 TOOLSETS = (
     "space.session.sessions:Sessions",
     "space.session.session:Session",
-    "space.session.practices.practice_session_output:FidelitySessionOutput",
+    "space.session.practices.practice_session_output:Fidelity",
     "space.kanban.ticket:Ticket",
     "harness.panes.panes:PaneLayout",
     "harness.panes.panes:Pane",

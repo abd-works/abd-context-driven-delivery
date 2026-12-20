@@ -934,7 +934,7 @@ class GuidanceAction:
 
     def _worked_fidelities(self) -> list[Any]:
         """What the fidelity this action works at on each listed practice has in this action's session (its
-        FidelitySessionOutput), which the lines it logs name. Guidance that is no practice CDD has, and a practice
+        Fidelity), which the lines it logs name. Guidance that is no practice CDD has, and a practice
         worked at no fidelity, are left out: a log line names the fidelity work was done at."""
         found = [self._worked_output(listed) for listed in self.listed() if not isinstance(listed, str)]
         return [worked for worked in found if worked is not None]

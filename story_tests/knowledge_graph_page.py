@@ -69,7 +69,7 @@ class KnowledgeGraphPage:
         self._chat_reached.start()
         self.answered("sessions.switch", name=SESSION_NAME, create=True)
         for format in ("markdown", "drawio"):
-            self.answered("fidelity-session-output.choose_format", session=SESSION, practice="stories", fidelity="story_map", format=format, is_chosen=True)
+            self.answered("fidelity.choose_format", session=SESSION, practice="stories", fidelity="story_map", format=format, is_chosen=True)
         # The panes show the story map's and the scenarios' stages, chosen on the guidance panel's stage chips: a session
         # nobody chose stages for shows only the stage its ticket stands in, Discovery for the new shop, with no scenarios.
         for stage in SHOWN_STAGES:
@@ -81,7 +81,7 @@ class KnowledgeGraphPage:
         """Choose each language for the session's story tests, as the guidance panel's format toggle does, so an edit
         writes every story test of the shop in it."""
         for language in languages:
-            self.answered("fidelity-session-output.choose_format", session=SESSION, practice="stories", fidelity="acceptance_tests", format=language, is_chosen=True)
+            self.answered("fidelity.choose_format", session=SESSION, practice="stories", fidelity="acceptance_tests", format=language, is_chosen=True)
 
     def leave(self) -> None:
         self._chat_reached.stop()

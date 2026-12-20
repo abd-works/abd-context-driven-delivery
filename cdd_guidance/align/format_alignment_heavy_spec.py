@@ -24,7 +24,7 @@ from cdd_guidance.align.format_alignment import SessionAlignment
 from space.session.spec_support.throwaway_project import ExampleHome
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
-TOOLSETS = ("space.session.session:Session", "space.session.practices.practice_session_output:FidelitySessionOutput", "space.session.sessions:Sessions", "cdd_guidance.actions.render.render:Render", "cdd_guidance.align.format_alignment:FormatAlignment")
+TOOLSETS = ("space.session.session:Session", "space.session.practices.practice_session_output:Fidelity", "space.session.sessions:Sessions", "cdd_guidance.actions.render.render:Render", "cdd_guidance.align.format_alignment:FormatAlignment")
 STORY_MAP = ".context/story-map.md"
 DRAWING = ".context/story-map.drawio"
 BOARD = ".context/story-map.whiteboard"
@@ -462,7 +462,7 @@ with description("a session's formats diagnosed and aligned through the cdd serv
         self.chat.answer("sessions.switch", name="fill-cart", create=True)
         self.session_file = ".sessions/fill-cart/session.json"
         for format in ("drawio", "claude_artifact"):
-            self.chat.answer("fidelity-session-output.choose_format", session=self.session_file, practice="stories", fidelity="story_map", format=format, is_chosen=True)
+            self.chat.answer("fidelity.choose_format", session=self.session_file, practice="stories", fidelity="story_map", format=format, is_chosen=True)
 
     with after.all:
         self.server.stop()

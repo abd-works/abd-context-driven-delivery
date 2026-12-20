@@ -53,10 +53,10 @@ def open_on_discovery() -> GuidancePageProject:
 # | | `.context/story-map.md`, Toggle Fidelities | replaces Select Fidelity and Select Several Fidelities, whose scenarios move here |
 # | | `.context/story-map.md` before 5a3313a68, Select Fidelity | Observed: pressing a dot selects that fidelity; nothing is sent to the chat |
 # | | `.context/story-map.md` before 5a3313a68, Select Several Fidelities | Observed (commit a585473e3): a press adds a fidelity to the selection or takes it out, and an action runs one command on every selected fidelity |
-# | | `space/session/practices/.context/practices-model.md`, FidelitySessionOutput | `fidelity-session-output.select`: the fidelity shown in every window; selecting a fidelity of a stage not chosen chooses its stage too |
+# | | `space/session/practices/.context/practices-model.md`, Fidelity | `fidelity.select`: the fidelity shown in every window; selecting a fidelity of a stage not chosen chooses its stage too |
 # | | `space/session/practices/guidance_selection.py` `commands_on` | one command for every fidelity selected, naming the session, so the chat works on them in one turn |
 # |
-# | Intended: the guidance selection derives its fidelities from the stages and practices today; selecting a fidelity of its own is `FidelitySessionOutput.select`, which the panel model adds.
+# | Intended: the guidance selection derives its fidelities from the stages and practices today; selecting a fidelity of its own is `Fidelity.select`, which the panel model adds.
 with story("Toggle Fidelities"):
     with scenario("Every open pane shows only the stages and fidelities chosen"):
         # examples: example-1, example-2, example-3, example-4

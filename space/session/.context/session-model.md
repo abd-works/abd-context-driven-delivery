@@ -93,7 +93,7 @@ The one knowledge graph of a checkout (CDR 0007 of harness/graph; the person, 20
 // Asking the Calling Session
 + working: list[str]
 + shown_areas: dict[str, list[str]]
-+ session_output_of(fidelity: FidelityGuidance): FidelitySessionOutput | None
++ session_output_of(fidelity: FidelityGuidance): Fidelity | None
 + asked_by(session: Session): Graph
 + overlay(): None
 
@@ -566,9 +566,9 @@ The lines one chat writes in a session's log, each pointing at that chat; `no-ch
 + << association >> chat: ChatPointer
 ----
 + line(line: str): None
-+ validation(worked: FidelitySessionOutput, violations: list[str]): None
-+ action(action: str, paths: list[Path], worked: list[FidelitySessionOutput] | None = None): None
-+ guidance_action(action: str, worked: list[FidelitySessionOutput]): None
++ validation(worked: Fidelity, violations: list[str]): None
++ action(action: str, paths: list[Path], worked: list[Fidelity] | None = None): None
++ guidance_action(action: str, worked: list[Fidelity]): None
 + tool(tool_name: str, paths: list[str] | None = None): None
 + note(message: str, paths: list[Path] | None = None): None
 + append_note(note: str, loop: int | None = None, paths: list[str] | None = None): str
@@ -577,7 +577,7 @@ The lines one chat writes in a session's log, each pointing at that chat; `no-ch
 + next_loop(): Loop
 + mark_loop(): int
 ---<<records lines in>>--> SessionLog
----<<names practice and fidelity of>>--> FidelitySessionOutput
+---<<names practice and fidelity of>>--> Fidelity
 
 ## LogLine
 

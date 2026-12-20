@@ -15,7 +15,7 @@ import { API_ROOT } from './board-server-paths'
 const APP_FOLDER = resolve(fileURLToPath(new URL('.', import.meta.url)), '..', '..')
 const KANBAN = join(APP_FOLDER, 'src', 'kanban')
 // The domain objects whose routes the installer generates, as a route names them.
-const DOMAIN_ROUTE = /['`]\/(board|stage|ticket|fidelity-progress|backlog-item|session|practice|fidelity-session-output|chat|chats|app|file-manager|story-map)\//
+const DOMAIN_ROUTE = /['`]\/(board|stage|ticket|fidelity-progress|backlog-item|session|practice|fidelity|chat|chats|app|file-manager|story-map)\//
 // A post whose path the page spells out itself.
 const HAND_WRITTEN_POST = /\.post(<[^>]*>)?\(\s*['`]/
 

@@ -7,7 +7,7 @@
 import { cddProgressRoutes, type CddRoute } from '@cdd/cdd-shared'
 import { graphPaths, graphRoutes } from '@cdd/harness/graph/graph'
 import { fixSendingRoutes } from '@cdd/space/session/fix-sending'
-import { fidelitySessionOutputRoutes } from '@cdd/space/session/practices/fidelity-session-output'
+import { fidelityRoutes } from '@cdd/space/session/practices/fidelity'
 
 import { STORIES_NODE_ROUTES } from './generated/stories-node-routes'
 
@@ -16,4 +16,4 @@ export { STORIES_NODE_ROUTES }
 // The one route of the graph a story map page calls: graph.batch.
 const graphBatchRoutes = graphRoutes.filter(route => route.path === graphPaths.batch)
 
-export const STORY_MAP_SERVED: CddRoute[] = [...graphBatchRoutes, ...STORIES_NODE_ROUTES, ...fidelitySessionOutputRoutes, ...fixSendingRoutes, ...cddProgressRoutes]
+export const STORY_MAP_SERVED: CddRoute[] = [...graphBatchRoutes, ...STORIES_NODE_ROUTES, ...fidelityRoutes, ...fixSendingRoutes, ...cddProgressRoutes]

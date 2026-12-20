@@ -24,7 +24,7 @@ if TYPE_CHECKING:
     from harness.graph.graph_rebuilt import GraphRebuilt
     from harness.guidance.guidance import FidelityGuidance
     from harness.guidance.rule import RulesCollection
-    from space.session.practices.practice_session_output import FidelitySessionOutput
+    from space.session.practices.practice_session_output import Fidelity
     from space.session.session import Session
 
 logger = logging.getLogger(__name__)
@@ -724,13 +724,13 @@ class ChatLog:
         self._log.record(line)
         self._log.injected_rules.clear()
 
-    def validation(self, worked: FidelitySessionOutput, violations: list[str]) -> None:
+    def validation(self, worked: Fidelity, violations: list[str]) -> None:
         """Log a validate of the fidelity worked, as its practice and its name, with each violation's synopsis; no
         violations is a validate that passed. A validate line names its practice by its class (`CleanEngineering`), as
         every validate line has, where an action line names it by its folder."""
         self._record(LogLine(_VALIDATE_VERB, practices=[type(worked.practice.guidance).__name__], fidelities=[worked.fidelity.name], detail=" ".join(violations), chat=self._chat))
 
-    def action(self, action: str, paths: list[Path], worked: list[FidelitySessionOutput] | None = None) -> None:
+    def action(self, action: str, paths: list[Path], worked: list[Fidelity] | None = None) -> None:
         """Log action with the paths it worked on and, for each fidelity it worked at, its practice, its name, and the
         format it worked in."""
         worked_on = list(worked or [])
@@ -744,7 +744,7 @@ class ChatLog:
             chat=self._chat,
         ))
 
-    def guidance_action(self, action: str, worked: list[FidelitySessionOutput]) -> None:
+    def guidance_action(self, action: str, worked: list[Fidelity]) -> None:
         """Log a guidance action on the fidelities worked, with the session's workpath and each one's practice's folder
         as the paths it worked on."""
         workpath = self._log.session.workpath

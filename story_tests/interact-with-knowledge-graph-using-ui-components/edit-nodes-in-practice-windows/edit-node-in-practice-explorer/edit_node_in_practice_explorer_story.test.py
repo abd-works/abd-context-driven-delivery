@@ -60,7 +60,7 @@ _PRACTICE_NODE_TOOLSETS = (
     "cdd_guidance.practices.bdd.model.nodes:Context",
     "cdd_guidance.practices.stories.model.story_map:Background",
     "cdd_guidance.practices.stories.model.story_map:Step",
-    "space.session.practices.practice_session_output:FidelitySessionOutput",
+    "space.session.practices.practice_session_output:Fidelity",
     "harness.graph.graph:Graph",
 )
 

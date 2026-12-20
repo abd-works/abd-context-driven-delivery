@@ -3,7 +3,7 @@
 What each practice and fidelity has in a session, and the guidance selection a page shows: the session's core makes these and holds them.
 
 - **Purpose:** Keep what each practice and each of its fidelities has in one session, where it writes, which files it declares and holds there, and the guidance selection a page shows and acts on.
-- **Seam (terms):** Practice, FidelitySessionOutput, WrittenFiles, Practices, UnknownPracticeError, GuidanceSelection, FileListing, LastFormatLeftOut
+- **Seam (terms):** Practice, Fidelity, WrittenFiles, Practices, UnknownPracticeError, GuidanceSelection, FileListing, LastFormatLeftOut
 - **Dependencies (one-way):** space/session/files, space/session/validation, harness/process, harness/guidance, harness/graph, harness/agent_tools, harness/installation, harness/mcp, harness/markdown, harness/design_canvas, harness/whiteboard
 
 ## Practice
@@ -21,18 +21,18 @@ What one practice has in one session: the session's one instance of the practice
 + enabled: bool
 + << association >> rules: RulesCollection
 	// the practice's shared rules, as its guidance holds them, turned on and off for this session
-+ << composition >> fidelity_outputs: list[FidelitySessionOutput]
++ << composition >> fidelity_outputs: list[Fidelity]
 + folder: Path
 + output_root: Path
 ----
 + load(session: str, practice: str, call: ToolCall): Practice
 	-> ToolCall.session_named
 	-> Session.practice
-+ of_fidelity(fidelity: FidelityGuidance): FidelitySessionOutput
++ of_fidelity(fidelity: FidelityGuidance): Fidelity
 + change(change: Callable[[PracticeFields], object], said: str): None
 + enable(is_enabled: bool): Practice
 	// called by Pane.turn_on when the pane turned on shows this practice
----<<creates>>--> FidelitySessionOutput
+---<<creates>>--> Fidelity
 ---<<reads the configured folder from>>--> ContextConfig
 ---<<saves fields>>--> Session
 ---<<annotated with>>--> Identity
@@ -40,11 +40,11 @@ What one practice has in one session: the session's one instance of the practice
 ---<<annotated with>>--> AgentToolSetAnnotation
 ---<<annotated with>>--> NoSessionLog
 
-## FidelitySessionOutput
+## Fidelity
 
 Where one fidelity writes in one session: its output paths by format, the files it declares there, the format it last used, and its reports folder.
 
-+ FidelitySessionOutput(practice: Practice, fidelity: FidelityGuidance)
++ Fidelity(practice: Practice, fidelity: FidelityGuidance)
 ------
 + << association >> practice: Practice
 + << association >> fidelity: FidelityGuidance
@@ -62,9 +62,9 @@ Where one fidelity writes in one session: its output paths by format, the files 
 + compared_formats: list[str]
 + is_compared: bool
 ----
-+ load(session: str, practice: str, fidelity: str, call: ToolCall): FidelitySessionOutput
-+ choose_format(format: str, is_chosen: bool): FidelitySessionOutput
-+ choose_formats(names: list[str], is_chosen: bool): FidelitySessionOutput
++ load(session: str, practice: str, fidelity: str, call: ToolCall): Fidelity
++ choose_format(format: str, is_chosen: bool): Fidelity
++ choose_formats(names: list[str], is_chosen: bool): Fidelity
 	// refused when leaving names out would leave no format chosen; a practice switched off takes the choice too
 + record_drawn_from(group: str): None
 + follow_in_log(chosen: list[str], left_out: list[str])
@@ -161,7 +161,7 @@ One stage of the CDD approach in one session, such as Discovery or Specification
 
 One group of formats the selected fidelities offer, such as Markdown or Drawio, and whether it is chosen; choosing a group chooses its formats on every selected fidelity that offers them.
 
-+ FormatGroup(selection: GuidanceSelection, label: str, offering: list[FidelitySessionOutput])
++ FormatGroup(selection: GuidanceSelection, label: str, offering: list[Fidelity])
 ------
 + << association >> selection: GuidanceSelection
 + label: str
@@ -175,7 +175,7 @@ One group of formats the selected fidelities offer, such as Markdown or Drawio, 
 	-> ToolCall.session_named
 + choose(is_chosen: bool): FormatGroup
 	// an MCP tool, format-group.choose; refused when it would leave a fidelity with no format chosen
-	-> FidelitySessionOutput.choose_formats
+	-> Fidelity.choose_formats
 	-> GuidanceSelection.changed
 + make_master(): None
 + make_master_at(stages: list[str]): None
@@ -186,7 +186,7 @@ One group of formats the selected fidelities offer, such as Markdown or Drawio, 
 
 The files one fidelity writes in a session (`session_output.written`): where it writes each format under its root, the files it declares there, whether any is there yet, and which the session's branch changed.
 
-+ WrittenFiles(output: FidelitySessionOutput)
++ WrittenFiles(output: Fidelity)
 ------
 ----
 + output_paths(): dict[str, list[str]]

@@ -20,7 +20,7 @@ from cdd_guidance.actions.validate.checked_graph import CheckedGraph, NamedToChe
 from cdd_guidance.actions.validate.report_text import ReportText
 
 if TYPE_CHECKING:
-    from space.session.practices.practice_session_output import FidelitySessionOutput
+    from space.session.practices.practice_session_output import Fidelity
     from space.session.session import Session
 
 _VALIDATE_MARKDOWN = Path(__file__).with_name("validate.md").read_text(encoding="utf-8")
@@ -232,7 +232,7 @@ class Validate(GuidanceAction):
         for worked in self._checked_outputs():
             self.log.validation(worked, [])
 
-    def _checked_outputs(self) -> list[FidelitySessionOutput]:
+    def _checked_outputs(self) -> list[Fidelity]:
         """What each fidelity this call checked has in the session: a fidelity the session's areas hold no file of gets no
         validate line, which would read as its files passing."""
         outside = self._graph.outside_areas if self._graph is not None else []

@@ -35,7 +35,7 @@ SESSION = "write-markdown"
 SESSION_FILE = f".sessions/{SESSION}/session.json"
 TOOLSETS = (
     "space.session.sessions:Sessions",
-    "space.session.practices.practice_session_output:FidelitySessionOutput",
+    "space.session.practices.practice_session_output:Fidelity",
     "harness.graph.graph:Graph",
     "cdd_guidance.practices.stories.model.story_map:StoryMap",
     "cdd_guidance.practices.stories.model.story_map:Story",
@@ -83,7 +83,7 @@ class MarkdownProject:
         self.server = ProjectToolsets(project=self.root)
         self.server.start([ToolsetReference.parsed(reference) for reference in TOOLSETS])
         self.server.invoke("sessions.switch", {"name": SESSION, "create": True})
-        self.server.invoke("fidelity-session-output.choose_format", {"session": SESSION_FILE, "practice": practice, "fidelity": fidelity, "format": "markdown", "is_chosen": True})
+        self.server.invoke("fidelity.choose_format", {"session": SESSION_FILE, "practice": practice, "fidelity": fidelity, "format": "markdown", "is_chosen": True})
 
     def call_from_chat(self, tool: str, **arguments: str) -> dict:
         """tool called as an agent in a chat calls it, as the cdd server answers a chat's call."""
@@ -595,10 +595,10 @@ with story("Write Node Edit To Markdown"):
             # The modules fidelity has markdown on too, and writes the class's card as the model does, so both are off:
             # modules keeps drawio and the model python, since a fidelity keeps one format at least and markdown, the
             # model's current format, is the only one either has chosen until then.
-            self.project.server.invoke("fidelity-session-output.choose_format", {"session": SESSION_FILE, "practice": "clean_engineering", "fidelity": "modules", "format": "drawio", "is_chosen": True})
-            self.project.server.invoke("fidelity-session-output.choose_format", {"session": SESSION_FILE, "practice": "clean_engineering", "fidelity": "model", "format": "python", "is_chosen": True})
+            self.project.server.invoke("fidelity.choose_format", {"session": SESSION_FILE, "practice": "clean_engineering", "fidelity": "modules", "format": "drawio", "is_chosen": True})
+            self.project.server.invoke("fidelity.choose_format", {"session": SESSION_FILE, "practice": "clean_engineering", "fidelity": "model", "format": "python", "is_chosen": True})
             for fidelity in ("model", "modules"):
-                self.project.server.invoke("fidelity-session-output.choose_format", {"session": SESSION_FILE, "practice": "clean_engineering", "fidelity": fidelity, "format": "markdown", "is_chosen": False})
+                self.project.server.invoke("fidelity.choose_format", {"session": SESSION_FILE, "practice": "clean_engineering", "fidelity": fidelity, "format": "markdown", "is_chosen": False})
         with and_("the Agent removed the class NodeChange its code declares, naming it by harness/graph/change_log.py, while harness/graph/.context/change-log-persistence-model.md still holds its card"):
             # Agent -> ooad-class.remove -> PersistentNode.persist -> PersistentNode._with_places_kept (the card's file,
             #   kept with the change while the node is on the graph) -> PersistentNode.removed -> ChangeLog.append
@@ -608,7 +608,7 @@ with story("Write Node Edit To Markdown"):
             # graph.synch -> Graph._synched -> Graph.node_changed_by (no node at graph/node-change)
             #   -> PersistentNode.removal_written_at_path -> graph.reads.refresh(card file) -> PersistentNode.load(card
             #   file, graph/node-change).removed -> ChangeLog.passed("markdown")
-            self.project.server.invoke("fidelity-session-output.choose_format", {"session": SESSION_FILE, "practice": "clean_engineering", "fidelity": "model", "format": "markdown", "is_chosen": True})
+            self.project.server.invoke("fidelity.choose_format", {"session": SESSION_FILE, "practice": "clean_engineering", "fidelity": "model", "format": "markdown", "is_chosen": True})
             self.project.call_from_chat("graph.synch")
         with then("harness/graph/.context/change-log-persistence-model.md holds no card of NodeChange, every other line as it was"):
             expect(self.project.written).to(equal(CLASS_MODEL_TEXT.split("\n\n## NodeChange")[0] + "\n"))
@@ -1022,7 +1022,7 @@ with story("Write Node Edit To Markdown"):
     with scenario("A rename waits in a file the system will not write and is made everywhere else"):
         with given("the markdown format is active for the DDD practice's model, and python for its tactics, and `.context/domain-model.md`, which holds the card of the repository *OrderRepository*, is marked read-only"):
             self.project = MarkdownProject(DOMAIN_MODEL, DOMAIN_MODEL_TEXT, "ddd", "model", also={AGGREGATE_CODE: AGGREGATE_CODE_TEXT, BOUNDED_CONTEXT: "# Ordering\n"})
-            self.project.server.invoke("fidelity-session-output.choose_format", {"session": SESSION_FILE, "practice": "ddd", "fidelity": "tactics", "format": "python", "is_chosen": True})
+            self.project.server.invoke("fidelity.choose_format", {"session": SESSION_FILE, "practice": "ddd", "fidelity": "tactics", "format": "python", "is_chosen": True})
             (self.project.root / DOMAIN_MODEL).chmod(stat.S_IREAD)
             self.failures = FailuresTold()
         with when("the **Agent** renames the repository *OrderRepository* its code declares, naming it by `ordering/order/order.py`"):
@@ -1042,7 +1042,7 @@ with story("Write Node Edit To Markdown"):
     with scenario("A story renamed on the story map takes its story files along, and the links other files write to them"):
         with given("the story *Pay Order* has its scenarios file and its story test in the folder of its path under `story_tests`, and the scenarios file of the story *Ship Order* and a document no practice reads each link a scenario of it"):
             self.project = MarkdownProject(STORY_MAP, ORDER_MAP, "stories", "story_map", also={f"{PAY_FOLDER}/pay_order_story.test.md": PAY_SCENARIOS, f"{PAY_FOLDER}/pay_order_story.test.py": PAY_TEST, SHIP_FILE: SHIP_SCENARIOS, DOCUMENT: DOCUMENT_TEXT})
-            self.project.server.invoke("fidelity-session-output.choose_format", {"session": SESSION_FILE, "practice": "stories", "fidelity": "acceptance_tests", "format": "python", "is_chosen": True})
+            self.project.server.invoke("fidelity.choose_format", {"session": SESSION_FILE, "practice": "stories", "fidelity": "acceptance_tests", "format": "python", "is_chosen": True})
         with when("the **Agent** renames it to *Settle Order* on the story map"):
             # Agent -> story.rename -> OpenedStoryMap.save_renamed -> OpenedStoryMap.story_folder_moved
             #   -> StoryFolderMoved.moved -> links_led -> StoryLinksMovedInGraph.made

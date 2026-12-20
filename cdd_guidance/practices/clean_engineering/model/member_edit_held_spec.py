@@ -33,7 +33,7 @@ from space.session.spec_support.throwaway_project import ThrowawayProject  # noq
 _TOOLSETS = (
     "cdd_guidance.practices.clean_engineering.model.base_class_model:OoadClass",
     "harness.graph.graph:Graph",
-    "space.session.practices.practice_session_output:FidelitySessionOutput",
+    "space.session.practices.practice_session_output:Fidelity",
     "space.session.sessions:Sessions",
 )
 _SESSION_FILE = ".sessions/shop/session.json"
@@ -74,7 +74,7 @@ class _Shop:
         self.server.start([ToolsetReference.parsed(text) for text in _TOOLSETS])
         self.server.invoke("sessions.switch", {"name": "shop", "create": True})
         for fidelity, format in (("model", "markdown"), ("code", "python")):
-            self.server.invoke("fidelity-session-output.choose_format", {"session": _SESSION_FILE, "practice": "clean_engineering", "fidelity": fidelity, "format": format, "is_chosen": True})
+            self.server.invoke("fidelity.choose_format", {"session": _SESSION_FILE, "practice": "clean_engineering", "fidelity": fidelity, "format": format, "is_chosen": True})
         self.failures = _Told()
         self.graph.failures_told = self.failures
 

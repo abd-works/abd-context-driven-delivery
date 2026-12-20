@@ -14,7 +14,7 @@ Each term links to its class in the model, [editor-apps-model.md](../../../../..
 - ++side panel++ — the pane beside the chat an app opens in, at the app's url.
 - ++file viewer++ — the chat bar's files pane: one tab per file a fidelity declares.
 - ++story map++ — a Stories file read as epics, sub-epics, stories and scenarios ([StoryMap](../../../../../harness/.context/editor-apps/.context/editor-apps-model.md#storymap-extended)).
-- ++chosen formats++ — the formats kept for a fidelity in the session, which the chat bar's chips and the Story UI's toggles both change ([FidelitySessionOutput.chosen_formats](../../../../../harness/.context/editor-apps/.context/editor-apps-model.md#fidelitysessionoutput-extended)).
+- ++chosen formats++ — the formats kept for a fidelity in the session, which the chat bar's chips and the Story UI's toggles both change ([Fidelity.chosen_formats](../../../../../harness/.context/editor-apps/.context/editor-apps-model.md#fidelitysessionoutput-extended)).
 
 > In steps: ++example++ names a row of a table below; ${field} is a column of the scenario's Examples.
 
@@ -38,7 +38,7 @@ Each term links to its class in the model, [editor-apps-model.md](../../../../..
 | ++this repository's story map++ (`.context/story-map.md`, laid out by hand) | Stories | story map | Story UI editor |
 | ++this repository's thin slice++ (`.context/thin-slice.md`) | Stories | story map | none: its increments are edited on the story map |
 
-### chosen formats ([FidelitySessionOutput.chosen_formats](../../../../../harness/.context/editor-apps/.context/editor-apps-model.md#fidelitysessionoutput-extended))
+### chosen formats ([Fidelity.chosen_formats](../../../../../harness/.context/editor-apps/.context/editor-apps-model.md#fidelitysessionoutput-extended))
 
 | fidelity | chosen formats | files a save writes |
 | --- | --- | --- |

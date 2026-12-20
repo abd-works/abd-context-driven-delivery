@@ -52,7 +52,7 @@ class Practice:
         # The folder the project's ``.context/config.json`` names for this practice, read once for each answer.
         self._configured_folder = HeldForAnswer[str | None]()
         # What each fidelity has in this session, held once it is first asked for.
-        self._fidelity_outputs: dict[FidelityGuidance, FidelitySessionOutput] = {}
+        self._fidelity_outputs: dict[FidelityGuidance, Fidelity] = {}
 
     @classmethod
     @tool_subject
@@ -82,16 +82,16 @@ class Practice:
         this session, so each of its fidelities finds the files it declares here."""
         return self._guidance
 
-    def of_fidelity(self, fidelity: FidelityGuidance) -> FidelitySessionOutput:
+    def of_fidelity(self, fidelity: FidelityGuidance) -> Fidelity:
         """What fidelity, one of this practice's, has in this session: made the first time it is asked for, then held,
         so each fidelity has one output in the session."""
         held = self._fidelity_outputs.get(fidelity)
         if held is None:
-            held = self._fidelity_outputs[fidelity] = FidelitySessionOutput(self, fidelity)
+            held = self._fidelity_outputs[fidelity] = Fidelity(self, fidelity)
         return held
 
     @property
-    def fidelity_outputs(self) -> list[FidelitySessionOutput]:
+    def fidelity_outputs(self) -> list[Fidelity]:
         """What each of the practice's fidelities has in this session, each held once."""
         return [self.of_fidelity(fidelity) for fidelity in self.fidelities]
 
@@ -107,7 +107,7 @@ class Practice:
     @property
     def fields(self) -> PracticeFields:
         """What session.json keeps for this practice: whether it is on, and what each of its fidelities keeps, which
-        each fidelity's FidelitySessionOutput reads and saves for itself."""
+        each fidelity's Fidelity reads and saves for itself."""
         return self._session.record.fields.practice(self.name)
 
     def change(self, change: Callable[[PracticeFields], object], said: str) -> None:
@@ -224,7 +224,7 @@ class FidelityNotInPractice(LookupError):
 @identity("session_file", "practice_name", "name")
 @language_adapter(language="typescript")
 @agent_toolset
-class FidelitySessionOutput:
+class Fidelity:
     """What one fidelity of a practice has in one session: where it writes each format, the files it declares there,
     the formats chosen for it, and the folder its validation reports go in. It reads and saves its own part of
     session.json, which its practice keeps under the fidelity's name."""
@@ -245,7 +245,7 @@ class FidelitySessionOutput:
 
     @classmethod
     @tool_subject
-    def load(cls, session: str, practice: str, fidelity: str, *, call: ToolCall) -> FidelitySessionOutput:
+    def load(cls, session: str, practice: str, fidelity: str, *, call: ToolCall) -> Fidelity:
         """The fidelity fidelity names, by its name (story_map, story-map) or its slug (stories-story-map), of the
         practice named practice in the session whose session.json is session, a path from the project the call names."""
         output = call.session_named(session).practices[practice]
@@ -298,7 +298,7 @@ class FidelitySessionOutput:
     @mcp
     @agent_tool
     @noSessionLog
-    def choose_format(self, format: str, is_chosen: bool) -> FidelitySessionOutput:
+    def choose_format(self, format: str, is_chosen: bool) -> Fidelity:
         """Choose format for this fidelity in its session, or leave it out when is_chosen is false, saved in its
         session.json. A format the fidelity does not write is refused, as is leaving out the last format chosen. A
         practice switched off for the session takes the choice too, since an action sent to the agent still works on it."""
@@ -307,7 +307,7 @@ class FidelitySessionOutput:
             raise FormatNotOfferedError(self._fidelity, format)
         return self.choose_formats([named], is_chosen)
 
-    def choose_formats(self, names: list[str], is_chosen: bool) -> FidelitySessionOutput:
+    def choose_formats(self, names: list[str], is_chosen: bool) -> Fidelity:
         """Choose each of names, formats this fidelity writes, or leave out each one, in one change of session.json.
         Refused when leaving them out would leave the fidelity no format chosen (*LastFormatLeftOut*), so it always writes
         in at least one. One newly chosen whose files are there already starts where the change log stands
@@ -442,7 +442,7 @@ class WrittenFiles:
     """The files one fidelity writes in a session: where it writes each format under its root, the files it declares
     there, whether any is there yet, and which the session's branch changed, so a page can show only those."""
 
-    def __init__(self, output: FidelitySessionOutput) -> None:
+    def __init__(self, output: Fidelity) -> None:
         self._output = output
         # Where it writes each format, worked out once for each answer: one board answer asks it for every action and
         # command of every ticket, and each asks the practice where every declared name lands under its root.
@@ -846,7 +846,7 @@ class FidelityFormats:
     """The formats one fidelity uses from each group of the formats it writes in a session, such as its diagram formats:
     those chosen there, else those choosing the group would choose."""
 
-    def __init__(self, output: FidelitySessionOutput) -> None:
+    def __init__(self, output: Fidelity) -> None:
         self._output = output
 
     @property

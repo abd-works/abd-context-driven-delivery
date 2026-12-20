@@ -99,7 +99,7 @@ class SessionFiles:
     """The files one session works with, read through two file managers that name paths from two tops: the session's
     own, named from its workpath, which a page lists and reads; and one named from the project's top, which reads and
     finds the files the board names that way. The folder files are its log, handoffs, kept notes, and reports. The files a practice declares are each fidelity's own, through its
-    FidelitySessionOutput."""
+    Fidelity."""
 
     def __init__(self, session: Session) -> None:
         self._session = session

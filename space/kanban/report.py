@@ -20,7 +20,7 @@ from space.session.validation.validation_report import ValidationReport
 if TYPE_CHECKING:
     from space.repo.repo import Repo
     from space.session import Session
-    from space.session.practices.practice_session_output import FidelitySessionOutput
+    from space.session.practices.practice_session_output import Fidelity
     from space.session.validation.accepted_violations import AcceptedViolations
 
 
@@ -362,14 +362,14 @@ class ReportFile:
     # its top. The sessions of one checkout share the fidelity, so a board reading every ticket's reports in one call
     # reads each from its ticket's own output.
 
-    def __init__(self, report: ValidationReport, output: FidelitySessionOutput) -> None:
+    def __init__(self, report: ValidationReport, output: Fidelity) -> None:
         self._report = report
         self._file = report.file
         self._fidelity = report.fidelity
         self._output = output
 
     @classmethod
-    def from_output(cls, output: FidelitySessionOutput) -> ReportFile | None:
+    def from_output(cls, output: Fidelity) -> ReportFile | None:
         """The latest report of output's fidelity in output's session when its validate never finished, so the board says
         so; else the latest that has its result, else its latest; none when it has none. Validate saves a report before
         the agent judges it, so a report with no judgment and no saved graph yet does not hide an earlier one that has

@@ -20,7 +20,7 @@ with description("a language adapter made for a project that is not the reposito
     with it("should write no practice's files, since that project keeps no practice of its own"):
         out = Path(SPEC_FOLDERS.made(prefix="language-adapter-another-project-"))
         adapters = LanguageAdapters.into(InstallTarget(IdeLayout("Claude"), out), RepositoryToolsets(_REPO))
-        for reference in ("cdd_guidance.practices.ux.model.nodes:Control", "harness.graph.graph:Graph", "space.session.practices.practice_session_output:FidelitySessionOutput"):
+        for reference in ("cdd_guidance.practices.ux.model.nodes:Control", "harness.graph.graph:Graph", "space.session.practices.practice_session_output:Fidelity"):
             adapters.record(ToolsetReference.parsed(reference).made())
         adapters.write_all()
         written = adapters.install_record.installed_files

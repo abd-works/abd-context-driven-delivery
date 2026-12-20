@@ -19,7 +19,7 @@ class FormatChoice(FormatGroup):
     # A fidelity uses from a group the formats the session chose there; with none chosen, every format of a diagram it
     # writes (the draw.io file and the Claude Whiteboard board), and for any other group the project's default formats
     # in it, else its default format when the group holds it, else the first format it offers there. A chip shows what
-    # the session keeps chosen (FidelitySessionOutput.chosen_formats), so the chat bar, the board and the Story UI show
+    # the session keeps chosen (Fidelity.chosen_formats), so the chat bar, the board and the Story UI show
     # one choice, and a chip standing for several formats does them all.
 
     def __init__(self, label: str, offering: list[FidelityGuidance], files: dict[str, dict[str, list[FileEntry]]]) -> None:

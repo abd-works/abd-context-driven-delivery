@@ -30,7 +30,7 @@ TOOLSETS = (
     "cdd_guidance.practices.stories.model.story_map:Scenario",
     "cdd_guidance.practices.stories.model.story_map:Step",
     "cdd_guidance.practices.stories.model.story_map:Example",
-    "space.session.practices.practice_session_output:FidelitySessionOutput",
+    "space.session.practices.practice_session_output:Fidelity",
     "space.session.sessions:Sessions",
 )
 MAP_FILE = ".context/story-map.md"
@@ -172,7 +172,7 @@ class BraceOutline:
         self.file = f"story_tests/show-boards/open-boards/open_any_board_story.test.{suffix}"
         self.text = BRACE_STORY_TEST.format(library=library)
         self.project = BoardsProject(files={self.file: self.text})
-        self.project.call("fidelity-session-output.choose_format", session=".sessions/boards/session.json", practice="stories", fidelity="acceptance_tests", format=language, is_chosen=True)
+        self.project.call("fidelity.choose_format", session=".sessions/boards/session.json", practice="stories", fidelity="acceptance_tests", format=language, is_chosen=True)
         self.project.call("scenario.make_outline", file=SCENARIOS_FILE, read_path=SCENARIO)
         self.project.call("scenario.new_example", file=SCENARIOS_FILE, read_path=SCENARIO, cells=FIRST_ROW)
         self.project.call("scenario.new_example", file=SCENARIOS_FILE, read_path=SCENARIO, cells=SECOND_ROW)

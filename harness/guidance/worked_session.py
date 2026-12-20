@@ -1,5 +1,5 @@
 """What guidance and the guidance actions ask of the session they work in. space/session's *Session*,
-*Practice* and *FidelitySessionOutput* answer these questions; space/session imports the framework, so the
+*Practice* and *Fidelity* answer these questions; space/session imports the framework, so the
 framework names each by the questions it asks of it, extending the *CallSession* every call works in, as the action
 catalogue names the fidelity an action runs on (*WorkedFidelity*)."""
 from __future__ import annotations

@@ -127,7 +127,7 @@ examples: str
 answers_to(slug: str): PracticeGuidance | FidelityGuidance | None
 	// itself for its slug, the fidelity whose slug it is, else none
 work_in(session_output: Practice): None
-	// the practice works in that output's session; each fidelity is given its FidelitySessionOutput through FidelityGuidance.work_in
+	// the practice works in that output's session; each fidelity is given its Fidelity through FidelityGuidance.work_in
 session_folders: list[Path]
 	// the folders it writes and is read under in its session: its own folder, the one the project's .context/config.json names for it, else its default, then the folder its fidelities declare their outputs under; none outside a session
 generate_output(): str
@@ -369,7 +369,7 @@ companion_instructions: str
 _instructions_in(format: Format): str
 	// its instructions with its template in format; instructions is _instructions_in(format)
 _templates_in(format: Format): str
-session_output: FidelitySessionOutput | None
+session_output: Fidelity | None
 	// set when a session works on the practice
 slug: str
 	// "{practice slug}-{fidelity name}"
@@ -415,7 +415,7 @@ render(format: str, content: RenderContent, source: str | None): Rendered
 render_files(format: str, paths: list[str] | str, source: str | None, previous: str): Rendered
 	// a renderer that links to other files finds them in the folder of the first path
 	-> RenderRequest.from_files(self, ...).render
-work_in(session_output: FidelitySessionOutput): None
+work_in(session_output: Fidelity): None
 	// its reports and where a new one goes are its session output's: session_output.validation_reports.listed(), validation_reports.new(), each a ValidationReport
 
 ## DeclaredOutputs

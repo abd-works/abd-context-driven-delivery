@@ -743,7 +743,7 @@ class GuidanceSelection:
         self.changed()
 
     def _keep_drawn_from(self, fields, is_master_made: bool) -> None:
-        """Keep, for each fidelity covered whose formats format alignment compares (``FidelitySessionOutput.is_compared``,
+        """Keep, for each fidelity covered whose formats format alignment compares (``Fidelity.is_compared``,
         the one test Align keeps a master by), the master it is drawn from before another is made the master, so its
         formats are drawn from the new master at the next alignment; and let go of a master kept for a fidelity whose
         formats are compared nowhere, as a session an older CDD saved can keep one: nothing of it was drawn from any
@@ -768,7 +768,7 @@ class GuidanceSelection:
 
     def _followed_in_log(self, groups: dict[str, FormatGroup], chosen_formats: dict[tuple[str, str], list[str]]) -> None:
         """Have the change log follow the formats each fidelity a group offers is about to keep chosen (chosen_formats,
-        by its practice and name), as its own toggle has it follow them (``FidelitySessionOutput.follow_in_log``), before
+        by its practice and name), as its own toggle has it follow them (``Fidelity.follow_in_log``), before
         the session says so."""
         offering = {(fidelity.practice_guidance.key, fidelity.name): fidelity.session_output for group in groups.values() for fidelity in group.offering}
         for key, chosen in chosen_formats.items():

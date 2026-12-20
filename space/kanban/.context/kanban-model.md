@@ -887,10 +887,10 @@ A ticket's work in one stage taken together: the progress of each fidelity the s
 + made: int
 	// data field: how many of the fidelities have a file in the group already
 + is_chosen: bool
-	// data field: every fidelity the chip covers has the format it uses from the group chosen in the session (FidelitySessionOutput.chosen_formats)
+	// data field: every fidelity the chip covers has the format it uses from the group chosen in the session (Fidelity.chosen_formats)
 ----
 + choose(is_chosen: bool): None
-	-> FidelitySessionOutput.choose_format (each fidelity the chip covers)
+	-> Fidelity.choose_format (each fidelity the chip covers)
 + offered_by(read: list[tuple[FidelityGuidance, dict[str, list[FileEntry]]]]): list[FormatChoice]
 	// a chip per group the fidelities offer, in the order of `Format.GROUPS`
 	-> Format.group

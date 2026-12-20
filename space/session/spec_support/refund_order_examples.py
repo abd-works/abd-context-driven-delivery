@@ -9,7 +9,7 @@ import cdd_guidance.practices  # noqa: F401 - registers the practices with the p
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
 from space.session import Sessions
 from space.session.sessions import SERVED_SESSIONS
-from space.session.practices.practice_session_output import FidelitySessionOutput
+from space.session.practices.practice_session_output import Fidelity
 from space.session.session import Session
 from space.session.spec_support.folder_reaper import remove_folder
 from space.session.spec_support.throwaway_project import ExampleHome
@@ -69,7 +69,7 @@ class RefundOrderSession:
         self.session: Session = Sessions.of_project(self.repo).current()
         self.session.session_files.branch_changes = ChangedOnBranch(self.repo, changed)
 
-    def output(self, practice: str, fidelity: str) -> FidelitySessionOutput:
+    def output(self, practice: str, fidelity: str) -> Fidelity:
         """The session's output of fidelity, one of practice's by name."""
         guidance = self.session.practices[practice]
         return guidance.of_fidelity(guidance.fidelities.entries[fidelity])

@@ -21,7 +21,7 @@ Which format is the source when two differ:
   file holds alone goes to the agent's decide pass, with the leading format as the source; both files are left as they
   are. So is every other format of that document: while two of its files conflict, none of its files is aligned, since
   the file a render would read from may be the one that is wrong.
-- Each fidelity keeps, in session.json, the master its formats were last drawn from (``FidelitySessionOutput.drawn_from``):
+- Each fidelity keeps, in session.json, the master its formats were last drawn from (``Fidelity.drawn_from``):
   kept once an alignment drew them, and before a person makes another format the master. When the master now is another,
   a file of the master that lacks what another format holds is the new source, not a leftover: every other format of the
   document is drawn again from it, what the old master held alone included, which the render keeps in the file as it
@@ -449,7 +449,7 @@ class _FidelityAlignment:
     @property
     def is_compared(self) -> bool:
         """Whether a diagnosis compares this fidelity's formats, as the fidelity answers it
-        (``FidelitySessionOutput.is_compared``). Only then are its formats drawn from a master."""
+        (``Fidelity.is_compared``). Only then are its formats drawn from a master."""
         return self._output.is_compared
 
     def _document_gaps(self, files: dict[str, Path]) -> list[AlignmentGap]:

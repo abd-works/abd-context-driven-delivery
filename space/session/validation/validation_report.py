@@ -24,7 +24,7 @@ from space.session.validation.validation_judgment import JUDGMENT_SECTION, Repor
 
 if TYPE_CHECKING:
     from harness.guidance.guidance import FidelityGuidance
-    from space.session.practices.practice_session_output import FidelitySessionOutput
+    from space.session.practices.practice_session_output import Fidelity
 
 logger = logging.getLogger(__name__)
 
@@ -271,7 +271,7 @@ REPORT_READINGS = ReportReadings()
 class ValidationReports:
     """One fidelity's validation reports in a session."""
 
-    def __init__(self, output: FidelitySessionOutput) -> None:
+    def __init__(self, output: Fidelity) -> None:
         self._output = output
 
     def listed(self) -> list[ValidationReport]:

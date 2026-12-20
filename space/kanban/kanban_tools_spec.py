@@ -1205,14 +1205,14 @@ with description("the board tools") as self:
                 expect([chip["label"] for chip in self.chips if chip["label"] == "thin_slice"]).to(equal([]))
 
             with it("should refuse thin_slice as a format of the story map"):
-                expect(lambda: self.project.call("fidelity-session-output.choose_format", session=session_file_of("sign-up"), practice="stories", fidelity="story_map", format="thin_slice", is_chosen=True)).to(raise_error(SessionFormatNotOfferedError, contain("does not write thin_slice")))
+                expect(lambda: self.project.call("fidelity.choose_format", session=session_file_of("sign-up"), practice="stories", fidelity="story_map", format="thin_slice", is_chosen=True)).to(raise_error(SessionFormatNotOfferedError, contain("does not write thin_slice")))
 
             with it("should take the story map by the slug the guidance names it by, as well as by its name"):
-                chosen = self.project.call("fidelity-session-output.choose_format", session=session_file_of("sign-up"), practice="stories", fidelity="stories-story-map", format="markdown", is_chosen=True)
+                chosen = self.project.call("fidelity.choose_format", session=session_file_of("sign-up"), practice="stories", fidelity="stories-story-map", format="markdown", is_chosen=True)
                 expect(chosen["name"]).to(equal("story_map"))
 
             with it("should refuse a fidelity the practice does not have, naming the ones it has"):
-                expect(lambda: self.project.call("fidelity-session-output.choose_format", session=session_file_of("sign-up"), practice="stories", fidelity="ux-ia", format="markdown", is_chosen=True)).to(
+                expect(lambda: self.project.call("fidelity.choose_format", session=session_file_of("sign-up"), practice="stories", fidelity="ux-ia", format="markdown", is_chosen=True)).to(
                     raise_error(FidelityNotInPractice, contain("stories has no fidelity named ux-ia; it has story_map")))
 
             with it("should show the chip of its default format chosen until a person chooses"):
@@ -1227,7 +1227,7 @@ with description("the board tools") as self:
                     def diagram_on(project: ProjectTools) -> tuple[list, dict]:
                         sign_up(project)
                         chips = project.call("ticket.choose_formats", ticket="sign-up", fidelities=["stories-story-map"], label="diagram", is_chosen=True)
-                        output = project.call("fidelity-session-output.choose_format", session=session_file_of("sign-up"), practice="stories", fidelity="story_map", format="markdown", is_chosen=True)
+                        output = project.call("fidelity.choose_format", session=session_file_of("sign-up"), practice="stories", fidelity="story_map", format="markdown", is_chosen=True)
                         return chips, output
 
                     self.diagram_on, self.markdown_kept = ProjectTools.answer_of(diagram_on)
@@ -1243,10 +1243,10 @@ with description("the board tools") as self:
                 with before.all:
                     def drawio_only(project: ProjectTools) -> tuple[list, dict]:
                         sign_up(project)
-                        project.call("fidelity-session-output.choose_format", session=session_file_of("sign-up"), practice="stories", fidelity="story_map", format="drawio", is_chosen=True)
+                        project.call("fidelity.choose_format", session=session_file_of("sign-up"), practice="stories", fidelity="story_map", format="drawio", is_chosen=True)
                         shown = project.call("ticket.format_choices", ticket="sign-up", fidelities=["stories-story-map"])
                         project.call("ticket.choose_formats", ticket="sign-up", fidelities=["stories-story-map"], label="diagram", is_chosen=True)
-                        output = project.call("fidelity-session-output.choose_format", session=session_file_of("sign-up"), practice="stories", fidelity="story_map", format="markdown", is_chosen=True)
+                        output = project.call("fidelity.choose_format", session=session_file_of("sign-up"), practice="stories", fidelity="story_map", format="markdown", is_chosen=True)
                         return shown, output
 
                     self.drawio_shown, self.drawio_turned_on = ProjectTools.answer_of(drawio_only)
@@ -1303,7 +1303,7 @@ with description("the board tools") as self:
                 )
 
             with it("should refuse a format the story map does not write"):
-                expect(lambda: self.project.call("fidelity-session-output.choose_format", session=session_file_of("sign-up"), practice="stories", fidelity="story_map", format="python", is_chosen=True)).to(raise_error(SessionFormatNotOfferedError, contain("does not write python")))
+                expect(lambda: self.project.call("fidelity.choose_format", session=session_file_of("sign-up"), practice="stories", fidelity="story_map", format="python", is_chosen=True)).to(raise_error(SessionFormatNotOfferedError, contain("does not write python")))
 
         # Requested 2026-11-16: the realization is a file the scenarios write, not a format a person picks.
         with context("with an action bar opened on its scenarios"):
@@ -1846,7 +1846,7 @@ with description("the board tools") as self:
                 "session.reveal_file", "session.diagram_link", "session.page_files_folder", "session.choose_folder",
                 "session.guidance_selection", "session.toggle_guidance", "session.synch_format", "session.guidance_selection_after", "session.graph_nodes_shown", "session.graph_violation_totals", "session.record_test_tier", "session.hand_edit_refusal",
                 "session.write_handoff", "session.read_handoff_format", "session.read_cdr_format", "session.list_cdrs", "session.write_cdr",
-                "practice.enable", "fidelity-session-output.choose_format",
+                "practice.enable", "fidelity.choose_format",
                 "backlog-item.create", "backlog-item.start", "backlog-item.start_under", "backlog-item.edit_text", "backlog-item.move_before",
                 "backlog-item.move_after", "backlog-item.nest_under", "backlog-item.leave_parent", "backlog-item.delete",
             }))

@@ -48,7 +48,7 @@ with story("Choose Action And Formats"):
         with and_("markdown is the only chip picked on the story_map bar"):
             pass
         with when("the Person unpicks the markdown chip"):
-            # Person -> TileActionsClient.toggleFormat(story_map tile, 'markdown') -> Ticket.choose_formats -> FidelityFormats.choose_from -> FidelitySessionOutput.choose_formats -> LastFormatLeftOut
+            # Person -> TileActionsClient.toggleFormat(story_map tile, 'markdown') -> Ticket.choose_formats -> FidelityFormats.choose_from -> Fidelity.choose_formats -> LastFormatLeftOut
             pass
         with then("a toast says markdown is the only format chosen for story_map"):
             pass
@@ -59,7 +59,7 @@ with story("Choose Action And Formats"):
         with given("UX is switched off for billing-report's session"):
             pass
         with when("Claude Code chooses drawio for UX's ia"):
-            # Claude Code -> FidelitySessionOutput.choose_format('drawio', True)
+            # Claude Code -> Fidelity.choose_format('drawio', True)
             pass
         with then("billing-report's session.json keeps drawio chosen for ia"):
             pass

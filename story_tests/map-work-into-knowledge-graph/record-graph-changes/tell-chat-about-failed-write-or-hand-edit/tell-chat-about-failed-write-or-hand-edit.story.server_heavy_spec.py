@@ -41,7 +41,7 @@ _MAP_TEXT = "# (E) Sell Books\n\n## (E) Fill Cart\n\n### (S) Shopper --> Add Boo
 _ADD_BOOK = "sell-books/fill-cart/add-book"
 _TOOLSETS = (
     "space.session.sessions:Sessions",
-    "space.session.practices.practice_session_output:FidelitySessionOutput",
+    "space.session.practices.practice_session_output:Fidelity",
     "harness.graph.graph:Graph",
     "cdd_guidance.practices.stories.model.story_map:StoryMap",
     "cdd_guidance.practices.stories.model.story_map:Story",
@@ -77,7 +77,7 @@ class _MapProject:
         self._chat_reached.start()
         try:
             self.answered("sessions.switch", name=_SESSION, create=True)
-            self.answered("fidelity-session-output.choose_format", session=_SESSION_FILE, practice="stories", fidelity="story_map", format="markdown", is_chosen=True)
+            self.answered("fidelity.choose_format", session=_SESSION_FILE, practice="stories", fidelity="story_map", format="markdown", is_chosen=True)
             self.answered("story-map.show", from_a_view=True, file=_STORY_MAP)
         except BaseException:
             # A project that never opened is left before its failure is raised, so the faked chat does not stay faked for

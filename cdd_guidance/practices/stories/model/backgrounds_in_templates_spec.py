@@ -116,10 +116,10 @@ with description("a Background whose scenarios stand in its block") as self:
             self.edited = TemplatesEdited()
             shop = self.edited.shop
             chosen = {"session": ".sessions/shop/session.json", "practice": "stories", "fidelity": "acceptance_tests", "format": "python"}
-            shop.call("fidelity-session-output.choose_format", **chosen, is_chosen=False)
+            shop.call("fidelity.choose_format", **chosen, is_chosen=False)
             for tool, path, arguments in (("step.rename", f"{BACKGROUND}/step-1", {"name": "one cart"}), ("background.new_given", BACKGROUND, {"given": "Given a full shelf"}), ("step.remove", f"{BACKGROUND}/step-1", {})):
                 shop.call(tool, file=SCENARIOS, read_path=path, **arguments)
-            shop.call("fidelity-session-output.choose_format", **chosen, is_chosen=True)
+            shop.call("fidelity.choose_format", **chosen, is_chosen=True)
             shop.call("graph.synch")
 
         with it("should find each given by the words it had when the edit was made"):

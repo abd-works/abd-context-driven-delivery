@@ -36,7 +36,7 @@ if TYPE_CHECKING:
     from space.kanban.ticket import Ticket
     from space.repo.repo import Branch, Repo
     from space.session import Session
-    from space.session.practices.practice_session_output import FidelitySessionOutput
+    from space.session.practices.practice_session_output import Fidelity
 
 BACKLOG_COLUMN = "Backlog"
 COMPLETE_COLUMN = "Complete"
@@ -797,7 +797,7 @@ class RequiredFidelity:
     own ``session_output`` answers the session a call works for, so a board that shows every ticket in one call reads
     each ticket's from the output it holds."""
 
-    def __init__(self, stage: Stage, fidelity: FidelityGuidance, output: FidelitySessionOutput) -> None:
+    def __init__(self, stage: Stage, fidelity: FidelityGuidance, output: Fidelity) -> None:
         self.stage = stage
         self.fidelity = fidelity
         self.output = output

@@ -55,7 +55,7 @@ _MAPS = [f".context/{name}.{suffix}" for name in ("story-map", "thin-slice") for
 _CHOSEN = {"story_map": ("markdown", "drawio", "claude_artifact"), "scenarios": ("markdown",)}
 _TOOLSETS = (
     "space.session.sessions:Sessions",
-    "space.session.practices.practice_session_output:FidelitySessionOutput",
+    "space.session.practices.practice_session_output:Fidelity",
     "harness.graph.graph:Graph",
     "cdd_guidance.practices.stories.model.story_map:StoryMap",
     "cdd_guidance.practices.stories.model.story_map:Story",
@@ -128,7 +128,7 @@ class _StoryMapProject:
         self._server.invoke("sessions.switch", {"name": _SESSION, "create": True})
         for fidelity, formats in _CHOSEN.items():
             for format in formats:
-                self._server.invoke("fidelity-session-output.choose_format", {"session": _SESSION_FILE, "practice": "stories", "fidelity": fidelity, "format": format, "is_chosen": True})
+                self._server.invoke("fidelity.choose_format", {"session": _SESSION_FILE, "practice": "stories", "fidelity": fidelity, "format": format, "is_chosen": True})
         ToolCall({}, self.root).session.session_graph.current()
         self.told = _Told()
         ToolCall({}, self.root).session.graph.failures_told = self.told

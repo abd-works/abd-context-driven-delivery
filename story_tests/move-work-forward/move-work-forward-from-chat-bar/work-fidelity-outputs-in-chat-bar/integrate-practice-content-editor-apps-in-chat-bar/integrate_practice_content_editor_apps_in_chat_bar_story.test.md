@@ -17,7 +17,7 @@ Each term links to its class in the model, [editor-apps-model.md](../../../../..
 - ++side panel++ — the pane beside the chat an app opens in, at the app's url.
 - ++file viewer++ — the chat bar's files pane: one tab per file a fidelity declares.
 - ++story map++ — a Stories file read as epics, sub-epics, stories and scenarios ([StoryMap](../../../../../harness/.context/editor-apps/.context/editor-apps-model.md#storymap-extended)).
-- ++chosen formats++ — the formats kept for a fidelity in the session, which the chat bar's chips and the Story UI's toggles both change ([FidelitySessionOutput.chosen_formats](../../../../../harness/.context/editor-apps/.context/editor-apps-model.md#fidelitysessionoutput-extended)).
+- ++chosen formats++ — the formats kept for a fidelity in the session, which the chat bar's chips and the Story UI's toggles both change ([Fidelity.chosen_formats](../../../../../harness/.context/editor-apps/.context/editor-apps-model.md#fidelitysessionoutput-extended)).
 - ++design view++ — the Claude Design link recorded for the latest version of the session's design canvas ([PracticeSessionOutput.design_view](../../../../../harness/.context/editor-apps/.context/editor-apps-model.md#practicesessionoutput-extended)).
 - ++practice folder++ — the folder one of a session's enabled practices writes in, as the repository's `.context/config.json` names it or by the practice's default ([PracticeGuidance.session_folders](../../../../../harness/.context/editor-apps/.context/editor-apps-model.md#practiceguidance-extended)).
 - ++violation++ — a rule a node in the latest graph breaks, with its file and the lines it covers.
@@ -60,7 +60,7 @@ Each term links to its class in the model, [editor-apps-model.md](../../../../..
 | ++this repository's story map++ (`.context/story-map.md`, laid out by hand) | Stories | story map | Story UI editor |
 | ++this repository's thin slice++ (`.context/thin-slice.md`) | Stories | story map | none: its increments are edited on the story map |
 
-### chosen formats ([FidelitySessionOutput.chosen_formats](../../../../../harness/.context/editor-apps/.context/editor-apps-model.md#fidelitysessionoutput-extended))
+### chosen formats ([Fidelity.chosen_formats](../../../../../harness/.context/editor-apps/.context/editor-apps-model.md#fidelitysessionoutput-extended))
 
 | fidelity | chosen formats | files a save writes |
 | --- | --- | --- |

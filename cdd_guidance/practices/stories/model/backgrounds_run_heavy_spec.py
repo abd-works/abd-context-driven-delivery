@@ -28,7 +28,7 @@ _REPOSITORY = Path(__file__).resolve().parents[4]
 # An app the repository installs with Vitest, which runs the throwaway project's story tests.
 _APP_MODULES = "space/kanban/app/node_modules"
 _NODES = "cdd_guidance.practices.stories.model.story_map"
-_TOOLSETS = (f"{_NODES}:StoryMap", f"{_NODES}:Story", f"{_NODES}:Scenario", "space.session.practices.practice_session_output:FidelitySessionOutput", "space.session.sessions:Sessions")
+_TOOLSETS = (f"{_NODES}:StoryMap", f"{_NODES}:Story", f"{_NODES}:Scenario", "space.session.practices.practice_session_output:Fidelity", "space.session.sessions:Sessions")
 _SESSION = ".sessions/shop/session.json"
 _FOLDER = "story_tests/sell-books/fill-cart"
 _SCENARIOS = f"{_FOLDER}/fill_cart_story.test.md"
@@ -155,7 +155,7 @@ class RunStoryTests:
 
         call("sessions.switch", name="shop", create=True)
         for language in _LANGUAGES:
-            call("fidelity-session-output.choose_format", session=_SESSION, practice="stories", fidelity="acceptance_tests", format=language, is_chosen=True)
+            call("fidelity.choose_format", session=_SESSION, practice="stories", fidelity="acceptance_tests", format=language, is_chosen=True)
         call("story.new_background", file=_SCENARIOS, read_path=_STORY, name="background", givens=["Given a stocked Shop", "And an open till"])
         call("scenario.new_background", file=_SCENARIOS, read_path=f"{_STORY}/open-the-cart", name="background", givens=["Given a quiet morning"])
 

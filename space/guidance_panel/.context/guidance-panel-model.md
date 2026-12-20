@@ -380,7 +380,7 @@ The *SessionView* draws the open Session as `session · branch · worktree` with
 
 # space/session/practices
 
-The views of the session's guidance selection and of every object it holds (`space/session/practices/app/`). *GuidanceSelection*, *StageSelection*, *PracticeSessionOutput*, *FidelitySessionOutput* and *FormatGroup* are the Python objects, modelled in `space/session/practices/.context/practices-model.md`; each turns itself through its own tool, so the session's `toggle_guidance(part, name)` goes.
+The views of the session's guidance selection and of every object it holds (`space/session/practices/app/`). *GuidanceSelection*, *StageSelection*, *PracticeSessionOutput*, *Fidelity* and *FormatGroup* are the Python objects, modelled in `space/session/practices/.context/practices-model.md`; each turns itself through its own tool, so the session's `toggle_guidance(part, name)` goes.
 
 - **Purpose:** toggle the stages, practices, patterns and formats once, for every open pane. A stage and a practice together name the fidelity, so no fidelity is toggled on its own (the person, 2026-12-15).
 - **Seam (terms):** GuidanceSelectionView, StageSelectionView, PracticeSessionOutputView, FormatGroupView.
@@ -450,7 +450,7 @@ The *PracticeSessionOutputClientGenerated* is the browser's PracticeSessionOutpu
 + shortName: string
 + colour: string
 + enabled: boolean
-+ fidelityOutputs: FidelitySessionOutputData[]
++ fidelityOutputs: FidelityData[]
 + rules: RulesCollectionData
 + enable(isEnabled: boolean): PracticeSessionOutputClientGenerated
 	-> PracticeSessionOutput.enable
@@ -469,19 +469,19 @@ Built (2026-12-16, card 6799abd3a896): `space/session/practices/app/practice-sel
 	-> PracticeSessionOutputViewGenerated.render
 	-> RulesCollectionView.render
 
-## FidelitySessionOutputClientGenerated : FidelitySessionOutput
+## FidelityClientGenerated : Fidelity
 
-The *FidelitySessionOutputClientGenerated* is the browser's FidelitySessionOutput, written by the installer: one fidelity of one practice in the session, its formats, and its own rules.
+The *FidelityClientGenerated* is the browser's Fidelity, written by the installer: one fidelity of one practice in the session, its formats, and its own rules.
 
-+ FidelitySessionOutputClientGenerated(api: CddApi, state: FidelitySessionOutputData)
++ FidelityClientGenerated(api: CddApi, state: FidelityData)
 ------
 + name: string
 + practiceName: string
 + chosenFormats: string[]
 + offeredFormats: string[]
 + rules: RulesCollectionData
-+ chooseFormat(format: string, isChosen: boolean): FidelitySessionOutputClientGenerated
-	-> FidelitySessionOutput.choose_format
++ chooseFormat(format: string, isChosen: boolean): FidelityClientGenerated
+	-> Fidelity.choose_format
 
 ## FormatGroupClientGenerated : FormatGroup
 

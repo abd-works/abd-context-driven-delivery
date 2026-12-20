@@ -43,7 +43,7 @@ BOARD_DOMAIN_TEXT = 'from space.kanban.story_test import load_shared, replay\n\n
 SESSION_FILE = f".sessions/{SESSION}/session.json"
 TOOLSETS = (
     "space.session.sessions:Sessions",
-    "space.session.practices.practice_session_output:FidelitySessionOutput",
+    "space.session.practices.practice_session_output:Fidelity",
     "harness.graph.graph:Graph",
     "cdd_guidance.practices.stories.model.story_map:StoryMap",
     "cdd_guidance.practices.stories.model.story_map:Story",
@@ -92,7 +92,7 @@ class CodeProject:
         self.server.start([ToolsetReference.parsed(reference) for reference in TOOLSETS])
         self.server.invoke("sessions.switch", {"name": SESSION, "create": True})
         for fidelity, format in chosen.items():
-            self.server.invoke("fidelity-session-output.choose_format", {"session": SESSION_FILE, "practice": practice, "fidelity": fidelity, "format": format, "is_chosen": True})
+            self.server.invoke("fidelity.choose_format", {"session": SESSION_FILE, "practice": practice, "fidelity": fidelity, "format": format, "is_chosen": True})
 
     def call_from_chat(self, tool: str, **arguments: str) -> dict:
         """tool called as an agent in a chat calls it, as the cdd server answers a chat's call."""

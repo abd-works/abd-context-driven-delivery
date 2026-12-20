@@ -13,13 +13,13 @@ import type { BatchAnsweredData } from '@cdd/harness/graph/graph'
 import { batchKept } from '@cdd/harness/graph/node-edits'
 import type { NodeEdited, NodeEntry, NodeReference } from '@cdd/harness/graph/node-view'
 import { EnteredEdits, MoveRefused, NotMovable, RootShownWhole, childOfType, kindOfType, kindSentOn, movedInOrder, onRoot, removedOn, renamedOn, sentOn, useEnteredEdits, useNodeBeingNamed, useRootShown, type MadeNode, type NamesNewNodes, type NodeOfType, type RootClient, type ShownOn, type Side } from '@cdd/harness/graph/root-shown-whole'
-import type { FidelitySessionOutputData } from '@cdd/space/session/practices/fidelity-session-output'
+import type { FidelityData } from '@cdd/space/session/practices/fidelity'
 import { AnsweringApi, batchAnswered, editsSent, madeInTree, serverAnswering, type Posted } from '@practices/stories/web/story-map-spec-support'
 
 const FILE = 'shelf.md'
 type Book = NodeReference & { name: string; type: string; removal_question?: string }
-type ShelfData = { file: string; books: Book[]; formats: FidelitySessionOutputData; position?: number; file_version?: string }
-const FORMATS: FidelitySessionOutputData = { session_file: 's', practice_name: 'shelves', name: 'catalogue', offered_formats: ['markdown', 'drawio'], chosen_formats: ['markdown'] }
+type ShelfData = { file: string; books: Book[]; formats: FidelityData; position?: number; file_version?: string }
+const FORMATS: FidelityData = { session_file: 's', practice_name: 'shelves', name: 'catalogue', offered_formats: ['markdown', 'drawio'], chosen_formats: ['markdown'] }
 const book = (read_path: string, name = read_path): Book => ({ file: FILE, read_path, name, type: 'Book' })
 const SHELF: ShelfData = { file: FILE, books: [book('a'), book('b'), book('c')], formats: FORMATS }
 

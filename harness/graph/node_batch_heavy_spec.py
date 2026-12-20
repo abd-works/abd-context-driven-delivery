@@ -26,7 +26,7 @@ _FORMATS = ("drawio", "claude_artifact")
 _DRAWING = ".context/story-map.drawio"
 _TOOLSETS = (
     "space.session.sessions:Sessions",
-    "space.session.practices.practice_session_output:FidelitySessionOutput",
+    "space.session.practices.practice_session_output:Fidelity",
     "harness.graph.graph:Graph",
     "cdd_guidance.practices.stories.model.story_map:StoryMap",
     "cdd_guidance.practices.stories.model.story_map:Epic",
@@ -69,7 +69,7 @@ class _BatchedProject:
         for format in _FORMATS:
             (self.root / f".context/story-map{Format(format).extension}").write_text(formats.adapter_class(format)().render(model), encoding="utf-8")
         for fidelity, format in (("story_map", "markdown"), *(("story_map", format) for format in _FORMATS), ("scenarios", "markdown")):
-            self._server.invoke("fidelity-session-output.choose_format", {"session": ".sessions/batch/session.json", "practice": "stories", "fidelity": fidelity, "format": format, "is_chosen": True})
+            self._server.invoke("fidelity.choose_format", {"session": ".sessions/batch/session.json", "practice": "stories", "fidelity": fidelity, "format": format, "is_chosen": True})
 
     def call(self, tool: str, **arguments: Any) -> Any:
         answered = self._server.answer(tool, ToolCall(arguments, self.root, ToolRequest(tool=tool, mcp_host=self._host, answers_a_chat=True)))

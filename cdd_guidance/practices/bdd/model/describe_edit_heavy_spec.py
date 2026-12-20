@@ -16,7 +16,7 @@ from space.session.spec_support.throwaway_project import ThrowawayProject
 SESSION = "describe-edit"
 TOOLSETS = (
     "space.session.sessions:Sessions",
-    "space.session.practices.practice_session_output:FidelitySessionOutput",
+    "space.session.practices.practice_session_output:Fidelity",
     "harness.graph.graph:Graph",
     "cdd_guidance.practices.bdd.model.bdd_model:BddModel",
     "cdd_guidance.practices.bdd.model.nodes:Description",
@@ -74,7 +74,7 @@ def _project() -> tuple:
     server.start([ToolsetReference.parsed(reference) for reference in TOOLSETS])
     server.invoke("sessions.switch", {"name": SESSION, "create": True})
     for fidelity, format in (("realization", "markdown"), ("development", "python")):
-        server.invoke("fidelity-session-output.choose_format", {"session": f".sessions/{SESSION}/session.json", "practice": "bdd", "fidelity": fidelity, "format": format, "is_chosen": True})
+        server.invoke("fidelity.choose_format", {"session": f".sessions/{SESSION}/session.json", "practice": "bdd", "fidelity": fidelity, "format": format, "is_chosen": True})
     return root, server
 
 

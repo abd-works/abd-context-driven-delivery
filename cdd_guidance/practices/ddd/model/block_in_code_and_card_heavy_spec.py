@@ -18,7 +18,7 @@ from space.session.spec_support.throwaway_project import ThrowawayProject
 
 _TOOLSETS = (
     "space.session.sessions:Sessions",
-    "space.session.practices.practice_session_output:FidelitySessionOutput",
+    "space.session.practices.practice_session_output:Fidelity",
     "harness.graph.graph:Graph",
     "cdd_guidance.practices.ddd.model.nodes:Aggregate",
     "cdd_guidance.practices.ddd.model.building_blocks:DomainClass",
@@ -43,7 +43,7 @@ class _Bookshop:
         self.server.start([ToolsetReference.parsed(reference) for reference in _TOOLSETS])
         self.server.invoke("sessions.switch", {"name": "bookshop", "create": True})
         for fidelity, format in {"model": "markdown", "tactics": "python"}.items():
-            self.server.invoke("fidelity-session-output.choose_format", {
+            self.server.invoke("fidelity.choose_format", {
                 "session": ".sessions/bookshop/session.json", "practice": "ddd", "fidelity": fidelity, "format": format, "is_chosen": True})
         # The session's graph opens by names and reads a file only once a node of it is opened, so it is made to read
         # every file of the bookshop first: what the graph holds after an edit then differs from a read of the files

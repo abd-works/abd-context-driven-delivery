@@ -1,4 +1,4 @@
-"""Module: space/session. Model delta (clean-engineering-model, python): *FidelitySessionOutput*.
+"""Module: space/session. Model delta (clean-engineering-model, python): *Fidelity*.
 Canonical: harness/.context/editor-apps/.context/editor-apps-model.md#fidelitysessionoutput-extended
 Deleted: kept_format, keep_format."""
 from __future__ import annotations
@@ -19,12 +19,12 @@ class FormatNotOfferedError(ValueError):
 
 @language_adapter(language="typescript")
 @agent_toolset
-class FidelitySessionOutput:
+class Fidelity:
     # chosen_formats only ever holds formats the fidelity offers, each once
 
     @classmethod
     @tool_subject
-    def load(cls, session: str, practice: str, fidelity: str, *, call: ToolCall) -> FidelitySessionOutput:
+    def load(cls, session: str, practice: str, fidelity: str, *, call: ToolCall) -> Fidelity:
         ...
 
     @property
@@ -34,7 +34,7 @@ class FidelitySessionOutput:
 
     @mcp
     @agent_tool
-    def choose_format(self, format: str, is_chosen: bool) -> FidelitySessionOutput:
+    def choose_format(self, format: str, is_chosen: bool) -> Fidelity:
         # raises FormatNotOfferedError for a format the fidelity does not offer
         # -> self.chosen_formats
         ...

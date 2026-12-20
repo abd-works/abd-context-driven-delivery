@@ -807,7 +807,7 @@ class FidelityGuidance(Guidance):
 
     @property
     def session_output(self) -> FidelityOutput:
-        """What this fidelity has in the session its practice works in (a FidelitySessionOutput): where it writes each
+        """What this fidelity has in the session its practice works in (a Fidelity): where it writes each
         format, the files it declares there, the formats chosen and its reports folder; none until a session works on
         its practice. A practice the sessions of one checkout share answers the output of the session the call being
         answered is for (``PracticeGuidance.outputs_asked_of``), so each session's choices stay its own."""
@@ -954,7 +954,7 @@ class FidelityGuidance(Guidance):
         self.declared = DeclaredOutputs(value or {})
 
     def work_in(self, session_output: FidelityOutput) -> None:
-        """Work in a session through session_output, the FidelitySessionOutput holding what this fidelity has there."""
+        """Work in a session through session_output, the Fidelity holding what this fidelity has there."""
         self.session_output = session_output
 
     def schema_guide(self) -> str:
