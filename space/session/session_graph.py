@@ -432,16 +432,14 @@ class SessionGraph(WriteFailuresTold):
         """Make the graph current on the warm thread; a failure no call is waiting to hear is written to the session's
         error log, then raised. It is a run in the background (``BACKGROUND_RUNS``), which the server watch names
         (#207), and the open sessions' warm reads take turns (``BACKGROUND_RUNS.one_at_a_time``), so one session's graph
-        is opened at a time, never every one at once as the server starts (#211). Once the graph is opened by its names,
-        the warm read holds the names the files of code give (``GraphReads.list_every_name``), which the first search
-        waited for, and places the practices' explorer trees (``GraphPractices.place_each_tree``) within its turn,
-        giving way as it goes: the first call that read a tree, such as graph.return_nodes, placed every tree on its own
-        thread, about 8 s of Python on this repository that every other call waited behind (#216)."""
+        is opened at a time, never every one at once as the server starts (#211). It makes the graph current and
+        nothing more, since every call made current waits for it: the names of every file of code (``list_every_name``)
+        are listed by the first search by name, and a practice's tree is placed by the first call that reads a place in
+        it (``GraphPractices.place_trees``). Both done here held each call waiting for the warm read about 4.3 s longer
+        on this repository, a graph.batch among them (card bdf717056bba, E)."""
         with BACKGROUND_RUNS.running(f"warm-graph-{self._session.name}, making the {self._session.name} session's graph current"), self._first_read_marked():
             with BACKGROUND_RUNS.one_at_a_time():
                 self._warmed_here(call)
-                self.graph.reads.list_every_name()
-                self.graph.practices.place_each_tree()
             self._counts_kept_current()
 
     def _warmed_here(self, call: ToolCall | None) -> None:

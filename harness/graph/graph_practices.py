@@ -264,17 +264,6 @@ class GraphPractices:
             finally:
                 self._placing_trees -= 1
 
-    def place_each_tree(self) -> None:
-        """Place the explorer tree of each practice rebuilt since the trees were last placed, a practice at a time, the
-        trees' lock let go of between two, as the warm read places them in the background after restoring a saved graph:
-        a call reading a node's place then waits for one practice's tree at most, and finds the rest placed. Placing
-        them on the first call that read one held that call's thread for about 8 s of Python on this repository, which
-        every other call of the cdd server waited behind (#216)."""
-        with self._trees_lock:
-            rebuilt = list(self._trees_to_place.values())
-        for practice in rebuilt:
-            self.place_trees([practice])
-
     def let_go(self) -> None:
         """Forget every practice's nodes and edges, and have each practice make its reading again for the next graph that
         holds it (``PracticeGuidance.read_anew``), as a session lets go of its graph: the session keeps its practices and

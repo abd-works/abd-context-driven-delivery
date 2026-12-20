@@ -5,7 +5,7 @@ files, then read by graph.return_nodes (#216).
 graph.return_nodes, the first read of the trees after a restore, placed every practice's tree on the call's own thread:
 about 8 s of Python on this repository (9.9 s profiled), which every other call of the cdd server waited behind, so the
 server named whichever call had waited longest as holding its thread past 10 s. A background read now places them, giving
-way to the calls beside it (``GraphPractices.place_each_tree``), after the names the files of code give
+way to the calls beside it (``GraphPractices.place_trees``), after the names the files of code give
 (``GraphReads.list_every_name``), as the server's warm read does, and return_nodes finds them placed. The graph opened by
 names holds a few thousand nodes, so placing them takes a few hundredths of a second now."""
 
@@ -105,7 +105,7 @@ class _TreesPlacedAfterRestore:
     def _placing(self) -> threading.Thread:
         def placed() -> None:
             with BACKGROUND_RUNS.running("warm-graph-main, placing the explorer trees"):
-                self.graph.practices.place_each_tree()
+                self.graph.practices.place_trees()
 
         placing = threading.Thread(target=placed, name="warm-graph-main")
         placing.start()

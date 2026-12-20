@@ -389,33 +389,7 @@ def _in_the_background(placing: Callable[[], None]) -> threading.Thread:
     return thread
 
 
-with description("a graph's explorer trees placed in the background, as the warm read after a restore places them"):
-    with context("given a class of many operations"):
-        with before.all:
-            graph, self.cart = _class_of_many_operations()
-            self.gave_way = []
-            self.placed_on = []
-            rebuild = NodeTree.rebuild
-
-            def rebuilt(tree) -> None:
-                self.placed_on.append(threading.current_thread().name)
-                rebuild(tree)
-
-            with patch("harness.agent_tools.thread_waits.GIVE_WAY_EVERY", 10), \
-                    patch.object(BACKGROUND_RUNS, "_give_way", side_effect=lambda *_: self.gave_way.append(1)), \
-                    patch.object(NodeTree, "rebuild", rebuilt):
-                _in_the_background(graph.practices.place_each_tree).join()
-                self.children = list(self.cart.children)
-
-        with it("should give way to the calls beside it as it places"):
-            expect(len(self.gave_way)).to(be_above(_OPERATIONS_OF_A_CLASS // 10 - 1))
-
-        with it("should place the tree on the run in the background alone, leaving none for a call to place"):
-            expect(self.placed_on).to(equal(["placing the explorer trees"]))
-
-        with it("should place the class's operations under it"):
-            expect(len(self.children)).to(equal(_OPERATIONS_OF_A_CLASS))
-
+with description("a graph's explorer trees placed on a thread of their own"):
     with context("given a call reading a node's place while the tree is placed"):
         with before.all:
             graph, self.cart = _class_of_many_operations()
@@ -428,7 +402,7 @@ with description("a graph's explorer trees placed in the background, as the warm
                 rebuild(tree)
 
             with patch.object(NodeTree, "rebuild", rebuilt_once_told):
-                background = _in_the_background(graph.practices.place_each_tree)
+                background = _in_the_background(graph.practices.place_trees)
                 placing.wait(5)
                 threading.Timer(_HELD_FOR_SECONDS, go_on.set).start()
                 thread = threading.get_ident()

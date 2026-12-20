@@ -165,7 +165,7 @@ class _TreesAnswered:
             self.graph.kept_in = self.kept
             self.graph.load_json(_REPOSITORY)
             self.graph.reads.list_every_name()
-            self.graph.practices.place_each_tree()
+            self.graph.practices.place_trees()
             self.graph.reads.refresh([str(_REPOSITORY / _CHECKED_BEFORE_TREES)])
             # The first view of a node after a restart asks once of every file the graph lists whether each practice
             # reads it (*FilesNotRead* ``is_read_by``, for *FilesSinceCheck*): 1.5-2.3 s of 3.1 s profiled, 0.2 s
