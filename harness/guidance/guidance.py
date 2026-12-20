@@ -1,7 +1,7 @@
 """Assemble agent instructions from @markdown properties."""
 from __future__ import annotations
 
-from functools import cached_property
+from functools import cache, cached_property
 from dataclasses import replace
 import inspect
 from pathlib import Path, PurePosixPath
@@ -283,6 +283,13 @@ class GuidanceCollection(MarkdownCollection["Guidance", "FidelityGuidance"], Gui
     def instructions(self) -> str: ...
 
 
+@cache
+def _folder_name_of(owner: type) -> str:
+    """The name of the folder owner is defined in, such as ``clean_engineering``: where a class is defined never changes
+    while the process runs."""
+    return class_folder(owner).name
+
+
 def _document_scope_of(practice_class: type | None) -> MarkdownScope | None:
     """The document of practice_class, a practice another builds on, whose sections that practice reads where its own
     document has none, and in turn the document of the practice practice_class builds on; none for no class."""
@@ -555,8 +562,9 @@ class PracticeGuidance(Guidance):
     @data_field
     def key(self) -> str:
         """The practice's folder name, such as `clean_engineering`: how session log action lines and session.json name
-        the practice."""
-        return self.module_dir.name
+        the practice. Asked of every node a tree walks, so it is the class's folder's name worked out once
+        (``_folder_name_of``)."""
+        return _folder_name_of(type(self))
 
     @property
     @data_field(key="slug")

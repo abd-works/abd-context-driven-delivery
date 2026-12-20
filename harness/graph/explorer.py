@@ -19,6 +19,7 @@ from harness.graph.graph_rules_collection import GraphRule, GraphRulesCollection
 from harness.graph.lines_reached import LinesReached, ReachedOn
 from harness.graph.node_creation import NodeCreation
 from harness.graph.node_metric import NodeMetric
+from harness.graph.saved_graph import WRITTEN_IN_FACT
 from harness.graph.unchecked_files import UncheckedFiles
 from harness.graph.violation import Violation
 from harness.installation.data_class import blank_data, data_field, data_of
@@ -514,17 +515,25 @@ class EntriesBelow:
         return below
 
     def holding(self, node: Node) -> None:
-        """Counts node as below."""
+        """Counts node as below. A walk asks it of every node below each entry of the trees, 606,645 times for one answer
+        on this repository's graph, so a node written only in its own file, as most are, has its file's format group
+        looked up by the file's name (card bdf717056bba)."""
         if node.is_group:
             return
         self._types[node.type] = None
-        if node.practice is not None:
-            self._practices[node.practice.key] = None
-        files = _NodeFiles(node)
-        for group in files.suffix_groups:
+        practice = node.practice
+        if practice is not None:
+            self._practices[practice.key] = None
+        source = node.source
+        if node.type == "Practice" or source is None or not source.file:
+            return
+        if node.data.get(WRITTEN_IN_FACT):
+            for group in _NodeFiles(node).suffix_groups:
+                self._format_groups[group] = None
+        elif group := _group_of_file(str(source.file)):
             self._format_groups[group] = None
         if len(self._files) <= self.FILES_NAMED_AT_MOST:
-            self._files.update(dict.fromkeys(files.named))
+            self._files.update(dict.fromkeys(_NodeFiles(node).named))
 
     def unread_under(self, node: Node) -> None:
         """Counts what files the graph has not read yet may hold under node: any node type of its practice, in no known
@@ -548,27 +557,29 @@ class EntriesBelow:
     @property
     @data_field
     def types(self) -> list[str]:
-        """The node type of each node below, each once, as the graph names it (Story, OoadClass)."""
-        return list(self._types)
+        """The node type of each node below, each once, as the graph names it (Story, OoadClass), in name order: a walk
+        gathers them in the order it finishes each node, which says nothing to a page."""
+        return sorted(self._types)
 
     @property
     @data_field
     def practices(self) -> list[str]:
-        """The practice of each node below, each once."""
-        return list(self._practices)
+        """The practice of each node below, each once, in name order."""
+        return sorted(self._practices)
 
     @property
     @data_field
     def format_groups(self) -> list[str]:
-        """The format group of each file a node below is read from or written in, each once (markdown, code, diagram)."""
-        return list(self._format_groups)
+        """The format group of each file a node below is read from or written in, each once (markdown, code, diagram), in
+        name order."""
+        return sorted(self._format_groups)
 
     @property
     @data_field
     def files(self) -> list[str]:
         """Each file a node below is read from or written in, named as ``ExplorerEntry.files`` names them, while there are
         no more than ``FILES_NAMED_AT_MOST``; none past it, when ``are_files_named`` is false."""
-        return list(self._files) if self.are_files_named else []
+        return sorted(self._files) if self.are_files_named else []
 
     @property
     @data_field
@@ -624,6 +635,13 @@ class _NodeFiles:
 _GROUPS_BY_SUFFIX: dict[str, str] = {}
 
 
+@lru_cache(maxsize=65536)
+def _group_of_file(file: str) -> str:
+    """The format group of the file at file, told from its extension; none for a file with none."""
+    suffix = _suffix_of(file)
+    return _group_of(suffix) if suffix else ""
+
+
 def _suffix_of(file: str) -> str:
     """The extension of the file at file, as a pure POSIX path's suffix gives it (``.md``; none for ``.gitignore``), told
     from the text: making a path of each file of every node below each entry of the trees took a fifth of an answer of
@@ -663,9 +681,10 @@ def answered_rules(node: Node) -> GraphRulesCollection:
 
 
 class _Placed:
-    """One entry the top node of a walk writes at its home place: the node, the place it sits at, whether that is the
-    node's own home, where it lists its children, whether the filter keeps the node itself, and how many entries the
-    filter keeps below it."""
+    """One entry a walk places at a level it answers: the node, the place it sits at, whether that is the node's own
+    home, where it lists its children, whether the filter keeps the node itself, and how many entries the filter keeps
+    below it; for an entry the tree comes holding open (``PracticeReading.types_opened_with_tree``), the entries of its
+    own level, placed in the same walk."""
 
     def __init__(self, node: Node, place: Node, at_home: bool, matched: bool) -> None:
         self.node = node
@@ -677,6 +696,8 @@ class _Placed:
         self.may_hold = False
         # What lies below it, every level down.
         self.below: EntriesBelow | None = None
+        # The entries of its own level, for an entry the tree comes holding open; None for any other.
+        self.first_level: list[_Placed] | None = None
 
     @property
     def kept(self) -> bool:
@@ -694,8 +715,12 @@ class _KeptWalk:
     tree writes them (``NodeTree.serialize``): a node is at its home the first time its own parent writes it and while
     it is not already on the way down to it; anywhere else it is an entry with nothing below it. For each entry it
     decides whether the filter keeps it: a node the filter matches, a practice's root, or a node with an entry kept
-    below it. It keeps only the top node's entries, counting what is kept below each. The walk keeps its own stack: a
-    chain of home places runs deeper than Python's call stack."""
+    below it. It places the top node's entries, counting what is kept below each, and, in the same walk, the entries of
+    each placed entry the tree comes holding open (``PracticeReading.types_opened_with_tree``), every level down: walking
+    each of those again on its own walked a whole repository's story map and code 185 times, 346,117 entries for one
+    answer of session.graph_trees, 3.9-13 s (card bdf717056bba). What lies below each placed entry is gathered into that
+    entry's own *EntriesBelow* by every node under it, and joined into the level above only where a level is placed. The
+    walk keeps its own stack: a chain of home places runs deeper than Python's call stack."""
 
     def __init__(self, wanted: Filter, top: Node) -> None:
         self._wanted = wanted
@@ -713,9 +738,13 @@ class _KeptWalk:
         return matched
 
     def _walked(self, top: Node) -> int:
-        """How many of top's entries the filter keeps, each of top's entries placed in ``first_level`` on the way."""
+        """How many of top's entries the filter keeps, each of top's entries placed in ``first_level`` on the way, and
+        the entries of each placed entry the tree comes holding open placed in its own. A frame is the node, its entries
+        still to walk, how many of them are kept, its placing (*_Placed*, or None below the levels placed), what lies
+        below it gathered (the placed entry's own, else the one of the placed entry above it), and the list it places
+        its own entries in (None when it places none)."""
         seen, on_the_way = {top.node_id}, {top.node_id}
-        frames: list[list] = [[top, _written_at_home(top), 0, None, EntriesBelow()]]
+        frames: list[list] = [[top, _written_at_home(top), 0, None, None, self.first_level]]
         while True:
             frame = frames[-1]
             entered = self._entered(frame, seen, on_the_way, len(frames) == 1)
@@ -727,32 +756,42 @@ class _KeptWalk:
                 return frame[2]
             node, below, placed, lies_below = frame[0], frame[2], frame[3], frame[4]
             on_the_way.discard(node.node_id)
-            may_hold = not below and (placed is not None or not self._keeps(node)) and self._wanted.may_keep_below(node)
-            if may_hold or (not below and self._wanted.may_keep_below(node)):
+            may_keep_below = not below and self._wanted.may_keep_below(node)
+            may_hold = may_keep_below and (placed is not None or not self._keeps(node))
+            if may_keep_below:
                 lies_below.unread_under(node)
             is_kept = below > 0 or may_hold or self._keeps(node)
+            above = frames[-1]
             if placed is not None:
                 placed.kept_below, placed.may_hold, placed.below = below, may_hold, lies_below
+                if is_kept and above[4] is not None:
+                    above[4].holding(node)
+                    above[4].joined(lies_below)
             elif is_kept:
-                frames[-1][4].holding(node)
-                frames[-1][4].joined(lies_below)
-            frames[-1][2] += is_kept
+                lies_below.holding(node)
+            above[2] += is_kept
 
     def _entered(self, frame: list, seen: set[str], on_the_way: set[str], at_top: bool) -> list | None:
         """Count each of frame's entries the filter keeps until one is at its node's home, then the frame that walks it;
-        None once frame's entries are done. Each of the top's entries is placed in ``first_level``."""
+        None once frame's entries are done. Each entry of a frame that places its entries is placed in its list, and
+        gathers what lies below it on its own."""
         keeps = self._keeps
+        level = frame[5]
         for child, place in frame[1]:
             node_id = child.node_id
             at_home = node_id not in seen and node_id not in on_the_way and place is child.parent
             placed = None
-            if at_top:
+            if level is not None:
                 placed = _Placed(child, place, at_home, keeps(child))
-                self.first_level.append(placed)
+                level.append(placed)
             if at_home:
                 seen.add(node_id)
                 on_the_way.add(node_id)
-                return [child, _written_at_home(child), 0, placed, EntriesBelow()]
+                if placed is None:
+                    return [child, _written_at_home(child), 0, None, frame[4], None]
+                if not child.is_area and child.practice is not None and child.type in child.practice.reading.types_opened_with_tree:
+                    placed.first_level = []
+                return [child, _written_at_home(child), 0, placed, EntriesBelow(), placed.first_level]
             if not at_top and keeps(child):
                 frame[4].holding(child)
             frame[2] += keeps(child)
@@ -789,12 +828,16 @@ class ExplorerLevel:
         if node.is_area:
             return self._area_opened(node)
         walk = _KeptWalk(self._wanted, node)
-        if not (walk.top_matched or walk.top_kept_below):
+        return self._level_of(node, via, walk.first_level, walk.top_matched, walk.top_kept_below, is_answer)
+
+    def _level_of(self, node: Node, via: Node | None, first_level: list[_Placed], matched: bool, kept_below: int, is_answer: bool) -> ExplorerEntry | None:
+        """node's entry opened one level, from the entries a walk placed below it."""
+        if not (matched or kept_below):
             return None
         labels = _LevelLabels(node)
-        below = _RootAreas(node).holding([self._closed(placed, labels) for placed in walk.first_level if placed.kept])
+        below = _RootAreas(node).holding([self._closed(placed, labels) for placed in first_level if placed.kept])
         label = self.label_at(node, via)
-        if not walk.top_matched:
+        if not matched:
             return ExplorerEntry(node, below, label=label, is_answer=is_answer)
         return ExplorerEntry(node, below, label=label, rules=self._rules(node), metrics=node.practice.reading.metrics_of(node), is_answer=is_answer, warnings=FidelitiesDisagree(node).warnings)
 
@@ -817,8 +860,8 @@ class ExplorerLevel:
 
     def _closed(self, placed: _Placed, labels: _LevelLabels) -> ExplorerEntry:
         node = placed.node
-        if placed.at_home and node.practice is not None and node.type in node.practice.reading.types_opened_with_tree:
-            held = self.opened(node, placed.place, is_answer=False)
+        if placed.first_level is not None:
+            held = self._level_of(node, placed.place, placed.first_level, placed.matched, placed.kept_below, is_answer=False)
             if held is not None:
                 return held
         label, edge = labels.of(placed), labels.edge_of(placed)

@@ -499,6 +499,58 @@ with description("an explorer entry that leaves out the entries below it"):
             expect(set(self.unread["types"]) >= {"Scenario", "Step"}).to(equal(True))
 
 
+def _entry_labelled(entries: list[dict], label: str) -> dict:
+    """The entry labelled label among entries or any entry below them."""
+    for entry in entries:
+        if entry["label"] == label:
+            return entry
+        found = _entry_labelled(entry["children"], label) if entry["children"] else None
+        if found is not None:
+            return found
+    return None
+
+
+with description("a story map of epics holding sub-epics, answered as one tree"):
+    with before.all:
+        graph = Graph()
+        part = graph.practices.named("stories").reading.in_graph
+        part.offer_node_types(["Epic", "SubEpic", "Story", "Scenario", "Step"])
+        epic = part.add_file("Epic", ".context/story-map.md", "Sell Books")
+        # A node of a type made for a whole file is one per file, so each sub-epic is given a file of its own.
+        outer = part.add_file("SubEpic", ".context/fill-cart.md", "Fill Cart")
+        inner = part.add_file("SubEpic", ".context/add-items.md", "Add Items")
+        story = part.add_file("Story", ".context/story-map.md", "Add Book")
+        graph.edges.link("owns", part.root, epic)
+        graph.edges.link("owns", epic, outer)
+        graph.edges.link("owns", outer, inner)
+        graph.edges.link("owns", inner, story)
+        graph.edges.link("scenarios", story, part.add_file("Scenario", "story_tests/sell-books/add-book.md", "Add one book"))
+        part.root.tree.rebuild()
+        asked: dict[str, int] = {}
+        matches = Filter.matches
+
+        def counted(wanted: Filter, node: Node) -> bool:
+            asked[node.node_id] = asked.get(node.node_id, 0) + 1
+            return matches(wanted, node)
+
+        with patch.object(Filter, "matches", counted):
+            self.trees = data_of(graph.explorer_trees({"practices": ["stories"]}))
+        self.asked = asked
+
+    with it("should ask the filter of each node once, walking the tree once, however deep its sub-epics nest"):
+        # Each epic and sub-epic the tree comes holding open walked its own nodes again: 185 walks of 346,117 entries
+        # for one answer on this repository, 3.9-13 s (card bdf717056bba).
+        expect(max(self.asked.values())).to(equal(1))
+
+    with it("should come holding each epic and sub-epic open, down to the story"):
+        inner = _entry_labelled(self.trees, "Add Items")
+        expect([child["label"] for child in inner["children"]]).to(equal(["Add Book"]))
+
+    with it("should leave the story closed, with what lies below it named"):
+        story = _entry_labelled(self.trees, "Add Book")
+        expect((story["children"], story["children_left_out"], story["below"]["types"])).to(equal(([], 1, ["Scenario"])))
+
+
 with description("an explorer entry totalling the violations of its node and every node under it"):
     with before.all:
         from harness.graph.explorer import ViolationTotals
