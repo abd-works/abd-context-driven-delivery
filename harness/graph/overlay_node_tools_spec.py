@@ -9,7 +9,7 @@ from expects import be_true, contain, equal, expect, have_keys, raise_error
 from mamba import after, before, description, it
 
 from harness.graph.overlay_node_tools import OverlayNodeTools
-from harness.graph.pattern_node import NodeAlreadyHeld, OwnerNotHeld
+from harness.graph.pattern_node import ItemNotHeld, NodeAlreadyHeld, OwnerNotHeld
 from harness.mcp.mcp_server import ProjectToolsets
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
@@ -175,6 +175,60 @@ with description("the CDD overlay's node tools") as self:
         with it("should refuse a node type the practice overlay does not hold"):
             missing = lambda: _tool(self.toolsets, "cdd-overlay-node-type.add_to_comments", self.project, node="demo_tool/clean_engineering/noView", comments=["x"])
             expect(missing).to(raise_error(OwnerNotHeld))
+
+    with description("a node type's fields, links and constraints, called on a project"):
+        with before.each:
+            self.project = Path(SPEC_FOLDERS.made(prefix="overlay-items-"))
+            _tool(self.toolsets, "cdd-overlay.new", self.project, name="demo_tool")
+            _tool(self.toolsets, "cdd-overlay.new_cdd_practice_overlay", self.project, node="demo_tool", practice="clean_engineering", schema="model/schema.yaml")
+            _tool(self.toolsets, "cdd-practice-overlay.new_cdd_overlay_node_type", self.project, node="demo_tool/clean_engineering", name="demoView", refinesType="class",
+                  fields=["name: string", "builds?: [string]"], links=["belongsTo: demoTool [1]    # link: its tool", "buildsOn: demoView [0..*]    # link: such as old"],
+                  constraints=["name is its file's name", "it builds on views only"])
+            self.schema = self.project / "cdd_guidance/patterns/demo_tool/practices/clean_engineering/model/schema.yaml"
+            self.node = "demo_tool/clean_engineering/demoView"
+
+        with after.each:
+            shutil.rmtree(self.project, ignore_errors=True)
+
+        with it("should write the one link its key names again, the fields and links that start alike left as they are"):
+            _tool(self.toolsets, "cdd-overlay-node-type.edit_in_links", self.project, node=self.node, key="buildsOn", item="buildsOn: demoView [0..*]    # link: such as new")
+            expect(self.schema.read_text(encoding="utf-8")).to(contain(
+                "  - name: string\n  - builds?: [string]\n  - belongsTo: demoTool [1]    # link: its tool\n  - buildsOn: demoView [0..*]    # link: such as new\n"))
+
+        with it("should write the item at a position again"):
+            _tool(self.toolsets, "cdd-overlay-node-type.edit_in_constraints", self.project, node=self.node, position=2, item="it builds on views and clients")
+            expect(self.schema.read_text(encoding="utf-8")).to(contain("  where:\n    - name is its file's name\n    - it builds on views and clients\n"))
+
+        with it("should write an item's continuation lines again with it"):
+            written = self.schema.read_text(encoding="utf-8").replace("    - name is its file's name\n", "    - name is its file's name,\n      kept on two lines\n")
+            self.schema.write_text(written, encoding="utf-8")
+            _tool(self.toolsets, "cdd-overlay-node-type.edit_in_constraints", self.project, node=self.node, position=1, item="name is its file's name")
+            expect(self.schema.read_text(encoding="utf-8")).to(contain("  where:\n    - name is its file's name\n    - it builds on views only\n"))
+
+        with it("should refuse a key the field does not hold, writing nothing"):
+            before_text = self.schema.read_text(encoding="utf-8")
+            missing = lambda: _tool(self.toolsets, "cdd-overlay-node-type.edit_in_links", self.project, node=self.node, key="usedBy", item="usedBy: demoView [0..*]")
+            expect(missing).to(raise_error(ItemNotHeld))
+            expect(self.schema.read_text(encoding="utf-8")).to(equal(before_text))
+
+        with it("should refuse the key of a field as a link's"):
+            taken = lambda: _tool(self.toolsets, "cdd-overlay-node-type.edit_in_links", self.project, node=self.node, key="name", item="name: demoView [1]")
+            expect(taken).to(raise_error(ItemNotHeld))
+
+        with it("should add a link after the links it holds, not after its fields"):
+            _tool(self.toolsets, "cdd-overlay-node-type.add_to_links", self.project, node=self.node, links=["usedBy: demoView [0..*]    # link: the views on it"])
+            expect(self.schema.read_text(encoding="utf-8")).to(contain(
+                "  - buildsOn: demoView [0..*]    # link: such as old\n  - usedBy: demoView [0..*]    # link: the views on it\n  where:"))
+
+        with it("should add a field after the fields it holds, before its links"):
+            _tool(self.toolsets, "cdd-overlay-node-type.add_to_fields", self.project, node=self.node, fields=["kind?: string"])
+            expect(self.schema.read_text(encoding="utf-8")).to(contain("  - builds?: [string]\n  - kind?: string\n  - belongsTo: demoTool [1]"))
+
+        with it("should write the first constraint under a where: it writes after the links"):
+            _tool(self.toolsets, "cdd-practice-overlay.new_cdd_overlay_node_type", self.project, node="demo_tool/clean_engineering", name="demoClient", refinesType="class",
+                  links=["belongsTo: demoTool [1]"])
+            _tool(self.toolsets, "cdd-overlay-node-type.add_to_constraints", self.project, node="demo_tool/clean_engineering/demoClient", constraints=["it calls one tool"])
+            expect(self.schema.read_text(encoding="utf-8")).to(contain("demoClient:\n  - is: class", "  - belongsTo: demoTool [1]\n  where:\n    - it calls one tool\n"))
 
     with description("an overlay's document, called on a project"):
         with before.each:

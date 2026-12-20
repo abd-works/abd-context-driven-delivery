@@ -14,7 +14,8 @@ heading deeper (its template's ``{{depth|hashes}}``).
 
 show, new and new_<child> are built for every type; edit_<field> for a type written as a markdown block, whose text it
 writes again under the same heading, its subsections left as they are; add_to_<field> for a list field of a block whose
-items its template's line tells apart (``ListLines``), such as a node type's comments; and rename for a root written
+items its template's lines tell apart from every other line (``ListLines``), such as a node type's comments, links or
+constraints; edit_in_<field>, which writes one item of such a field again, found by its key or its position; and rename for a root written
 as a folder, such as an overlay, which moves its folder, each file named after it, and every markdown link to them
 (``is_built``). The schema's other verbs are not built yet."""
 
@@ -42,41 +43,199 @@ def is_built(tool: NodeTool, tools: SchemaNodeTools, template: Path | None) -> b
         return True
     if tool.verb == "rename":
         return tools.is_root(tool.node_type) and tools.path_of(tool.node_type).endswith("/")
-    if tool.verb.startswith("add_to_"):
-        return not tools.path_of(tool.node_type) and template is not None and ListLines.of(template, tool.target) is not None
+    if tool.verb.startswith(("add_to_", "edit_in_")):
+        if tools.path_of(tool.node_type) or template is None:
+            return False
+        listed = ListLines.of(template, relationship_fields(tools.schema, tool.node_type))
+        return listed.line_of(tool.target) is not None and (tool.verb.startswith("edit_in_") or listed.told_apart(tool.target))
     return tool.verb.startswith("edit_") and not tools.path_of(tool.node_type) and template is not None and template.suffix == ".md"
 
 
-@dataclass(frozen=True)
-class ListLines:
-    """How a block writes the items of one of its list fields: each as its template's line for the field, the text
-    before the placeholder and after it. Its items are found by that text alone, so it holds only for a field whose
-    line no other line of the template starts the same way, written right under the block's first line, such as a
-    node type's comments (``  # {{comments*}}``); a field whose items could not be told apart from other lines is not
-    built."""
+_COUNTED = re.compile(r"\[\d+(?:\.\.(?:\d+|\*))?\]$")
+_COMMENT = re.compile(r'^((?:[^"#]|"[^"]*")*?)\s+#.*$')
+_KEYED = re.compile(r"^(\w+)\??:")
 
+
+def relationship_fields(schema: Schema, key: str) -> frozenset[str]:
+    """The list fields of key's type whose items are relationships, each ending in its cardinality: those whose line's
+    comment starts ``relationships:``, such as a node type's links."""
+    kind = schema.types.get(key)
+    meanings = kind.meanings if kind is not None else {}
+    return frozenset(name for name, meaning in meanings.items() if meaning.startswith("relationships:"))
+
+
+@dataclass(frozen=True)
+class TemplateLine:
+    """One line of a block's template: the list field it writes one line for each item of (none for a fixed line), the
+    text before and after that field's placeholder (a fixed line's text before its first placeholder), its indentation,
+    and the line above it with less indentation that it is written under (header)."""
+
+    index: int
+    text: str
+    field: str | None
     before: str
     after: str
+    header: int
+
+    @property
+    def indent(self) -> int:
+        return len(self.text) - len(self.text.lstrip())
+
+
+@dataclass(frozen=True)
+class Item:
+    """One item of a list field as a block holds it: its lines, from first to end (not included), continuation lines
+    with it, and its text without the line's form around it."""
+
+    first: int
+    end: int
+    text: str
+
+    @property
+    def key(self) -> str:
+        keyed = _KEYED.match(self.text)
+        return keyed.group(1) if keyed else ""
+
+
+class ListLines:
+    """How a block written from its template holds the items of its list fields. Each written line is matched to the
+    template line it was written from: a fixed line by its own text, such as a node type's ``  - is:`` or ``  where:``,
+    an item by its field's line form under the same header, such as a constraint under ``  where:``; a line indented
+    further than the item above it carries on that item. Two list fields of one line form under one header, such as a
+    node type's fields and links, are told apart by the schema's grammar: an item ending in a cardinality belongs to
+    the one of them the schema says holds relationships (``relationship_fields``), every other item to the other.
+    Without that, their items are found only by key, never by position, and none is added."""
+
+    def __init__(self, lines: list[TemplateLine], relationships: frozenset[str]) -> None:
+        self.template = lines
+        self.relationships = relationships
 
     @classmethod
-    def of(cls, template: Path, field_name: str) -> ListLines | None:
-        lines = template.read_text(encoding="utf-8").splitlines()
-        marker = "{{" + field_name + "*}}"
-        index = next((index for index, line in enumerate(lines) if marker in line), None)
-        first = next((index for index, line in enumerate(lines) if line.strip()), None)
-        if index is None or index != first + 1:
-            return None
-        before, after = lines[index].split(marker, 1)
-        others = [line for number, line in enumerate(lines) if number != index]
-        if not before.strip() or any(line.startswith(before) for line in others):
-            return None
-        return cls(before, after)
+    def of(cls, template: Path, relationships: frozenset[str] = frozenset()) -> ListLines:
+        lines: list[TemplateLine] = []
+        written = template.read_text(encoding="utf-8").splitlines()
+        first = next((index for index, text in enumerate(written) if text.strip()), 0)
+        for index, text in enumerate(written[first:]):
+            listed = re.search(r"\{\{(\w+)\*\}\}", text)
+            field, before, after = (listed.group(1), text[:listed.start()], text[listed.end():]) if listed else (None, text.split("{{")[0], "")
+            indent = len(text) - len(text.lstrip())
+            header = next((line.index for line in reversed(lines) if line.text.strip() and line.indent < indent), 0)
+            lines.append(TemplateLine(index, text, field, before, after, header))
+        return cls(lines, relationships)
 
-    def holds(self, line: str) -> bool:
-        return line.startswith(self.before) and line.endswith(self.after)
+    def line_of(self, field_name: str) -> TemplateLine | None:
+        line = next((line for line in self.template if line.field == field_name), None)
+        return line if line is not None and line.before.strip() else None
 
-    def written(self, item: str) -> str:
-        return f"{self.before}{item}{self.after}".rstrip()
+    def sharing(self, field_name: str) -> list[TemplateLine]:
+        """The list lines of field_name's form and header, its own first."""
+        own = self.line_of(field_name)
+        if own is None:
+            return []
+        return [own] + [line for line in self.template if line.field not in (None, field_name)
+                        and (line.before, line.after, line.header) == (own.before, own.after, own.header)]
+
+    def told_apart(self, field_name: str) -> bool:
+        """Whether field_name's items are known from every other line of the block, so they can be counted and added to."""
+        shared = self.sharing(field_name)
+        if len(shared) == 1:
+            return True
+        return len(shared) == 2 and sum(line.field in self.relationships for line in shared) == 1
+
+    def items(self, lines: list[str], start: int, end: int, field_name: str, by_key: bool = False) -> list[Item]:
+        """The items of field_name the block from start to end holds, in order; by_key also takes the items of a field
+        of its form it is not told apart from, since a key names one line of the block whichever field holds it."""
+        fields = {field_name} | ({line.field for line in self.sharing(field_name)} if by_key and not self.told_apart(field_name) else set())
+        return [item for owner, item in self._read(lines, start, end) if owner in fields or (isinstance(owner, frozenset) and owner & fields)]
+
+    def insert_at(self, lines: list[str], start: int, end: int, field_name: str) -> tuple[int, list[str]]:
+        """Where a new item of field_name goes, after the items it holds, else after everything written from the template
+        lines above its own, and the header line to write first when the block holds none."""
+        own = self.line_of(field_name)
+        read = self._read(lines, start, end)
+        held = [item for owner, item in read if owner == field_name]
+        if held:
+            return held[-1].end, []
+        order = {(line.field if line.field is not None else line.index): line.index for line in self.template}
+        placed = lambda owner: min(order[field] for field in owner) if isinstance(owner, frozenset) else order.get(owner, -1)
+        above = [item for owner, item in read if placed(owner) < own.index]
+        at = max((item.end for item in above), default=start + 1)
+        header = self.template[own.header]
+        has_header = own.header == 0 or any(owner == header.index for owner, _ in read)
+        return at, [] if has_header else [header.text.rstrip()]
+
+    def written(self, field_name: str, item: str) -> str:
+        own = self.line_of(field_name)
+        return f"{own.before}{item}{own.after}".rstrip()
+
+    def _read(self, lines: list[str], start: int, end: int) -> list[tuple]:
+        """Each (owner, Item) of the block: owner the list field an item belongs to, a frozenset of the fields it could
+        belong to when they are not told apart, or the index of the fixed template line it was written from."""
+        read: list[list] = []
+        header = 0
+        for index in range(start + 1, end):
+            line = lines[index]
+            if not line.strip():
+                continue
+            owner = self._owner(line, header) or self._owner(line, 0)
+            if owner is None:
+                if read and len(line) - len(line.lstrip()) > len(lines[read[-1][1]]) - len(lines[read[-1][1]].lstrip()):
+                    read[-1][2] = index + 1
+                continue
+            if isinstance(owner, int) and any(other.header == owner for other in self.template):
+                header = owner
+            read.append([owner, index, index + 1])
+        return [(owner, Item(first, last, self._text(owner, lines[first]))) for owner, first, last in read]
+
+    def _owner(self, line: str, header: int):
+        fixed = [candidate for candidate in self.template if candidate.field is None and candidate.header == header and candidate.index != 0
+                 and candidate.before.strip() and (line.startswith(candidate.before) if "{{" in candidate.text else line.rstrip() == candidate.text.rstrip())]
+        listed = [candidate for candidate in self.template if candidate.field is not None and candidate.header == header
+                  and candidate.before.strip() and line.startswith(candidate.before) and line.endswith(candidate.after)]
+        longest = max((len(candidate.before) for candidate in listed), default=0)
+        fixed = [candidate for candidate in fixed if len(candidate.before) > longest]
+        if fixed:
+            return max(fixed, key=lambda candidate: len(candidate.before)).index
+        if not listed:
+            return None
+        if len(listed) == 1:
+            return listed[0].field
+        fields = frozenset(candidate.field for candidate in listed)
+        related = fields & self.relationships
+        if len(listed) == 2 and len(related) == 1:
+            return next(iter(related)) if self._counted(line, listed[0]) else next(iter(fields - related))
+        return fields
+
+    @staticmethod
+    def _counted(line: str, form: TemplateLine) -> bool:
+        text = line[len(form.before):]
+        uncommented = _COMMENT.match(text)
+        return bool(_COUNTED.search((uncommented.group(1) if uncommented else text).strip()))
+
+    def _text(self, owner, line: str) -> str:
+        form = next((candidate for candidate in self.template if candidate.field == owner), None)
+        if form is None and isinstance(owner, frozenset):
+            form = next(candidate for candidate in self.template if candidate.field in owner)
+        if form is None:
+            return line.strip()
+        text = line[len(form.before):]
+        return text[: len(text) - len(form.after)] if form.after and text.endswith(form.after) else text
+
+
+class ItemNotHeld(LookupError):
+    """An item of a list field addressed by a key or position the block does not hold, refused before anything is
+    written."""
+
+    def __init__(self, field_name: str, identity: str, address) -> None:
+        super().__init__(f"the {field_name} of {identity!r} hold no item at {address!r}")
+
+
+class ItemsNotToldApart(ValueError):
+    """An item addressed by position, or added, in a list field whose items share their line with another field's and
+    the schema does not tell them apart: refused before anything is written; address it by its key."""
+
+    def __init__(self, field_name: str) -> None:
+        super().__init__(f"the items of {field_name} are not told apart from another field's: address one by its key")
 
 
 class OwnerNotHeld(LookupError):
@@ -223,15 +382,44 @@ class PatternNode:
 
     def add_to(self, tool: NodeTool, identity: str, items: list[str]) -> dict:
         """Write each item of the list field tool.target of the block at identity, in order, after the items it holds,
-        or right under its first line when it holds none."""
+        or, when it holds none, after what the template lines above its own wrote, under its header line, which is
+        written first when the block has none (a node type's ``  where:`` for its first constraint)."""
         placed = self.placed(tool.node_type, identity)
-        listed = ListLines.of(self.files.template(self.practice, tool.node_type), tool.target)
+        listed = self._list_lines(tool)
+        if not listed.told_apart(tool.target):
+            raise ItemsNotToldApart(tool.target)
         lines = placed.lines()
-        held = [index for index in range(placed.start + 1, placed.end) if listed.holds(lines[index])]
-        at = held[-1] + 1 if held else placed.start + 1
-        lines[at:at] = [listed.written(item) for item in items]
+        at, header = listed.insert_at(lines, placed.start, placed.end, tool.target)
+        lines[at:at] = header + [listed.written(tool.target, item) for item in items]
         placed.file.write_text("\n".join(lines) + "\n", encoding="utf-8")
         return self.placed(tool.node_type, identity).shown(self.project)
+
+    def edit_in(self, tool: NodeTool, identity: str, item: str, key: str = "", position: int = 0) -> dict:
+        """Write the one item of the list field tool.target of the block at identity that key names (the name before its
+        colon, such as a link's) or that stands at position (counted from 1) again as item, its continuation lines
+        with it, every other line left as it is. Give key or position, not both; position needs the field's items told
+        apart from another field's of the same line (``ListLines``)."""
+        if bool(key) == bool(position):
+            raise ValueError("give the item's key or its position, one of them")
+        placed = self.placed(tool.node_type, identity)
+        listed = self._list_lines(tool)
+        lines = placed.lines()
+        if position:
+            if not listed.told_apart(tool.target):
+                raise ItemsNotToldApart(tool.target)
+            held = listed.items(lines, placed.start, placed.end, tool.target)
+            found = held[position - 1] if 0 < position <= len(held) else None
+        else:
+            found = next((held for held in listed.items(lines, placed.start, placed.end, tool.target, by_key=True) if held.key == key), None)
+        if found is None:
+            raise ItemNotHeld(tool.target, identity, key or position)
+        lines[found.first:found.end] = [listed.written(tool.target, item)]
+        placed.file.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        return self.placed(tool.node_type, identity).shown(self.project)
+
+    def _list_lines(self, tool: NodeTool) -> ListLines:
+        template = self.files.template(self.practice, tool.node_type)
+        return ListLines.of(template, relationship_fields(self.schema, tool.node_type))
 
     def _files_named_by(self, key: str, folder: Path, identity: str, new_folder: Path, name: str) -> dict[Path, Path]:
         """Each file under folder of a type whose path's one placeholder is key's identity, with where it goes when the

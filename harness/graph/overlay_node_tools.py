@@ -24,7 +24,7 @@ from harness.mcp.mcp_annotations import mcp
 
 _PATTERNS = Path(__file__).resolve().parents[2] / "cdd_guidance" / "patterns"
 _KEYWORD = inspect.Parameter.KEYWORD_ONLY
-_EMPTY = {str: "", bool: False, float: 0.0}
+_EMPTY = {str: "", bool: False, float: 0.0, int: 0}
 
 
 @dataclass(frozen=True)
@@ -85,6 +85,8 @@ class NodeToolOperation:
             node = arguments.pop("node")
             if tool.verb == "show":
                 return nodes.show(tool, node)
+            if tool.verb.startswith("edit_in_"):
+                return nodes.edit_in(tool, node, arguments["item"], arguments.get("key", ""), arguments.get("position", 0))
             if tool.verb.startswith("edit_"):
                 return nodes.edit(tool, node, arguments[tool.target])
             if tool.verb == "rename":
@@ -102,7 +104,7 @@ class NodeToolOperation:
             parameters.append(inspect.Parameter("node", _KEYWORD, annotation=str))
             annotations["node"] = str
         for name, held in tool.arguments:
-            required = name == "name" or tool.verb.startswith(("edit_", "add_to_"))
+            required = name in ("name", "item") or (tool.verb.startswith(("edit_", "add_to_")) and not tool.verb.startswith("edit_in_"))
             default = inspect.Parameter.empty if required else (_EMPTY.get(held) if held in _EMPTY else None)
             hint = held if required or held in _EMPTY else held | None
             parameters.append(inspect.Parameter(name, _KEYWORD, default=default, annotation=hint))
@@ -118,6 +120,10 @@ class NodeToolOperation:
             return f"Make a new {kind} named name in the project, written from its template where its schema's path: puts it, and answer where it is."
         if tool.verb == "show":
             return f"Answer the {kind} at node, its path identity, as the project's files hold it: its type, folder and file, and for one written as a block of its owner's file, its line and its text."
+        if tool.verb.startswith("edit_in_"):
+            return (f"Write one item of the {tool.target} of the {kind} at node, its path identity, again as item: the one key names (the name "
+                    f"before its colon, such as a link's) or the one at position, counted from 1; give one of them. Every other line is left as "
+                    f"it is. An item it does not hold, or a {kind} the project does not hold, is refused before any line is written.")
         if tool.verb.startswith("edit_"):
             return (f"Write the {tool.target} of the {kind} at node, its path identity, again as given, under the same heading, every block under it "
                     f"left as it is, and answer it. A {kind} the project does not hold is refused before any line is written.")
@@ -127,7 +133,7 @@ class NodeToolOperation:
                     f"A name another {kind} holds, or a {kind} the project does not hold, is refused before anything moves.")
         if tool.verb.startswith("add_to_"):
             return (f"Add each line of {tool.target}, in order, to the {tool.target} of the {kind} at node, its path identity, after the ones it "
-                    f"holds, and answer it. A {kind} the project does not hold is refused before any line is written.")
+                    f"holds, or where its template puts the first, and answer it. A {kind} the project does not hold is refused before any line is written.")
         child = Name(tool.target).kebab.replace("-", " ")
         return (f"Add a {child} under the {kind} at node, its path identity, written from the {child}'s template with the values given, "
                 f"and answer where it is. A {child} it already holds, or a {kind} the project does not hold, is refused before any line is written.")

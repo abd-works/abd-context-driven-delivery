@@ -115,7 +115,7 @@ cddOverlayNodeType:
   - refinesType?: string
   - isGenerated: boolean
   - fields?: [string]
-  - links?: [string]
+  - links?: [string]    # relationships: each its name, the node types it reaches and its cardinality, such as document: cddOverlayDocument [1]
   - constraints?: [string]
   - found?: string
   - comments?: [string]    # the comment lines under its key, each without its #, such as how a reading recognises a node of it
@@ -198,7 +198,7 @@ cddOverlayNodeTool:
   - editedThrough: cddOverlayGeneratedEdits [0..1]    # link: its graph.batch entry, where an app edits the node type
   where:
     - name is the node type's name in kebab case, a dot, then the verb, such as cdd-hand-written-view.rename
-    - verb is show, rename, move_to, remove, link, an edit of one field or link, or new_<child> for each owns: end
+    - verb is show, rename, move_to, remove, link, an edit of one field or link, add_to_<field> and edit_in_<field> of a list field (one item found by its key or position), or new_<child> for each owns: end
     - it is callable alone or in graph.batch, the same for a chat and an app
 
 cddOverlayGeneratedEdits:
@@ -221,7 +221,7 @@ cddPatternNode:
   - goesThrough: cddPatternedFiles [1]    # link: what it writes with where no practice node stands behind a node
   - subclassedBy: cddPatternNodeSubclass [0..*]    # owns: the subclasses of node types whose verbs need more
   where:
-    - it is the node CRUD interface of every overlay node type: show, new_child, link, rename, move_to, remove, edit
+    - it is the node CRUD interface of every overlay node type: show, new_child, link, rename, move_to, remove, edit, add_to and edit_in
     - every verb checks the schema first and is refused before any line is written; each is one change in the log
     - a verb on a refining node goes through the refined practice node's own tool, which writes the scaffold, never a body
 
