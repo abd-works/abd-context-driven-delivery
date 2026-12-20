@@ -280,7 +280,7 @@ class Ux(PracticeGuidance):
                                     stories_root=Path(self.session.practices["stories"].folder),
                                     graph=self.session.graph, fixtures=fixtures, new_version=new_version)
         rendered = canvas.render()
-        StampedFiles(self.session.practices[self.key].fidelities["mockup"]).stamp(rendered.pages)
+        StampedFiles(self.session.practices[self.key].guidance.fidelities["mockup"]).stamp(rendered.pages)
         return rendered.summary()
 
     @property

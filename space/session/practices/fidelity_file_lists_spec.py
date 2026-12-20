@@ -23,13 +23,13 @@ _BODIES = 'from expects import equal, expect\nfrom mamba import description, it\
 
 def _listed(session, fidelity: str) -> list[str]:
     """The files the BDD fidelity lists in session that are there, by their path from the project."""
-    written = session.practices["bdd"].fidelities[fidelity].session_output.written
+    written = session.practices["bdd"].guidance.fidelities[fidelity].session_output.written
     return sorted(entry.path.replace("\\", "/") for entries in written.files().values() for entry in entries if entry.exists)
 
 
 def _holds(session, fidelity: str, file: Path) -> bool:
     """Whether the BDD fidelity holds file in session, as a page that lists files by fidelity asks."""
-    return session.practices["bdd"].fidelities[fidelity].session_output.written.holds(file)
+    return session.practices["bdd"].guidance.fidelities[fidelity].session_output.written.holds(file)
 
 
 with description("the specs a BDD fidelity lists in a session working in a folder of its own") as self:
@@ -107,7 +107,7 @@ with description("the story tests the Stories scenarios fidelity lists in a sess
         story_test.parent.mkdir(parents=True)
         story_test.write_text("# Add Book To Cart\n\n## Scenario: Add a book\n\nGiven a cart\nWhen the shopper adds a book\nThen the cart holds it\n", encoding="utf-8")
         Sessions(self.repo).switch("alpha", work, create=True)
-        written = Sessions(self.repo).current().practices["stories"].fidelities["scenarios"].session_output.written
+        written = Sessions(self.repo).current().practices["stories"].guidance.fidelities["scenarios"].session_output.written
         self.markdown = [entry.path.replace("\\", "/") for entry in written.files()["markdown"]]
 
     with after.all:
@@ -132,7 +132,7 @@ with description("the story map files a Discovery session lists while its other 
         Sessions(self.repo).switch("alpha", work, create=True)
         session = Sessions(self.repo).current()
         session.guidance.toggle("stage", "discovery")
-        story_map = session.practices["stories"].fidelities["story_map"]
+        story_map = session.practices["stories"].guidance.fidelities["story_map"]
         for group in FormatGroup.every([story_map]):
             if group.label == "diagram":
                 group.choose(True)
@@ -187,5 +187,5 @@ with description("the code a fidelity that writes a folder for each module lists
         searched = []
         original = SessionFiles.find_each
         with patch.object(SessionFiles, "find_each", lambda files, patterns: searched.extend(patterns := list(patterns)) or original(files, patterns)):
-            self.session.practices["ddd"].fidelities["tactics"].session_output.written.files()
+            self.session.practices["ddd"].guidance.fidelities["tactics"].session_output.written.files()
         expect([pattern for pattern in searched if pattern.startswith("/")]).to(equal([]))

@@ -76,7 +76,7 @@ def _(s):
 
     @s.when("Claude Code asks where story_map's files go")
     def _(world):
-        world.outputs = world.sessions.held.load(world.project.sessions / ALPHA.name).practices["stories"].fidelities["story_map"].session_output.written.output_paths()
+        world.outputs = world.sessions.held.load(world.project.sessions / ALPHA.name).practices["stories"].guidance.fidelities["story_map"].session_output.written.output_paths()
 
     @s.then("the markdown file is /work/.context/story-map.md")
     def _(world):
@@ -92,8 +92,8 @@ def _(s):
 
     @s.when("Claude Code asks where story_map's and scenarios' files go")
     def _(world):
-        world.outputs = world.sessions.held.load(world.project.sessions / ALPHA.name).practices["stories"].fidelities["story_map"].session_output.written.output_paths()
-        world.scenario_outputs = world.sessions.held.load(world.project.sessions / ALPHA.name).practices["stories"].fidelities["scenarios"].session_output.written.output_paths()
+        world.outputs = world.sessions.held.load(world.project.sessions / ALPHA.name).practices["stories"].guidance.fidelities["story_map"].session_output.written.output_paths()
+        world.scenario_outputs = world.sessions.held.load(world.project.sessions / ALPHA.name).practices["stories"].guidance.fidelities["scenarios"].session_output.written.output_paths()
 
     @s.then("story_map's markdown is /work/.context/our-map.md and its drawio stays /work/.context/story-map.drawio")
     def _(world):

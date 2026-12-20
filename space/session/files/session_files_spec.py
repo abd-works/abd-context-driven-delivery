@@ -311,7 +311,8 @@ with description("the files under a session's root, as the Files app lists them 
 class _HoldsCode:
     """Fake: what one fidelity writes in a session, which holds every .py file it is asked about, noting each ask."""
 
-    def __init__(self) -> None:
+    def __init__(self, slug: str) -> None:
+        self.fidelity = SimpleNamespace(slug=slug)
         self.roots = [Path("src")]
         self.asked: list[list[str]] = []
         self.written = self
@@ -350,11 +351,11 @@ with description("the files each fidelity of a session holds") as self:
         self.project = Path(self.tmp.name).resolve()
         (self.project / "cart.py").write_text(CART_TEXT, encoding="utf-8")
         (self.project / "till.py").write_text(CART_TEXT, encoding="utf-8")
-        self.code, self.model = _HoldsCode(), _HoldsCode()
+        self.code, self.model = _HoldsCode("code"), _HoldsCode("model")
         self.graph = _Graph()
         self.practices = {
-            key: SimpleNamespace(enabled=True, fidelities=[SimpleNamespace(slug=slug, session_output=output)])
-            for key, slug, output in (("clean_engineering", "code", self.code), ("ddd", "model", self.model))
+            key: SimpleNamespace(enabled=True, fidelities=[fidelity])
+            for key, fidelity in (("clean_engineering", self.code), ("ddd", self.model))
         }
         session = _working_in(self.project, self.project)
         self.files = session.session_files

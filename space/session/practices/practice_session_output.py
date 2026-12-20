@@ -23,7 +23,8 @@ from space.session.files.file_manager import DESIGN_CANVAS_KIND, WHITEBOARD_KIND
 from space.session.validation.validation_report import ValidationReports
 
 if TYPE_CHECKING:
-    from harness.guidance.guidance import FidelityGuidance, GuidanceCollection, PracticeGuidance
+    from harness.guidance.guidance import FidelityGuidance, PracticeGuidance
+    from harness.guidance.rule import RulesCollection
     from harness.graph.practice_files import PracticeFiles
     from space.session.session import Session
     from space.session.session_record import FidelityFields, PracticeFields
@@ -52,7 +53,7 @@ class Practice:
         # The folder the project's ``.context/config.json`` names for this practice, read once for each answer.
         self._configured_folder = HeldForAnswer[str | None]()
         # What each fidelity has in this session, held once it is first asked for.
-        self._fidelity_outputs: dict[FidelityGuidance, Fidelity] = {}
+        self._fidelities: dict[FidelityGuidance, Fidelity] = {}
 
     @classmethod
     @tool_subject
@@ -85,24 +86,21 @@ class Practice:
     def of_fidelity(self, fidelity: FidelityGuidance) -> Fidelity:
         """What fidelity, one of this practice's, has in this session: made the first time it is asked for, then held,
         so each fidelity has one output in the session."""
-        held = self._fidelity_outputs.get(fidelity)
+        held = self._fidelities.get(fidelity)
         if held is None:
-            held = self._fidelity_outputs[fidelity] = Fidelity(self, fidelity)
+            held = self._fidelities[fidelity] = Fidelity(self, fidelity)
         return held
 
     @property
-    def fidelity_outputs(self) -> list[Fidelity]:
-        """What each of the practice's fidelities has in this session, each held once."""
-        return [self.of_fidelity(fidelity) for fidelity in self.fidelities]
+    def fidelities(self) -> list[Fidelity]:
+        """Each of the practice's fidelities as this session has it, in the order its guidance declares them, each held
+        once: it reads its name, stage and rules from the practice's own fidelity and adds the formats the session
+        chose."""
+        return [self.of_fidelity(fidelity) for fidelity in self._guidance.fidelities]
 
     def holds(self, file: Path) -> bool:
         """Whether file is one of the files a fidelity of this practice writes in this session."""
-        return any(output.written.holds(file) for output in self.fidelity_outputs)
-
-    @property
-    def fidelities(self) -> GuidanceCollection:
-        """The practice's fidelities, such as story_map, by name, each able to list its files in this session."""
-        return self._guidance.fidelities
+        return any(fidelity.written.holds(file) for fidelity in self.fidelities)
 
     @property
     def fields(self) -> PracticeFields:
@@ -131,7 +129,7 @@ class Practice:
     def fidelity_slugs(self) -> list[str]:
         """The slugs of this practice's fidelities, such as stories-story-map, so a page listing a stage's files knows
         which of them this practice owns and hides them while it is off."""
-        return [fidelity.slug for fidelity in self.fidelities]
+        return [fidelity.slug for fidelity in self._guidance.fidelities]
 
     @property
     @data_field
@@ -175,7 +173,7 @@ class Practice:
         """Every folder this practice's fidelities write their declared outputs in, up to the first part a name or a
         pattern fills in, such as ``story_tests`` for ``story_tests/{epic}/{sub-epic}/...``: a viewer of the session's
         files reads each of them."""
-        paths = (path for fidelity in self.fidelities.entries.values() for paths in self.of_fidelity(fidelity).written.output_paths().values() for path in paths)
+        paths = (path for fidelity in self.fidelities for paths in fidelity.written.output_paths().values() for path in paths)
         return {Path(DeclaredFile(path).fixed_folder) for path in paths}
 
     @property
@@ -276,6 +274,18 @@ class Fidelity:
 
     @property
     @data_field
+    def stage(self) -> str:
+        """The stage of the CDD approach the fidelity works at, such as specification, read from its guidance."""
+        return self._fidelity.stage
+
+    @property
+    def rules(self) -> RulesCollection:
+        """The fidelity's own rules, the collection its guidance holds: turned on and counted for the session through
+        that collection, never a copy of it."""
+        return self._fidelity.rules
+
+    @property
+    @data_field
     def offered_formats(self) -> list[str]:
         """The formats this fidelity writes, in the order its practice declares them: what a person can choose. An output
         named for what it holds, such as thin_slice, is files the fidelity writes, not a format, so it is not offered.
@@ -361,7 +371,7 @@ class Fidelity:
             written = FidelityFormat.of(self._fidelity, name)
             if Format(name).is_written_with_its_group or not log.waiting_for(written) or log.follows_after(written) is not None:
                 continue
-            if any(self._practice.of_fidelity(each).written.has_any(name) for each in self._practice.fidelities if name in each.outputs):
+            if any(each.written.has_any(name) for each in self._practice.fidelities if name in each.fidelity.outputs):
                 log.follow_from_now(written)
 
     @property
@@ -601,7 +611,7 @@ class WrittenFiles:
         practice = self._output.practice
         reviewed: dict[str, list[FileEntry]] = {}
         for name in names:
-            fidelity = practice.fidelities.entries.get(name)
+            fidelity = practice.guidance.fidelities.entries.get(name)
             for label, entries in (practice.of_fidelity(fidelity).written.files() if fidelity is not None else {}).items():
                 known = {entry.path for entry in reviewed.get(label, [])}
                 reviewed.setdefault(label, []).extend(entry for entry in entries if entry.path not in known)
@@ -700,7 +710,7 @@ class WrittenFiles:
         fidelity = placed.fidelity_of(file)
         if not fidelity or fidelity == self._fidelity.name:
             return False
-        other = self._output.practice.fidelities.entries.get(fidelity)
+        other = self._output.practice.guidance.fidelities.entries.get(fidelity)
         if other is None:
             return False
         written_there = self._by_content and Format.from_extension(file.suffix) in {Format(label) for label in other.outputs}

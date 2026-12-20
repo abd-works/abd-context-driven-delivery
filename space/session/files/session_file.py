@@ -534,7 +534,7 @@ class SessionFile:
     def _latest_judged_reports(self) -> list:
         """The latest report each fidelity of the session's practices holds a judgment in; a newer one not judged yet
         leaves the judgment before it standing."""
-        outputs = (output for practice in self._session.practices.every for output in practice.fidelity_outputs)
+        outputs = (output for practice in self._session.practices.every for output in practice.fidelities)
         latest = (next((report for report in reversed(output.validation_reports.listed()) if report.is_judged), None) for output in outputs)
         return [report for report in latest if report is not None]
 

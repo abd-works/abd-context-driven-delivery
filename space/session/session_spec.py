@@ -1089,13 +1089,13 @@ with description("a session"):
 
         with context("with the practice it worked on"):
             with it("should name the practice graph root"):
-                self.chat_log.action("sketch", [self.edited], [self.session.practices["bdd"].fidelities["behavior"].session_output])
+                self.chat_log.action("sketch", [self.edited], [self.session.practices["bdd"].guidance.fidelities["behavior"].session_output])
                 log = (self.session.work_folder / "session.log").read_text(encoding="utf-8")
                 expect("bdd" in log).to(equal(True))
 
         with context("with rules injected from a inject rules hook"):
             with before.each:
-                rules = self.session.practices["bdd"].fidelities["development"].rules
+                rules = self.session.practices["bdd"].guidance.fidelities["development"].rules
                 self.session.log.injected_rules.note(rules, str(self.edited))
 
             with it("should log that practice, fidelity, rule, and matched file"):
@@ -1253,7 +1253,7 @@ with description("an action"):
     # (S) Session --> Record Validation Run
     with context("that calls validate"):
         with before.each:
-            self.practice = self.session.practices["bdd"].fidelities["behavior"].session_output
+            self.practice = self.session.practices["bdd"].guidance.fidelities["behavior"].session_output
 
         with context("with a practice and a fidelity"):
             with it("should log that practice and that fidelity"):
@@ -1456,7 +1456,7 @@ with description("a practice"):
         with context("with a fidelity's outputs resolved for the session"):
             with before.each:
                 self.stories = self.session.practices["stories"]
-                self.fidelity = self.stories.fidelities["story_map"]
+                self.fidelity = self.stories.guidance.fidelities["story_map"]
                 # Written by hand, as another process would, and read by the next call, which begins an answer of its own.
                 self.write_overrides = lambda overrides: (
                     (self.session.record_folder / "session.json").write_text(
@@ -1539,7 +1539,7 @@ with description("a practice"):
                     expect(outputs["markdown"]).to(equal([(self.work / ".context" / "stories" / "story-map.md").resolve().as_posix()]))
 
                 with it("should write the scenarios in the story_tests beside that .context"):
-                    outputs = self.stories.fidelities["scenarios"].session_output.written.output_paths()
+                    outputs = self.stories.guidance.fidelities["scenarios"].session_output.written.output_paths()
                     expect(outputs["markdown"]).to(equal([
                         (self.work / "story_tests" / "{epic}/{sub-epic}/{story_snake}_story.test.md").resolve().as_posix(),
                         (self.work / "story_tests" / "{epic}/{epic_snake}_story.test.md").resolve().as_posix(),
@@ -1573,7 +1573,7 @@ with description("a practice"):
 
             with context("with session.json naming a file for a patterned output"):
                 with before.each:
-                    self.fidelity = self.stories.fidelities["scenarios"]
+                    self.fidelity = self.stories.guidance.fidelities["scenarios"]
                     self.write_overrides({"stories": {"scenarios": {"python": "one-file.py"}}})
 
                 with it("should keep the declared pattern"):
@@ -1597,13 +1597,13 @@ with description("a practice"):
                 self.stories = self.home.sessions(self.called).current().practices["stories"]
 
             with it("should choose a fidelity's current group and the diagram formats it writes until the session chooses"):
-                expect(self.stories.fidelities["story_map"].session_output.chosen_formats).to(equal(["markdown", "drawio", "claude_artifact"]))
+                expect(self.stories.guidance.fidelities["story_map"].session_output.chosen_formats).to(equal(["markdown", "drawio", "claude_artifact"]))
 
             with it("should choose what the project switches on for that one fidelity over what it switches on for every fidelity"):
-                expect(self.stories.fidelities["scenarios"].session_output.chosen_formats).to(equal(["python"]))
+                expect(self.stories.guidance.fidelities["scenarios"].session_output.chosen_formats).to(equal(["python"]))
 
             with it("should keep what the session chooses over what the project switches on"):
-                chosen = self.stories.fidelities["story_map"].session_output.choose_format("claude_artifact", False)
+                chosen = self.stories.guidance.fidelities["story_map"].session_output.choose_format("claude_artifact", False)
                 expect(chosen.chosen_formats).to(equal(["markdown", "drawio"]))
 
         with context("with the repository's config naming a folder for the practice"):
@@ -1724,7 +1724,7 @@ with description("a session working in a folder of its own, holding an aggregate
             (self.work / "sales" / "client").mkdir(parents=True, exist_ok=True)
             (self.work / "sales" / "client" / name).write_text("export class Client {}\n", encoding="utf-8")
         self.home.sessions(self.repo).switch("alpha", self.work, create=True)
-        self.model = self.home.sessions(self.repo).current().practices["ddd"].fidelities["model"]
+        self.model = self.home.sessions(self.repo).current().practices["ddd"].guidance.fidelities["model"]
 
     with after.each:
         shutil.rmtree(self.repo, ignore_errors=True)
@@ -1749,7 +1749,7 @@ with description("a session working on the whole repository, whose story map is 
         story_map.write_text("# (E) Review Work\n", encoding="utf-8")
         session = ToolCall({}, self.repo).session
         session.session_files.branch_changes.files = lambda: set()
-        self.story_map = session.practices["stories"].fidelities["story_map"]
+        self.story_map = session.practices["stories"].guidance.fidelities["story_map"]
 
     with after.each:
         shutil.rmtree(self.repo, ignore_errors=True)
@@ -1771,7 +1771,7 @@ with description("a session working on the whole repository, whose story map is 
             (self.repo / ".context" / "config.json").write_text('{"practice_folders": {"stories": "."}}', encoding="utf-8")
             session = ToolCall({}, self.repo).session
             session.session_files.branch_changes.files = lambda: set()
-            self.story_map = session.practices["stories"].fidelities["story_map"]
+            self.story_map = session.practices["stories"].guidance.fidelities["story_map"]
 
         with it("should still list that story map as the story map's markdown"):
             expect([entry.path for entry in self.story_map.session_output.written.files()["markdown"]]).to(equal(["harness/.context/stories/story-map.md"]))
@@ -1807,7 +1807,7 @@ with description("a session whose branch changed code in the folder it works in"
     with before.all:
         self.home = ExampleHome()
         self.repo, work, changed = _changed_code_repo()
-        self.listed = _session_changing(self.home, self.repo, work, changed).practices["clean_engineering"].fidelities["code"].session_output.written.files()
+        self.listed = _session_changing(self.home, self.repo, work, changed).practices["clean_engineering"].guidance.fidelities["code"].session_output.written.files()
 
     with after.all:
         shutil.rmtree(self.repo, ignore_errors=True)
@@ -1838,7 +1838,7 @@ with description("a session whose branch changed code in the folder it works in"
             self.module_repo, work, _ = _changed_code_repo()
             for module in ("orders", "billing"):
                 (work / module / f"{module}.py").write_text("x" + chr(10), encoding="utf-8")
-            written = _session_changing(self.home, self.module_repo, work, [work / "orders" / "orders.py"]).practices["clean_engineering"].fidelities["code"].session_output.written
+            written = _session_changing(self.home, self.module_repo, work, [work / "orders" / "orders.py"]).practices["clean_engineering"].guidance.fidelities["code"].session_output.written
             self.module_files = [entry.path for entry in written.files()["python"]]
             (work / "orders" / "orders.py").unlink()
             self.has_found_output = written.has_found_output()
@@ -1882,7 +1882,7 @@ with description("a session whose UX work has an information architecture, a pub
         site_map = self.work / "checkout" / ".context" / "information-architecture.drawio"
         session.graph.render_stamps.stamp(site_map, _CHECKOUT_SITE_MAP, RenderedBy("ux", "ia"))
         ux = session.practices["ux"]
-        self.reviewed = ux.fidelities["front_end_code"].session_output.written.files_to_review()
+        self.reviewed = ux.guidance.fidelities["front_end_code"].session_output.written.files_to_review()
         self.design_view = ux.design_view
 
     with after.all:
@@ -1922,7 +1922,7 @@ with description("a session whose story map is drawn on a whiteboard") as self:
         (self.work / ".context").mkdir(parents=True)
         (self.work / ".context" / "story-map.whiteboard").write_text(Whiteboard("Story Map").save(), encoding="utf-8")
         self.home.sessions(self.repo).switch("alpha", self.work, create=True)
-        self.story_map = self.home.sessions(self.repo).current().practices["stories"].fidelities["story_map"]
+        self.story_map = self.home.sessions(self.repo).current().practices["stories"].guidance.fidelities["story_map"]
 
     with after.each:
         shutil.rmtree(self.repo, ignore_errors=True)

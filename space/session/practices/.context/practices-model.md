@@ -16,12 +16,12 @@ What one practice has in one session: the session's one instance of the practice
 + << association >> session: Session
 + session_file: str
 + << composition >> guidance: PracticeGuidance
-+ fidelities: GuidanceCollection
 + fields: PracticeFields
 + enabled: bool
 + << association >> rules: RulesCollection
 	// the practice's shared rules, as its guidance holds them, turned on and off for this session
-+ << composition >> fidelity_outputs: list[Fidelity]
++ << composition >> fidelities: list[Fidelity]
+	// each fidelity of its guidance as the session has it, in the guidance's order, each held once
 + folder: Path
 + output_root: Path
 ----
@@ -49,8 +49,10 @@ Where one fidelity writes in one session: its output paths by format, the files 
 + << association >> practice: Practice
 + << association >> fidelity: FidelityGuidance
 + is_enabled: bool
++ stage: str
+	// read from its guidance
 + << association >> rules: RulesCollection
-	// the fidelity's own rules, as its guidance holds them
+	// the fidelity's own rules, the collection its guidance holds, never a copy
 + reports_folder: Path
 + root: Path
 + chosen_formats: list[str]

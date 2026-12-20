@@ -46,7 +46,30 @@ with description("where a practice writes in a session") as self:
             expect(self.stories.folder.resolve()).to(equal((self.refund.repo / REFUND_STORIES).resolve()))
 
         with it("should write every fidelity's files under that folder"):
-            expect({fidelity.name: self.refund.folders("stories", fidelity.name) for fidelity in self.stories.fidelity_outputs}).to(equal({fidelity.name: [REFUND_STORIES] for fidelity in self.stories.fidelity_outputs}))
+            expect({fidelity.name: self.refund.folders("stories", fidelity.name) for fidelity in self.stories.fidelities}).to(equal({fidelity.name: [REFUND_STORIES] for fidelity in self.stories.fidelities}))
+
+
+with description("a practice's fidelities in a session") as self:
+    with before.all:
+        read_practices_once()
+        self.refund = RefundOrderSession()
+        self.stories = self.refund.session.practices["stories"]
+        self.scenarios = next(fidelity for fidelity in self.stories.fidelities if fidelity.name == "scenarios")
+
+    with after.all:
+        self.refund.close()
+
+    with it("should hold one fidelity for each fidelity of its guidance, in its order"):
+        expect([fidelity.name for fidelity in self.stories.fidelities]).to(equal([fidelity.name for fidelity in self.stories.guidance.fidelities]))
+
+    with it("should hold the same fidelity each time it is asked"):
+        expect(self.stories.fidelities[0] is self.stories.fidelities[0]).to(equal(True))
+
+    with it("should read its stage from its fidelity's guidance"):
+        expect(self.scenarios.stage).to(equal(self.scenarios.fidelity.stage))
+
+    with it("should hold its fidelity's own rules, not a copy"):
+        expect(self.scenarios.rules is self.scenarios.fidelity.rules).to(equal(True))
 
     with context("with the repository's config naming no folder for the practice"):
         with it("should write the practice's files under its own default folder"):

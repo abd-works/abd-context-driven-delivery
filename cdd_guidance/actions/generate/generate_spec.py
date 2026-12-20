@@ -152,7 +152,7 @@ with description("a generate action on practice guidance") as self:
                 sessions = Sessions(self.canvas_project)
                 sessions.opened.open(sessions.create("alpha", self.canvas_project), "")
                 ux = sessions.current().practices["ux"]
-                mockup = ux.of_fidelity(ux.fidelities.called("mockup"))
+                mockup = ux.of_fidelity(ux.guidance.fidelities.called("mockup"))
                 mockup.choose_formats(["claude_artifact"], True)
                 mockup.choose_formats(["html"], False)
                 self.prose = _expanded_generate(_made_for(self.canvas_project), {"guidance": ["ux-mockup"]}).instructions

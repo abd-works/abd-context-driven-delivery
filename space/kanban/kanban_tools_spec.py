@@ -1020,7 +1020,7 @@ with description("the board tools") as self:
             # One fidelity object per session: the progress's fidelity is the one an action on the ticket's session works with.
             with it("should give each progress the fidelity its ticket's session holds"):
                 ticket = Ticket.load("pet-visits", project=self.project.root)
-                expect(ticket.work.progress_of("stories-story-map").fidelity is ticket.session.practices["stories"].fidelities["story_map"]).to(be_true)
+                expect(ticket.work.progress_of("stories-story-map").fidelity is ticket.session.practices["stories"].guidance.fidelities["story_map"]).to(be_true)
 
             with it("should give the board the ticket's session.json"):
                 expect(self.ticket["session"]["session_file"]).to(equal(".sessions/pet-visits/session.json"))

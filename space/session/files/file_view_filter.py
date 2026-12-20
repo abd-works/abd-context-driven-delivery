@@ -59,7 +59,7 @@ class FileViewFilter:
         """The fidelities of any practice, turned on for the session or not, that declare the file at path, by slug."""
         file = self._session.paths.path_named(path)
         outputs = self._session.practices.every
-        return [fidelity.slug for output in outputs for fidelity in output.fidelities if fidelity.session_output is not None and fidelity.session_output.written.holds(file)]
+        return [fidelity.fidelity.slug for output in outputs for fidelity in output.fidelities if fidelity.written.holds(file)]
 
     def _file_of(self, node: Node) -> str:
         """The file node was read from, named from the project."""

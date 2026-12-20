@@ -1217,7 +1217,7 @@ class TicketWork:
     def _required(self) -> list[RequiredFidelity]:
         """Each fidelity a stage requires, as this ticket's session holds it, with its stage: one object per fidelity in
         a session, which finds its own files and reports there and is the one an action on it works with."""
-        outputs = [practice.of_fidelity(fidelity) for practice in self._ticket.session.practices.every for fidelity in practice.fidelities]
+        outputs = [fidelity for practice in self._ticket.session.practices.every for fidelity in practice.fidelities]
         return [RequiredFidelity(stage, output.fidelity, output) for stage in self._ticket.board.stages for output in outputs if stage.requires(output.fidelity)]
 
     @property

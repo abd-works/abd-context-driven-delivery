@@ -71,8 +71,7 @@ class RefundOrderSession:
 
     def output(self, practice: str, fidelity: str) -> Fidelity:
         """The session's output of fidelity, one of practice's by name."""
-        guidance = self.session.practices[practice]
-        return guidance.of_fidelity(guidance.fidelities.entries[fidelity])
+        return next(each for each in self.session.practices[practice].fidelities if each.name == fidelity)
 
     def folders(self, practice: str, fidelity: str) -> list[str]:
         """The folders fidelity writes under, each a path from the project."""

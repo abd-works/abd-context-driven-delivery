@@ -213,7 +213,7 @@ class SessionFileTools:
     def listed_files(self, fidelities: list[str]) -> ListedFiles:
         """List the files the Files app shows for Session files and Changes: those a person reviews for each of fidelities, slugs such as stories-story-map that the page's link or the guidance selection names, then every other file under the folder the session works in, each once, keeping only those a page lists (is_listed) for the stages, practices and formats selected and those fidelities, each saying whether it changed since the last commit (is_in_changes); with the formats that left out a file it would list, when the formats chosen did, so the page says why its list is empty."""
         listing = self.guidance.listing(fidelities)
-        outputs = {output.fidelity.slug: output for practice in self.practices.every for output in practice.fidelity_outputs}
+        outputs = {output.fidelity.slug: output for practice in self.practices.every for output in practice.fidelities}
         of_fidelities = [listing.of_fidelity(slug, entry) for slug in fidelities if slug in outputs for entries in outputs[slug].written.files_to_review().values() for entry in entries]
         return ListedFiles([*of_fidelities, *self.session_files.listed_by(listing, self.session_files.under_root())])
 

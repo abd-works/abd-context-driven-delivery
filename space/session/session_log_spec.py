@@ -332,12 +332,12 @@ with description("a tool line a call logs"):
         expect([entry.verb for entry in self.session.log.entries[-2:]]).to(equal(["tool", "note"]))
 
     with it("should name the rules a hook gave since the last line"):
-        self.session.log.injected_rules.note(self.session.practices["bdd"].fidelities["development"].rules, "a.md")
+        self.session.log.injected_rules.note(self.session.practices["bdd"].guidance.fidelities["development"].rules, "a.md")
         self.session.log.by(None).tool("graph.batch", ["a.md"])
         expect(self.session.log.entries[-1].text).to(contain("bdd development hierarchy-preservation a.md"))
 
     with it("should leave no rule for the next line to name"):
-        self.session.log.injected_rules.note(self.session.practices["bdd"].fidelities["development"].rules, "a.md")
+        self.session.log.injected_rules.note(self.session.practices["bdd"].guidance.fidelities["development"].rules, "a.md")
         self.session.log.by(None).tool("graph.batch", ["a.md"])
         expect(self.session.log.injected_rules.pending).to(equal([]))
 

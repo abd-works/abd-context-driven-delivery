@@ -266,9 +266,9 @@ class SessionFiles:
         asked every fidelity about every file again."""
         practices = list(self._session.practices.every)
         outputs = {
-            fidelity.slug: fidelity.session_output
+            fidelity.fidelity.slug: fidelity
             for practice in ([practice for practice in practices if practice.enabled] or practices)
-            for fidelity in practice.fidelities if fidelity.session_output is not None
+            for fidelity in practice.fidelities
         }
         root = self._session.work_root
         stamps = self.stamps_at(root)
