@@ -66,6 +66,7 @@ const session = (name: string, root: string) => ({ name, session_file: name, roo
 // fidelity offering it draws from it (Formats.leading), with how far it has written.
 type ChipSeed = { label: string; used: string[]; is_chosen: boolean; is_master?: boolean; behind?: number; failure?: string };
 const formatsOf = (chips: ChipSeed[]): GuidanceSelectionData['formats'] => ({
+  session_file: '',
   every: chips.map((chip) => ({ name: chip.label, fidelity: 'stories-scenarios', enabled: chip.is_chosen, used: chip.used, master: chip.is_master ?? false, behind: chip.behind ?? 0, failure: chip.failure ?? '' })),
   names: chips.map((chip) => chip.label),
   enabled: chips.filter((chip) => chip.is_chosen).map((chip) => chip.label),
@@ -73,15 +74,23 @@ const formatsOf = (chips: ChipSeed[]): GuidanceSelectionData['formats'] => ({
   leading: chips.filter((chip) => chip.is_master).map((chip) => chip.label),
 });
 
+// The session's formats after a press: a chip turned on or off, made the master and on, or caught up and on.
+const formatsPressed = (formats: GuidanceSelectionData['formats'], operation: string, name: string, isEnabled: boolean): GuidanceSelectionData['formats'] => {
+  const on = [...new Set([...formats.enabled, name])];
+  if (operation === 'make-master') return { ...formats, enabled: on, leading: [name] };
+  if (operation === 'synch') return { ...formats, enabled: on, every: formats.every.map((format) => (format.name === name ? { ...format, enabled: true, behind: 0, failure: '' } : format)) };
+  return { ...formats, enabled: isEnabled ? on : formats.enabled.filter((each) => each !== name) };
+};
+
 const selection = (version: number, on: string[], stages: string[] = ['Specification'], rulesOn: string[] = [], isCrossFile = false, areRulesCounted = true): GuidanceSelectionData => ({
   version,
   is_stage_chosen: true,
-  stages: ['Discovery', 'Specification', 'Implementation', 'Hardening'].map((title) => ({ name: title.toLowerCase(), title, is_selected: stages.includes(title) })),
+  stages: ['Discovery', 'Specification', 'Implementation', 'Hardening'].map((title) => ({ session_file: '', name: title.toLowerCase(), title, enabled: stages.includes(title) })),
   covered_stages: stages,
   practices: PRACTICES.map(([key, short_name]) => ({ name: key, session_file: '', short_name, colour: '#888', fidelity_slugs: [], enabled: on.includes(key), design_view: '' })),
   // Each practice's own count, as Practice.violation_count answers it: each violation of its rules once.
   violation_counts: Object.fromEntries(PRACTICES.map(([key]) => [key, key === 'stories' ? 2 : 0])),
-  formats: { every: [], names: [], enabled: [], master: '', leading: [] },
+  formats: { session_file: '', every: [], names: [], enabled: [], master: '', leading: [] },
   fidelities: [],
   files_shown: 'session',
   rules: rulesOf(rulesOn),
@@ -213,25 +222,11 @@ class GuidancePageServer {
       this.panes = this.panes.map((each) => ({ ...each, is_parent: each.kind === parent[1] ? Boolean(body.is_parent) : body.is_parent ? false : each.is_parent }));
       return this.panes.find(({ kind }) => kind === parent[1]);
     }
+    // A press goes to the resource it changes (SessionStage, Practice, Formats, FilesFilter, SessionRulesChosen).
+    const resource = /^\/(session-stage|practice|formats|files-filter|session-rules-chosen)\/([^/]+)\/(?:([^/]+)\/)?([^/]+)$/.exec(path);
+    if (resource) return this.pressed(resource[2]!, resource[1]!, resource[3] ?? '', resource[4]!, body);
     const name = /^\/session\/(.+)\/(.+)$/.exec(path);
     if (name?.[2] === 'guidance-selection') return this.selections[name[1]];
-    if (name?.[2] === 'toggle-guidance') {
-      this.graphFilters[name[1]] = this.filterAfterPress;
-      const named = String(body.name);
-      if (body.part === 'rules') this.rulesOn = this.rulesOn.includes(named) ? this.rulesOn.filter((key) => key !== named) : [...this.rulesOn, named];
-      if (body.part === 'cross_file') this.isCrossFile = !this.isCrossFile;
-      if (body.part === 'rules_counted') this.areRulesCounted = !this.areRulesCounted;
-      this.presses += 1;
-      const pressed = selection(99 + this.presses, ['stories', 'clean_engineering', 'ux'], ['Specification'], this.rulesOn, this.isCrossFile, this.areRulesCounted);
-      const rules = pressed.rules.map((each) => (each.key === 'clean_engineering/code' ? { ...each, violation_count: this.codeCountAfterPress } : each));
-      return { ...pressed, rules, files_shown: body.part === 'files' ? body.name : 'session' };
-    }
-    // A press on a format's count writes what it has not written (Session.synch_format): caught up, the version raised.
-    if (name?.[2] === 'synch-format') {
-      const synched = this.selections[name[1]]!;
-      this.selections[name[1]] = { ...synched, version: synched.version + 1, formats: { ...synched.formats, enabled: [...new Set([...synched.formats.enabled, String(body.name)])], every: synched.formats.every.map((format) => (format.name === body.name ? { ...format, enabled: true, behind: 0, failure: '' } : format)) } };
-      return this.selections[name[1]];
-    }
     if (name?.[2] === 'graph-filter') return this.graphFilters[name[1]];
     // The waiting read of the selection answers once the selection changes elsewhere (changedElsewhere).
     if (name?.[2] === 'guidance-selection-after') {
@@ -263,6 +258,27 @@ class GuidancePageServer {
   private filesUnder(session: string): ReturnType<typeof listed>[] {
     const isCodeChosen = this.selections[session]?.formats.enabled.includes('code');
     return [...(FILES[session] ?? []), ...(isCodeChosen ? [{ ...listed('src/cart.py'), format: 'python' }] : [])];
+  }
+
+  // A press on the resource it changes, as Python answers it: the session's selection moves past its version, narrowing
+  // the graph to what a press narrows it to, every waiting read of it answers, and the resource is answered as the press
+  // left it. A format's count pressed writes what it has not written (Formats.synch): caught up, and on.
+  private pressed(session: string, resource: string, named: string, operation: string, body: Record<string, unknown>): unknown {
+    this.graphFilters[session] = this.filterAfterPress;
+    if (operation === 'turn-rules-on') this.rulesOn = body.is_on ? [...this.rulesOn, String(body.key)] : this.rulesOn.filter((key) => key !== body.key);
+    if (operation === 'turn-cross-file-on') this.isCrossFile = Boolean(body.is_on);
+    if (operation === 'count') this.areRulesCounted = Boolean(body.is_on);
+    this.presses += 1;
+    const fresh = selection(99 + this.presses, ['stories', 'clean_engineering', 'ux'], ['Specification'], this.rulesOn, this.isCrossFile, this.areRulesCounted);
+    const rules = fresh.rules.map((each) => (each.key === 'clean_engineering/code' ? { ...each, violation_count: this.codeCountAfterPress } : each));
+    const formats = this.selections[session]!.formats;
+    const after = { ...fresh, rules, formats: resource === 'formats' ? formatsPressed(formats, operation, String(body.name), Boolean(body.is_enabled)) : formats, files_shown: operation === 'show' ? (body.value as GuidanceSelectionData['files_shown']) : 'session' };
+    this.changedElsewhere(session, () => after);
+    if (resource === 'session-stage') return { session_file: session, name: named, title: named, enabled: Boolean(body.is_enabled) };
+    if (resource === 'practice') return after.practices.find((practice) => practice.name === named);
+    if (resource === 'formats') return { ...after.formats, session_file: session };
+    if (resource === 'files-filter') return { session_file: session, value: after.files_shown };
+    return { session_file: session, shown: after.rules, is_cross_file: after.is_cross_file, are_counted: after.are_rules_counted };
   }
 
   // A press made elsewhere, such as on the chat bar: the session's selection changes, and every waiting read of it answers.
@@ -490,13 +506,13 @@ describe('the guidance panel choosing which files every pane shows', () => {
     await openPage();
     await userEvent.click(await within(panel()).findByRole('button', { name: /^Changes/ }));
     await waitFor(() => expect(chosenFiles()).toEqual(['Changes, 0 changed']));
-    expect(server.calls.filter(({ path }) => path.endsWith('/toggle-guidance')).map(({ body }) => body)).toEqual([{ part: 'files', name: 'changes' }]);
+    expect(server.calls.filter(({ path }) => path.startsWith('/files-filter/')).map(({ body }) => body)).toEqual([{ value: 'changes' }]);
   });
 
   it('should ask the session to show the session files in every pane when Session files is pressed', async () => {
     await openPage();
     await userEvent.click(await within(panel()).findByRole('button', { name: 'Session files' }));
-    await waitFor(() => expect(server.calls.filter(({ path }) => path.endsWith('/toggle-guidance')).map(({ body }) => body)).toEqual([{ part: 'files', name: 'session' }]));
+    await waitFor(() => expect(server.calls.filter(({ path }) => path.startsWith('/files-filter/')).map(({ body }) => body)).toEqual([{ value: 'session' }]));
   });
 });
 
@@ -905,9 +921,9 @@ describe('the guidance page whose Knowledge Graph stops drawing', () => {
 
 // Only the File Explorer takes several formats at once; while another pane is the parent, a format is chosen alone
 // (the person, 2026-12-07, "toggle formats (only multiple allowed for file explorer)"). The session decides that
-// (Session.toggle_guidance, PaneLayout.chooses_one_format, card c4f072ef9c9d): the page sends the press alone.
+// (Formats.enable, PaneLayout.chooses_one_format, card c4f072ef9c9d): the page sends the press alone.
 describe('the guidance panel choosing formats', () => {
-  const formatPresses = () => server.calls.filter(({ path }) => path.endsWith('/toggle-guidance')).map(({ body }) => body);
+  const formatPresses = () => server.calls.filter(({ path }) => path.startsWith('/formats/')).map(({ path, body }) => ({ operation: path.split('/').at(-1), ...body }));
   const pressCode = async () => {
     await openPage();
     await waitFor(() => expect(server.calls.filter(({ path }) => path === '/windows/join').length).toBeGreaterThan(1));
@@ -967,7 +983,7 @@ describe('the guidance panel choosing formats', () => {
       withStagesApart();
       await openPage();
       await userEvent.click(await within(panel()).findByTitle(/^diagram:/));
-      await waitFor(() => expect(formatPresses()).toEqual([{ part: 'master', name: 'diagram' }]));
+      await waitFor(() => expect(formatPresses()).toEqual([{ operation: 'make-master', name: 'diagram' }]));
     });
   });
 
@@ -975,19 +991,19 @@ describe('the guidance panel choosing formats', () => {
     withDiagramOn();
     await openPage();
     await userEvent.click(await within(panel()).findByTitle(/^diagram:/));
-    await waitFor(() => expect(formatPresses()).toEqual([{ part: 'master', name: 'diagram' }]));
+    await waitFor(() => expect(formatPresses()).toEqual([{ operation: 'make-master', name: 'diagram' }]));
   });
 
   it('should set the master off when pressed', async () => {
     await openPage();
     await userEvent.click(await within(panel()).findByTitle(/^markdown:/));
-    await waitFor(() => expect(formatPresses()).toEqual([{ part: 'format', name: 'markdown' }]));
+    await waitFor(() => expect(formatPresses()).toEqual([{ operation: 'enable', name: 'markdown', is_enabled: false }]));
   });
 
   it('should send a format pressed with no word of whether it is chosen alone, whichever pane is the parent', async () => {
     server.parentKind = 'knowledge-graph';
     await pressCode();
-    expect(formatPresses()).toEqual([{ part: 'format', name: 'code' }]);
+    expect(formatPresses()).toEqual([{ operation: 'enable', name: 'code', is_enabled: true }]);
   });
 
   it('should show within a second a format chosen on the chat bar, in the panel and in the File Explorer, with no press on the page', async () => {
@@ -1053,7 +1069,7 @@ describe('the guidance panel showing how far each format has written', () => {
     await openPage();
     await userEvent.click(await waitFor(() => standing('markdown')!));
     await waitFor(() => expect(standing('markdown')).toBeNull());
-    expect(server.calls.filter(({ path }) => path.endsWith('/synch-format')).map(({ body }) => body)).toEqual([{ name: 'markdown' }]);
+    expect(server.calls.filter(({ path }) => path.endsWith('/synch')).map(({ body }) => body)).toEqual([{ name: 'markdown' }]);
   });
 
   it('should wait for the change log to move past where the counts were drawn', async () => {

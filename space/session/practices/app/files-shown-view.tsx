@@ -2,7 +2,7 @@ import type { GuidanceSelectionData } from '@cdd/space/session/session'
 
 type FilesShown = GuidanceSelectionData['files_shown']
 
-// The three choices of which files every pane shows, as Session.toggle_guidance names them, with what each lists.
+// The three choices of which files every pane shows, as FilesFilter.show names them, with what each lists.
 // Each is drawn as the design canvas's mockup draws it: All files in words, Session files as ▤ and Changes as Δ, each
 // mark hidden from a screen reader, which reads the chip's name instead.
 const CHOICES: { name: FilesShown; label: string; mark: string; title: string }[] = [

@@ -1,3 +1,4 @@
+import type { SelectionPart } from '@cdd/space/session/selection-followed'
 import type { GuidanceSelectionData } from '@cdd/space/session/session'
 
 import { FilesShownView } from './files-shown-view'
@@ -5,9 +6,6 @@ import { FormatChipView } from './format-chip-view'
 import { PracticeSelectionView } from './practice-selection-view'
 import { PracticeViolationsView } from './practice-violations-view'
 import { StageSelectionView } from './stage-selection-view'
-
-// The part of the selection a press toggles, as Session.toggle_guidance names it.
-export type SelectionPart = 'stage' | 'practice' | 'format' | 'master' | 'files' | 'rules' | 'rule' | 'cross_file' | 'rules_counted'
 
 type GuidanceSelectionViewProps = {
   selection: GuidanceSelectionData | null

@@ -1,4 +1,4 @@
-import type { FormatsData } from '@cdd/space/session/session'
+import type { FormatsData } from '@cdd/harness/guidance/formats'
 
 import { type FormatChip, formatChipOf, formatGlyphOf } from './format-chips'
 

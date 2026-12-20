@@ -1,6 +1,7 @@
 // The open session's guidance selection as the guidance panel follows it (SelectionFollowed), on a fake page api the
-// generated session client posts through. The page tests of Toggle Stages prove the chips drawn; these prove that a press
-// draws the session's answer with the graph filter it narrows to, and that an answer older than the one drawn is dropped.
+// generated clients post through. The page tests of Toggle Stages prove the chips drawn; these prove that a press goes to
+// the resource it changes and the session's answer is drawn with the graph filter it narrows to, and that an answer
+// older than the one drawn is dropped.
 import { describe, expect, it, vi } from 'vitest';
 
 import type { GuidanceSelectionData } from '@cdd/space/session/session';
@@ -23,29 +24,60 @@ class PanelCalls implements SelectionCalls {
   changed(): void {}
 }
 
-const selection = (version: number) => ({ version, practices: [], rules: [{ key: 'stories', violation_count: version }] }) as unknown as GuidanceSelectionData;
+const selection = (version: number) => ({ version, practices: [], stages: [], rules: [{ key: 'stories', violation_count: version }] }) as unknown as GuidanceSelectionData;
 
-// The session's server: each press answered by the next selection of answers, and the graph filter as Stories alone.
-function sessionServer(...answers: GuidanceSelectionData[]) {
-  const post = vi.fn(async (path: string) => (path.endsWith('/graph-filter') ? { practices: ['stories'] } : answers.shift() ?? null));
-  return { post } as unknown as CddApi;
+// Discovery as the session has it, the stage a press enables.
+const DISCOVERY = { session_file: 'graph-fixes', name: 'discovery', title: 'Discovery', enabled: false };
+
+// The session's server as Python answers a press: the selection drawn at version 1 with Discovery off, a press of
+// Discovery answered by the stage as it left it, and the waiting read answering the selection at the version the press
+// raised once the press is sent; the graph filter is Stories alone.
+function sessionServer() {
+  let raised: (() => void) | null = null;
+  const posts: { path: string; body: unknown }[] = [];
+  const raisedSelection = { ...selection(2), stages: [{ ...DISCOVERY, enabled: true }] };
+  const post = vi.fn(async (path: string, body: unknown) => {
+    posts.push({ path, body });
+    if (path.endsWith('/graph-filter')) return { practices: ['stories'] };
+    if (path.endsWith('/guidance-selection')) return { ...selection(1), stages: [DISCOVERY] };
+    if (path.endsWith('/enable')) {
+      raised?.();
+      return { ...DISCOVERY, enabled: (body as { is_enabled: boolean }).is_enabled };
+    }
+    return new Promise((answer) => (raised = () => answer(raisedSelection)));
+  });
+  return { api: { post } as unknown as CddApi, posts };
 }
 
 describe("The guidance panel's selection", () => {
   describe('with a stage pressed', () => {
-    it("should draw the session's answer with the graph filter and counts it narrows to", async () => {
-      const followed = new SelectionFollowed(sessionServer(selection(2)), new PanelCalls(() => undefined));
-      await followed.toggle('stage', 'Specification');
+    it('should send the press to the stage, turned the other way from the selection drawn', async () => {
+      const server = sessionServer();
+      const followed = new SelectionFollowed(server.api, new PanelCalls(() => undefined));
+      followed.follow({ name: 'graph-fixes', session_file: 'graph-fixes' } as never);
+      await vi.waitFor(() => expect(followed.guidance?.version).toBe(1));
+      await followed.toggle('stage', 'discovery');
+      expect(server.posts.find(({ path }) => path.endsWith('/enable'))).toEqual({ path: '/session-stage/graph-fixes/discovery/enable', body: { is_enabled: true } });
+    });
+
+    it("should draw the session's answer at the version the press raised, with the graph filter and counts it narrows to", async () => {
+      const followed = new SelectionFollowed(sessionServer().api, new PanelCalls(() => undefined));
+      followed.follow({ name: 'graph-fixes', session_file: 'graph-fixes' } as never);
+      await vi.waitFor(() => expect(followed.guidance?.version).toBe(1));
+      await followed.toggle('stage', 'discovery');
+      await vi.waitFor(() => expect(followed.guidance?.version).toBe(2));
       await followed.readMissing();
-      expect([followed.guidance?.version, followed.graphFilter, followed.graphCounted]).toEqual([2, '{"practices":["stories"]}', 'stories:2']);
+      expect([followed.guidance?.stages[0]?.enabled, followed.graphFilter, followed.graphCounted]).toEqual([true, '{"practices":["stories"]}', 'stories:2']);
     });
   });
 
   describe('with an answer older than the selection drawn', () => {
     it('should keep the selection drawn', async () => {
-      const followed = new SelectionFollowed(sessionServer(selection(3), selection(2)), new PanelCalls(() => undefined));
-      await followed.toggle('stage', 'Specification');
-      await followed.toggle('stage', 'Discovery');
+      const reads = [selection(3), selection(2)];
+      const post = vi.fn(async (path: string) => (path.endsWith('/graph-filter') ? { practices: ['stories'] } : reads.shift() ?? new Promise(() => undefined)));
+      const followed = new SelectionFollowed({ post } as unknown as CddApi, new PanelCalls(() => undefined));
+      followed.follow({ name: 'graph-fixes' } as never);
+      await vi.waitFor(() => expect(reads).toHaveLength(0));
       expect(followed.guidance?.version).toBe(3);
     });
   });

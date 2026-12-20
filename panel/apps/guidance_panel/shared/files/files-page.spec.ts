@@ -59,7 +59,6 @@ class FakeFilesServer implements CddApi {
     if (path.includes('/file-comments/') && path.endsWith('/show')) return { session_file: '', comments: this.comments, subject_comments: [], not_sent_count: 0, processed_count: 0 } as Result
     if (path.endsWith('/guidance-selection')) return this.selection() as Result
     if (path.startsWith('/session/') && path.endsWith('/show')) return { name: 'release-2', repo_name: 'abd-cdd', branch: 'release-2', root: 'C:/dev/abd-cdd-2' } as Result
-    if (path.endsWith('/toggle-guidance')) return this.toggle(String(body.part), String(body.name)) as Result
     if (path.endsWith('/guidance-selection-after')) return (await this.after(Number(body.version))) as Result
     if (path.endsWith('/listed-files')) return this.listedFiles(body.fidelities as string[]) as Result
     if (path.endsWith('/files-under-workpath')) return this.workpathFilesFor((body.linked as string[] | null) ?? []) as Result
@@ -131,7 +130,8 @@ class FakeFilesServer implements CddApi {
     return formats.every.filter(format => formats.enabled.includes(format.name)).flatMap(format => format.used)
   }
 
-  // A press, as Session.toggle_guidance answers it: the one named taken out of those selected, or put in.
+  // A press another page or chat makes on the resource it changes (session-stage.enable, practice.enable, formats.enable,
+  // session-rules-chosen.turn_rules_on, turn_cross_file_on): the one named taken out of those on, or put in.
   toggle(part: string, name: string): GuidanceSelectionData {
     const flip = (names: string[]) => (names.includes(name) ? names.filter(each => each !== name) : [...names, name])
     if (part === 'stage') return this.update({ stages: flip(this.stages ?? []) })
@@ -168,6 +168,7 @@ class FakeFilesServer implements CddApi {
     const chosen = this.stages ?? []
     const fidelities = this.listed()
     const formats: GuidanceSelectionData['formats'] = {
+      session_file: '',
       every: fidelities.flatMap(fidelity => [
         { name: 'markdown', fidelity, enabled: this.formats.includes('markdown'), used: ['markdown'], master: false, behind: 0, failure: '' },
         { name: 'diagram', fidelity, enabled: this.formats.includes('diagram'), used: ['drawio', 'claude_artifact'], master: false, behind: 0, failure: '' },
@@ -180,7 +181,7 @@ class FakeFilesServer implements CddApi {
     return {
       version: this.version,
       is_stage_chosen: this.stages !== null,
-      stages: Object.keys(FIDELITIES).map(name => ({ name, title: name.charAt(0).toUpperCase() + name.slice(1), is_selected: chosen.includes(name) })),
+      stages: Object.keys(FIDELITIES).map(name => ({ session_file: '', name, title: name.charAt(0).toUpperCase() + name.slice(1), enabled: chosen.includes(name) })),
       covered_stages: (chosen.length ? chosen : Object.keys(FIDELITIES)).map(name => name.charAt(0).toUpperCase() + name.slice(1)),
       practices: PRACTICES.map(practice => ({ ...practice, enabled: this.practices.includes(practice.name) })),
       violation_counts: Object.fromEntries(PRACTICES.map(practice => [practice.name, 0])),

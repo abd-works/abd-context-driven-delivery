@@ -1,7 +1,7 @@
 /**
  * Toggle Stages, the scenario the page decides: the stages the guidance panel draws, each with its mark, the chosen ones
- * pressed and filled, and a press drawn as the session answers it (GuidancePanel.toggleGuidance ->
- * Session.toggle_guidance). Run by the guidance panel app's vitest. What the session decides, which stages are chosen and
+ * pressed and filled, and a press drawn as the stage answers it (SelectionFollowed.toggle -> SessionStage.enable).
+ * Run by the guidance panel app's vitest. What the session decides, which stages are chosen and
  * what they turn on, is proven in toggle_stages_story.test.py beside this file.
  *
  * Story: Toggle Stages (.context/story-map.md, Filter All UIs By Stage And Fidelity).
@@ -29,11 +29,11 @@ const selection = (version: number, chosen: string[]): GuidanceSelectionData =>
   ({
     version,
     is_stage_chosen: true,
-    stages: STAGES.map((title) => ({ name: title.toLowerCase(), title, is_selected: chosen.includes(title) })),
+    stages: STAGES.map((title) => ({ session_file: CHECKOUT_FLOW.session_file, name: title.toLowerCase(), title, enabled: chosen.includes(title) })),
     covered_stages: chosen,
     practices: [],
     violation_counts: {},
-    formats: { every: [], names: [], enabled: [], master: '', leading: [] },
+    formats: { session_file: CHECKOUT_FLOW.session_file, every: [], names: [], enabled: [], master: '', leading: [] },
     fidelities: [],
     files_shown: 'session',
     rules: [],
@@ -43,9 +43,9 @@ const selection = (version: number, chosen: string[]): GuidanceSelectionData =>
     changes_mark: '',
   }) as unknown as GuidanceSelectionData
 
-// A CDD server holding checkout-flow's guidance selection: it answers the selection, and a stage pressed toggles beside
-// those chosen, as GuidanceSelection.toggle does, answering the selection after it. The waiting read of the next change
-// never answers, so only a press changes what the panel draws.
+// A CDD server holding checkout-flow's guidance selection: it answers the selection, and a stage pressed is enabled
+// beside those chosen, or no longer, as SessionStage.enable does, answering the stage as it left it. The waiting read of
+// the next change never answers, so only a press changes what the panel draws.
 class StagesServer implements CddApi {
   readonly calls: { path: string; body: Record<string, unknown> }[] = []
   chosen = ['Specification']
@@ -58,11 +58,12 @@ class StagesServer implements CddApi {
     if (path === '/sessions/show') return { names: [CHECKOUT_FLOW.name], open_session: CHECKOUT_FLOW } as Result
     if (path.endsWith('/guidance-selection-after')) return new Promise<Result | null>(() => undefined)
     if (path.endsWith('/guidance-selection')) return selection(this.version, this.chosen) as Result
-    if (path.endsWith('/toggle-guidance') && body.part === 'stage') {
-      const title = STAGES.find((each) => each.toLowerCase() === body.name) ?? ''
-      this.chosen = this.chosen.includes(title) ? this.chosen.filter((each) => each !== title) : STAGES.filter((each) => [...this.chosen, title].includes(each))
+    const stage = /^\/session-stage\/[^/]+\/([^/]+)\/enable$/.exec(path)
+    if (stage) {
+      const title = STAGES.find((each) => each.toLowerCase() === stage[1]) ?? ''
+      this.chosen = body.is_enabled ? STAGES.filter((each) => [...this.chosen, title].includes(each)) : this.chosen.filter((each) => each !== title)
       this.version += 1
-      return selection(this.version, this.chosen) as Result
+      return selection(this.version, this.chosen).stages.find((each) => each.title === title) as Result
     }
     return null
   }
@@ -116,7 +117,7 @@ describe('Toggle Stages', () => {
 
     it('Then Specification and Implementation are drawn pressed, as the session answers the press', async () => {
       await waitFor(() => expect(pressed()).toEqual(['Specification', 'Implementation']))
-      expect(server.calls.filter(({ path }) => path.endsWith('/toggle-guidance')).map(({ body }) => body)).toEqual([{ part: 'stage', name: 'implementation' }])
+      expect(server.calls.filter(({ path }) => path.startsWith('/session-stage/')).map(({ path, body }) => [path, body])).toEqual([[`/session-stage/${encodeURIComponent(CHECKOUT_FLOW.session_file)}/implementation/enable`, { is_enabled: true }]])
     })
   })
 })
