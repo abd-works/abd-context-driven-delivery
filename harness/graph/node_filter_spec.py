@@ -2,17 +2,23 @@
 operations each invoking the next, runs deeper than Python's call stack, as it does in a graph of a whole repository,
 and the filter still walks it to the end (Ledger-5, card d81edcc29f06)."""
 
+import json
 import sys
 
-from expects import equal, expect
+from expects import be_below, equal, expect
 from mamba import before, description, it
 
 from harness.graph.graph import Graph
 from harness.graph.node_filter import Filter
+from harness.installation.data_class import data_of
 import cdd_guidance.practices  # noqa: F401 - registers the practices a graph holds
 
 # Deeper than the call stack a walk visiting each node's children by calling itself could reach.
 _CHAIN = sys.getrecursionlimit() * 2
+# The most one operation's answer takes, but the texts of the rules it is the first of the answer to name, which come
+# once an answer: about 2.8 KB a node on harness/chat's 326 nodes, where the chain of ancestors made it 0.5 to 1 MB
+# on a whole repository.
+_ONE_NODE_CHARACTERS = 10_000
 
 
 with description("a filter of a practice's explorer tree"):
@@ -38,6 +44,15 @@ with description("a filter of a practice's explorer tree"):
 
             with it("should collect the last operation"):
                 expect([found.node for found in self.found]).to(equal([self.last]))
+
+            # Card 9357b8d8d4e1: the walk reached the last operation through every invokes before it, and named that
+            # whole chain as its ancestors, so return_nodes answered 0.5 to 1 MB a node on a whole repository.
+            with it("should name as its ancestors only the nodes its tree places it under"):
+                expect(self.found[0].ancestors).to(equal([self.part.root.node_id, self.cart.node_id]))
+
+            with it("should answer what the operation carries of its own in a few kilobytes"):
+                own = {key: value for key, value in data_of(self.found[0]).items() if key != "rule_texts"}
+                expect(len(json.dumps(own))).to(be_below(_ONE_NODE_CHARACTERS))
 
         with description("that collects every operation"):
             with before.all:

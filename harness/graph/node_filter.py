@@ -353,7 +353,7 @@ class Filter:
         and the rules this filter shows."""
         walk = _FilterWalk(self)
         for root in roots:
-            walk.visit(root, [])
+            walk.visit(root)
         return walk.found
 
     def _listed_or_below_listed(self, node: Node) -> bool:
@@ -514,35 +514,45 @@ class _FilterWalk:
         # The slugs of the rules whose text a node found before has sent, so each text is sent once.
         self._texts_sent: set[str] = set()
 
-    def visit(self, node: Node, ancestors: list[Node]) -> None:
+    def visit(self, node: Node) -> None:
         """Collect node, when the filter matches it, and then each node under it, depth first in the order the tree
         holds them. The walk keeps its own stack: a chain of relationship edges, such as operations each invoking the
         next, runs deeper in a whole repository's graph than Python's call stack would let a visit call itself."""
-        chain = list(ancestors)
         pending: list[Iterator[Node]] = [iter([node])]
         while pending:
             step = next(pending[-1], None)
             if step is None:
                 pending.pop()
-                if pending:
-                    chain.pop()
                 continue
             if id(step) in self._seen:
                 continue
             self._seen.add(id(step))
-            self._collect(step, chain)
-            chain.append(step)
+            self._collect(step)
             pending.append(iter(step.children))
 
-    def _collect(self, node: Node, ancestors: list[Node]) -> None:
+    def _collect(self, node: Node) -> None:
         """Keep node, with the nodes above it, when the filter matches it."""
         wanted = self._wanted
         if wanted.matches(node):
             rules = answered_rules(node).chosen(wanted.violations, list(wanted.rules))
-            self.found.append(FilteredNode(node, ancestors, rules, node.practice.reading.metrics_of(node), rule_texts=self._texts_first_sent(rules)))
+            self.found.append(FilteredNode(node, _placed_above(node), rules, node.practice.reading.metrics_of(node), rule_texts=self._texts_first_sent(rules)))
 
     def _texts_first_sent(self, rules: list[GraphRule]) -> dict[str, str]:
         """The text of each of rules no node found before has sent, by its slug."""
         texts = {rule.slug: rule.body for rule in rules if rule.slug not in self._texts_sent}
         self._texts_sent.update(texts)
         return texts
+
+
+def _placed_above(node: Node) -> list[Node]:
+    """The nodes the explorer tree places node under, its practice's root first (``Node.parent``): never the way a walk
+    first reached it, which through relationship groups, such as operations each invoking the next, ran through
+    thousands of nodes of a whole repository and made return_nodes answer 0.5 to 1 MB a node (card 9357b8d8d4e1)."""
+    above: list[Node] = []
+    seen: set[int] = {id(node)}
+    parent = node.parent
+    while parent is not None and id(parent) not in seen:
+        seen.add(id(parent))
+        above.append(parent)
+        parent = parent.parent
+    return above[::-1]

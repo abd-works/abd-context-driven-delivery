@@ -1091,6 +1091,7 @@ class FilteredNode(NodeAnswer):
     @property
     @data_field
     def ancestors(self) -> list[str]:
+        """The ids of the nodes the explorer tree places it under, its practice's root first."""
         return [ancestor.node_id for ancestor in self._ancestors]
 
     @property
