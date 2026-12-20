@@ -423,7 +423,7 @@ A field is editable in a generated view only where an operation changes it. A fi
 
 ### Building a CDD tool
 
-A CDD tool is built in this order, and the person reviews the model, the Python and the sub-types before the next step starts. Each review comes before the step that would be expensive to undo: once Python is generated from, every layer follows a wrong model, and once story tests are written against a sub-type, they follow it too. The queue strategy [new-cdd-tool](../../practices/kanban/strategies/new-cdd-tool.md) gives a card these steps, so a robot cannot skip one.
+A CDD tool is built in this order, and the person reviews the model, the Python and the sub-types before the next step starts. Each review comes before the step that would be expensive to undo: once Python is generated from, every layer follows a wrong model, and once story tests are written against a sub-type, they follow it too.
 
 | Step | What is made | Made with | Held to |
 |---|---|---|---|
