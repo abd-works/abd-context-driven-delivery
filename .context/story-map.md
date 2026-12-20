@@ -1501,6 +1501,10 @@ Observed: `/generate` writes each listed guidance's artifact at its fidelity, su
 
 #### (S) Agent --> Fill Scaffold Nodes With AI
 
+#### (S) Agent --> Scaffold Hand-Written Sub-Type Of Generated Class
+
+#### (S) Agent --> Scaffold New App Around Generated Views
+
 #### (S) User --> Generate Code From Nodes
 
 #### (S) User --> Generate Documents From Nodes
