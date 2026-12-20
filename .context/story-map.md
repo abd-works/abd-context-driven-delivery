@@ -2535,6 +2535,8 @@ Observed: `graph.set_overlays` applies the overlays, reloads the open folder, an
 
 Inferred: the app stores the applied overlays in browser storage and sends them with the next load (`App.tsx` `LAST_OVERLAYS`, `readSavedOverlays`).
 
+### (S:system) Knowledge Graph --> Type Guidance Through Guidance Pattern Overlay
+
 ## (E) Set Up Graph App
 
 Retires (2026-11-15) into Explore Graph In Files App once the Files app's graph view works.
