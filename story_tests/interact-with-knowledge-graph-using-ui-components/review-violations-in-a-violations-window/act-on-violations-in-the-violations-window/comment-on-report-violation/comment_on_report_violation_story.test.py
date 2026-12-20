@@ -15,6 +15,7 @@ from space.kanban.session_board_examples import (
     saved_practice,
     seed_checkout_flow_held_on_violations,
     seed_checkout_flow_open,
+    seed_commenting_chat,
 )
 
 from space.kanban.board_project_examples import open_board_project
@@ -79,21 +80,23 @@ RENAME_COMMENT = "Rename it to Place Order"
 SUBMIT_COMMENT = "Call it Submit Order"
 
 
-def story_map_hit_subject(world) -> dict:
-    """What a comment on the story map's one violation is on, as the report the board opens names it."""
-    rule = story_map_report(world)["rules"][0]
-    return rule["violations"][0]["comment_subject"]
+def story_map_hit(world) -> dict:
+    """The story map's one violation, as the report the board opens lists it: its practice, the path of its node, and
+    what a comment on it is about."""
+    return story_map_report(world)["rules"][0]["violations"][0]
 
 
 def comment_on_story_map_hit(world, text: str) -> dict:
-    """The Person's comment on the story map's one violation, kept in checkout-flow's session, as the board adds it."""
-    subject = story_map_hit_subject(world)
-    world.Ticket.load(CHECKOUT_FLOW.name).session.file_comments.add_about(subject=subject["anchor"], about=subject["about"], text=text)
+    """The Person's comment on the story map's one violation, on the violation's node, kept among checkout-chat's
+    comments, as the board adds it."""
+    hit = story_map_hit(world)
+    subject = hit["comment_subject"]
+    world.Comments.load(CHECKOUT_CHAT).add(practice=hit["practice"], path=hit["node_path"], text=text, subject=subject["anchor"], about=subject["about"])
     return subject
 
 
 def comments_on(world, anchor: str) -> list[dict]:
-    return world.data_of(world.Ticket.load(CHECKOUT_FLOW.name).session.file_comments.about(subject=anchor))
+    return world.data_of(world.Comments.load(CHECKOUT_CHAT).about(subject=anchor))
 
 
 def fills_to(world, chat: str) -> list[str]:
@@ -117,7 +120,7 @@ with story("Comment On Report Violation"):
             open_board_project(self)
             seed_checkout_flow_held_on_violations(self.project)
         with and_("a chat is connected"):
-            self.Chat.load(CHECKOUT_CHAT).check_in(is_busy=False)
+            seed_commenting_chat(self)
             self.Ticket.load(CHECKOUT_FLOW.name).assign_chat(chat=CHECKOUT_CHAT)
         with when("the Person comments Rename it to Place Order on that violation and sends it"):
             # FidelityProgress.report()
@@ -126,12 +129,12 @@ with story("Comment On Report Violation"):
             #   <- the violation's CommentSubject: stories-story-map violation verb-noun-format on node-1: Name the story with a verb, and what it is
             # Board page: right-click the violation, CommentableView -> Add comment -> CommentComposerView, Enter
             #   -> TicketComments.composingOn(subject).addAndSend('Rename it to Place Order')
-            #     -> FileComments.add_about(subject.anchor, subject.about, 'Rename it to Place Order')
-            #     -> FileComments.send(subject.anchor, the ticket's chat)
+            #     -> Comments.load(the ticket's chat).add(violation.practice, violation.node_path, 'Rename it to Place Order', subject.anchor, subject.about)
+            #     -> Comment.load(the ticket's chat, subject.anchor).send()
             #         -> SubjectComment.prompt
             #         -> Chat.mailbox.queue('fill', the comment's prompt and session=.sessions/checkout-flow/session.json)
             self.subject = comment_on_story_map_hit(self, RENAME_COMMENT)
-            self.Ticket.load(CHECKOUT_FLOW.name).session.file_comments.send(anchor=self.subject["anchor"], chat=CHECKOUT_CHAT)
+            self.Comment.load(CHECKOUT_CHAT, self.subject["anchor"]).send()
         with then("the chat's prompt is filled with one message, for the person to edit and send, holding the comment Rename it to Place Order"):
             fills = fills_to(self, CHECKOUT_CHAT)
             expect((len(fills), RENAME_COMMENT in fills[0])).to(equal((1, True)))
@@ -144,12 +147,12 @@ with story("Comment On Report Violation"):
         with given("checkout-flow's story_map report lists verb-noun-format at .context/story-map.md line 6"):
             open_board_project(self)
             seed_checkout_flow_held_on_violations(self.project)
+            seed_commenting_chat(self)
         with when("the Person comments Rename it to Place Order on that violation and only adds it"):
             # Board page: right-click the violation, CommentableView -> Add comment -> CommentComposerView, Add
             #   -> TicketComments.composingOn(subject).add('Rename it to Place Order')
-            #     -> FileComments.add_about(subject.anchor, subject.about, 'Rename it to Place Order')
-            self.subject = story_map_hit_subject(self)
-            self.Ticket.load(CHECKOUT_FLOW.name).session.file_comments.add_about(subject=self.subject["anchor"], about=self.subject["about"], text=RENAME_COMMENT)
+            #     -> Comments.load(the ticket's chat).add(violation.practice, violation.node_path, 'Rename it to Place Order', subject.anchor, subject.about)
+            self.subject = comment_on_story_map_hit(self, RENAME_COMMENT)
         with then("checkout-flow's session keeps the comment on that violation, not sent"):
             kept = [(comment["text"], comment["state"]) for comment in comments_on(self, self.subject["anchor"])]
             expect(kept).to(equal([(RENAME_COMMENT, "not_sent")]))
@@ -159,11 +162,12 @@ with story("Comment On Report Violation"):
         with given("the Person commented Rename it to Place Order on verb-noun-format at .context/story-map.md line 6, not sent"):
             open_board_project(self)
             seed_checkout_flow_held_on_violations(self.project)
+            seed_commenting_chat(self)
             self.subject = comment_on_story_map_hit(self, RENAME_COMMENT)
         with when("the Person comments Call it Submit Order on that violation"):
-            # FileComments.add_about(subject.anchor, subject.about, 'Call it Submit Order')
-            #   <- every comment, the one on the same subject replaced
-            self.Ticket.load(CHECKOUT_FLOW.name).session.file_comments.add_about(subject=self.subject["anchor"], about=self.subject["about"], text=SUBMIT_COMMENT)
+            # Comments.add(violation.practice, violation.node_path, 'Call it Submit Order', subject.anchor, subject.about)
+            #   <- every comment, the one on the same node and subject replaced
+            comment_on_story_map_hit(self, SUBMIT_COMMENT)
         with then("checkout-flow's session keeps one comment on that violation, saying Call it Submit Order"):
             expect([comment["text"] for comment in comments_on(self, self.subject["anchor"])]).to(equal([SUBMIT_COMMENT]))
     with scenario("Comment on a violation of a folder"):
@@ -175,8 +179,8 @@ with story("Comment On Report Violation"):
         with when("the Person comments Install lizard first on that violation and sends it"):
             # ViolationPrompts.comment_subject
             #   <- clean-engineering-code violation limit-module-file-lines on cdd_guidance/practices/ux: lizard is not installed, with no line and no source
-            # FileComments.add_about(subject.anchor, subject.about, 'Install lizard first')
-            # FileComments.send(subject.anchor, the ticket's chat)
+            # Comments.add(violation.practice, violation.node_path, 'Install lizard first', subject.anchor, subject.about)
+            # Comment.load(the ticket's chat, subject.anchor).send()
             raise NotImplementedError
         with then("the chat's prompt is filled with one message holding the comment Install lizard first, the limit-module-file-lines rule, and the violation on cdd_guidance/practices/ux"):
             raise NotImplementedError

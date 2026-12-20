@@ -1,6 +1,6 @@
 """Add Comment To Node Or Edge In Any Window, on text selected in the Files app's rendered view, in a real browser on the
 Files app served for real (files_app_browser.FilesStack, files_app_comments): the selection is kept by the real cdd
-server as a file comment on the lines it was drawn from (file-comments.add) and marked on the page, then opened from
+server as a comment of the chat that opened the page, on the lines it was drawn from (comments.add) and marked on the page, then opened from
 its marker and deleted from its card, as the walk of 2026-12-19 did on this repository's README.
 
 Scenarios: comment_on_any_window_story.test.md, in the comment-on-any-window folder above."""

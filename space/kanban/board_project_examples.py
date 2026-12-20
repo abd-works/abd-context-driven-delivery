@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from cdd_guidance.actions.validate.validate import Validate
 from harness.chat.chat import Chat
+from harness.chat.comments import Comment, Comments
 from harness.installation.data_class import data_of
 from space.kanban.session_board_examples import SURFACE_FIXTURE_PROJECT, SessionsProject
 from space.kanban.session_board_tiers import OnProject
@@ -27,4 +28,6 @@ def open_board_project(scenario) -> None:
     scenario.sessions = Sessions.of_project(scenario.project.root)
     scenario.Validate = lambda: Validate(scenario.sessions.current())
     scenario.Chat = Chat
+    scenario.Comments = Comments
+    scenario.Comment = Comment
     scenario.data_of = data_of

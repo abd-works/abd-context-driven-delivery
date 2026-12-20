@@ -52,7 +52,6 @@ from space.work_state import COMPLETE_FOLDER, SESSIONS_FOLDER
 if TYPE_CHECKING:
     # Named only for typing: a toolset the module holds at run time would be published again as this toolset's tools.
     from harness.guidance.practice import Fidelity
-    from space.session.files.file_comments import FileComments
     from space.session.sessions import Sessions
 
 MAIN_SESSION_NAME = "main"
@@ -1034,10 +1033,3 @@ class Session(SessionFileTools, SessionExplorer, SessionGuidanceTools, SessionTe
     def show(self) -> Session:
         """This session as it stands, changing nothing: its title, workpath, and each practice with whether it is on and its colour."""
         return self
-
-    @property
-    def file_comments(self) -> FileComments:
-        """The comments a person wrote on this session's files, kept in its folder."""
-        from space.session.files.file_comments import FileComments
-
-        return FileComments(self)

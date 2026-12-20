@@ -15,8 +15,9 @@ from unittest.mock import patch
 
 from expects import equal, expect
 from space.kanban.story_test import SharedStories
-from space.kanban.graph_view_examples import LISTED, OLD_MAP, SCENARIOS, SCENARIOS_TEXT, STORY_MAP, seed_checkout_flow_with_graph_files, session_of
+from space.kanban.graph_view_examples import CHECKOUT_FLOW, LISTED, OLD_MAP, SCENARIOS, SCENARIOS_TEXT, STORY_MAP, seed_checkout_flow_with_graph_files, session_of
 from space.kanban.session_board_examples import CHECKOUT_CHAT
+from space.session.spec_support.guidance_presses import press
 
 shared_stories = SharedStories("Open Violations Window")
 
@@ -52,8 +53,8 @@ def seed_stories_chosen(world) -> None:
     (world.project.root / OLD_MAP).unlink()
     session = session_of(world)
     for stage in ("implementation", "hardening"):
-        session.toggle_guidance("stage", stage)
-    session.toggle_guidance("practice", "clean_engineering")
+        press(session, "stage", stage)
+    press(session, "practice", "clean_engineering")
     session.graph_trees()
     for path in STORIES_LISTED:
         world.data_of(session.file(path=path, rules=True))
@@ -144,18 +145,19 @@ def _(s):
     @s.given("the right panel lists the story map's violation of epic-has-more-than-one-child on Manage Tickets, and the guidance panel chose a chat for messages")
     def _(world):
         seed_stories_chosen(world)
-        world.Chat.load(CHECKOUT_CHAT).check_in(is_busy=False)
+        world.project.seed_active(CHECKOUT_FLOW)
+        world.Chat.load(CHECKOUT_CHAT).check_in(is_busy=False, folder=str(world.project.root))
         report = world.data_of(session_of(world).open_report(practice="stories", fidelities=["story_map"]))
         world.violation = min(report["violations"], key=lambda each: each["line"])
 
     @s.when("the Person presses Fix on that violation")
     def _(world):
-        session_of(world).file_comments.fix(path=world.violation["location"], chat=CHECKOUT_CHAT, rule=world.violation["rule"])
+        world.Comments.load(CHECKOUT_CHAT).fix(path=world.violation["location"], rule=world.violation["rule"])
 
-    @s.then("the fix goes to the chosen chat as the session's comments go, a comment on the story map's lines of that rule sent through file-comments.fix, as the Kanban board's violations report and the Content Viewer's Fix rule send theirs, and the button says Sent to chat")
+    @s.then("the fix goes to the chosen chat as the session's comments go, a comment on the story map's lines of that rule sent through comments.fix, as the Kanban board's violations report and the Content Viewer's Fix rule send theirs, and the button says Sent to chat")
     def _(world):
         fills = [message for message in world.data_of(world.Chat.load(CHECKOUT_CHAT).messages()) if message["kind"] == "fill"]
-        states = {comment["state"] for comment in world.data_of(session_of(world).file_comments.on(path=STORY_MAP))}
+        states = {comment["state"] for comment in world.data_of(world.Comments.load(CHECKOUT_CHAT).on(path=STORY_MAP))}
         expect((len(fills), states)).to(equal((1, {"sent"})))
 
 

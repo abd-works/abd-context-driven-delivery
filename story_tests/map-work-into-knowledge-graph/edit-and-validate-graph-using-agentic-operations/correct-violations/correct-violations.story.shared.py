@@ -63,7 +63,8 @@ FIXED_MAP_TEXT = VIOLATING_MAP_TEXT.replace("Process Ticket Archive", "Archive T
 def seed_violating_stories_opened_from_chat(world) -> None:
     """checkout-flow's violating stories, its ticket assigned checkout-chat, which has checked in."""
     seed_checkout_flow_with_violating_stories(world)
-    world.Chat.load(CHECKOUT_CHAT).check_in(is_busy=False)
+    world.project.seed_active(CHECKOUT_FLOW)
+    world.Chat.load(CHECKOUT_CHAT).check_in(is_busy=False, folder=str(world.project.root))
     world.Ticket.load(CHECKOUT_FLOW.name).assign_chat(chat=CHECKOUT_CHAT)
 
 
@@ -140,7 +141,7 @@ def _(s):
 
     @s.when("the Person fixes the rule story-name-captures-system-mechanic in the file view")
     def _(world):
-        session_of(world).file_comments.fix(path=STORY_MAP, chat=CHECKOUT_CHAT, rule=STORY_NAME_CAPTURES_SYSTEM_MECHANIC)
+        world.Comments.load(CHECKOUT_CHAT).fix(path=STORY_MAP, rule=STORY_NAME_CAPTURES_SYSTEM_MECHANIC)
 
     @s.then("the checkout-chat queue holds one fill with a fix comment on Process Ticket Archive's line and one on Handle Ticket Deletion's line")
     def _(world):
@@ -149,7 +150,7 @@ def _(s):
 
     @s.and_("both comments show on the story map as sent")
     def _(world):
-        expect([comment["state"] for comment in world.data_of(session_of(world).file_comments.on(path=STORY_MAP))]).to(equal(["sent", "sent"]))
+        expect([comment["state"] for comment in world.data_of(world.Comments.load(CHECKOUT_CHAT).on(path=STORY_MAP))]).to(equal(["sent", "sent"]))
 
 
 @shared_stories.scenario("Correct Violations", "Fixing one place in the file view sends it alone")
@@ -163,9 +164,9 @@ def _(s):
     # Fix this one in the file view comments on the place's lines in the words Python wrote beside it, and sends it.
     @s.when("the Person fixes story-name-captures-system-mechanic on Handle Ticket Deletion's line in the file view")
     def _(world):
-        comments = session_of(world).file_comments
-        comments.add(path=STORY_MAP, start_line=6, end_line=6, text=world.deletion["correction_comment"])
-        comments.send(anchor=world.data_of(comments.on(path=STORY_MAP))[-1]["anchor"], chat=CHECKOUT_CHAT)
+        comments = world.Comments.load(CHECKOUT_CHAT)
+        comments.add(practice="", path=STORY_MAP, start_line=6, end_line=6, text=world.deletion["correction_comment"])
+        world.Comment.load(CHECKOUT_CHAT, world.data_of(comments.on(path=STORY_MAP))[-1]["anchor"]).send()
 
     @s.then("the checkout-chat queue holds one fill with the fix comment on Handle Ticket Deletion's line alone")
     def _(world):
@@ -182,7 +183,7 @@ def _(s):
 
     @s.when("the Person fixes all in the file view")
     def _(world):
-        session_of(world).file_comments.fix(path=STORY_MAP, chat=CHECKOUT_CHAT)
+        world.Comments.load(CHECKOUT_CHAT).fix(path=STORY_MAP)
 
     @s.then("the checkout-chat queue holds one fill with a fix comment on every place a rule breaks the story map")
     def _(world):

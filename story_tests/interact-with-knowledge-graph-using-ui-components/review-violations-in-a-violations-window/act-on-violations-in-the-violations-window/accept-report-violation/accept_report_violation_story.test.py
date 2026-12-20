@@ -3,7 +3,6 @@ from __future__ import annotations
 import json
 from expects import contain, equal, expect, raise_error
 from space.kanban.session_board_examples import (
-    CHECKOUT_CHAT,
     CHECKOUT_FLOW,
     ENTITY_ROOT_FILE,
     STORY_MAP,
@@ -72,35 +71,6 @@ def seed_story_map_hit_accepted(world) -> None:
     """checkout-flow held on its story map's one violation, which the Person accepted on the report."""
     seed_checkout_flow_held_on_violations(world.project)
     world.Ticket.load(CHECKOUT_FLOW.name).work.progress_of(STORY_MAP).accept_violation(**STORY_MAP_HIT)
-
-
-RENAME_COMMENT = "Rename it to Place Order"
-
-
-SUBMIT_COMMENT = "Call it Submit Order"
-
-
-def story_map_hit_subject(world) -> dict:
-    """What a comment on the story map's one violation is on, as the report the board opens names it."""
-    rule = story_map_report(world)["rules"][0]
-    return rule["violations"][0]["comment_subject"]
-
-
-def comment_on_story_map_hit(world, text: str) -> dict:
-    """The Person's comment on the story map's one violation, kept in checkout-flow's session, as the board adds it."""
-    subject = story_map_hit_subject(world)
-    world.Ticket.load(CHECKOUT_FLOW.name).session.file_comments.add_about(subject=subject["anchor"], about=subject["about"], text=text)
-    return subject
-
-
-def comments_on(world, anchor: str) -> list[dict]:
-    return world.data_of(world.Ticket.load(CHECKOUT_FLOW.name).session.file_comments.about(subject=anchor))
-
-
-def fills_to(world, chat: str) -> list[str]:
-    """The fills sent to chat, oldest first."""
-    newest_first = world.data_of(world.Chat.load(chat).messages())
-    return [message["text"] for message in reversed(newest_first) if message["kind"] == "fill"]
 
 
 # Epic: Move Work Forward On Session Board

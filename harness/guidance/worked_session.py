@@ -150,6 +150,10 @@ class _CheckedFile(Protocol):
     def violations(self) -> Sequence[_BrokenPlace]:
         """Each place in the file a rule breaks."""
 
+    def node_holding(self, lines: object) -> object | None:
+        """The innermost node read from the file whose lines hold lines, a *Range* inside harness/chat; none when no
+        node of any practice does."""
+
 
 class _SessionFilter(Protocol):
     """The three areas a session works in: what its work changes, what uses that, and what that uses."""

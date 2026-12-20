@@ -29,7 +29,7 @@ GENERATED_IMPORT = re.compile(r"""(?:from|import|import\.meta\.glob[^(]*\()\s*\(
 # themselves (*NodeToolsets*), so a practice's new kind of node is known here the day it is declared.
 OTHER_TOOL_OBJECTS = (
     "session", "sessions", "graph", "ticket", "backlog-item", "queue", "item", "item-step", "windows", "file-manager",
-    "file-comments", "fix-sending", "failure-fix", "render", "repo", "repos", "app", "board", "bot", "chat",
+    "comments", "comment", "fix-sending", "failure-fix", "render", "repo", "repos", "app", "board", "bot", "chat",
     "chats", "stage", "pane", "pane-layout", "robot-brief", "server-health", "fidelity-progress", "format-alignment", "cdd",
 )
 # A file's extension after a name, such as ticket.py or app.tsx, which is a file, not a tool.

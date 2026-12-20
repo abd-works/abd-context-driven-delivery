@@ -1,5 +1,5 @@
 """Validate Fidelity Outputs at the server tier: the shared scenarios through the cdd tools ticket.report,
-ticket.violations, fidelity-progress.accept_violation and fidelity-progress.reopen_violation, file-comments.add_about and file-comments.send, and the validate.validate prompt, on a cdd server started on a throwaway project."""
+ticket.violations, fidelity-progress.accept_violation and fidelity-progress.reopen_violation, comments.add and comment.send, and the validate.validate prompt, on a cdd server started on a throwaway project."""
 
 from space.kanban.session_board_tiers import ServerTier
 from space.kanban.story_test import load_shared, replay

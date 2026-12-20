@@ -318,6 +318,14 @@ with description("a chat") as self:
             with it("should name that folder"):
                 expect(Chat.every()[0].folder).to(equal("C:/dev/repo-checkout-flow"))
 
+            # A chat's comments read the session its folder has open, so a check-in naming none must not lose it.
+            with context("that checks in again naming no folder"):
+                with before.each:
+                    Chat.load(CHAT).check_in(is_busy=True)
+
+                with it("should still name that folder"):
+                    expect(Chat.every()[0].folder).to(equal("C:/dev/repo-checkout-flow"))
+
         with context("with a title the app wrote into its transcript, read at a later check-in"):
             with before.each:
                 folder = self.projects / "C--dev-repo"

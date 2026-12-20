@@ -20,7 +20,6 @@ from harness.chat.file_range import LineSpan, Range
 from harness.installation.data_class import data_field, identity, language_adapter
 from harness.installation.json_file import JsonFile
 from harness.mcp.mcp_annotations import idempotent, long_call, mcp, waits_for_news
-from harness.process.whole_path import whole_path
 
 if TYPE_CHECKING:
     from harness.graph.graph import Node
@@ -682,17 +681,12 @@ class Comments:
         return {path: (read.text if read.exists else None) for path in paths for read in [files.read(path)]}
 
     def _node_on(self, selection: Range) -> Node:
-        """The innermost node whose lines hold selection, in the session's graph; refused when no node is on them."""
-        session = self.session
-        file = whole_path(session.paths.path_named(selection.path))
-        holding = [
-            node for node in session.graph.nodes()
-            if node.source is not None and node.written_files and whole_path(node.written_files[0]) == file
-            and node.source.start_line <= selection.start_line and selection.end_line <= node.source.end_line
-        ]
-        if not holding:
+        """The innermost node whose lines hold selection, as the session's graph reads selection's file; refused when no
+        node is on them."""
+        found = self.session.file(selection.path).node_holding(selection)
+        if found is None:
             raise NoNodeOnLinesError(selection.anchor)
-        return min(holding, key=lambda node: node.source.end_line - node.source.start_line)
+        return found
 
     @property
     def _file(self) -> JsonFile:

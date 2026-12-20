@@ -5,8 +5,8 @@ from expects import equal, expect
 from space.kanban.board_project_examples import open_board_project
 from space.kanban.session_board_examples import (
     CHECKOUT_FLOW_IN_SRC_CHECKOUT,
-    ORDER_CLASS_TEXT,
     ORDER_FILE,
+    ORDER_TEXT,
     ORDER_JUDGED_REPORT,
     ORDER_RULE,
     seed_checkout_flow,
@@ -27,7 +27,7 @@ with story("Mark Lines A Broken Rule Names"):
             open_board_project(self)
             seed_checkout_flow(self)
         with and_("checkout-flow's graph found *vocabulary-traces-to-source* broken on lines 12 to 14 of *order.py*"):
-            self.project.seed_file(ORDER_FILE, ORDER_CLASS_TEXT)
+            self.project.seed_file(ORDER_FILE, ORDER_TEXT)
             self.project.seed_report(CHECKOUT_FLOW, ORDER_JUDGED_REPORT)
         with when("the Person views *order.py* with Rules turned on"):
             self.opened = self.data_of(self.Ticket.load(CHECKOUT_FLOW.name).session.file(path=ORDER_FILE, rules=True))

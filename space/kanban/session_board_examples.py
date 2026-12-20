@@ -27,6 +27,7 @@ from harness.graph.saved_graph import SavedGraph, SavedNode, SavedPractice
 from harness.graph.location import Location
 from harness.graph.violation import FoundBy, FoundOn, Violation
 from space.kanban.board import Board
+from space.session.fix_sending import FixSending
 from space.repo.mock_repo import MockGit
 from space.session.spec_support.throwaway_project import ThrowawayProject
 from space.work_state import WorkState
@@ -53,7 +54,9 @@ def saved_graph(*practices: SavedPractice) -> dict:
     return SavedGraph([], {practice.name: practice for practice in practices}).document
 
 
-STORY_MAP_GRAPH = saved_graph(saved_practice("stories", "node-1", STORY_MAP_FILE, 6, ("verb-noun-format", "Name the story with a verb")))
+# The story map's story Handle Payment, on line 6, where the graph reads it.
+HANDLE_PAYMENT = "check-out-order/payment/handle-payment"
+STORY_MAP_GRAPH = saved_graph(saved_practice("stories", "node-1", STORY_MAP_FILE, 6, ("verb-noun-format", "Name the story with a verb"), node_path=HANDLE_PAYMENT))
 GRAPH_EXAMPLES = Path(__file__).resolve().parents[2] / "harness" / "graph" / "_examples" / "input"
 ENTITY_ROOT_FILE = "src/account-credentials/account-credentials.ts"
 STORY_FILE = "tests/onboard-a-customer/authenticate-user/authenticate_user.story.shared.ts"
@@ -260,11 +263,10 @@ PLACE_LINES = (
     "        if not cart.items:",
     "            raise EmptyCartError(cart.id)",
 )
-# Seed: order.py, the place lines at 12 to 14 and other code below them, so comments can sit on lines 30 and 40 too.
-ORDER_TEXT = "".join(f"{line}\n" for line in (*[f"# order line {number}" for number in range(1, 12)], *PLACE_LINES, *[f"# order line {number}" for number in range(15, 42)]))
 # Seed: order.py as code the session's graph reads class Order from, on lines 5 to 41, with its operation place on 12 to
-# 14, the lines ORDER_GRAPH places them on.
-ORDER_CLASS_TEXT = "".join(f"{line}\n" for line in (
+# 14, the lines ORDER_GRAPH places them on, and other code below them, so comments can sit on lines 30 and 40 too: a
+# comment is always on a node, so the lines it is on must be code a practice reads.
+ORDER_TEXT = "".join(f"{line}\n" for line in (
     *[f"# order line {number}" for number in range(1, 5)],
     "class Order:",
     *[f"    # order line {number}" for number in range(6, 12)],
@@ -309,8 +311,8 @@ class FileCommentExample:
 
 
 EMPTY_CART_COMMENT = FileCommentExample(ORDER_FILE, 12, 14, "\n".join(PLACE_LINES), "an empty cart should say which cart and why")
-LINE_30_COMMENT = FileCommentExample(ORDER_FILE, 30, 31, "# order line 30\n# order line 31", "name these lines")
-LINE_40_COMMENT = FileCommentExample(ORDER_FILE, 40, 41, "# order line 40\n# order line 41", "drop these lines")
+LINE_30_COMMENT = FileCommentExample(ORDER_FILE, 30, 31, "    # order line 30\n    # order line 31", "name these lines")
+LINE_40_COMMENT = FileCommentExample(ORDER_FILE, 40, 41, "    # order line 40\n    placed = False", "drop these lines")
 # Add File Or Selection To Chat Context: what order.py, and lines 12 to 14 of it, add to checkout-chat's prompt box.
 ORDER_CONTEXT_FILL = f"@{ORDER_FILE} "
 PLACE_CONTEXT_FILL = "\n".join([f"{ORDER_FILE}:12-14", *(f"> {12 + offset} | {line}" for offset, line in enumerate(PLACE_LINES))])
@@ -335,13 +337,25 @@ def seed_connected_chat(world) -> None:
     world.Ticket.load(CHECKOUT_FLOW_IN_SRC_CHECKOUT.name).assign_chat(chat=CHECKOUT_CHAT)
 
 
+def seed_commenting_chat(world, chat: str = CHECKOUT_CHAT) -> None:
+    """Seed: chat checked in from the project's folder, with checkout-flow open there, since a chat's comments read the
+    session its folder has open; and the page opened from it, so it is the chat chosen for messages, whose comments
+    every pane shows, unless another was chosen first."""
+    world.project.seed_active(CHECKOUT_FLOW_IN_SRC_CHECKOUT)
+    world.Chat.load(chat).check_in(is_busy=False, folder=str(world.project.root))
+    FixSending.load(world.project.root).open_from(chat)
+
+
 def seed_file_comments(world, *comments: FileCommentExample, sent_to: str = "") -> None:
-    """Seed: checkout-flow's file comments holding comments, each sent to the chat sent_to when it names one."""
-    file_comments = world.Ticket.load(CHECKOUT_FLOW_IN_SRC_CHECKOUT.name).session.file_comments
+    """Seed: the comments of the chat sent_to, checkout-chat when it names none, holding comments on order.py, each sent
+    to that chat when sent_to names it."""
+    chat = sent_to or CHECKOUT_CHAT
+    seed_commenting_chat(world, chat)
+    held = world.Comments.load(chat)
     for comment in comments:
-        file_comments.add(path=comment.path, start_line=comment.start_line, end_line=comment.end_line, text=comment.text)
+        held.add(practice="", path=comment.path, start_line=comment.start_line, end_line=comment.end_line, text=comment.text)
         if sent_to:
-            file_comments.send(anchor=comment.anchor, chat=sent_to)
+            world.Comment.load(chat, comment.anchor).send()
 
 
 def seed_comment_shown_in_chat(world) -> None:

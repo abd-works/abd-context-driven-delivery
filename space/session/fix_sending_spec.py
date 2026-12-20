@@ -1,5 +1,5 @@
 """FixSending: where every window's messages go, the chat chosen for them and whether each goes straight to it, which
-the guidance panel and the CDD Kanban both read and turn, and which the session's file comments are sent by. The
+the guidance panel and the CDD Kanban both read and turn, and which a chat's comments are sent by. The
 scenarios are replayed by
 story_tests/interact-with-generated-content-using-guidance-panel/send-work-to-chat/send-work-to-chat.story.domain.spec.py;
 the panel's view by space/session/app/fix-sending-view.spec.ts."""
@@ -44,7 +44,7 @@ def _world_with_comment():
 
 def _comment_sent(world) -> list[str]:
     """The kinds of message the chat holds once checkout-flow's empty-cart comment is sent to it."""
-    world.Ticket.load(CHECKOUT_FLOW.name).session.file_comments.send(anchor=EMPTY_CART_COMMENT.anchor, chat=CHECKOUT_CHAT)
+    world.Comment.load(CHECKOUT_CHAT, EMPTY_CART_COMMENT.anchor).send()
     return _kinds_queued(world)
 
 

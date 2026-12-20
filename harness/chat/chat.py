@@ -461,7 +461,8 @@ class Chat:
 
     def _check_in(self, is_busy: bool, name: str, folder: str) -> list[ChatCommand]:
         self._folder.mkdir(parents=True, exist_ok=True)
-        state: ChatCheckIn = {"name": name, "is_busy": is_busy, "seen": self.clock(), "folder": folder}
+        # A check-in naming no folder keeps the one named last: the chat's comments read the session open there.
+        state: ChatCheckIn = {"name": name, "is_busy": is_busy, "seen": self.clock(), "folder": folder or self.folder}
         self._state_file.write({**state, **self._state_file.title_state()})
         CheckIns(self._folder.parent).mark(self._folder.name, state["seen"])
         self.mailbox.finish_worked_on(is_busy)

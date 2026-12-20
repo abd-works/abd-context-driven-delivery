@@ -191,10 +191,10 @@ Requested 2026-12-02, the person: "toggle the chat send mode like we have in boa
 
 *Given* the [Files app](../../../space/guidance_panel/.context/files-app-model.md#filespage-sharedfilesfiles-pagets) was opened from *checkout-chat*
 *And* checkout-flow's file comments hold *order.py:L12-L14*, not sent
-*But* *checkout-chat* has not checked in
+*But* *checkout-chat* has stopped checking in
 *When* the Person sends the comment *order.py:L12-L14* to the chat
-*Then* a toast says *chat 'checkout-chat' is not connected: it has never checked in, so its cdd-board mod is not loaded: if the chat is open, run /reload-plugins in it*
-*And* the comment marker beside line 12 shows the comment as not sent
+*Then* a toast says *chat 'checkout-chat' is not connected*, how long ago it last checked in, and to run /reload-plugins in it if it is still open
+*And* *checkout-chat*'s comments still hold *order.py:L12-L14* as not sent
 
 #### Scenario: Send the open comments of every pane from the guidance panel
 
@@ -308,7 +308,7 @@ Increment 3 sketch, 2026-12-09: comments are their own module, kept on a node by
 *When* the Person comments *split this by payment* on it
 
 ```realization
-comments.add_on_node(SelectionPath(stories, Sell Books, Add Book To Cart), "split this by payment")
+comments.add("stories", "sell-books/fill-cart/add-book-to-cart", "split this by payment")
 ```
 
 *Then* the story carries the comment, not sent
@@ -342,16 +342,18 @@ fileComments = comments.on_file(".context/story-map.md")
 
 ## Story: Comment On Lines Of A Plain File
 
-#### Scenario: A file no practice reads takes a comment on its lines
+#### Scenario: A comment on lines of a file no practice reads is refused
 
 *Given* *README.md*, which no practice reads
 *When* the Person comments *say how to install* on lines 4 to 6
 
 ```realization
-comments.add_lines("README.md", 4, 6, "say how to install")
+comments.add("", "README.md", "say how to install", 4, 6)
+  -> NoNodeOnLinesError
 ```
 
-*Then* the comment sits on lines 4 to 6 of *README.md*, not sent
+*Then* the page says *no node of any practice is on README.md:L4-L6, so the comment was not kept*
+*And* *checkout-chat*'s comments hold none on *README.md*
 
 #### Scenario: A comment on the lines of a file a practice reads is kept on the node there
 
@@ -359,7 +361,7 @@ comments.add_lines("README.md", 4, 6, "say how to install")
 *When* the Person comments *split this by payment* on line 120
 
 ```realization
-comments.add_on_node(SelectionPath(stories, Sell Books, Add Book To Cart), "split this by payment")
+comments.add("stories", "sell-books/fill-cart/add-book-to-cart", "split this by payment")
 ```
 
 *Then* the comment is kept on the story *Add Book To Cart*
