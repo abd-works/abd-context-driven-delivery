@@ -1,0 +1,152 @@
+#  CDD guidance pattern overlay on clean_engineering. The pattern class is cdd_guidance/patterns/cdd_guidance_pattern/
+#  cdd_guidance_pattern.py (CddGuidancePattern), which builds on cdd_tool (builds_on), so a graph applies cdd_tool first
+#  and this schema refines its node types by their bare keys (is: cddDomainClass). Extend only.
+#
+#  A piece of guidance is a CDD tool whose domain class is a practice, a supplement or a pattern: what it adds to the CDD
+#  tool pattern is its document, the sections and rules read from it, the rule examples, templates and worked examples
+#  beside it, and the catalogue it is registered in. Every rule of the CDD tool pattern holds on a refined type through
+#  its base type. owns: and link: mean what they mean in cdd_tool's schema.
+
+
+cddGuidanceClass:
+  # recognised by: a cddDomainClass whose base class is, or derives from, PracticeGuidance, PracticeSupplement or Pattern
+  - is: cddDomainClass    # the Clean Engineering type this refines; it carries that type's rules too
+  - refines: cddDomainClass [1]    # link: the Clean Engineering node it types, joined by identity
+  - kind: string    # practice, supplement or pattern, from the guidance kind it subclasses
+  - baseClass: cddGuidanceKind [1]    # from cddDomainClass: narrowed, its base is a kind of guidance
+  - document: cddGuidanceDocument [1]    # owns: the {slug}.md beside it
+  - markdownValues: cddMarkdownValue [0..*]    # owns: the values its document names by a marker
+  - templates: cddGuidanceTemplate [0..*]    # owns: what an action fills to write an artifact of it
+  - examples: cddWorkedExample [0..*]    # owns: the guidance applied to real code, in its _examples/
+  - registeredIn: cddGuidanceCatalogue [1]    # link: the catalogue its package registers it in
+  where:
+    - it holds only what the code decides: its format, its folder, its markdown values and for a pattern its graph overlay; no prose
+
+
+cddGuidanceKind:
+  # recognised by: one of the classes Guidance, PracticeGuidance, PracticeSupplement and Pattern
+  - is: cddSharedBase    # the Clean Engineering type this refines; it carries that type's rules too
+  - refines: cddSharedBase [1]    # link: the Clean Engineering node it types, joined by identity
+  - sharedBy: cddGuidanceClass [1..*]    # link: the guidance classes of this kind
+  where:
+    - it is Guidance, PracticeGuidance, PracticeSupplement or Pattern, written once in harness/guidance or cdd_guidance/patterns
+
+
+cddGuidanceInstructions:
+  # recognised by: the operation instructions a guidance class inherits from Guidance
+  - is: cddAgenticInstructions    # the Clean Engineering type this refines; it carries that type's rules too
+  - refines: cddAgenticInstructions [1]    # link: the Clean Engineering node it types, joined by identity
+  - readsFrom: cddGuidanceDocument [1]    # link: the document whose sections it joins
+  where:
+    - it is Guidance.instructions, written once on Guidance and inherited by every guidance class
+
+
+cddPublishedInstructions:
+  # recognised by: the MCP tool the installer publishes from a guidance class's instructions
+  - is: cddMcpTool    # the Clean Engineering type this refines; it carries that type's rules too
+  - refines: cddMcpTool [1]    # link: the Clean Engineering node it types, joined by identity
+  where:
+    - name is the toolset's name followed by _instructions, such as cdd-tool_instructions
+
+
+cddInstructionsSkill:
+  # recognised by: the skill the installer publishes from a guidance class's instructions
+  - is: cddSkill    # the Clean Engineering type this refines; it carries that type's rules too
+  - refines: cddSkill [1]    # link: the Clean Engineering node it types, joined by identity
+  where:
+    - it is installed under the IDE's skills folder, as patterns-cdd-tool
+
+
+cddGuidanceRulesFile:
+  # recognised by: the rules file the installer writes from a guidance class's rules operation
+  - is: cddRulesFile    # the Clean Engineering type this refines; it carries that type's rules too
+  - refines: cddRulesFile [1]    # link: the Clean Engineering node it types, joined by identity
+  - holds: cddGuidanceRule [0..*]    # link: the shared rules it installs
+  where:
+    - it is installed from the document's Shared rules section, by the files its header names
+
+
+cddMarkdownValue:
+  # recognised by: a key markdown_values answers that a marker of the document names
+  - is: cddDataField    # the Clean Engineering type this refines; it carries that type's rules too
+  - refines: cddDataField [1]    # link: the Clean Engineering node it types, joined by identity
+  - namedIn: cddGuidanceDocument [1..*]    # link: the documents whose markers name it
+  where:
+    - it is a key of the class's markdown_values, named in the document as {{key}}, typed in the code alone
+
+
+cddGuidanceDocument:
+  # recognised by: the markdown file named for the guidance class's folder beside it
+  - path: "{folder}/{slug}.md"    # the file it is: a constraint, not a node
+  - belongsTo: cddGuidanceClass [1]
+  - sections: cddGuidanceSection [1..*]    # owns: its ## sections, in the order written
+  where:
+    - it has the sections Overview, Guidance and Shared rules
+
+
+cddGuidanceSection:
+  # recognised by: a ## or ### heading of the guidance document
+  - heading: string
+  - belongsTo: cddGuidanceDocument | cddGuidanceSection [1]
+  - sections: cddGuidanceSection [0..*]    # owns: its subsections
+  - rules: cddGuidanceRule [0..*]    # owns: the named bullets under it, in Shared rules and its subsections
+  where:
+    - it is named by its heading under what holds it
+
+
+cddGuidanceRule:
+  # recognised by: a bullet of the Shared rules section or a fidelity's Rules whose first words are a slug in bold code
+  - slug: string
+  - decided?: string    # checked or judged, from its marker {{decided.<rule>}}
+  - belongsTo: cddGuidanceSection [1]
+  - checkedBy: cddGraphRule [0..1]    # link: the graph rule that decides it, found by its slug
+  where:
+    - it is one bullet that starts with its slug in bold code: **`slug`** — what to do. Why.
+    - decided is given when checkedBy is
+
+
+cddGraphRule:
+  # recognised by: a class whose base class is PracticeGraphRule, in a rules/ folder of the guidance
+  - is: class    # the Clean Engineering type this refines; it carries that type's rules too
+  - refines: class [1]    # link: the Clean Engineering node it types, joined by identity
+  - slug: string
+  - requiresJudge: boolean
+  - baseClass: class [1]    # from class: narrowed to PracticeGraphRule
+  - states: cddGuidanceRule [1]    # link: the bullet whose slug it carries
+  - examples: cddRuleExample [0..*]    # owns: the failing and repaired examples beside it
+  where:
+    - slug is the slug its class declares
+
+
+cddRuleExample:
+  # recognised by: an example of the rule's spec that runs it on a failing or a repaired example
+  - failing: boolean    # true for the example the rule finds, false for the repaired one it passes
+  - belongsTo: cddGraphRule [1]
+  where:
+    - a graph rule has one failing and one repaired example, in the spec beside it
+
+
+cddGuidanceTemplate:
+  # recognised by: a file in the guidance's templates/ folder
+  - path: "{folder}/templates/{name}"    # the file it is: a constraint, not a node
+  - name: string
+  - belongsTo: cddGuidanceClass [1]
+  where:
+    - it is read by Guidance.templates and sketch_template
+
+
+cddWorkedExample:
+  # recognised by: a file in the guidance's _examples/ folder
+  - path: "{folder}/_examples/{name}"    # the file it is: a constraint, not a node
+  - name: string
+  - belongsTo: cddGuidanceClass [1]
+  where:
+    - it applies the guidance to real code, for a person to read
+
+
+cddGuidanceCatalogue:
+  # recognised by: the registry a guidance package's __init__.py registers its class with
+  - name: string
+  - registers: cddGuidanceClass [1..*]    # link: the guidance classes registered in it
+  where:
+    - it is PRACTICE_CATALOGUE for practices and supplements, or REGISTERED_PATTERNS for patterns, held once by the process
