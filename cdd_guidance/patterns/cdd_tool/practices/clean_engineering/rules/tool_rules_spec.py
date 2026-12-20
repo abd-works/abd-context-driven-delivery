@@ -21,7 +21,7 @@ _PROGRESS = {
 _SHELF = '''from harness.agent_tools.agent_tools import agent_tool, agent_toolset
 from harness.agent_tools.progress import report_progress
 from harness.installation.data_class import language_adapter
-from harness.mcp.mcp_annotations import long_call, mcp
+from harness.mcp.mcp_annotations import long_call, mcp, waits_for_news
 from store.shop.stock import Stock
 
 
@@ -45,6 +45,13 @@ class Shelf:
     @mcp
     @agent_tool
     def show(self) -> None:
+        pass
+
+    @waits_for_news
+    @long_call
+    @mcp
+    @agent_tool
+    def show_after(self, version: int) -> None:
         pass
 '''
 _STOCK = "class Stock:\n    def remove(self) -> None:\n        pass\n"
@@ -128,6 +135,9 @@ with description("the CDD tool's rules on the code") as self:
         with it("should pass a long call that reports through the operation it calls"):
             expect(_hits(self.repaired, "report-progress-on-long-calls")).to(be_empty)
 
+        with it("should pass a long call that only holds its call open to wait for news, which has no steps to report"):
+            expect(" ".join(_hits(self.faulty, "report-progress-on-long-calls"))).not_to(contain("show_after"))
+
         with it("should be checked"):
             expect(BY_SLUG["report-progress-on-long-calls"].requires_judge).to(equal(False))
 
@@ -170,7 +180,7 @@ with description("the CDD tool's rules on the code") as self:
             expect(_hits(self.repaired, "fail-loud-on-mcp")).to(be_empty)
 
     with context("calls-answer-in-ten-seconds, judged"):
-        with it("should list each operation allowed a long call, and no other"):
+        with it("should list each operation allowed a long call, and no held wait for news, which is long by its nature"):
             expect(_hits(self.repaired, "calls-answer-in-ten-seconds")).to(equal([
                 "`restock` is annotated @long_call, so it may take ten minutes; read whether its work takes minutes by its nature."
             ]))

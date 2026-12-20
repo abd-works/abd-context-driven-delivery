@@ -114,6 +114,7 @@ cddAgenticOperation:
   - name: string
   - annotations: cddAnnotation [1..*]    # link: the CDD annotation of each annotation its Clean Engineering node is annotatedWith, in the order its decorators are written
   - longCall?: boolean
+  - waitsForNews?: boolean
   - belongsTo: cddDomainClass | cddSharedBase [1]    # from the base type: narrowed, what holds it must be this type
   - publishes: cddMcpTool | cddSkill | cddCommand | cddHook [0..*]    # owns: publishing, what the installer publishes from this
   - returns: cddDomainClass | class [0..1]    # what the operation answers
@@ -122,6 +123,7 @@ cddAgenticOperation:
     - annotations lists each annotation written on it, such as @mcp, @agent_tool, @edits, @long_call; what each use wrote, its arguments and keywords, stays in the annotations fact of the operation Clean Engineering read
     - an operation annotated @agent_tool and not @mcp is served by no server; without @agent_tool it is plain Python
     - changes is each data field @edits names; an operation that names none is offered as a form
+    - waitsForNews is true for an operation annotated @waits_for_news, which only holds its call open until something changes, such as a page's long-poll; it has no steps to report and is long by its nature
   rules:
     - tool-stays-thin
     - calls-answer-in-ten-seconds

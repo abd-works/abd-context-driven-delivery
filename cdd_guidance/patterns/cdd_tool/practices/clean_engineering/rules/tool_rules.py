@@ -54,13 +54,14 @@ def _where(operation: Node) -> str:
 
 
 class ReportProgressOnLongCalls(PracticeGraphRule):
-    """A long operation with no news looks the same as one that has stopped."""
+    """A long operation with no news looks the same as one that has stopped. An operation annotated @waits_for_news only
+    holds its call open until something changes, so it has no steps to report and is left out."""
 
     slug = "report-progress-on-long-calls"
     node_types = ("CddAgenticOperation",)
 
     def check(self, node: Node, context: RuleCheckContext) -> list[Finding]:
-        if not node.get_fact("longCall"):
+        if not node.get_fact("longCall") or node.get_fact("waitsForNews"):
             return []
         read = refined(node, context)
         if read is None or self._reports(read, context):
@@ -201,14 +202,15 @@ class EditsGoThroughOperations(PracticeGraphRule):
 class CallsAnswerInTenSeconds(PracticeGraphRule):
     """A call that stops somebody's work is a failure even when it ends well. How long each call takes is measured by the
     cdd server (``~/.cdd/server.log``); the graph lists the operations allowed to take longer, for a judge to read
-    whether each takes minutes by its nature."""
+    whether each takes minutes by its nature. A held wait for news (@waits_for_news) is long by its nature and is not
+    listed."""
 
     slug = "calls-answer-in-ten-seconds"
     node_types = ("CddAgenticOperation",)
     requires_judge = True
 
     def check(self, node: Node, context: RuleCheckContext) -> list[Finding]:
-        if not node.get_fact("longCall"):
+        if not node.get_fact("longCall") or node.get_fact("waitsForNews"):
             return []
         return [Finding(node, f"`{node.name}` is annotated @long_call, so it may take ten minutes; read whether its work takes minutes by its nature.", candidate=True)]
 

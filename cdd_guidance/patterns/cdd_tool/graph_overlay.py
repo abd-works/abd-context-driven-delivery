@@ -193,7 +193,7 @@ class ToolTyping:
                 continue
             annotated = _names(member)
             kind = "CddAgenticInstructions" if "agent_instructions" in annotated else "CddAgenticOperation"
-            facts = {"longCall": "long_call" in annotated} if kind == "CddAgenticOperation" else {}
+            facts = {"longCall": "long_call" in annotated, "waitsForNews": "waits_for_news" in annotated} if kind == "CddAgenticOperation" else {}
             operation = self.typed(kind, member, facts)
             self._own("operations", typed, operation)
             self._annotations(member, operation)
