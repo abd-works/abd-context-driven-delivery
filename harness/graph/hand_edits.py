@@ -229,7 +229,7 @@ class HandEditsFound:
         gone = [node for node in before if node.path not in after_paths]
         new = [node for node in after if node.path not in before_paths]
         if not gone and not new:
-            self._kept_paths_compared(file, before, after)
+            self._kept_paths_compared(file, key, before, after)
             return
         if _named_otherwise(before, after):
             self._told(file, key, gone, new)
@@ -247,12 +247,23 @@ class HandEditsFound:
             return
         self._told(file, key, gone, new)
 
-    def _kept_paths_compared(self, file: str, before: list[NodeHeld], after: list[NodeHeld]) -> None:
+    def _kept_paths_compared(self, file: str, key: tuple[str, str], before: list[NodeHeld], after: list[NodeHeld]) -> None:
         """Find what changed among siblings that keep every path, each list in the order of its lines: a node whose name
         changed at its path is renamed, as a step whose text changed, and the nodes not in the longest run kept in
-        their order, which ends at the last sibling, are moved, each before the sibling it now stands before."""
-        names = {node.path: node.name for node in before}
-        self.renames.extend(HandRename(file, replace(node, name=names[node.path]), node) for node in after if names[node.path] != node.name)
+        their order, which ends at the last sibling, are moved, each before the sibling it now stands before. Siblings
+        sharing one path, as a member and its private twin do (``_check_in`` and ``check_in`` at ``.../check-in``), are
+        told apart by their names: the same names at that path are no change, other names there are told, since their
+        path cannot say which was renamed. Compared by path alone, an unchanged pair was logged as a rename of one to
+        the other (card 39467bf3015e)."""
+        names_before, names_after = _names_at(before), _names_at(after)
+        shared = [path for path, names in names_before.items() if len(names) > 1 or len(names_after[path]) > 1]
+        if any(sorted(names_before[path]) != sorted(names_after[path]) for path in shared):
+            self._told(file, key, [node for node in before if node.path in shared], [node for node in after if node.path in shared])
+            return
+        self.renames.extend(HandRename(file, replace(node, name=names_before[node.path][0]), node) for node in after if node.path not in shared and names_before[node.path][0] != node.name)
+        # Siblings sharing a path are left out of the moves: a move names the sibling it goes before by its path, which
+        # says neither of them, so a swap of the pair was a node moved before itself.
+        before, after = [node for node in before if node.path not in shared], [node for node in after if node.path not in shared]
         order = [node.path for node in before]
         if order == [node.path for node in after]:
             return
@@ -271,10 +282,18 @@ class HandEditsFound:
 
 
 def _named_otherwise(before: list[NodeHeld], after: list[NodeHeld]) -> bool:
-    """Whether a node after holds a path a node before held under another name: a node whose path its place gives, as a
-    step's does, shows a node put before it so, which no add or removal alone tells."""
-    names = {node.path: node.name for node in before}
-    return any(names.get(node.path, node.name) != node.name for node in after)
+    """Whether a node after holds a path a node before held under another name, and none under its own: a node whose
+    path its place gives, as a step's does, shows a node put before it so, which no add or removal alone tells."""
+    names = _names_at(before)
+    return any(node.path in names and node.name not in names[node.path] for node in after)
+
+
+def _names_at(nodes: list[NodeHeld]) -> dict[str, list[str]]:
+    """The names nodes hold at each path, in the order of their lines: more than one where siblings share a path."""
+    names: dict[str, list[str]] = {}
+    for node in nodes:
+        names.setdefault(node.path, []).append(node.name)
+    return names
 
 
 def _kept_in_order(places: list[int]) -> set[int]:

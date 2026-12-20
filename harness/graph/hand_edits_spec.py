@@ -9,6 +9,7 @@ from cdd_guidance.practices.clean_engineering.model.class_facts_spec_support imp
 from cdd_guidance.practices.clean_engineering.model.edited_project_spec_support import EditedProject, projects_closed
 from cdd_guidance.practices.stories.model.fixtures.edited_bookshop import JAVASCRIPT, MAP, ONE_BOOK, OPENED, PYTHON, SCENARIOS, STORY, TYPESCRIPT, Shop
 from harness.graph.change_log import ChangeSource
+from harness.graph.hand_edits import HandEditsFound, NodeHeld
 
 
 def _renamed_by_hand(shop: Shop, old: str, new: str) -> str:
@@ -21,6 +22,22 @@ def _renamed_by_hand(shop: Shop, old: str, new: str) -> str:
 def _moved(*files: str) -> list[str]:
     """Each of files in the folder a rename of Add Book To Cart to Put Book In Cart moves its story tests to."""
     return [file.replace("/add-book-to-cart/", "/put-book-in-cart/") for file in files]
+
+
+with description("a class holding a private and a public member of one path, read again after a hand edit beside them"):
+    # A member's path drops its leading underscore, so _check_in and check_in share harness/chat/chat/check-in; compared
+    # by path alone, the unchanged pair was logged as a rename of one to the other, written into the code and the card
+    # (changes 5690 and 5691, issue 306, card 39467bf3015e).
+    with before.all:
+        def member(name: str, line: int) -> NodeHeld:
+            return NodeHeld("clean_engineering", "Operation", "harness/chat/chat/check-in", name, line)
+
+        found = HandEditsFound()
+        found.compare("harness/chat/chat.py", [member("_check_in", 10), member("check_in", 20)], [member("_check_in", 11), member("check_in", 21)])
+        self.found = found
+
+    with it("should find no hand edit"):
+        expect(self.found.said).to(equal([]))
 
 
 with description("a hand edit found as the graph reads a file again") as self:
