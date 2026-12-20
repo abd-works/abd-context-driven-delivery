@@ -2,6 +2,7 @@
 
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 _foreign = str(
@@ -258,8 +259,8 @@ with description("a guidance action"):
 
             self.ux = Ux()
             # The session's graph holds every practice, switched on or off, so its practices are every one it has.
-            every = {"stories": SimpleNamespace(guidance=Stories()), "ux": SimpleNamespace(guidance=self.ux)}
-            session = SimpleNamespace(name="sign-up", practices=every, own_practices=every, overlays=[], graph=None)
+            every = [SimpleNamespace(name="stories", guidance=Stories()), SimpleNamespace(name="ux", guidance=self.ux)]
+            session = SimpleNamespace(name="sign-up", practices=SimpleNamespace(every=every), overlays=[], graph=None)
             self.action = GuidanceAction(session)
 
         with it("should work on the slug of a fidelity of the practice switched off, sent alone, at that fidelity"):
@@ -696,8 +697,7 @@ class _SessionWithGraph:
 
     def __init__(self) -> None:
         self.graph = _RecordingGraph()
-        self.practices: dict = {}
-        self.own_practices: dict = {}
+        self.practices = SimpleNamespace(every=[])
 
 
 with description("an action started inside another that wrote files"):
@@ -778,7 +778,7 @@ with description("a fidelity's actions"):
         self.project = _project()
         _open_session(self.project, "alpha")
         self.session = Sessions(self.project).current()
-        self.fidelity = self.session.practice("stories").guidance.fidelities["story_map"]
+        self.fidelity = self.session.practices["stories"].guidance.fidelities["story_map"]
 
     with it("should list each action that works on a guidance"):
         expect(self.fidelity.actions.names).to(contain("generate", "validate", "render"))

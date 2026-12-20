@@ -153,13 +153,13 @@ with description("a board") as self:
             from space.session import Sessions
 
             # Its own practices, which read no graph: the session's instance is the same one its graph holds.
-            stories = Sessions(self.project).current().own_practices["stories"].guidance
+            stories = next(practice for practice in Sessions(self.project).current().practices.every if practice.name == "stories").guidance
             expect(self.board.catalogued_practices.of(type(stories)).practice).to(be(self.board.practices[0]))
 
         with it("should hold practices of its own, not the ones a session works with"):
             from space.session import Sessions
 
-            expect(Sessions(self.project).current().own_practices["stories"].guidance).not_to(be(self.board.practices[0]))
+            expect(next(practice for practice in Sessions(self.project).current().practices.every if practice.name == "stories").guidance).not_to(be(self.board.practices[0]))
 
     # (S) Person --> Open Board
     with context("of a project named by a folder inside its checkout"):
@@ -957,8 +957,8 @@ with description("a ticket") as self:
         with before.each:
             self.ticket = ticket_with(every_action("stories", "Stories", "story_map"))
             # Turned off through the session's own practices, which opens no graph: the state is the session's record.
-            self.ticket.session.own_practices["ddd"].enable(False)
-            self.ticket.session.own_practices["ux"].enable(False)
+            next(practice for practice in self.ticket.session.practices.every if practice.name == "ddd").enable(False)
+            next(practice for practice in self.ticket.session.practices.every if practice.name == "ux").enable(False)
 
         with it("should be done with the one practice it works on"):
             expect(self.ticket.is_done).to(be_true)

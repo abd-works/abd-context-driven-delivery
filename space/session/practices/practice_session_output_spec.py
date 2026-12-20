@@ -33,7 +33,7 @@ with description("where a practice writes in a session") as self:
 
     with before.each:
         self.refund = RefundOrderSession()
-        self.stories = self.refund.session.practice("stories")
+        self.stories = self.refund.session.practices["stories"]
 
     with after.each:
         self.refund.close()
@@ -184,7 +184,7 @@ with description("a fidelity's chosen formats in a session") as self:
     with context("of a practice switched off"):
         with before.each:
             self.refund = RefundOrderSession()
-            self.refund.session.practice("ux").enable(False)
+            self.refund.session.practices["ux"].enable(False)
             self.ia = self.refund.output("ux", "ia")
 
         with after.each:

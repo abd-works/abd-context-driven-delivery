@@ -47,7 +47,7 @@ TOOLSETS = (
     "space.kanban.ticket:FidelityProgress",
     "space.session.session:Session",
     "space.session.sessions:Sessions",
-    "space.session.practices.practice_session_output:PracticeSessionOutput",
+    "space.session.practices.practice_session_output:Practice",
     "space.session.files.file_comments:FileComments",
     "harness.chat.chat:Chat",
     "space.kanban.backlog_item:BacklogItem",
@@ -362,7 +362,7 @@ class FidelityProgressHandle:
 
 class SessionHandle:
     """A ticket's session. Each operation is the session tool of its name, called with the session's file; its
-    practices are each practice-session-output's tools, called with the session's file and the practice's name."""
+    practices are each practice's tools, called with the session's file and the practice's name."""
 
     def __init__(self, cdd: CddTools, ticket: TicketHandle) -> None:
         self._cdd = cdd
@@ -375,16 +375,13 @@ class SessionHandle:
         """The tool's operation called with the session's file."""
         return self._cdd.call(f"{tool}.{operation}", session=self.data()["session_file"], **arguments)
 
-    def practice(self, name: str) -> PracticeHandle:
-        return PracticeHandle(self, name)
-
     @property
     def file_comments(self) -> FileCommentsHandle:
         return FileCommentsHandle(self)
 
     @property
-    def practices(self) -> dict[str, PracticeHandle]:
-        return {name: PracticeHandle(self, name) for name in self.data()["practices"]}
+    def practices(self) -> PracticesHandle:
+        return PracticesHandle(self)
 
     def __getattr__(self, operation: str) -> Any:
         if operation.startswith("_"):
@@ -392,22 +389,36 @@ class SessionHandle:
         return lambda **arguments: _handle_of(self._cdd, self.call("session", operation, **arguments))
 
 
+class PracticesHandle:
+    """A ticket's session's practices: every one the session sends, and one found by its key."""
+
+    def __init__(self, session: SessionHandle) -> None:
+        self._session = session
+
+    @property
+    def every(self) -> list[PracticeHandle]:
+        return [PracticeHandle(self._session, sent["name"]) for sent in self._session.data()["practices"]["every"]]
+
+    def __getitem__(self, key: str) -> PracticeHandle:
+        return PracticeHandle(self._session, key)
+
+
 class PracticeHandle:
-    """One practice in a ticket's session: its practice-session-output tools, such as enable."""
+    """One practice in a ticket's session: its practice tools, such as enable."""
 
     def __init__(self, session: SessionHandle, name: str) -> None:
         self._session = session
         self.name = name
 
     def data(self) -> dict:
-        return self._session.data()["practices"][self.name]
+        return next(sent for sent in self._session.data()["practices"]["every"] if sent["name"] == self.name)
 
     def __getattr__(self, operation: str) -> Any:
         if operation.startswith("_"):
             raise AttributeError(operation)
 
         def called(**arguments: Any) -> Any:
-            self._session.call("practice-session-output", operation, practice=self.name, **arguments)
+            self._session.call("practice", operation, practice=self.name, **arguments)
             return self
 
         return called

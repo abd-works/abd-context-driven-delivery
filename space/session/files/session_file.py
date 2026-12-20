@@ -338,7 +338,7 @@ class SessionFile:
     def _fold_kinds(self) -> dict[str, FoldKind]:
         """The node types a file folds on, as each practice's reading names them: its classes fold whole, its operations
         and properties as a block."""
-        readings = [output.guidance.reading for output in self._session.session_practices.every.values()]
+        readings = [output.guidance.reading for output in self._session.practices.every]
         members: dict[str, FoldKind] = {kind: "block" for reading in readings for kind in reading.member_types}
         return {**members, **{kind: "class" for reading in readings for kind in reading.class_types}}
 
@@ -480,7 +480,7 @@ class SessionFile:
     def _guidance_stating(self, violation: Violation) -> str:
         """The slug of the guidance that states the rule violation breaks, of the session's practice that checks it;
         none for a practice the session does not hold."""
-        output = self._session.session_practices.every.get(violation.practice)
+        output = next((practice for practice in self._session.practices.every if practice.name == violation.practice), None)
         return output.guidance.guidance_stating(violation.rule).slug if output is not None else ""
 
     def range(self, start_line: int, end_line: int) -> Range:
@@ -534,7 +534,7 @@ class SessionFile:
     def _latest_judged_reports(self) -> list:
         """The latest report each fidelity of the session's practices holds a judgment in; a newer one not judged yet
         leaves the judgment before it standing."""
-        outputs = (output for practice in self._session.session_practices.every.values() for output in practice.fidelity_outputs)
+        outputs = (output for practice in self._session.practices.every for output in practice.fidelity_outputs)
         latest = (next((report for report in reversed(output.validation_reports.listed()) if report.is_judged), None) for output in outputs)
         return [report for report in latest if report is not None]
 

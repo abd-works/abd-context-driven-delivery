@@ -1,4 +1,4 @@
-import { PracticeSessionOutputClientGenerated } from '@cdd/space/session/practices/practice-session-output'
+import { PracticeClientGenerated } from '@cdd/space/session/practices/practice'
 
 import type { BoardPage } from '../board/board-page'
 import type { TicketClient } from './ticket-client'
@@ -11,13 +11,18 @@ export class TicketPractices {
     private readonly page: BoardPage,
   ) {}
 
-  client(practice: string): PracticeSessionOutputClientGenerated {
-    return new PracticeSessionOutputClientGenerated(this.ticket.client.api, this.ticket.client.session.practices[practice] ?? null)
+  client(practice: string): PracticeClientGenerated {
+    return new PracticeClientGenerated(this.ticket.client.api, this.sent(practice))
   }
 
   // Python sends every practice of the ticket's session with whether it works on it.
   isOn(practice: string): boolean {
-    return this.ticket.client.session.practices[practice]?.enabled === true
+    return this.sent(practice)?.enabled === true
+  }
+
+  // The practice whose key is practice, as Python sent it among the session's practices; null when it sent none.
+  private sent(practice: string) {
+    return this.ticket.client.session.practices.every.find(each => each.name === practice) ?? null
   }
 
   async enable(practice: string, isEnabled: boolean): Promise<boolean> {

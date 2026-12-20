@@ -31,8 +31,8 @@ def _session_with_desk():
     (repo / DESK_FILE).write_text(DESK_TEXT, encoding="utf-8")
     Sessions(repo).switch("page-reads", repo / "work", create=True)
     session = Sessions(repo).current()
-    for key, practice in session.own_practices.items():
-        if key != "clean_engineering":
+    for practice in session.practices.every:
+        if practice.name != "clean_engineering":
             practice.enable(False)
     session.guidance.select(["implementation"], None, None)
     return session

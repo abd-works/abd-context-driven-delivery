@@ -88,7 +88,7 @@ class CalloutAlignment:
         """Each link whose target is not there, each callout no edge matches, and each edge between a markdown file and
         another document or code file that no callout shows from either end. No files, or a session working on no
         practice, answer none, since no practice reads the files."""
-        if not self._files or not self._session.session_practices.working:
+        if not self._files or not self._session.practices.working:
             return []
         self._read_graph()
         self._callouts = {file: self._callouts_of(file) for file in self._files if self._holds_links(file)}
@@ -103,7 +103,7 @@ class CalloutAlignment:
         session.session_graph.current(self._call)
         graph = session.graph
         given = Filter(graph, {"paths": self._files})
-        working = session.session_practices.working
+        working = session.practices.working
         practices = [practice for key, practice in SavedGraph.from_graph(graph).practices.items() if key in working]
         nodes: dict[str, PlacedNode] = {}
         for practice in practices:

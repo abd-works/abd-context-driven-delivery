@@ -27,7 +27,7 @@ class ListingServer implements CddApi {
   private logAsked = 0
 
   async post<Result>(path: string): Promise<Result | null> {
-    if (path.startsWith('/session/') && path.endsWith('/show')) return { practices: {} } as Result
+    if (path.startsWith('/session/') && path.endsWith('/show')) return { practices: { every: [] } } as Result
     if (path.endsWith('/listed-files')) return (this.answersNoList ? null : { files: [entry(ORDER), entry(STORY_MAP)], hidden_by_formats: [] }) as Result | null
     if (path.endsWith('/guidance-selection')) return { version: 1, fidelities: ['stories-story-map'], stages: [], practices: [], formats: [] } as Result
     // The change log, which no edit moves: where it stands, then a call held open, as the server holds it.

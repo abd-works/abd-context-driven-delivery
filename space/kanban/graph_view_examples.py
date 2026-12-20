@@ -254,7 +254,7 @@ def seed_story_map_drawing(world) -> None:
     the map the session's knowledge graph holds of the markdown."""
     from harness.guidance.practice_formats import RenderRequest
 
-    stories = session_of(world).practice("stories").guidance
+    stories = session_of(world).practices["stories"].guidance
     story_map = next(fidelity for fidelity in stories.fidelities if fidelity.name == "story_map")
     world.project.seed_file(STORY_MAP_DRAWIO, RenderRequest.from_files(story_map, "drawio", [STORY_MAP], "markdown").render().content)
 

@@ -1896,7 +1896,7 @@ with description("a story map edited through its tools") as self:
                 self.project = _sliced_project()
                 drawing = self.project.root / ".context" / "thin-slice.drawio"
                 stories = Stories(fidelity="story_map")
-                stories.work_in(Sessions(self.project.root).named("checkout-flow").practice("stories"))
+                stories.work_in(Sessions(self.project.root).named("checkout-flow").practices["stories"])
                 drawing.write_text(stories.fidelities.current.render_files("drawio", [str(self.project.root / THIN_SLICE_FILE)], "markdown").content, encoding="utf-8")
                 self.project.refreshed([drawing, self.project.root / THIN_SLICE_FILE])
                 self.by_hand = self.project.text(THIN_SLICE_FILE)

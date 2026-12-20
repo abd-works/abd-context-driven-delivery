@@ -99,8 +99,8 @@ def _session_with_code():
     (repo / BOARD_FILE).write_text(BOARD_TEXT, encoding="utf-8")
     Sessions(repo).switch("checkout-flow", repo / "work", create=True)
     session = Sessions(repo).current()
-    for key, practice in session.own_practices.items():
-        if key != "clean_engineering":
+    for practice in session.practices.every:
+        if practice.name != "clean_engineering":
             practice.enable(False)
     session.guidance.select(["implementation"], None, None)
     return session
@@ -130,7 +130,7 @@ def _waited_until(condition) -> None:
 
 def _fidelity_named(session, name: str):
     """The fidelity called name of Clean Engineering as session has it."""
-    return next(fidelity for fidelity in session.practice("clean_engineering").guidance.fidelities if fidelity.name == name)
+    return next(fidelity for fidelity in session.practices["clean_engineering"].guidance.fidelities if fidelity.name == name)
 
 
 def _session_of_its_own(example) -> None:
@@ -391,8 +391,8 @@ with description("a session's graph"):
             root = Path(session.checkout.root)
             (root / f"work/{STORY_MAP}").parent.mkdir(parents=True, exist_ok=True)
             (root / f"work/{STORY_MAP}").write_text(STORY_MAP_TEXT, encoding="utf-8")
-            session.own_practices["stories"].enable(True)
-            session.own_practices["clean_engineering"].enable(False)
+            next(practice for practice in session.practices.every if practice.name == "stories").enable(True)
+            next(practice for practice in session.practices.every if practice.name == "clean_engineering").enable(False)
             paths = [f"work/{STORY_MAP}"]
             sub_epic = _entry_opened_on(session, session.graph_trees().trees, "Remove Tickets", "knowledge-graph")
             session.graph_branch(sub_epic.node.node_id, opened_on="knowledge-graph")
@@ -657,10 +657,10 @@ with description("a session's graph"):
                 sessions.switch(name, root, create=True, call=call)
                 setattr(self, f"{name}_call", call)
             self.desk, self.bench = sessions.current(self.desk_call), sessions.current(self.bench_call)
-            self.desk.practice("stories").enable(False)
-            self.bench.practice("stories").enable(True)
-            self.bench.practice("clean_engineering").of_fidelity(_fidelity_named(self.bench, "modules")).choose_format("claude_artifact", True)
-            self.desk.practice("clean_engineering").of_fidelity(_fidelity_named(self.desk, "modules")).choose_format("claude_artifact", False)
+            self.desk.practices["stories"].enable(False)
+            self.bench.practices["stories"].enable(True)
+            self.bench.practices["clean_engineering"].of_fidelity(_fidelity_named(self.bench, "modules")).choose_format("claude_artifact", True)
+            self.desk.practices["clean_engineering"].of_fidelity(_fidelity_named(self.desk, "modules")).choose_format("claude_artifact", False)
             self.graph = self.desk.session_graph.graph
             self.bench_graph = self.bench.session_graph.graph
             modules = _fidelity_named(self.desk, "modules")
@@ -670,7 +670,7 @@ with description("a session's graph"):
                 self.desk_formats = list(modules.session_output.chosen_formats)
             self.desk_shows = self.desk.session_graph.viewed([TICKET_FILE])["practices"]
             self.bench_shows = self.bench.session_graph.viewed([TICKET_FILE])["practices"]
-            self.bench_reads_in = self.bench.practice("clean_engineering").guidance.reading.graph
+            self.bench_reads_in = self.bench.practices["clean_engineering"].guidance.reading.graph
             later = time.monotonic() + IDLE_GRAPH_SECONDS + 1
             self.desk.session_graph.let_go_when_idle(later)
             self.made_after_let_go = self.desk.session_graph.made
@@ -1032,7 +1032,7 @@ with description("a session's graph"):
     with context("asked for the trees again once the graph is current"):
         with context("with another practice switched on"):
             with before.all:
-                switched_on = lambda session: session.own_practices["stories"].enable(True) and session.graph_trees()
+                switched_on = lambda session: next(practice for practice in session.practices.every if practice.name == "stories").enable(True) and session.graph_trees()
                 self.builds, _ = _builds_after(switched_on)
 
             with it("should build nothing"):
@@ -1116,8 +1116,8 @@ with description("a session's graph"):
             root = Path(self.session.checkout.root)
             (root / f"work/{STORY_MAP}").parent.mkdir(parents=True, exist_ok=True)
             (root / f"work/{STORY_MAP}").write_text(STORY_MAP_TEXT, encoding="utf-8")
-            self.session.own_practices["stories"].enable(True)
-            self.session.own_practices["clean_engineering"].enable(False)
+            next(practice for practice in self.session.practices.every if practice.name == "stories").enable(True)
+            next(practice for practice in self.session.practices.every if practice.name == "clean_engineering").enable(False)
             self.answer = self.session.graph_trees()
             self.read = [path for path in (TICKET_FILE, BOARD_FILE) if self.session.graph.reads.has_read(root / path)]
 
@@ -1137,8 +1137,8 @@ with description("a session's graph"):
             root = Path(self.session.checkout.root)
             (root / f"work/{STORY_MAP}").parent.mkdir(parents=True, exist_ok=True)
             (root / f"work/{STORY_MAP}").write_text(STORY_MAP_TEXT, encoding="utf-8")
-            self.session.own_practices["stories"].enable(True)
-            self.session.own_practices["clean_engineering"].enable(False)
+            next(practice for practice in self.session.practices.every if practice.name == "stories").enable(True)
+            next(practice for practice in self.session.practices.every if practice.name == "clean_engineering").enable(False)
             paths = [f"work/{STORY_MAP}", TICKET_FILE, BOARD_FILE]
             self.session.graph_trees()
             self.session.graph.save_json()
@@ -1172,8 +1172,8 @@ with description("a session's graph"):
             for path, text in texts:
                 (root / path).parent.mkdir(parents=True, exist_ok=True)
                 (root / path).write_text(text, encoding="utf-8")
-            self.session.own_practices["stories"].enable(True)
-            self.session.own_practices["clean_engineering"].enable(False)
+            next(practice for practice in self.session.practices.every if practice.name == "stories").enable(True)
+            next(practice for practice in self.session.practices.every if practice.name == "clean_engineering").enable(False)
             self.session.guidance.select(["discovery", "specification"], None, None)
             paths = [path for path, _ in texts]
             story = _entry_named(self.session, self.session.graph_trees().trees, "Delete Ticket")
@@ -1202,8 +1202,8 @@ with description("a session's graph"):
             for path, text in zip(paths, (STORY_MAP_TEXT, SCENARIOS_TEXT)):
                 (root / path).parent.mkdir(parents=True, exist_ok=True)
                 (root / path).write_text(text, encoding="utf-8")
-            self.session.own_practices["stories"].enable(True)
-            self.session.own_practices["clean_engineering"].enable(False)
+            next(practice for practice in self.session.practices.every if practice.name == "stories").enable(True)
+            next(practice for practice in self.session.practices.every if practice.name == "clean_engineering").enable(False)
             self.session.guidance.select(["discovery", "specification"], None, None)
             story = _entry_named(self.session, self.session.graph_trees().trees, "Delete Ticket")
             self.source = self.session.graph_source(story.node.node_id)
@@ -1232,7 +1232,7 @@ with description("a session's graph"):
             for path, text in ((f"work/{STORY_MAP}", STORY_MAP_TEXT), (scenarios, SCENARIOS_TEXT)):
                 (root / path).parent.mkdir(parents=True, exist_ok=True)
                 (root / path).write_text(text, encoding="utf-8")
-            self.session.own_practices["stories"].enable(True)
+            next(practice for practice in self.session.practices.every if practice.name == "stories").enable(True)
             self.session.guidance.select(["specification", "implementation"], None, None)
             self.session.graph_trees()
             self.scenarios_read = self.session.graph.reads.has_read(root / scenarios)
@@ -1246,7 +1246,7 @@ with description("a session's graph"):
     with context("asked for the trees with every practice turned off"):
         with before.all:
             _session_of_its_own(self)
-            self.session.own_practices["clean_engineering"].enable(False)
+            next(practice for practice in self.session.practices.every if practice.name == "clean_engineering").enable(False)
 
         with after.all:
             self.home.close()

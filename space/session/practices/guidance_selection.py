@@ -32,7 +32,7 @@ if TYPE_CHECKING:
     from harness.agent_tools.tool_call import ToolCall
     from harness.guidance.guidance import FidelityGuidance
     from space.session.files.session_files import UncommittedFiles
-    from space.session.practices.practice_session_output import PracticeSessionOutput
+    from space.session.practices.practice_session_output import Practice
     from space.session.session import Session
 
 # How long a page's waiting read of the guidance selection waits for a change before answering it unchanged, and how
@@ -108,7 +108,7 @@ class PracticeSelection:
     """One practice, selected or not: selected is the session working on it, so its fidelities of the stages selected
     show and are acted on."""
 
-    def __init__(self, output: PracticeSessionOutput, selection: GuidanceSelection) -> None:
+    def __init__(self, output: Practice, selection: GuidanceSelection) -> None:
         self._output = output
         self._selection = selection
 
@@ -853,8 +853,8 @@ class GuidanceSelection:
         return self._session.record.fields.guidance.chips
 
     @property
-    def _outputs(self) -> list[PracticeSessionOutput]:
-        return list(self._session.own_practices.values())
+    def _outputs(self) -> list[Practice]:
+        return list(self._session.practices.every)
 
 
 class ViolationsReport:
@@ -958,7 +958,7 @@ class ViolationsReport:
         return {rule.slug for rule in collection.rules if rule.is_on or not collection.is_on}
 
     def _paths_of(self, fidelity: str) -> list[str]:
-        output = self._session.own_practices.get(self._practice)
+        output = next((practice for practice in self._session.practices.every if practice.name == self._practice), None)
         if output is None:
             return []
         guidance = self._session.guidance

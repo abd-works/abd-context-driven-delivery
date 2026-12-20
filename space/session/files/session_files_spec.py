@@ -359,7 +359,7 @@ with description("the files each fidelity of a session holds") as self:
         session = _working_in(self.project, self.project)
         self.files = session.session_files
         self.files._session = SimpleNamespace(
-            own_practices=self.practices, work_root=self.project, record=session.record, repo=session.repo,
+            practices=SimpleNamespace(every=list(self.practices.values())), work_root=self.project, record=session.record, repo=session.repo,
             session_graph=SimpleNamespace(node_counter=lambda: 1, graph=self.graph),
         )
         self.held(), self.held()

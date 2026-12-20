@@ -508,7 +508,7 @@ class WorkList:
         if self._practices is None:
             session = self._session
             self._practices = (
-                PracticeSet(output.guidance for output in session.own_practices.values()) if session is not None else PRACTICE_CATALOGUE.create_all()
+                PracticeSet(output.guidance for output in session.practices.every) if session is not None else PRACTICE_CATALOGUE.create_all()
             )
         return self._practices
 
@@ -926,11 +926,11 @@ class GuidanceAction:
         return self.work.listed()
 
     def session_practice(self, practice: WorkedGuidance) -> Any:
-        """What practice, one of this action's practices, has in the session it works in (its PracticeSessionOutput);
+        """What practice, one of this action's practices, has in the session it works in (its Practice);
         none when the action works in no session or practice is no practice of the session."""
         if self._session is None:
             return None
-        return next((output for output in self._session.practices.values() if output.guidance is practice), None)
+        return next((output for output in self._session.practices.every if output.guidance is practice), None)
 
     def _worked_fidelities(self) -> list[Any]:
         """What the fidelity this action works at on each listed practice has in this action's session (its

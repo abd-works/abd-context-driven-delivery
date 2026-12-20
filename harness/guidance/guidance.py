@@ -595,7 +595,7 @@ class PracticeGuidance(Guidance):
         return [fidelity.slug for fidelity in self.fidelities]
 
     def work_in(self, session_output: PracticeOutput) -> None:
-        """Work in the session that session_output, this practice's PracticeSessionOutput, belongs to: the practice
+        """Work in the session that session_output, this practice's Practice, belongs to: the practice
         knows that session, and each of its fidelities is given what it has there, so it answers its outputs, files and
         reports itself."""
         self._session = session_output.session
@@ -604,7 +604,7 @@ class PracticeGuidance(Guidance):
         for fidelity in self.fidelities:
             fidelity.work_in(session_output.of_fidelity(fidelity))
 
-    # The PracticeSessionOutput it works in, which work_in gives it; none until a session works on it.
+    # The Practice it works in, which work_in gives it; none until a session works on it.
     _session_output: PracticeOutput | None = None
     # The session it works in, which work_in gives it (``session``).
     _session: WorkedSession | None = None
@@ -619,7 +619,7 @@ class PracticeGuidance(Guidance):
 
     @property
     def session_output(self) -> PracticeOutput | None:
-        """What this practice has in the session it works in (a PracticeSessionOutput): its folder there and what each
+        """What this practice has in the session it works in (a Practice): its folder there and what each
         of its fidelities has; none until a session works on it. A practice the sessions of one checkout share answers
         the output of the session the call being answered is for (``outputs_asked_of``), as each of its fidelities
         does, so the session, its folder, its reports and its log are that session's own."""

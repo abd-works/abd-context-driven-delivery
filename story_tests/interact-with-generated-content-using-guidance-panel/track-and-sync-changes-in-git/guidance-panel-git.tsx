@@ -29,7 +29,7 @@ export const MESSAGE = 'Place order refuses an empty cart'
 
 // The session checkout-flow of the repository shop, working in checkout-flow's worktree on its own branch, as the
 // scenarios' examples give it.
-export const CHECKOUT_FLOW = { name: 'checkout-flow', session_file: '.sessions/checkout-flow/session.json', title: 'checkout-flow', repo_name: 'shop', branch: 'checkout-flow', is_repository: true, root: WORKTREE, scope: '', parent: '', workpath: '', practices: {}, handoff: '' } as unknown as SessionData
+export const CHECKOUT_FLOW = { name: 'checkout-flow', session_file: '.sessions/checkout-flow/session.json', title: 'checkout-flow', repo_name: 'shop', branch: 'checkout-flow', is_repository: true, root: WORKTREE, scope: '', parent: '', workpath: '', practices: { every: [] }, handoff: '' } as unknown as SessionData
 
 // A commit as the Repo answers it (CommitData).
 export const commit = (message: string) => ({ sha: '4f2a9c1', message, subject: message, checkout: WORKTREE, trailers: {} })

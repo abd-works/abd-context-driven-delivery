@@ -103,7 +103,7 @@ def _selection_choosing(practice, stages: list[str], chosen: _LiveGraphRules, ov
     record = _Record()
     record.fields.guidance.stages = stages
     output = SimpleNamespace(name=practice.key, enabled=True, guidance=practice)
-    session = SimpleNamespace(record=record, answer=ANSWER, rules_chosen=chosen, own_practices={practice.key: output}, session_graph=SimpleNamespace(checkout_graph=None), overlays=list(overlays))
+    session = SimpleNamespace(record=record, answer=ANSWER, rules_chosen=chosen, practices=SimpleNamespace(every=[output]), session_graph=SimpleNamespace(checkout_graph=None), overlays=list(overlays))
     session.pattern_overlays = lambda: _PatternsMade.of(tuple(session.overlays))
     return GuidanceSelection(session)
 
@@ -174,7 +174,7 @@ class _ReportedSession:
         fidelities = [SimpleNamespace(slug=f"stories-{name}", name=name, practice_guidance=SimpleNamespace(key="stories")) for name in files]
         listing = SimpleNamespace(of_fidelity=lambda slug, entry: entry)
         self.guidance = SimpleNamespace(covered=fidelities, listing=lambda slugs: listing, rules=list(self.collections.values()))
-        self.own_practices = {"stories": SimpleNamespace(of_fidelity=self._output_of)}
+        self.practices = SimpleNamespace(every=[SimpleNamespace(name="stories", of_fidelity=self._output_of)])
 
     def _output_of(self, fidelity) -> SimpleNamespace:
         entries = [SimpleNamespace(path=path, exists=True, is_listed=True) for path in self._files[fidelity.name]]

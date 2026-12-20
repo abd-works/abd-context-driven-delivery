@@ -3,14 +3,14 @@
 What each practice and fidelity has in a session, and the guidance selection a page shows: the session's core makes these and holds them.
 
 - **Purpose:** Keep what each practice and each of its fidelities has in one session, where it writes, which files it declares and holds there, and the guidance selection a page shows and acts on.
-- **Seam (terms):** PracticeSessionOutput, FidelitySessionOutput, WrittenFiles, SessionPractices, GuidanceSelection, FileListing, LastFormatLeftOut
+- **Seam (terms):** Practice, FidelitySessionOutput, WrittenFiles, Practices, UnknownPracticeError, GuidanceSelection, FileListing, LastFormatLeftOut
 - **Dependencies (one-way):** space/session/files, space/session/validation, harness/process, harness/guidance, harness/graph, harness/agent_tools, harness/installation, harness/mcp, harness/markdown, harness/design_canvas, harness/whiteboard
 
-## PracticeSessionOutput
+## Practice
 
 What one practice has in one session: the session's one instance of the practice, whether it is on, and the folder it writes under, the one the project's `.context/config.json` names for it under `practice_folders`, else its own default folder.
 
-+ PracticeSessionOutput(guidance: PracticeGuidance, session: Session)
++ Practice(guidance: PracticeGuidance, session: Session)
 ------
 + name: str
 + << association >> session: Session
@@ -25,12 +25,12 @@ What one practice has in one session: the session's one instance of the practice
 + folder: Path
 + output_root: Path
 ----
-+ load(session: str, practice: str, call: ToolCall): PracticeSessionOutput
++ load(session: str, practice: str, call: ToolCall): Practice
 	-> ToolCall.session_named
 	-> Session.practice
 + of_fidelity(fidelity: FidelityGuidance): FidelitySessionOutput
 + change(change: Callable[[PracticeFields], object], said: str): None
-+ enable(is_enabled: bool): PracticeSessionOutput
++ enable(is_enabled: bool): Practice
 	// called by Pane.turn_on when the pane turned on shows this practice
 ---<<creates>>--> FidelitySessionOutput
 ---<<reads the configured folder from>>--> ContextConfig
@@ -44,9 +44,9 @@ What one practice has in one session: the session's one instance of the practice
 
 Where one fidelity writes in one session: its output paths by format, the files it declares there, the format it last used, and its reports folder.
 
-+ FidelitySessionOutput(practice: PracticeSessionOutput, fidelity: FidelityGuidance)
++ FidelitySessionOutput(practice: Practice, fidelity: FidelityGuidance)
 ------
-+ << association >> practice: PracticeSessionOutput
++ << association >> practice: Practice
 + << association >> fidelity: FidelityGuidance
 + is_enabled: bool
 + << association >> rules: RulesCollection
@@ -73,7 +73,7 @@ Where one fidelity writes in one session: its output paths by format, the files 
 
 ## GuidanceSelection
 
-The guidance one session shows in every pane: the stages chosen, the practices and patterns on, and the format groups chosen. A stage and a practice together name the fidelities, so none is selected on its own. The selection is made of the objects a person turns: each StageSelection, PracticeSessionOutput, FormatGroup, RulesCollection and Rule changes itself through its own tool, and the selection only tells its Session it changed, which moves the Session's version, the one notice every pane follows.
+The guidance one session shows in every pane: the stages chosen, the practices and patterns on, and the format groups chosen. A stage and a practice together name the fidelities, so none is selected on its own. The selection is made of the objects a person turns: each StageSelection, Practice, FormatGroup, RulesCollection and Rule changes itself through its own tool, and the selection only tells its Session it changed, which moves the Session's version, the one notice every pane follows.
 
 - **Holding the Choices.** The GuidanceSelection holds the session's stages, practices, fidelities and format groups.
 - **Telling the Session.** The GuidanceSelection tells its Session at every change, so the pages waiting on the Session's version read the selection again.
@@ -89,7 +89,7 @@ The guidance one session shows in every pane: the stages chosen, the practices a
 
 // Holding the Choices
 + << composition >> stages: list[StageSelection]
-+ << aggregation >> practices: list[PracticeSessionOutput]
++ << aggregation >> practices: list[Practice]
 	// the practices and the patterns, a pattern marked as one
 + << composition >> formats: list[FormatGroup]
 + formats_shown: list[str]

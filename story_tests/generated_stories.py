@@ -270,7 +270,7 @@ class GeneratedStories:
         from space.session.sessions import Sessions
 
         written = Stories(fidelity="scenarios")
-        written.work_in(Sessions(self.root).named("main").practice("stories"))
+        written.work_in(Sessions(self.root).named("main").practices["stories"])
         folders = [_folder(sub_epic) for sub_epic in (*_TESTED, _ONLY_IN_CODE)]
         for path, text in written.fidelities.current.render_files("python", folders, "markdown").content.items():
             (self.root / path).parent.mkdir(parents=True, exist_ok=True)

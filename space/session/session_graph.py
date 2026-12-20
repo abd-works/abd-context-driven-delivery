@@ -43,7 +43,7 @@ if TYPE_CHECKING:
     from harness.graph.graph_rebuilt import GraphRebuilt
     from space.session.checkout_graph import CheckoutGraph
     from space.session.session import Session
-    from space.session.practices.session_practices import SessionPractices
+    from space.session.practices.session_practices import Practices
 
 
 class DocumentGraph:
@@ -139,11 +139,11 @@ class SessionGraph(WriteFailuresTold):
     only narrow it (``viewed``, the filter its views keep its nodes with). The graph's own views, the Graph app's,
     show only the practices switched on too: the session's practices switch them on (``graph.practices.switched_on_by``).
     It holds the *DocumentGraph* a viewer reads one file into on its own. Calls from several chats reach the one session
-    at once; it is made under the reentrant lock its *SessionPractices* make the practices under, so a session never
+    at once; it is made under the reentrant lock its *Practices* make the practices under, so a session never
     holds two. The graph is made, a saved graph restored into it, under a turn of its own (``_making``), not under that
     lock, so a call asking only for the session's practices never waits out a restore."""
 
-    def __init__(self, session: Session, practices: SessionPractices) -> None:
+    def __init__(self, session: Session, practices: Practices) -> None:
         self._session = session
         self._practices = practices
         self._graph: Graph | None = None
@@ -213,7 +213,7 @@ class SessionGraph(WriteFailuresTold):
 
     @property
     def graph(self) -> Graph:
-        """The graph of every practice the session has (``SessionPractices.every``), opened on its root: made once, so
+        """The graph of every practice the session has (``Practices.every``), opened on its root: made once, so
         switching a practice on or off never makes it again: the checkout's one graph for a session working on the whole
         checkout."""
         checkout_graph = self.checkout_graph
@@ -293,7 +293,7 @@ class SessionGraph(WriteFailuresTold):
         from space.session.session import MAIN_SESSION_NAME
 
         session = self._session
-        graph = Graph(output.guidance for output in self._practices.every.values())
+        graph = Graph(output.guidance for output in self._practices.every)
         graph.practices.switched_on_by = self._practices
         graph.practices.narrowed_by = session.filter
         graph.kept_in = session.work_folder

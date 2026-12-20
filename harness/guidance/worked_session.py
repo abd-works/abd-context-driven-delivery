@@ -1,5 +1,5 @@
 """What guidance and the guidance actions ask of the session they work in. space/session's *Session*,
-*PracticeSessionOutput* and *FidelitySessionOutput* answer these questions; space/session imports the framework, so the
+*Practice* and *FidelitySessionOutput* answer these questions; space/session imports the framework, so the
 framework names each by the questions it asks of it, extending the *CallSession* every call works in, as the action
 catalogue names the fidelity an action runs on (*WorkedFidelity*)."""
 from __future__ import annotations
@@ -97,6 +97,17 @@ class _SessionFilter(Protocol):
         """The node paths each area holds, by practice; an area nothing was put in holds none."""
 
 
+class _Practices(Protocol):
+    """A session's one instance of every practice."""
+
+    @property
+    def every(self) -> list[PracticeOutput]:
+        """Every practice, switched on or off, without opening the session's graph."""
+
+    def __getitem__(self, key: str) -> PracticeOutput:
+        """The practice whose key is key, opened in the session's graph."""
+
+
 class _SessionCheckout(Protocol):
     """The one checkout a session works in."""
 
@@ -144,12 +155,8 @@ class WorkedSession(CallSession, Protocol):
         """The test tiers it records for each module."""
 
     @property
-    def practices(self) -> Mapping[str, PracticeOutput]:
-        """The practices it works on, by key: every one its graph holds, switched on or off."""
-
-    @property
-    def own_practices(self) -> Mapping[str, PracticeOutput]:
-        """Its one instance of every practice, switched on or off, by key."""
+    def practices(self) -> _Practices:
+        """Its one instance of every practice, switched on or off, each found by its key."""
 
     @property
     def graph(self) -> object:
@@ -170,8 +177,6 @@ class WorkedSession(CallSession, Protocol):
         """The overlays named, its own when none are, chosen among the patterns its project works with; typed as
         *PatternOverlays* only inside harness/graph."""
 
-    def practice(self, key: str) -> PracticeOutput:
-        """The practice whose key is key, on or off for the session."""
 
     @property
     def work_root(self) -> Path:

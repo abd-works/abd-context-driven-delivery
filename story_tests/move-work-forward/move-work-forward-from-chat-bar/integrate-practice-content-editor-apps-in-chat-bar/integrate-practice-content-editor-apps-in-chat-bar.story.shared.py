@@ -14,7 +14,7 @@ bar's TypeScript.
 The file viewer's editor tile is the Python's decision: a Stories file's tab carries its practice's editor, the Story UI
 app (`BoardPractice.editor`, which the chat bar reads from the board overview), and the editor opens the file through
 `StoryMap.load`. The file viewer's design view link is the one the session's UX practice answers
-(`PracticeSessionOutput.design_view`), which the chat bar reads from the active ticket's session. The Story UI editor follows the session open in the project through `StoryMap.open_in_session`.
+(`Practice.design_view`), which the chat bar reads from the active ticket's session. The Story UI editor follows the session open in the project through `StoryMap.open_in_session`.
 Left to other increments: the story-map.drawio and chat bar scenarios rows of the editor tile outline, which need a
 rendered diagram and a scenario file seeded beside the story map. So is "A board that does not come up says so instead of opening an
 empty panel": the chat bar starts the server and says when nothing answers, so no Python tier replays it.
@@ -185,7 +185,7 @@ def _(s):
 
     @s.when("the Person opens the design view from the file viewer")
     def _(world):
-        world.design_view = world.session.practice(UX).design_view
+        world.design_view = world.session.practices[UX].design_view
 
     @s.then("https://claude.ai/design/checkout-flow-v2 opens in Claude Design")
     def _(world):
@@ -204,7 +204,7 @@ def _(s):
 
     @s.when("the Person opens billing-report's file viewer")
     def _(world):
-        world.design_view = world.session.practice(UX).design_view
+        world.design_view = world.session.practices[UX].design_view
 
     @s.then("the file viewer shows no design view link")
     def _(world):

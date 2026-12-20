@@ -58,7 +58,7 @@ class FileViewFilter:
     def _fidelities_holding(self, path: str) -> list[str]:
         """The fidelities of any practice, turned on for the session or not, that declare the file at path, by slug."""
         file = self._session.paths.path_named(path)
-        outputs = self._session.session_practices.every.values()
+        outputs = self._session.practices.every
         return [fidelity.slug for output in outputs for fidelity in output.fidelities if fidelity.session_output is not None and fidelity.session_output.written.holds(file)]
 
     def _file_of(self, node: Node) -> str:

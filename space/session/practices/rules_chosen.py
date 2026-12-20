@@ -65,7 +65,7 @@ class SessionRulesChosen:
         holds, such as a scanner's, shows while any collection of its practice is on."""
         if not self.are_counted or (violation.runs_over_all and not self.is_cross_file):
             return False
-        output = self._session.own_practices.get(violation.practice)
+        output = next((practice for practice in self._session.practices.every if practice.name == violation.practice), None)
         if output is None:
             return False
         practice = output.guidance

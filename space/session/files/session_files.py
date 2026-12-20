@@ -128,7 +128,7 @@ class SessionFiles:
         in, as the repository's ``.context/config.json`` names it or by the practice's default, the folder its declared
         outputs sit under, and each folder those outputs are written in, such as the ``story_tests`` beside the Stories
         root's ``.context``. A new one when those roots change."""
-        practices = self._session.own_practices.values()
+        practices = self._session.practices.every
         named = frozenset(
             {practice.folder for practice in practices}
             | {practice.output_root for practice in practices}
@@ -264,7 +264,7 @@ class SessionFiles:
         for a file no practice declares, which a list shows while none is on. Kept while those fidelities, the folders they write in, and what the graph holds
         and has read stay as they are, and asked again only about the files added or changed since: a list asked again
         asked every fidelity about every file again."""
-        practices = list(self._session.own_practices.values())
+        practices = list(self._session.practices.every)
         outputs = {
             fidelity.slug: fidelity.session_output
             for practice in ([practice for practice in practices if practice.enabled] or practices)

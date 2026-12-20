@@ -22,7 +22,7 @@ const REPO = 'C:/dev/abd-cdd'
 const STAGES = ['Discovery', 'Specification', 'Implementation', 'Hardening']
 
 // The session checkout-flow, which works in the repo's own checkout, with Stories and DDD on.
-const CHECKOUT_FLOW = { name: 'checkout-flow', session_file: '.sessions/checkout-flow/session.json', title: 'Checkout flow', repo_name: 'abd-cdd', branch: 'main', is_repository: true, root: REPO, scope: '', parent: '', workpath: '', practices: {}, handoff: '' } as unknown as SessionData
+const CHECKOUT_FLOW = { name: 'checkout-flow', session_file: '.sessions/checkout-flow/session.json', title: 'Checkout flow', repo_name: 'abd-cdd', branch: 'main', is_repository: true, root: REPO, scope: '', parent: '', workpath: '', practices: { every: [] }, handoff: '' } as unknown as SessionData
 
 // checkout-flow's guidance selection with chosen the stages chosen, as session.guidance_selection answers it.
 const selection = (version: number, chosen: string[]): GuidanceSelectionData =>

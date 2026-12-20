@@ -31,8 +31,7 @@ from space.session.handoffs import HANDOFF_FORMAT_FILE, Handoffs
 from space.session.idea_file import IdeaFile
 from space.session.practices.guidance_selection import GuidanceSelection, SelectionPart, ViolationsReport
 from space.session.practices.rules_chosen import SessionRulesChosen
-from space.session.practices.practice_session_output import PracticeSessionOutput
-from space.session.practices.session_practices import SessionPractices
+from space.session.practices.session_practices import Practices
 from space.session.session_checkout import SessionCheckout
 from harness.panes.panes import PaneLayout
 from space.session.session_folder import SessionFolder
@@ -91,15 +90,6 @@ class NotAPatternError(ValueError):
         super().__init__(f"{', '.join(names)} is no pattern; the patterns are {', '.join(patterns)}")
 
 
-class UnknownPracticeError(ValueError):
-    """A session was asked for a practice it does not know, such as astrology. It names the practice, so a caller can
-    say which request was refused."""
-
-    def __init__(self, practice: str) -> None:
-        self.practice = practice
-        super().__init__(f"Unknown practice {practice}")
-
-
 @hosted_only
 class SessionFileTools:
     """The tools that list, read, and write a session's files, and put a file into a chat's context: each asks the
@@ -156,7 +146,7 @@ class SessionFileTools:
         """Why the agent's Edit or Write of path, named from the project or absolute, is refused: the project refuses hand edits (``refuse_hand_edits`` in its `.context/config.json`, off unless set) and path is a model file of a practice the session works on, such as the story map, changed only through that practice's node tools, which the answer lists (``PracticeGuidance.hand_edit_refusal``). Empty for any other file, which the agent may edit. Opens no graph, so it answers at once; the chat bar asks it before every Edit and Write the agent makes."""
         if not self.context_config.refuses_hand_edits:
             return ""
-        reasons = (output.guidance.hand_edit_refusal(path) for output in self.own_practices.values())
+        reasons = (output.guidance.hand_edit_refusal(path) for output in self.practices.every)
         return next((reason for reason in reasons if reason), "")
 
     @idempotent
@@ -223,7 +213,7 @@ class SessionFileTools:
     def listed_files(self, fidelities: list[str]) -> ListedFiles:
         """List the files the Files app shows for Session files and Changes: those a person reviews for each of fidelities, slugs such as stories-story-map that the page's link or the guidance selection names, then every other file under the folder the session works in, each once, keeping only those a page lists (is_listed) for the stages, practices and formats selected and those fidelities, each saying whether it changed since the last commit (is_in_changes); with the formats that left out a file it would list, when the formats chosen did, so the page says why its list is empty."""
         listing = self.guidance.listing(fidelities)
-        outputs = {output.fidelity.slug: output for practice in self.own_practices.values() for output in practice.fidelity_outputs}
+        outputs = {output.fidelity.slug: output for practice in self.practices.every for output in practice.fidelity_outputs}
         of_fidelities = [listing.of_fidelity(slug, entry) for slug in fidelities if slug in outputs for entries in outputs[slug].written.files_to_review().values() for entry in entries]
         return ListedFiles([*of_fidelities, *self.session_files.listed_by(listing, self.session_files.under_root())])
 
@@ -639,8 +629,8 @@ class Session(SessionFileTools, SessionExplorer, SessionGuidanceTools, SessionTe
         # The after-edit checks put off while another call changes the session's graph.
         self.put_off_checks = PutOffChecks(self)
         # The practices and graph this session keeps between calls, made when first asked for.
-        self.session_practices = SessionPractices(self)
-        self.session_graph = SessionGraph(self, self.session_practices)
+        self._practices = Practices(self)
+        self.session_graph = SessionGraph(self, self._practices)
 
     @classmethod
     @tool_subject
@@ -779,7 +769,7 @@ class Session(SessionFileTools, SessionExplorer, SessionGuidanceTools, SessionTe
     def _forget_practices(self) -> None:
         """The practices and graph were made on the session's old root or work folder, so both are made again when next
         asked for."""
-        self.session_practices.forget()
+        self._practices.forget()
         self.session_graph.forget()
 
     @property
@@ -979,32 +969,13 @@ class Session(SessionFileTools, SessionExplorer, SessionGuidanceTools, SessionTe
         """Where Validate saves its reports in this session, each with the graph it checked beside it."""
         return self.work_folder / VALIDATION_REPORTS_FOLDER
 
-    def practice(self, name: str) -> PracticeSessionOutput:
-        """The practice called name in this session, on or off for it: the session's one instance of it, so a practice
-        turned off can be turned on again. It is opened in the session's graph first, which holds every practice; a
-        name the session has no practice of is refused before the graph is opened, since no graph holds it."""
-        if name not in self.session_practices.every:
-            raise UnknownPracticeError(name)
-        found = self.practices.get(name)
-        if found is None:
-            raise UnknownPracticeError(name)
-        return found
-
     @property
-    def practices(self) -> dict[str, PracticeSessionOutput]:
-        """The practices the session works on, by practice key, each the session's one instance of it: every one its
-        graph holds, switched on or off, since switching a practice off changes only what the board and chat show.
-        Opening the graph here gives each practice the graph to work in."""
-        outputs = self.session_practices.every
-        return {key: outputs[key] for key in self.graph.practices.held}
-
-    @property
-    @data_field(key="practices")
-    def own_practices(self) -> dict[str, PracticeSessionOutput]:
-        """The same practices, without opening the graph, for reading what each one declares, its folder and fidelities:
-        a board listing every session would otherwise read every session's saved graph. A practice that runs is reached
-        through ``practices``, so it works in the graph."""
-        return dict(self.session_practices.every)
+    @data_field
+    def practices(self) -> Practices:
+        """The session's one instance of each practice: ``every`` reads them all without opening the session's graph, so
+        a board listing every session reads no saved graph, and ``practices["stories"]`` opens the graph first, so the
+        practice works in it."""
+        return self._practices
 
     @property
     @data_field(key="handoff")

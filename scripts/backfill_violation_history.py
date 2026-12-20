@@ -30,7 +30,7 @@ def main() -> int:
     session = Sessions.of_project(folder.parents[1]).named(folder.name)
     if session is None:
         raise SystemExit(f"no session called {folder.name} in {folder.parents[1]}")
-    outputs = [output for practice in session.own_practices.values() for output in practice.fidelity_outputs]
+    outputs = [output for practice in session.practices.every for output in practice.fidelity_outputs]
     reports = [report for output in outputs for report in output.validation_reports.listed()]
     history = session.folder.violation_history
     history.rebuild(reports, _commits(reports, arguments))

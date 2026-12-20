@@ -49,7 +49,8 @@ from space.kanban.ticket_choices import FormatNotOfferedError as TicketFormatNot
 from space.session.practices.practice_session_output import FidelityNotInPractice, FormatNotOfferedError as SessionFormatNotOfferedError  # noqa: E402
 from space.kanban.board_practices import PracticeNotFoundError  # noqa: E402
 from space.session import Sessions  # noqa: E402
-from space.session.session import NotAPatternError, UnknownPracticeError  # noqa: E402
+from space.session.session import NotAPatternError
+from space.session.practices.session_practices import UnknownPracticeError  # noqa: E402
 
 from space.kanban.board_tools_examples import CHECKED_GRAPH, DISCOVERY_DONE, JUDGED_REPORT, ProjectTools, STORY_MAP_GRAPH, WHOLE_STORIES_GRAPH, column_of, next_action_of, reports_of, files_listed_under_workpath, session_file_of, sign_up, ticket_names_in, ticket_of, violation_counts_of, write_judged_files  # noqa: E402
 from space.session.spec_support.throwaway_project import OPEN_PROJECTS
@@ -916,7 +917,7 @@ with description("the board tools") as self:
         with context("that turns off a practice the session does not know"):
             with it("should refuse it, naming the practice"):
                 try:
-                    self.project.call("practice-session-output.enable", session=session_file_of("pet-visits"), practice="astrology", is_enabled=False)
+                    self.project.call("practice.enable", session=session_file_of("pet-visits"), practice="astrology", is_enabled=False)
                     refused = None
                 except UnknownPracticeError as error:
                     refused = error.practice
@@ -1845,7 +1846,7 @@ with description("the board tools") as self:
                 "session.reveal_file", "session.diagram_link", "session.page_files_folder", "session.choose_folder",
                 "session.guidance_selection", "session.toggle_guidance", "session.synch_format", "session.guidance_selection_after", "session.graph_nodes_shown", "session.graph_violation_totals", "session.record_test_tier", "session.hand_edit_refusal",
                 "session.write_handoff", "session.read_handoff_format", "session.read_cdr_format", "session.list_cdrs", "session.write_cdr",
-                "practice-session-output.enable", "fidelity-session-output.choose_format",
+                "practice.enable", "fidelity-session-output.choose_format",
                 "backlog-item.create", "backlog-item.start", "backlog-item.start_under", "backlog-item.edit_text", "backlog-item.move_before",
                 "backlog-item.move_after", "backlog-item.nest_under", "backlog-item.leave_parent", "backlog-item.delete",
             }))

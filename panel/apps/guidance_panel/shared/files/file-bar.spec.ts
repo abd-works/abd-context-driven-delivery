@@ -34,7 +34,7 @@ class FakeFilesServer implements CddApi {
   constructor(private readonly unchanged: string[] = []) {}
 
   async post<Result>(path: string, body: Record<string, unknown> = {}): Promise<Result | null> {
-    if (path.startsWith('/session/') && path.endsWith('/show')) return { practices: {} } as Result
+    if (path.startsWith('/session/') && path.endsWith('/show')) return { practices: { every: [] } } as Result
     const changed = (named: string) => entry(named, !this.unchanged.includes(named))
     if (path.endsWith('/listed-files')) return listedOf(body, [changed(STORY_MAP), changed(ORDER), changed(CART)]) as Result
     return selected(path) as Result | null
@@ -46,7 +46,7 @@ class FakeFilesServer implements CddApi {
 // generated yet, the session's sketch is every fidelity's, and a note under the root belongs to no fidelity.
 class PlainFolderServer implements CddApi {
   async post<Result>(path: string, body: Record<string, unknown> = {}): Promise<Result | null> {
-    if (path.startsWith('/session/') && path.endsWith('/show')) return { practices: {}, is_repository: false } as Result
+    if (path.startsWith('/session/') && path.endsWith('/show')) return { practices: { every: [] }, is_repository: false } as Result
     const work = (named: string) => ({ ...entry(named), is_in_changes: true })
     const missing = { ...entry(CART), exists: false }
     if (path.endsWith('/listed-files')) return listedOf(body, [work(STORY_MAP), work(ORDER), missing, work(SKETCH), entry('notes/plain.txt')]) as Result
@@ -459,7 +459,7 @@ describe('a whiteboard file in the file bar', () => {
 // A server answering files the branch changed in nested folders, src holding a file of its own beside two folders.
 class NestedFilesServer implements CddApi {
   async post<Result>(path: string, body: Record<string, unknown> = {}): Promise<Result | null> {
-    if (path.startsWith('/session/') && path.endsWith('/show')) return { practices: {} } as Result
+    if (path.startsWith('/session/') && path.endsWith('/show')) return { practices: { every: [] } } as Result
     if (path.endsWith('/listed-files')) return listedOf(body, [entry('src/main.py', true), entry('src/checkout/order.py', true), entry('src/pay/card.py', true)]) as Result
     return selected(path) as Result | null
   }

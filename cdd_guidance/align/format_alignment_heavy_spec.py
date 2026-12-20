@@ -105,9 +105,9 @@ def _session(project: Path):
     markdown."""
     Sessions(project).switch("fill-cart", project, create=True)
     session = Sessions(project).current()
-    for practice in session.own_practices.values():
+    for practice in session.practices.every:
         practice.enable(practice.name == "stories")
-    story_map = session.practice("stories").guidance.fidelities.called("story_map").session_output
+    story_map = session.practices["stories"].guidance.fidelities.called("story_map").session_output
     story_map.choose_format("drawio", True)
     story_map.choose_format("claude_artifact", True)
     return session
@@ -267,7 +267,7 @@ with description("a session's story map with its markdown, drawing and whiteboar
             with before.all:
                 _open_aligned(self)
                 self.session.guidance.toggle("format", "markdown")
-                self.session.practice("stories").guidance.fidelities.called("story_map").session_output.record_drawn_from("diagram")
+                self.session.practices["stories"].guidance.fidelities.called("story_map").session_output.record_drawn_from("diagram")
                 markdown = self.project / STORY_MAP
                 markdown.write_text(markdown.read_text(encoding="utf-8").replace(REMOVE_CART_LINE, ""), encoding="utf-8")
                 self.session.guidance.toggle("master", "markdown")
@@ -389,7 +389,7 @@ with description("a session's story map with its markdown, drawing and whiteboar
 
             with before.all:
                 _open_aligned(self)
-                self.session.practice("stories").guidance.fidelities.called("scenarios").session_output.choose_format("markdown", True)
+                self.session.practices["stories"].guidance.fidelities.called("scenarios").session_output.choose_format("markdown", True)
                 (self.project / STORY_TEST).parent.mkdir(parents=True)
                 (self.project / STORY_TEST).write_text(STORY_TEST_TEXT, encoding="utf-8")
                 (self.project / ".context" / "domain-model.md").write_text("# Domain Model\n\n## Cart\n\nA cart holds books.\n", encoding="utf-8")
@@ -426,9 +426,9 @@ with description("a session's domain model with its markdown and Python chosen")
         (self.project / DOMAIN_MODEL).write_text(DOMAIN_MODEL_TEXT, encoding="utf-8")
         Sessions(self.project).switch("fill-cart", self.project, create=True)
         self.session = Sessions(self.project).current()
-        for practice in self.session.own_practices.values():
+        for practice in self.session.practices.every:
             practice.enable(practice.name == "ddd")
-        self.session.practice("ddd").guidance.fidelities.called("model").session_output.choose_format("python", True)
+        self.session.practices["ddd"].guidance.fidelities.called("model").session_output.choose_format("python", True)
         self.alignment = SessionAlignment(self.session)
 
     with after.all:

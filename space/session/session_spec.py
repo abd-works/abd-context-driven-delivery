@@ -129,7 +129,7 @@ with description("a session"):
                 warm_root = Path(SPEC_FOLDERS.made())
                 (warm_root / "work").mkdir()
                 warm_home.sessions(warm_root).switch("alpha", warm_root / "work", create=True)
-                HookPayload({"hook_event_name": "stop"}, warm_root).session.practice("stories").guidance
+                HookPayload({"hook_event_name": "stop"}, warm_root).session.practices["stories"].guidance
                 warm_home.close()
 
             with before.each:
@@ -141,10 +141,10 @@ with description("a session"):
                 expect(self.event().session.name).to(equal("alpha"))
 
             with it("should open that practice's guidance"):
-                expect(self.event().session.practice("stories").guidance).to(be_a(PracticeGuidance))
+                expect(self.event().session.practices["stories"].guidance).to(be_a(PracticeGuidance))
 
             with it("should open the session's graph, which holds that practice"):
-                expect(self.event().session.graph.practices.held["stories"]).to(be(self.event().session.practice("stories").guidance))
+                expect(self.event().session.graph.practices.held["stories"]).to(be(self.event().session.practices["stories"].guidance))
 
             with it("should open the same graph on the next call in that session"):
                 expect(self.event().session.graph).to(be(self.event().session.graph))
@@ -1089,13 +1089,13 @@ with description("a session"):
 
         with context("with the practice it worked on"):
             with it("should name the practice graph root"):
-                self.chat_log.action("sketch", [self.edited], [self.session.practice("bdd").fidelities["behavior"].session_output])
+                self.chat_log.action("sketch", [self.edited], [self.session.practices["bdd"].fidelities["behavior"].session_output])
                 log = (self.session.work_folder / "session.log").read_text(encoding="utf-8")
                 expect("bdd" in log).to(equal(True))
 
         with context("with rules injected from a inject rules hook"):
             with before.each:
-                rules = self.session.practice("bdd").fidelities["development"].rules
+                rules = self.session.practices["bdd"].fidelities["development"].rules
                 self.session.log.injected_rules.note(rules, str(self.edited))
 
             with it("should log that practice, fidelity, rule, and matched file"):
@@ -1253,7 +1253,7 @@ with description("an action"):
     # (S) Session --> Record Validation Run
     with context("that calls validate"):
         with before.each:
-            self.practice = self.session.practice("bdd").fidelities["behavior"].session_output
+            self.practice = self.session.practices["bdd"].fidelities["behavior"].session_output
 
         with context("with a practice and a fidelity"):
             with it("should log that practice and that fidelity"):
@@ -1370,12 +1370,12 @@ with description("a practice"):
             self.asked_work.mkdir()
             Sessions.of_project(self.asked_repo).switch("alpha", self.asked_work, create=True)
             self.asked = Sessions.of_project(self.asked_repo).current()
-            self.asked_practice = self.asked.practice("bdd")
+            self.asked_practice = self.asked.practices["bdd"]
             self.asked_graph = self.asked.graph
             self.next_call = Sessions.of_project(self.asked_repo).current()
-            self.next_practice = self.next_call.practice("bdd")
-            self.extending = self.asked.practice("ddd").guidance.working_set.extended
-            self.extended = self.asked.practice("clean_engineering").guidance
+            self.next_practice = self.next_call.practices["bdd"]
+            self.extending = self.asked.practices["ddd"].guidance.working_set.extended
+            self.extended = self.asked.practices["clean_engineering"].guidance
 
         # The process lets go of the project's sessions, and with them its graph and practices, so a run of many
         # examples does not keep them to its end.
@@ -1409,10 +1409,10 @@ with description("a practice"):
             expect(self.next_call.practices["bdd"]).to(be(self.asked_practice))
 
         with it("should return that same practice on the next ask"):
-            expect(self.asked.practice("bdd") is self.asked_practice).to(equal(True))
+            expect(self.asked.practices["bdd"] is self.asked_practice).to(equal(True))
 
         with it("should list every practice CDD has, opened or not"):
-            expect(sorted(self.asked.practices)).to(equal(["bdd", "clean_engineering", "ddd", "stories", "ux"]))
+            expect(sorted(practice.name for practice in self.asked.practices.every)).to(equal(["bdd", "clean_engineering", "ddd", "stories", "ux"]))
 
         with it("should start with the practice enabled"):
             expect(self.asked_practice.enabled).to(equal(True))
@@ -1427,7 +1427,7 @@ with description("a practice"):
             self.work.mkdir()
             Sessions.of_project(self.called).switch("alpha", self.work, create=True)
             self.session = Sessions.of_project(self.called).current()
-            self.opened = self.session.practice("bdd")
+            self.opened = self.session.practices["bdd"]
 
         # The process lets go of the project's sessions, and with them its graph and practices, so a run of many
         # examples does not keep each one's to its end.
@@ -1455,7 +1455,7 @@ with description("a practice"):
 
         with context("with a fidelity's outputs resolved for the session"):
             with before.each:
-                self.stories = self.session.practice("stories")
+                self.stories = self.session.practices["stories"]
                 self.fidelity = self.stories.fidelities["story_map"]
                 # Written by hand, as another process would, and read by the next call, which begins an answer of its own.
                 self.write_overrides = lambda overrides: (
@@ -1585,7 +1585,7 @@ with description("a practice"):
                 ContextConfig(self.repo).update(practice_folders={"bdd": "."})
                 self.home.sessions(self.repo).switch("alpha", create=True)
                 self.session = self.home.sessions(self.called).current()
-                self.opened = self.session.practice("bdd")
+                self.opened = self.session.practices["bdd"]
 
             with it("should point that practice's folder at the workpath"):
                 expect(Path(self.opened.folder).resolve()).to(equal(self.work.resolve()))
@@ -1594,7 +1594,7 @@ with description("a practice"):
             with before.each:
                 ContextConfig(self.repo).update(formats={"*": {"switched_on": ["current", "diagram"], "diagram": ["drawio", "claude_artifact"]}, "stories.scenarios": {"switched_on": ["code"], "code": ["python"]}})
                 self.home.sessions(self.repo).switch("alpha", create=True)
-                self.stories = self.home.sessions(self.called).current().practice("stories")
+                self.stories = self.home.sessions(self.called).current().practices["stories"]
 
             with it("should choose a fidelity's current group and the diagram formats it writes until the session chooses"):
                 expect(self.stories.fidelities["story_map"].session_output.chosen_formats).to(equal(["markdown", "drawio", "claude_artifact"]))
@@ -1613,7 +1613,7 @@ with description("a practice"):
                 ContextConfig(self.repo).update(practice_folders={"bdd": str(self.custom)})
                 self.home.sessions(self.repo).switch("alpha", create=True)
                 self.session = self.home.sessions(self.called).current()
-                self.opened = self.session.practice("bdd")
+                self.opened = self.session.practices["bdd"]
 
             with it("should point that practice's folder at that folder"):
                 expect(Path(self.opened.folder).resolve()).to(equal(self.custom.resolve()))
@@ -1627,13 +1627,13 @@ with description("a practice"):
             (self.turned_off_repo / ".git").mkdir()
             Sessions.of_project(self.turned_off_repo).switch("alpha", self.turned_off_repo, create=True)
             self.turned_off = Sessions.of_project(self.turned_off_repo).current()
-            self.turned_off.practice("ddd").enable(False)
+            self.turned_off.practices["ddd"].enable(False)
             self.saved = json.loads((self.turned_off.record_folder / "session.json").read_text(encoding="utf-8"))
-            self.later = Sessions(self.turned_off_repo).held.load(self.turned_off.record_folder).practice("ddd").enabled
-            self.working = sorted(self.turned_off.session_practices.working)
-            self.held = sorted(self.turned_off.practices)
-            self.shown = data_of(self.turned_off.show())["practices"]["ddd"]
-            self.colour = self.turned_off.practice("ddd").guidance.colour
+            self.later = Sessions(self.turned_off_repo).held.load(self.turned_off.record_folder).practices["ddd"].enabled
+            self.working = sorted(self.turned_off.practices.working)
+            self.held = sorted(self.turned_off.graph.practices.held)
+            self.shown = next(practice for practice in data_of(self.turned_off.show())["practices"]["every"] if practice["name"] == "ddd")
+            self.colour = self.turned_off.practices["ddd"].guidance.colour
 
         with after.all:
             SERVED_SESSIONS.forget_under(self.turned_off_repo)
@@ -1663,8 +1663,8 @@ with description("a practice"):
 
         with context("that is turned on again"):
             with before.all:
-                self.turned_off.practice("ddd").enable(True)
-                self.working_again = sorted(self.turned_off.session_practices.working)
+                self.turned_off.practices["ddd"].enable(True)
+                self.working_again = sorted(self.turned_off.practices.working)
 
             with it("should be among the practices switched on for the session"):
                 expect(self.working_again).to(equal(["bdd", "clean_engineering", "ddd", "stories", "ux"]))
@@ -1682,7 +1682,7 @@ with description("a practice"):
             self.home.sessions(self.repo).switch("alpha", create=True)
             self.session = self.home.sessions(self.called).current()
             started = time.perf_counter()
-            self.opened = [self.session.practice(name) for name in ("clean_engineering", "stories", "bdd")]
+            self.opened = [self.session.practices[name] for name in ("clean_engineering", "stories", "bdd")]
             self.elapsed = time.perf_counter() - started
 
         with it("should point those practices' folders at harness/guidance"):
@@ -1710,7 +1710,7 @@ with description("a session with no folder of its own, on a project inside its c
         expect(self.session.work_root).to(equal(self.repo))
 
     with it("should keep each practice's folder under its root"):
-        stories = self.session.practice("stories")
+        stories = self.session.practices["stories"]
         expect(stories.folder).to(equal(self.session.work_root / stories.guidance.default_workspace_folder))
 
 
@@ -1724,7 +1724,7 @@ with description("a session working in a folder of its own, holding an aggregate
             (self.work / "sales" / "client").mkdir(parents=True, exist_ok=True)
             (self.work / "sales" / "client" / name).write_text("export class Client {}\n", encoding="utf-8")
         self.home.sessions(self.repo).switch("alpha", self.work, create=True)
-        self.model = self.home.sessions(self.repo).current().practice("ddd").fidelities["model"]
+        self.model = self.home.sessions(self.repo).current().practices["ddd"].fidelities["model"]
 
     with after.each:
         shutil.rmtree(self.repo, ignore_errors=True)
@@ -1749,7 +1749,7 @@ with description("a session working on the whole repository, whose story map is 
         story_map.write_text("# (E) Review Work\n", encoding="utf-8")
         session = ToolCall({}, self.repo).session
         session.session_files.branch_changes.files = lambda: set()
-        self.story_map = session.practice("stories").fidelities["story_map"]
+        self.story_map = session.practices["stories"].fidelities["story_map"]
 
     with after.each:
         shutil.rmtree(self.repo, ignore_errors=True)
@@ -1771,7 +1771,7 @@ with description("a session working on the whole repository, whose story map is 
             (self.repo / ".context" / "config.json").write_text('{"practice_folders": {"stories": "."}}', encoding="utf-8")
             session = ToolCall({}, self.repo).session
             session.session_files.branch_changes.files = lambda: set()
-            self.story_map = session.practice("stories").fidelities["story_map"]
+            self.story_map = session.practices["stories"].fidelities["story_map"]
 
         with it("should still list that story map as the story map's markdown"):
             expect([entry.path for entry in self.story_map.session_output.written.files()["markdown"]]).to(equal(["harness/.context/stories/story-map.md"]))
@@ -1807,7 +1807,7 @@ with description("a session whose branch changed code in the folder it works in"
     with before.all:
         self.home = ExampleHome()
         self.repo, work, changed = _changed_code_repo()
-        self.listed = _session_changing(self.home, self.repo, work, changed).practice("clean_engineering").fidelities["code"].session_output.written.files()
+        self.listed = _session_changing(self.home, self.repo, work, changed).practices["clean_engineering"].fidelities["code"].session_output.written.files()
 
     with after.all:
         shutil.rmtree(self.repo, ignore_errors=True)
@@ -1838,7 +1838,7 @@ with description("a session whose branch changed code in the folder it works in"
             self.module_repo, work, _ = _changed_code_repo()
             for module in ("orders", "billing"):
                 (work / module / f"{module}.py").write_text("x" + chr(10), encoding="utf-8")
-            written = _session_changing(self.home, self.module_repo, work, [work / "orders" / "orders.py"]).practice("clean_engineering").fidelities["code"].session_output.written
+            written = _session_changing(self.home, self.module_repo, work, [work / "orders" / "orders.py"]).practices["clean_engineering"].fidelities["code"].session_output.written
             self.module_files = [entry.path for entry in written.files()["python"]]
             (work / "orders" / "orders.py").unlink()
             self.has_found_output = written.has_found_output()
@@ -1881,7 +1881,7 @@ with description("a session whose UX work has an information architecture, a pub
         session = self.home.sessions(self.repo).current()
         site_map = self.work / "checkout" / ".context" / "information-architecture.drawio"
         session.graph.render_stamps.stamp(site_map, _CHECKOUT_SITE_MAP, RenderedBy("ux", "ia"))
-        ux = session.practice("ux")
+        ux = session.practices["ux"]
         self.reviewed = ux.fidelities["front_end_code"].session_output.written.files_to_review()
         self.design_view = ux.design_view
 
@@ -1922,7 +1922,7 @@ with description("a session whose story map is drawn on a whiteboard") as self:
         (self.work / ".context").mkdir(parents=True)
         (self.work / ".context" / "story-map.whiteboard").write_text(Whiteboard("Story Map").save(), encoding="utf-8")
         self.home.sessions(self.repo).switch("alpha", self.work, create=True)
-        self.story_map = self.home.sessions(self.repo).current().practice("stories").fidelities["story_map"]
+        self.story_map = self.home.sessions(self.repo).current().practices["stories"].fidelities["story_map"]
 
     with after.each:
         shutil.rmtree(self.repo, ignore_errors=True)
@@ -2022,7 +2022,7 @@ with description("a session's guidance selection") as self:
     with context("that has Specification and Stories selected, with scenarios holding python alone"):
         with before.each:
             self.session.guidance.select(["specification"], ["stories"], None)
-            scenarios = self.session.practice("stories").guidance.fidelities.entries["scenarios"].session_output
+            scenarios = self.session.practices["stories"].guidance.fidelities.entries["scenarios"].session_output
             scenarios.choose_formats(["python"], True)
             scenarios.choose_formats(["markdown"], False)
 
@@ -2044,7 +2044,7 @@ with description("a session's guidance selection") as self:
             # Reported 2026-12-07 (issue #146): the chip switches, and a fidelity whose only format is in the group keeps it.
             with it("should keep python chosen for the scenarios, its only format"):
                 self.session.toggle_guidance("format", "code")
-                expect(self.home.sessions(self.repo).current().practice("stories").guidance.fidelities.entries["scenarios"].session_output.chosen_formats).to(equal(["python"]))
+                expect(self.home.sessions(self.repo).current().practices["stories"].guidance.fidelities.entries["scenarios"].session_output.chosen_formats).to(equal(["python"]))
 
             with it("should leave python out of the command the play button runs"):
                 self.session.toggle_guidance("format", "code")
@@ -2064,7 +2064,7 @@ with description("a session's guidance selection") as self:
             expect({group.label: group.is_chosen for group in self.selected.formats}["code"]).to(equal(False))
 
         with it("should keep html chosen for the UX mockup, its only format"):
-            expect(self.home.sessions(self.repo).current().practice("ux").guidance.fidelities.entries["mockup"].session_output.chosen_formats).to(equal(["html"]))
+            expect(self.home.sessions(self.repo).current().practices["ux"].guidance.fidelities.entries["mockup"].session_output.chosen_formats).to(equal(["html"]))
 
         with it("should still switch a stage pressed next"):
             expect([stage.name for stage in self.session.toggle_guidance("stage", "discovery").stages if stage.is_selected]).to(equal(["discovery"]))
@@ -2094,7 +2094,7 @@ with description("a session's guidance selection") as self:
             expect({group.label: group.is_chosen for group in self.selected.formats}["diagram"]).to(equal(True))
 
         with it("should keep the story map's formats as they were"):
-            expect(self.pressed.practice("stories").guidance.fidelities.entries["story_map"].session_output.chosen_formats).to(equal(["markdown"]))
+            expect(self.pressed.practices["stories"].guidance.fidelities.entries["story_map"].session_output.chosen_formats).to(equal(["markdown"]))
 
         with it("should name the diagram's formats in the command the play button runs"):
             expect(self.pressed.guidance_selection().command("generate")).to(contain("drawio"))
@@ -2111,7 +2111,7 @@ with description("a session's guidance selection") as self:
             expect(self.selected.fidelities).to(equal(["stories-story-map"]))
 
         with it("should turn every other practice off for the session"):
-            expect(self.session.practice("ddd").enabled).to(equal(False))
+            expect(self.session.practices["ddd"].enabled).to(equal(False))
 
         with it("should raise the version once"):
             expect(self.selected.version).to(equal(1))
@@ -2190,7 +2190,7 @@ with description("a session's guidance selection") as self:
 
             # Reported 2026-12-07 (issue #146): leaving the story map no format at all is what pip-4 fixed, so it keeps it.
             with it("should keep markdown chosen for the story map"):
-                expect(self.home.sessions(self.repo).current().practice("stories").guidance.fidelities.entries["story_map"].session_output.chosen_formats).to(equal(["markdown"]))
+                expect(self.home.sessions(self.repo).current().practices["stories"].guidance.fidelities.entries["story_map"].session_output.chosen_formats).to(equal(["markdown"]))
 
             with it("should leave markdown out of the command the play button runs"):
                 expect(self.home.sessions(self.repo).current().guidance_selection().command("generate")).not_to(contain("markdown"))

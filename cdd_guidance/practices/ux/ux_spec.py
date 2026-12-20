@@ -328,7 +328,7 @@ with description("Ux ensure_javascript tool"):
 
                 # Card 3ea25f483991: a fidelity lists a page in a render format only when a UX render stamped it.
                 with it("should list the screen page it wrote at mockup, stamped as mockup's render drew it"):
-                    written = self.session.practice("ux").fidelities["mockup"].session_output.written
+                    written = self.session.practices["ux"].fidelities["mockup"].session_output.written
                     expect(written.holds(self.page)).to(be_true)
 
 

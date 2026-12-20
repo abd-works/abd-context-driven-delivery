@@ -352,7 +352,7 @@ class Render(GuidanceAction):
         return comment, comment.answer
 
     def _practice_output(self, key: str):
-        return next((output for output in self.session.practices.values() if getattr(output.guidance, "key", "") == key), None)
+        return next((output for output in self.session.practices.every if getattr(output.guidance, "key", "") == key), None)
 
     def _ux_practice(self):
         """The session's UX practice, which keeps the design canvas and renders it; none when the session works on no UX."""

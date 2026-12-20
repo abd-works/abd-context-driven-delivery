@@ -22,7 +22,7 @@ _BODIES = 'from expects import equal, expect\nfrom mamba import description, it\
 
 def _folders(session, fidelity: str) -> list[str]:
     """The folders a validate of the BDD fidelity checks, by their path from the session's folder."""
-    guidance = session.practice("bdd").guidance.fidelities.entries[fidelity]
+    guidance = session.practices["bdd"].guidance.fidelities.entries[fidelity]
     work = Path(session.workpath).resolve()
     return [Path(folder).resolve().relative_to(work).as_posix() for folder in CheckedFidelity(session, guidance).written_folders]
 

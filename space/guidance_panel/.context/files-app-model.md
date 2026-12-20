@@ -1,6 +1,6 @@
 ## Language
 
-The *File Explorer* and the *Content Viewer* show the files of the session open in the guidance panel and turn a person's reading into work for the chat that opened it. It keeps no state of its own on disk: the session owns its practices, its files and their comments, and the page only shows what the session answers and asks it to change. Classes are TypeScript in the master app (`panel/apps/guidance_panel`) unless named otherwise; *Session*, *PracticeSessionOutput*, *FileComments* and *Chat* are the Python owners, reached through their generated clients.
+The *File Explorer* and the *Content Viewer* show the files of the session open in the guidance panel and turn a person's reading into work for the chat that opened it. It keeps no state of its own on disk: the session owns its practices, its files and their comments, and the page only shows what the session answers and asks it to change. Classes are TypeScript in the master app (`panel/apps/guidance_panel`) unless named otherwise; *Session*, *Practice*, *FileComments* and *Chat* are the Python owners, reached through their generated clients.
 
 # space/guidance_panel
 
@@ -132,9 +132,9 @@ The Python owners the page reaches through their generated clients.
 
 - `Session.show()` answers the session as it stands, changing nothing; its `practices` are every practice, on or off.
 
-## PracticeSessionOutput (space/session/practices/practice_session_output.py)
+## Practice (space/session/practices/practice_session_output.py)
 
-- *PracticeSessionOutput* sends `short_name`, `colour` and `fidelity_slugs` from the practice's guidance beside `enabled`; `enable(is_enabled)` saves the change in session.json.
+- *Practice* sends `short_name`, `colour` and `fidelity_slugs` from the practice's guidance beside `enabled`; `enable(is_enabled)` saves the change in session.json.
 
 ## Chat (harness/chat/chat.py)
 

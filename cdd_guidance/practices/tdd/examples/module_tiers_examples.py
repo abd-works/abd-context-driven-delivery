@@ -54,7 +54,7 @@ def session_of(project: Path) -> Session:
 def bdd_development_under(session: Session, folder: str) -> FidelityGuidance:
     """BDD development in session, writing its specs under folder, as the project's config names BDD's folder."""
     session.context_config.update(practice_folders={"bdd": folder})
-    return session.practice("bdd").guidance.fidelities.called("development")
+    return session.practices["bdd"].guidance.fidelities.called("development")
 
 
 def generate_reply(project: Path, guidance: str) -> str:

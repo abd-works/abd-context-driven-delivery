@@ -26,7 +26,7 @@ export const WORKTREE = 'C:/dev/abd-c-graph-fixes'
 
 // The session graph-fixes of the repo abd-cdd, at the Specification stage with Stories and Clean Engineering on, as the
 // scenarios' example graph-fixes gives it, working in a worktree of its own.
-export const GRAPH_FIXES = { name: 'graph-fixes', session_file: '.sessions/graph-fixes/session.json', title: 'graph-fixes', repo_name: 'abd-cdd', branch: 'graph-fixes', is_repository: false, root: WORKTREE, scope: '', parent: '', workpath: '', practices: {}, handoff: '' } as unknown as SessionData
+export const GRAPH_FIXES = { name: 'graph-fixes', session_file: '.sessions/graph-fixes/session.json', title: 'graph-fixes', repo_name: 'abd-cdd', branch: 'graph-fixes', is_repository: false, root: WORKTREE, scope: '', parent: '', workpath: '', practices: { every: [] }, handoff: '' } as unknown as SessionData
 
 // Every pane of the page in the layout's one order, as PaneLayout._PANES lists them, each off; a test turns on those its
 // Given names. A pane's kept width is the share of the row the scenarios say the layout keeps for it, none until panes

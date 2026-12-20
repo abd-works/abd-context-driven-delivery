@@ -41,7 +41,7 @@ def code_extensions(label: str) -> tuple[str, ...]:
 @identity("session_file", "name")
 @language_adapter(language="typescript")
 @agent_toolset
-class PracticeSessionOutput:
+class Practice:
     """What one practice has in one session: the session's own instance of the practice, which the session's graph
     holds too, whether it is on, the folder it writes under, and the files each of its fidelities declares."""
 
@@ -56,10 +56,10 @@ class PracticeSessionOutput:
 
     @classmethod
     @tool_subject
-    def load(cls, session: str, practice: str, *, call: ToolCall) -> PracticeSessionOutput:
+    def load(cls, session: str, practice: str, *, call: ToolCall) -> Practice:
         """The practice named practice in the session whose session.json is session, a path from the project the call
         names."""
-        return call.session_named(session).practice(practice)
+        return call.session_named(session).practices[practice]
 
     @property
     @data_field
@@ -142,7 +142,7 @@ class PracticeSessionOutput:
     @mcp
     @agent_tool
     @noSessionLog
-    def enable(self, is_enabled: bool) -> PracticeSessionOutput:
+    def enable(self, is_enabled: bool) -> Practice:
         """Turn this practice on or off for its session, saved in its session.json; its guidance selection changes."""
         self.change(lambda fields: setattr(fields, "enabled", is_enabled), f"enabled {is_enabled}")
         self._session.guidance.changed()
@@ -232,7 +232,7 @@ class FidelitySessionOutput:
     # chosen_formats only ever holds formats the fidelity offers, each once. The chat bar's chips, the board's chips
     # and the Story UI's toggles all change them through choose_format, so every page shows one choice.
 
-    def __init__(self, practice: PracticeSessionOutput, fidelity: FidelityGuidance) -> None:
+    def __init__(self, practice: Practice, fidelity: FidelityGuidance) -> None:
         self._practice = practice
         self._fidelity = fidelity
         # The formats it uses from each group of the formats it writes, and its validation reports in the session.
@@ -248,7 +248,7 @@ class FidelitySessionOutput:
     def load(cls, session: str, practice: str, fidelity: str, *, call: ToolCall) -> FidelitySessionOutput:
         """The fidelity fidelity names, by its name (story_map, story-map) or its slug (stories-story-map), of the
         practice named practice in the session whose session.json is session, a path from the project the call names."""
-        output = call.session_named(session).practice(practice)
+        output = call.session_named(session).practices[practice]
         guidance = output.guidance
         found = guidance.fidelities.called(fidelity) or guidance.answers_to(fidelity)
         # The practice's own slug answers the practice, which is not one of its fidelities.
@@ -372,7 +372,7 @@ class FidelitySessionOutput:
     # the fidelity and the format it worked at, which the fidelity answers. An action hands the log this object.
 
     @property
-    def practice(self) -> PracticeSessionOutput:
+    def practice(self) -> Practice:
         """What its practice has in the session."""
         return self._practice
 

@@ -129,21 +129,17 @@ with description("the rules a session's panes show") as self:
             expect(self.chosen.violations_of("stories", ["verb-noun-format"])).to(equal([]))
 
 
-def _practices(*keys: str) -> dict:
+def _practices(*keys: str) -> SimpleNamespace:
     """The practices a session works on, each its own Stories practice as its session holds it."""
-    outputs = {}
-    for key in keys:
-        practice = Stories()
-        outputs[key] = SimpleNamespace(guidance=practice)
-    return outputs
+    return SimpleNamespace(every=[SimpleNamespace(name=key, guidance=Stories()) for key in keys])
 
 
 with description("a broken rule a page of the session reads") as self:
     with before.each:
         session = SimpleNamespace(record=_Record(), guidance=_Guidance(), session_graph=_graph("", []))
-        session.own_practices = _practices("stories")
+        session.practices = _practices("stories")
         session.rules_chosen = self.chosen = SessionRulesChosen(session)
-        session.own_practices["stories"].guidance.session = session
+        session.practices.every[0].guidance.session = session
         self.found = Violation(FoundBy("verb-noun-format", "stories", FoundOn("", "")), "broken")
 
     with it("should not show while its fidelity's rules are off"):

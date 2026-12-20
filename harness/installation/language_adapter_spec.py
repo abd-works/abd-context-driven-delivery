@@ -49,7 +49,7 @@ _KANBAN = (
     "space.kanban.ticket:Ticket",
     "space.kanban.ticket:FidelityProgress",
     "space.kanban.backlog_item:BacklogItem",
-    "space.session.practices.practice_session_output:PracticeSessionOutput",
+    "space.session.practices.practice_session_output:Practice",
 )
 _ADAPTERS = "language-adapters/typescript"
 # Where a practice's generated files go in the checkout an install writes the practices' web packages into.
@@ -252,7 +252,7 @@ with description("a language adapter"):
             self.board = (self.root / "space/kanban/board.ts").read_text(encoding="utf-8")
             self.backlog_item = (self.root / "space/kanban/backlog-item.ts").read_text(encoding="utf-8")
             self.progress = (self.root / "space/kanban/fidelity-progress.ts").read_text(encoding="utf-8")
-            self.practice = (self.root / "space/session/practices/practice-session-output.ts").read_text(encoding="utf-8")
+            self.practice = (self.root / "space/session/practices/practice.ts").read_text(encoding="utf-8")
 
         with after.all:
             made = getattr(self, "made_all", None)
@@ -276,8 +276,8 @@ with description("a language adapter"):
                 "space/kanban/fidelity-progress.ts",
                 "space/kanban/ticket-views.tsx",
                 "space/kanban/ticket.ts",
-                "space/session/practices/practice-session-output-views.tsx",
-                "space/session/practices/practice-session-output.ts",
+                "space/session/practices/practice-views.tsx",
+                "space/session/practices/practice.ts",
             ]))
 
         with it("should declare ES modules, so Node loads the files wherever the install sits"):

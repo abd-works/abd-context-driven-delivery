@@ -162,7 +162,7 @@ with description("a Python shared story file"):
             root = Path(folder.name)
             # A render draws the story map the knowledge graph of the session its practice works in holds.
             practice = PRACTICE_CATALOGUE.create("stories", fidelity="scenarios")
-            practice.work_in(Sessions(root).named("main").practice("stories"))
+            practice.work_in(Sessions(root).named("main").practices["stories"])
             paths = [str(root / _SHARED_FILE), str(root / "story-map.md")]
             # The render answers a scenarios file for each story; the examples read them one after another.
             self.markdown = "\n".join(practice.fidelities.current.render_files("markdown", paths, "python").content.values())

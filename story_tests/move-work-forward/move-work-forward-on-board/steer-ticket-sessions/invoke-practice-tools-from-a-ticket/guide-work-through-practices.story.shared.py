@@ -142,7 +142,7 @@ def _(s):
 
     @s.when("the Person turns DDD off for checkout-flow")
     def _(world):
-        world.chosen = world.data_of(world.Ticket.load(CHECKOUT_FLOW.name).session.practice("ddd").enable(is_enabled=False))
+        world.chosen = world.data_of(world.Ticket.load(CHECKOUT_FLOW.name).session.practices["ddd"].enable(is_enabled=False))
 
     @s.then("a toast says DDD off for Checkout flow · saved to .sessions/checkout-flow/session.json")
     def _(world):
@@ -151,7 +151,8 @@ def _(s):
 
     @s.and_("the card shows no DDD segment")
     def _(world):
-        expect(world.data_of(world.Ticket.load(CHECKOUT_FLOW.name))["session"]["practices"]["ddd"]["enabled"]).to(be_false)
+        practices = world.data_of(world.Ticket.load(CHECKOUT_FLOW.name))["session"]["practices"]["every"]
+        expect(next(practice for practice in practices if practice["name"] == "ddd")["enabled"]).to(be_false)
 
 
 @shared_stories.scenario("Choose Practices Within A Ticket", "Finish a stage on the practices left on")

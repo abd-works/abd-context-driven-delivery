@@ -97,7 +97,7 @@ export class FidelityProgressClient {
 
   // The practice root this fidelity's files are written under, as the ticket's session holds it.
   get folder(): string {
-    return this.ticket.session.practices[this.progress.practice.key]?.root ?? ''
+    return this.ticket.session.practices.every.find(practice => practice.name === this.progress.practice.key)?.root ?? ''
   }
 
   // The app that edits this fidelity's files, as the board sends its practice: the Story UI editor for every Stories

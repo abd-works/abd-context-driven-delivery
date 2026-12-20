@@ -113,7 +113,7 @@ export class ChatBarClient {
   // The Claude Design link recorded for the latest version of the session's design canvas, as the practice that keeps
   // one answers it (UX), which the file viewer opens; empty when none is recorded or that practice is off.
   get designView(): string {
-    return Object.values(this.ticket?.session.practices ?? {}).find(practice => practice.design_view)?.design_view ?? ''
+    return (this.ticket?.session.practices.every ?? []).find(practice => practice.design_view)?.design_view ?? ''
   }
 
   // The whole path of the folder the session works in, which the Graph app opens on; empty with no session.

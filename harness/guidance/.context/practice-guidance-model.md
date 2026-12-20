@@ -126,7 +126,7 @@ examples: str
 ----
 answers_to(slug: str): PracticeGuidance | FidelityGuidance | None
 	// itself for its slug, the fidelity whose slug it is, else none
-work_in(session_output: PracticeSessionOutput): None
+work_in(session_output: Practice): None
 	// the practice works in that output's session; each fidelity is given its FidelitySessionOutput through FidelityGuidance.work_in
 session_folders: list[Path]
 	// the folders it writes and is read under in its session: its own folder, the one the project's .context/config.json names for it, else its default, then the folder its fidelities declare their outputs under; none outside a session

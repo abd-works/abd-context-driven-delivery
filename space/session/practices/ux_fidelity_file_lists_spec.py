@@ -62,13 +62,13 @@ def _files() -> dict[str, str]:
 
 def _listed(session, fidelity: str) -> list[str]:
     """The files the UX fidelity lists in session that are there, by their path from the project."""
-    written = session.practice("ux").fidelities[fidelity].session_output.written
+    written = session.practices["ux"].fidelities[fidelity].session_output.written
     return sorted(entry.path.replace("\\", "/") for entries in written.files().values() for entry in entries if entry.exists)
 
 
 def _held(session, work: Path, name: str) -> list[str]:
     """The UX fidelities that hold the file name, as a page that sorts files by fidelity asks."""
-    return [fidelity for fidelity in _FIDELITIES if session.practice("ux").fidelities[fidelity].session_output.written.holds(work / name)]
+    return [fidelity for fidelity in _FIDELITIES if session.practices["ux"].fidelities[fidelity].session_output.written.holds(work / name)]
 
 
 with description("the files UX's fidelities list in a session working in a folder of its own") as self:

@@ -252,7 +252,7 @@ class Ux(PracticeGuidance):
         that session and knows its roots, its graph and its pattern overlays; this one for a call in no session. The cdd
         server serves a UX practice of its own that no session works in."""
         session = self.session_for(call)
-        return self if session is None else session.practice(self.key).guidance
+        return self if session is None else session.practices[self.key].guidance
 
     @long_call
     @mcp
@@ -280,7 +280,7 @@ class Ux(PracticeGuidance):
                                     stories_root=Path(self.session.practices["stories"].folder),
                                     graph=self.session.graph, fixtures=fixtures, new_version=new_version)
         rendered = canvas.render()
-        StampedFiles(self.session.practice(self.key).fidelities["mockup"]).stamp(rendered.pages)
+        StampedFiles(self.session.practices[self.key].fidelities["mockup"]).stamp(rendered.pages)
         return rendered.summary()
 
     @property
