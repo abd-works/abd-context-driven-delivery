@@ -13,7 +13,7 @@ from harness.graph.violation import FoundBy, Violation
 from harness.guidance.guidance import FidelityGuidance, PracticeGuidance
 from harness.guidance.rule import Rule
 from harness.installation.data_class import data_field
-from space.session.files.file_comments import CommentSubject
+from harness.chat.comments import CommentSubject
 from space.session.validation.judged_findings import JudgedFindings
 from space.session.validation.validation_report import ValidationReport
 

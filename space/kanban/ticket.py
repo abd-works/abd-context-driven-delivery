@@ -45,7 +45,7 @@ from space.kanban.progress_cache import ACCEPTED_COUNT, HAS_OUTPUT, JUDGED_COUNT
 from space.session.session_log import LogLine, LogReading
 from space.session.practices.guidance_selection import GuidanceSelection
 from space.session.session_record import OwnedFields, RecordChange, RecordChanges, SessionFields
-from space.session.files.file_comments import CommentSubject
+from harness.chat.comments import CommentSubject
 from space.session.files.file_manager import FileEntry
 
 if TYPE_CHECKING:
@@ -166,7 +166,7 @@ class TicketPrompts:
         about = [f"Ticket {ticket.name}, titled {ticket.title}, in {ticket.column.name}."]
         if ticket.text.strip():
             about.append(f"Its text: {ticket.text.strip()}")
-        return CommentSubject(f"ticket {ticket.name}", _LINE.join(about))
+        return CommentSubject.of_ticket(ticket.name, _LINE.join(about))
 
 
 class StagePlace:
