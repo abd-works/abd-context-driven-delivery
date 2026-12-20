@@ -6,12 +6,17 @@
     "cdd_tool"
   ],
   "guidance": {
-    "version": 12,
+    "version": 14,
     "chips": {
       "diagram": false,
       "markdown": true
     },
-    "master_format": ""
+    "master_format": "",
+    "stages": [
+      "discovery",
+      "specification",
+      "implementation"
+    ]
   },
   "practices": {
     "stories": {
