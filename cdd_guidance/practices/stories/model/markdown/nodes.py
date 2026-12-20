@@ -56,8 +56,11 @@ _DEEPEST_HEADING = 6
 # below it.
 _SECTION_TOP = 3
 _SECTION_HEADING = re.compile(r"^(#{3,6}) (.*)$")
+# The edit that only leads a story's heading on a story map to the file it heads, as a story's first scenarios file
+# written, moved or taken away leaves it to be led (card decd803e8553).
+LINKED_TO_ITS_FILE = "linked_to_its_file"
 # The edits that write an epic's or a story's heading on a story map, which lead it to the file it heads.
-_HEADING_EDITS = ("rename", "change_actor", "change_kind")
+_HEADING_EDITS = ("rename", "change_actor", "change_kind", LINKED_TO_ITS_FILE)
 # A term a step names underlined and not yet linked, ``++Cart++``, which its story's term target links.
 _UNDERLINED_TERM = re.compile(r"\+\+([^\[\]+\n]+?)\+\+")
 
@@ -325,9 +328,11 @@ class OutlinedNode:
     def span_edited(self, read: "StoryNode", operation: str, arguments: Dict[str, str]) -> None:
         """Make operation's edit on read: its name, its description, the actor a story points from, none when the
         actor is empty, or a story's kind, which its heading's mark names. An edit of its heading on a story map leads
-        the heading to the file it heads first (``_heading_linked``)."""
+        the heading to the file it heads first (``_heading_linked``), which is all ``LINKED_TO_ITS_FILE`` does."""
         if operation in _HEADING_EDITS and read.span_heading is None and read.outline is not None:
             read.outline.heading = self._heading_linked(read, read.outline.heading)
+        if operation == LINKED_TO_ITS_FILE:
+            return
         if operation == "rename":
             read.name = arguments["name"]
         elif operation == "edit_description":

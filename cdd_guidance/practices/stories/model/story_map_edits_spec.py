@@ -1523,8 +1523,10 @@ with description("a story map edited through its tools") as self:
             with it("should write the scenario in a new scenarios file in the story's folder"):
                 expect(self.project.text(FIRST_SCENARIOS_FILE)).to(contain("Press opens the editor"))
 
-            with it("should leave the story map as it was"):
-                expect(self.project.map.read_text(encoding="utf-8")).to(equal(self.map_before))
+            # Card decd803e8553: the map holds each story linked to its scenarios file (story-map-links-to-markdown).
+            with it("should lead the story's heading on the story map to the new scenarios file, every other line as it was"):
+                linked = self.map_before.replace("--> Open Story UI Side Panel From Chat Bar", f"--> [Open Story UI Side Panel From Chat Bar](../{FIRST_SCENARIOS_FILE})", 1)
+                expect(self.project.map.read_text(encoding="utf-8")).to(equal(linked))
 
             with it("should show the scenario under its story in the new scenarios file"):
                 story = self.project.story_at(self.project.call("story-map.show", file=FIRST_SCENARIOS_FILE), "Open Story UI Side Panel From Chat Bar")
