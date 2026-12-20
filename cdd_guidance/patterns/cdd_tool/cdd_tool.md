@@ -439,6 +439,8 @@ A CDD tool is built in this order, and the person reviews the model, the Python 
 
 **Every class and member is made through a node tool.** A node tool that fails, or takes 10 seconds or more, stops the step: report the call and its answer, and never make that edit by hand, because a hand edit hides the failure from whoever fixes the tool and misses the formats and rules the tool keeps.
 
+**Each step's action is told how.** With the `cdd_tool` overlay applied, generate and validate at Clean Engineering's model and code and at Stories' scenarios and acceptance tests append this pattern's [Action guidance](#action-guidance) for that fidelity to their instructions, so the agent doing a step reads what this table asks of it.
+
 **Not yet made by a tool:** the story test scaffold makes one file for a story, not one for each tier (domain, server, page, browser), and no tool writes a unit spec's examples from a domain class's operations. Until those exist, step 4 writes the tier files and the specs' describes through `spec.new_spec` and `spec.new_description`.
 
 ### Overlay node tools
@@ -450,6 +452,76 @@ A CDD tool is built the same way as an overlay: its domain class, its operations
 made through Clean Engineering's and Stories' node tools, the first epic of its story map included. Only bodies are
 written by hand, and a hand edit is read back as the node edits a tool would have made and caught up across every
 format (cdd_overlay.md, Guidance).
+
+## Action guidance
+
+### Model the domain as resources
+
+```yaml
+practice: clean_engineering
+fidelity: model
+action: [generate, validate]
+```
+
+Model the CDD tool's domain before any Python, in the module's `*-model.md` through the `ooad-class.*` node tools, and stop for the person's review once it is written (Building a CDD tool, step 1). Validating, report each place the model misses one of these.
+
+- **Resources first.** Each class is a thing the tool keeps, such as a session, a practice, a fidelity or a comment, never a service, manager or handler fed names (`shape-classes-around-resources`). Find the resources in the story's nouns and in the data the app shows.
+- **Each operation on the resource that owns its data** (`put-logic-on-the-owning-resource`): `session.practices["stories"].fidelities["scenarios"].generate()`, not `Session.generate(practice, fidelity)`. An operation that takes a name to look up an object its caller could hold is a missing collection: model the collection, such as `Practices` or `Comments`, with an indexer that refuses an unknown key and an `every` that lists its objects.
+- **State held on the object** (`hold-state-on-the-object-not-in-parameters`): a value the caller gives once, such as a format or a filter, is a property the next operation reads, never an argument handed down through each call.
+- **Typed answers.** Each operation answers a class of the model, never a `dict`, so the generated TypeScript is typed, and each value an app shows is a data field.
+- **Cheap data fields.** A view reads every data field each time it draws, so a value that opens the knowledge graph, counts violations or reads files is an operation the view calls when the person asks, not a data field.
+- **Sub-types named where they are needed.** For each app that shows a class, name the view that draws it, and mark where a hand-written client or adapter will extend the generated one, with what the generator cannot write.
+- **One way to do each thing.** Name the classes and operations the model replaces, so the Python step deletes them with every caller.
+
+### Write the Python through the node tools
+
+```yaml
+practice: clean_engineering
+fidelity: code
+action: [generate, validate]
+```
+
+Write the domain class in Python from the reviewed model, and stop for the person's review before any TypeScript is generated (Building a CDD tool, steps 2 and 3). Validating, report each place the code misses one of these.
+
+- **Through Clean Engineering's node tools.** Each class, member, parameter, base class and rename goes through `module.new_class`, `ooad-class.new_member`, `ooad-class.rename_member` and the rest (`node-tools-first`); only bodies are written by hand. A node tool that fails, or takes 10 seconds or more, stops the step: report the call and its answer, and never make that edit by hand.
+- **The model's resources, as the model names them.** Check every class against its model card: each operation sits on the resource the model puts it on, takes no name of an object its class already holds, and answers the class the model says.
+- **Annotations decide what is published.** `@agent_toolset` on the class; `@agent_tool` and `@mcp` on each operation an agent or an app calls, since without `@mcp` the server never serves it and unit specs still pass; `@language_adapter` on a class an app needs; `@data_field` under `@property` on each value it shows; `@identity` on what names one object.
+- **The common mistakes, checked every time:** a `dict` answered where a class belongs (`annotate-what-typescript-reads`); a global accessor such as `current` or `shared` handing every caller one object (`prefer-instance-operations`); logic in an MCP tool or an app's route instead of the domain class (`tool-stays-thin`, `domain-lives-in-python`); a data field that opens the knowledge graph; an old name kept as an alias or wrapper after a rename (`no-legacy-api-after-refactor`); a failure turned into an empty answer (`never-swallow-exceptions`).
+- **Sub-types: never, always and sometimes.** Never written by hand: the generated model, client, routes, adapter, edits, view state and view, which the installer writes from the annotations. Always written by hand: the view each app draws the object with, built on the generated view or its view state (`views-start-from-the-generated-view`), made with `cdd-generated-view.new_cdd_hand_written_view`. Sometimes written by hand: a client or adapter sub-type, only when an app needs logic the generator cannot write, made with `cdd-generated-client.new_cdd_hand_written_client` or `cdd-generated-adapter.new_cdd_hand_written_adapter`, holding no rule or decision.
+- **Specs move with the code.** A renamed or moved class takes its spec files and story tests with it, their examples calling the new names; a failing example comes first only for behaviour no spec covers yet.
+
+### Write scenarios as tests of the domain logic
+
+```yaml
+practice: stories
+fidelity: scenarios
+action: [generate, validate]
+```
+
+Write each scenario as you would test the CDD tool's domain logic by calling its Python domain class directly, not by clicking through an app. Validating, report each scenario that misses one of these.
+
+- **Given** the domain objects as they stand, named by the model's classes and properties: a session with two practices, a chat with one comment.
+- **When** one operation of the domain class, by the model's name for it: the person chooses a workpath, the agent adds a comment.
+- **Then** what the operation answers and what the object holds afterwards, as its data fields show it; never what a screen draws, which is the UX mockup's to say.
+- **One scenario for each outcome** an operation has, its refusals included: an unknown key, a name another object holds, an empty collection.
+- **Small concrete examples**, which the domain story test seeds in milliseconds.
+- **No second scenario for a screen.** Where an app shows the tool, the acceptance tests run these same scenarios through it.
+
+### Extend the scenarios across the tiers
+
+```yaml
+practice: stories
+fidelity: acceptance_tests
+action: [generate, validate]
+```
+
+Make each scenario executable at every tier the CDD tool needs, in the story's folder, each tier file made by `story.make_story_test` and its steps through the `scenario.*` node tools, failing first. Python carries the domain and heavy tiers, TypeScript the shared, page and browser tiers. Validating, report each tier that is missing, or that holds what another tier owns.
+
+- **Domain, always:** `{story}_story.test.py`, Python, unit tier. Each step calls the domain class's operations and data fields directly, with no cdd server, no MCP call and no browser. Stub only what makes an example slower than the unit budget, such as git.
+- **Heavy, when the domain story stubs something:** the same scenarios in Python, MCP tool to Python on a real cdd server and a throwaway project, so a stub that lies is found (`test-the-adapter-against-real-cdd`, `act-on-a-throwaway-project`).
+- **Shared, when an app shows the tool:** `{story}.story.shared.ts` writes each scenario's Given, When and Then once, against a driver each TypeScript tier supplies, naming no route, tool or selector.
+- **Page, when a generated client or view is extended by hand:** `{story}.story.ui.test.tsx`, run by the vitest of the app that draws it, with the api faked, testing the hand-written sub-type alone. What is generated as it stands is tested once, with the generator.
+- **Browser, whenever there is a shared story:** `{story}.story.ui.spec.ts`, Playwright, driving the opened app on a real cdd server and a throwaway project, with nothing faked.
 
 ---
 
