@@ -2,6 +2,8 @@
 checks: a failing example the rule reports and a repaired one it passes. A shelf practice stands for a piece of
 guidance; its rules are found by their slugs in the rules package the overlay node tools wrote, which lists none."""
 
+from pathlib import Path
+
 from expects import be_empty, contain, equal, expect, have_len
 from mamba import after, before, description, it
 
@@ -70,3 +72,35 @@ with description("the CDD guidance pattern's rules on guidance") as self:
 
         with it("should pass slugs each named once"):
             expect(_hits(self.whole, "rule-named-once")).to(be_empty)
+
+
+_OWN_DOCUMENT = Path(__file__).parents[3] / "cdd_guidance_pattern.md"
+
+
+def _path_in_document(node) -> str:
+    """The path of a section or named rule inside its document, its headings joined by /: its id is practice:type:file:path."""
+    return node.node_id.split(":", 3)[3]
+
+
+def _rules_under(fixture: RuleFixture, heading: str) -> list[str]:
+    """The slugs of the named rules the overlay read under the ## section of heading, its ### sections too."""
+    return sorted(node.name for node in fixture.context.nodes("CddGuidanceRule") if _path_in_document(node).startswith(f"{heading}/"))
+
+
+with description("the CDD guidance pattern's own document, read as a guidance's") as self:
+    with before.all:
+        self.own = _loaded(_OWN_DOCUMENT.read_text(encoding="utf-8"))
+        self.own_hits = [hit for slug in rules_in(_RULES) for hit in _hits(self.own, slug) if "shelf.md" in hit]
+
+    with after.all:
+        self.own = self.own_hits = None
+
+    with it("should have the Overview, Guidance and Shared rules sections, in that order"):
+        sections = [node.name for node in self.own.context.nodes("CddGuidanceSection") if "/" not in _path_in_document(node)]
+        expect(sections).to(equal(["Overview", "Guidance", "Shared rules"]))
+
+    with it("should name under Shared rules each rule the pattern checks, and no other"):
+        expect(_rules_under(self.own, "Shared rules")).to(equal(sorted(rules_in(_RULES))))
+
+    with it("should pass each of its own rules"):
+        expect(self.own_hits).to(be_empty)

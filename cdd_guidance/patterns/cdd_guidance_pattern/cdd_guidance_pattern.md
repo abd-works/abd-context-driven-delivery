@@ -1,7 +1,5 @@
 ## Overview
 
-A draft for the person to correct (card 0a1680370efc). Nothing reads this folder yet: it holds no `cdd_guidance_pattern.py`, so no pattern is registered and no rules file is installed from it.
-
 **The CDD guidance pattern** is the guidance for building guidance: a CDD tool whose domain object is a piece of guidance, a practice, a supplement or a pattern. An action is not guidance: it is run on a practice's fidelity, and its class is a `GuidanceAction` of its own, so it is left out of this pattern. The pattern builds on the CDD tool pattern ([cdd_tool.md](../cdd_tool/cdd_tool.md)), so every rule of that pattern holds for it through the base and is not written again here. What it adds is the part every piece of guidance has and a plain domain class does not: a document beside the class that holds the guidance's prose, the instructions an agent is handed, which are read from that document, and the rules, which are read from it too and are installed as a rules file, checked by the graph or judged.
 
 The CDD patterns build on each other in this order, and each one's document says which it builds on:
@@ -38,7 +36,29 @@ skill or MCP tool `<toolset>_instructions`  →  instructions operation  →  gu
 | **Worked example** | `_examples/session.yaml`, `_examples/tool-areas-validated.md` | (new) | Written by hand | The guidance applied to real code, which a person reads to see what the guidance means. |
 | **Catalogue** | `REGISTERED_PATTERNS`, registered from `cdd_guidance/patterns/__init__.py` | Fixed piece | Written once in `harness` | Where a kind of guidance is registered so the framework offers it without naming it: `PRACTICE_CATALOGUE` for practices and supplements, `REGISTERED_PATTERNS` for patterns. |
 
----
+## Guidance
+
+Build a piece of guidance through the overlay node tools, in the order below, and read it with the overlay on before you report it. A guidance written by hand misses the formats and checks the tools keep, and nothing tells you so.
+
+### Building a piece of guidance
+
+1. **The class.** Write the guidance class in its folder, a sub-class of its kind (`PracticeGuidance`, `PracticeSupplement` or `Pattern`), annotated `@agent_toolset`. A pattern is made by `cdd-overlay.new_cdd_overlay_pattern_class`, and names the patterns it builds on in `builds_on`, as this pattern names `cdd_tool`.
+2. **The document.** Make it with `cdd-overlay.new_cdd_overlay_document`, then add each section with `cdd-overlay-document.new_cdd_overlay_section` and each subsection with `cdd-overlay-section.new_cdd_overlay_section`, in the order an agent reads them. Change a section with `cdd-overlay-section.edit_text`, never by rewriting the file, because the instructions and the rules are read from it by heading.
+3. **The rules.** Make each graph rule with `cdd-practice-overlay.new_cdd_overlay_rule`, list it on the node types it checks with `cdd-overlay-node-type.add_to_rules`, and give it a failing and a repaired example in the spec beside it. Name it once, as a bullet under `## Shared rules`.
+4. **Register and install.** Register the class from its package's `__init__.py` in its kind's catalogue, then install, which publishes the instructions, the skill and the rules file.
+5. **Read it with the overlay on.** A graph with `cdd_guidance_pattern` among its overlays types the guidance class, its document, its sections, its named rules, its templates and its worked examples; validate then reports each rule's findings.
+
+### Rules proposed, not built yet
+
+These were drafted for this pattern and are not built: no graph rule checks them and no bullet names them as rules yet. Each says what it would ask for, so the person can choose which to build next.
+
+- Prose lives in the document: every word of the guidance is in its document, and the class keeps only what the code decides.
+- Values are typed once: a value the code holds is named in the document by a marker (`{{name}}`) the class answers from `markdown_values`.
+- A rule says whether it is checked or judged, from its graph rule's own `requires_judge`, never typed by hand.
+- Every graph rule has a failing example it finds and a repaired example it passes, beside the rule.
+- The `## Shared rules` section starts with the header that says which files the rules apply to (`alwaysApply`, `globs`).
+- Each guidance class is registered in its kind's catalogue from its package's `__init__.py`.
+- A skill, an instructions tool or a rules file is changed by changing the document or the class and installing again, never by editing what was installed.
 
 ## Shared rules
 
@@ -47,24 +67,13 @@ alwaysApply: false
 globs: "cdd_guidance/**/*.py,cdd_guidance/**/*.md,harness/guidance/**/*.py"
 ```
 
-Whenever you create, alter or delete a practice, a supplement or a pattern, its document, its rules or its rule examples. Follow these rules, and the rules of the CDD tool pattern, which hold for every guidance class as a domain class.
-
-A draft: each rule says whether it is meant to be checked by the graph or judged, so the person can say which are worth building first.
+Whenever you create, alter or delete a practice, a supplement or a pattern, its document or its rules. Follow these rules, and the rules of the CDD tool pattern ([cdd_tool.md](../cdd_tool/cdd_tool.md)), which hold for every guidance class as a domain class. The graph checks each of them when `cdd_guidance_pattern` is among the overlays.
 
 ### The class and its document
 
-- **`guidance-has-its-document`** — Keep every guidance class beside its `{slug}.md`, with `## Overview`, `## Guidance` and `## Shared rules`. The class reads each section by its heading, so a missing document or section leaves the agent's instructions and the rules with nothing in them. Checked.
-- **`prose-lives-in-the-document`** — Write every word of the guidance in its document, and keep the class to what the code decides: no instructions written as members or long docstrings, no prose copied from another guidance's document. Prose kept in two places is changed in one and goes stale in the other. Judged, with the graph listing each guidance class whose own members return text.
-- **`values-typed-once`** — Name a value the code holds, such as a limit a check reads or whether a rule is checked, by a marker in the document (`{{name}}`) that the class answers from `markdown_values`. A number typed in the document as well as the code drifts the first time one of them changes. Judged.
+- **`guidance-has-document`** — Keep every guidance class beside its `{slug}.md`, in the same folder. The instructions an agent is handed and the rules file the installer writes are both read from that document, so guidance without one hands over nothing.
+- **`document-has-overview-and-shared-rules`** — Give every guidance document an `## Overview` and a `## Shared rules` section. The instructions are joined from the Overview and the rules from Shared rules, so a document missing either hands over less than it says.
 
 ### Rules
 
-- **`rules-are-named-bullets`** — Write each rule as one named bullet, `` **`slug`** — what to do. Why. ``, under a heading of the `## Shared rules` section. The rules file, the validate action and the graph find a rule by its slug, so a rule written as plain prose is never checked or reported. Checked.
-- **`rule-says-checked-or-judged`** — End each rule that has a graph rule with its marker, `{{decided.<rule>}}`, filled from the graph rule's own `requires_judge`, and never type "Checked" or "Judged" by hand. A rule whose words say checked while a judge decides it tells the person a fault is caught that nothing catches. Checked.
-- **`checked-rule-has-both-examples`** — Give every graph rule a failing example it finds and a repaired example it passes, beside the rule. A rule tested only on code that breaks it may report every node, and one tested only on clean code may report none. Checked.
-- **`rules-apply-by-path`** — Start the `## Shared rules` section with the header that says which files the rules apply to (`alwaysApply`, `globs`). Without it the installed rules file is loaded for every file, or for none. Checked.
-
-### Registered, installed, never edited
-
-- **`registered-in-its-catalogue`** — Register each guidance class in its kind's catalogue from its package's `__init__.py`, and name a pattern by its folder. A guidance that is not registered is never offered, and one found by a loader of its own is a second way in that goes wrong without notice. Checked.
-- **`installed-files-come-from-the-document`** — Change a skill, an instructions tool or a rules file by changing the guidance's document or class and installing again, never by editing what was installed. The next install writes over a hand edit. Judged: this is the CDD tool pattern's rule on generated files, said once more for the files guidance installs.
+- **`rule-named-once`** — Name each rule once in its document, as one bullet `` **`slug`** — what to do. Why. ``. A rule named twice has two texts, and an agent follows whichever it reads first.
