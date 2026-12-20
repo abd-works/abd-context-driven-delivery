@@ -5,7 +5,6 @@ has ended; its state is read from the chat's message, never kept on the comment.
 
 from __future__ import annotations
 
-from abc import ABC, abstractmethod
 from contextlib import AbstractContextManager
 import threading
 import time
@@ -151,8 +150,9 @@ class _Sending:
         self.sent_text = sent_text
 
 
-class Comment(ABC):
-    """One comment for the chat, always on a knowledge graph node, kept by the node's practice and path and asked of the
+@agent_toolset
+class Comment:
+    """Its kinds, FileComment and SubjectComment, give its anchor, prompt and record; Comment is not abstract in Python, because the tools it publishes make a blank one when they are installed. One comment for the chat, always on a knowledge graph node, kept by the node's practice and path and asked of the
     graph each time it is read."""
 
     def __init__(self, comments: Comments, node: Node, text: str) -> None:
@@ -198,12 +198,12 @@ class Comment(ABC):
         return self._text
 
     @property
-    @abstractmethod
-    def anchor(self) -> str: ...
+    def anchor(self) -> str:
+        raise NotImplementedError(type(self).__name__)
 
     @property
-    @abstractmethod
-    def prompt(self) -> str: ...
+    def prompt(self) -> str:
+        raise NotImplementedError(type(self).__name__)
 
     @property
     def path(self) -> str:
@@ -251,17 +251,17 @@ class Comment(ABC):
             self._comments.save([comment for comment in self._comments.every if comment.anchor != anchor])
         return self._comments
 
-    @abstractmethod
     def _reworded(self, text: str) -> FileComment | SubjectComment:
         """This comment on the same node and place, saying text, not sent."""
+        raise NotImplementedError(type(self).__name__)
 
-    @abstractmethod
     def _sent_in(self, sending: _Sending) -> FileComment | SubjectComment:
         """This comment, sent as sending says."""
+        raise NotImplementedError(type(self).__name__)
 
     @property
-    @abstractmethod
-    def _record(self) -> CommentRecord: ...
+    def _record(self) -> CommentRecord:
+        raise NotImplementedError(type(self).__name__)
 
     def _copied(self, into: Comment, sending: _Sending) -> Comment:
         into._comments = self._comments
