@@ -6,8 +6,8 @@ step with the walk's checks.
 Each example opens the guidance page on checkout-flow, which works on Stories in Discovery, and makes the File Explorer
 the parent the other panes follow, as the walk did, since only then can two formats be chosen together. A chip's state
 is read from its title (Off, On, Master, Master at a stage) and the session's guidance version from its session.json. A
-press another chat makes is posted to the same session's toggle-guidance, as the chat's session.toggle_guidance reaches
-it, from the page at the same moment the Person presses a chip. The two scenarios of the change log have no screen: the
+press another chat makes is posted to the same session's formats.enable, as the chat's formats.enable reaches it, from
+the page at the same moment the Person presses a chip. The two scenarios of the change log have no screen: the
 story test beside this file holds them.
 
 Scenarios: toggle_formats_story.test.md beside this file."""
@@ -21,38 +21,50 @@ from expects import equal, expect
 from mamba import _it, after, before, context, description, it
 from filter_page_browser import CHECKOUT_FLOW, FilterPageStack, choose_format, choose_stages, format_said, lead_with_files, settled
 
-# The press another chat makes, posted from the page to the session's toggle-guidance at once with the Person's click,
+# The press another chat makes, posted from the page to the session's formats.enable at once with the Person's click,
 # and the answer the page's own press brought: the call's status and the words it answered.
 PRESSED_WITH_ANOTHER = """async ([url, label, other]) => {
     const chip = document.querySelector(`.format-toggle[title^="${label}:"]`);
-    const sent = fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ part: 'format', name: other }) });
+    const sent = fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: other, is_enabled: true }) });
     chip.click();
     const answer = await sent;
     return answer.status;
 }"""
 POSTED = """async ([url, name]) => {
-    const answer = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ part: 'format', name }) });
+    const answer = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, is_enabled: true }) });
     return [answer.status, await answer.text()];
 }"""
+# The session's guidance selection, as the page reads it.
+SELECTION = """async (url) => (await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })).json()"""
+
+
+def _session_named(stack: FilterPageStack) -> str:
+    """checkout-flow as a route names it, by its session.json."""
+    import urllib.parse
+
+    return urllib.parse.quote((stack.project / ".sessions" / CHECKOUT_FLOW / "session.json").as_posix(), safe="")
 
 
 def toggle_url(stack: FilterPageStack) -> str:
-    """Where the page posts a press of checkout-flow's chips: the session is named by its session.json."""
-    import urllib.parse
+    """Where the page posts a press of checkout-flow's chips (Formats.enable)."""
+    return f"/api/formats/{_session_named(stack)}/enable"
 
-    session_file = (stack.project / ".sessions" / CHECKOUT_FLOW / "session.json").as_posix()
-    return f"/api/session/{urllib.parse.quote(session_file, safe='')}/toggle-guidance"
+
+def selection_url(stack: FilterPageStack) -> str:
+    """Where the page reads checkout-flow's guidance selection."""
+    return f"/api/session/{_session_named(stack)}/guidance-selection"
 
 
 def formats(page, *labels: str) -> dict[str, str]:
     return {label: format_said(page, label) for label in labels}
 
 
-def press_chip(page, label: str) -> dict:
-    """Presses the chip label as the Person does and answers the selection the session sent back for it."""
-    with page.expect_response(lambda answer: answer.url.endswith("/toggle-guidance")) as pressed:
+def press_chip(stack: FilterPageStack, page, label: str) -> dict:
+    """Presses the chip label as the Person does and, once the session's formats answered it, the selection as it now
+    stands, with the commands the play button runs."""
+    with page.expect_response(lambda answer: "/formats/" in answer.url and answer.url.endswith("/enable")):
         page.locator(f'.format-toggle[title^="{label}:"]').click()
-    return pressed.value.json()
+    return page.evaluate(SELECTION, selection_url(stack))
 
 
 def opened_with_files_leading(stack: FilterPageStack):
@@ -114,7 +126,7 @@ with description("Story: Toggle Formats") as self:
             choose_format(self.page, "diagram", False)
             choose_format(self.page, "markdown", True)
             # When the Person presses the markdown chip off
-            self.off = press_chip(self.page, "markdown")
+            self.off = press_chip(self.stack, self.page, "markdown")
             self.shown_off = settled(lambda: format_said(self.page, "markdown"), lambda said: said == "Off")
             self.story_map = self.stack.session_record["practices"]["stories"]["fidelities"]["story_map"]["formats"]
 
@@ -126,7 +138,7 @@ with description("Story: Toggle Formats") as self:
             expect((self.shown_off, self.story_map, "markdown" in self.off["commands"]["generate"])).to(equal(("Off", ["markdown"], False)))
 
         with it("And pressing the markdown chip again shows it chosen, and the generate command names markdown again"):
-            on = press_chip(self.page, "markdown")
+            on = press_chip(self.stack, self.page, "markdown")
             shown_on = settled(lambda: format_said(self.page, "markdown"), lambda said: said != "Off")
             expect((shown_on != "Off", "format=markdown" in on["commands"]["generate"])).to(equal((True, True)))
 

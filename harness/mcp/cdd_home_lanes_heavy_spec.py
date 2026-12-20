@@ -83,7 +83,7 @@ with description("a cdd home's Claude Code plugins") as self:
                 expect(self.loaded["cdd"]).to(equal(self.home.marketplace.cdd_plugin.folder))
 
             # The fixed folders are machine-wide and a mod calls the server the cdd plugin names, so a mod from another
-            # lane gave every chat a button its server could not serve (issue 106, the chat bar's session.toggle_guidance).
+            # lane gave every chat a button its server could not serve (issue 106, the chat bar's stage, practice and format presses).
             with it("should have Claude Code load every plugin from the lane the cdd plugin serves"):
                 stable = (self.home.folder, self.home.source)
                 lanes = {name: any(folder.is_relative_to(root) for root in stable) for name, folder in self.loaded.items()}

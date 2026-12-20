@@ -84,7 +84,7 @@ with story("Toggle Stages"):
             write_checkout_flow(self.page.repository)
             expect(chosen(self.page.guidance())).to(equal(["Discovery"]))
         with when("the **Person** chooses the stage Specification too in the guidance panel"):
-            # GuidancePanel.toggleGuidance -> Session.toggle_guidance -> GuidanceSelection.toggle
+            # SelectionFollowed.toggle -> SessionStage.enable -> Stages.choose
             self.drawn = self.page.press("stage", "specification")
         with then("the guidance panel shows Discovery and Specification chosen"):
             expect(chosen(self.drawn)).to(equal(["Discovery", "Specification"]))

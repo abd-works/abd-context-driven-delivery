@@ -335,7 +335,7 @@ with story("Show Only Chosen Stages And Fidelities In Every Open UI"):
             heard = self.page.guidance_after(self.drawn)
             expect(("ddd-bounded-context" in self.drawn["fidelities"], "ddd-bounded-context" in heard["fidelities"])).to(equal((False, True)))
         with and_("no refresh message is sent to *checkout-chat*"):
-            pending("Waits for a chat that checked in on this tier: the press is Session.toggle_guidance, which sends no chat anything (space/session/session.py); the old domain tier counted checkout-chat's messages")
+            pending("Waits for a chat that checked in on this tier: the press is SessionStage.enable, which sends no chat anything (harness/guidance/session_stages.py); the old domain tier counted checkout-chat's messages")
 
     with scenario("Show a practice turned off on the chat bar in the Files app"):
         with given("the Files app shows the DDD toggle filled"):

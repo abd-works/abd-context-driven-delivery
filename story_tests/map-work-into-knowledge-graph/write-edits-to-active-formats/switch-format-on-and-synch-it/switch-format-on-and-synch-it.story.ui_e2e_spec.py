@@ -6,7 +6,7 @@ the person renamed by hand conflicts with the hand edit: it waits in the change 
 reason and the Story UI's status saying the edit waits, the file left as the person wrote it and nobody asked to keep or
 overwrite it. Pressing the chip's count while the name is still changed keeps the chip red, its tooltip saying the file
 no longer holds the story's name and that putting the name back writes the rename; once the person puts the name back,
-pressing the count writes the edit (session.synch_format, graph.synch), keeping the later hand edit too.
+pressing the count writes the edit (formats.synch, graph.synch), keeping the later hand edit too.
 
 Scenarios: switch_format_on_and_synch_it_story.test.md beside this file: the markdown examples of "Each format's chip
 shows how far it has written", "An edit made after a hand edit keeps both and leaves the format's chip with no count",
@@ -195,7 +195,7 @@ with description("Story: Switch Format On And Synch It") as self:
 
         with context("Scenario: Synching from a red chip while the conflict is still there keeps it red and says how to clear it"):
             with before.all:
-                with _answered(self.page, "synch-format") as self.synching:
+                with _answered(self.page, "synch") as self.synching:
                     _count(self.page, "markdown").click()
                 _chip(self.page, "markdown").locator(f'.format-standing.is-failed[title*="{STORY}"]').wait_for(timeout=SHOWN_MILLISECONDS)
 

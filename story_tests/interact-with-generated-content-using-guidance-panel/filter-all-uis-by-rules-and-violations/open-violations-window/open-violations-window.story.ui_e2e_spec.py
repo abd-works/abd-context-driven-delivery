@@ -33,7 +33,7 @@ from space.session import Sessions
 def markdown_chosen(stack: FilesStack) -> None:
     """The markdown format chosen beside story-review's code, as its chip on the chat bar chooses it, so the selection
     shows the story map, written in markdown."""
-    Sessions(stack.project).named(STORY_REVIEW).toggle_guidance("format", "markdown")
+    Sessions(stack.project).named(STORY_REVIEW).formats.enable("markdown", True)
 
 
 def all_files(page) -> None:

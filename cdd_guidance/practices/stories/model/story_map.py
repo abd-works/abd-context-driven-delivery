@@ -5028,7 +5028,7 @@ class StoryMap(StoryNode, FormatAdapter):
     def edits_wait(self) -> bool:
         """Whether the edits made wait in the session graph's change log, a format switched on for the map having failed
         its last write, as on a file changed by hand: a page says they wait there until a press on that format's count in
-        the guidance panel writes them (``Session.synch_format``), and never that they are saved."""
+        the guidance panel writes them (``Formats.synch``), and never that they are saved."""
         return any(state.active and state.failure for state in self.format_states)
 
     @property
