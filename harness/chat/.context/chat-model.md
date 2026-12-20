@@ -184,6 +184,8 @@ The Comment keeps its node by the node's path and asks the graph for the node ea
 + Comment(comments: Comments, node: Node | None, text: str)
 ------
 + << association >> comments: Comments
++ chat_id: str
+	// the chat it is written for, its Comments' chat; with its anchor, what a page names it by (comment.send, edit, delete)
 
 // Its Node and Words
 + node: Node | None
