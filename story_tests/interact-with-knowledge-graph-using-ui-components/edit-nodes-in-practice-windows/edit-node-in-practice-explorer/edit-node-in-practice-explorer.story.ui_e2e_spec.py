@@ -51,16 +51,16 @@ def _opened(stack: GuidancePageStack) -> Page:
 
 def _entry(page: Page, name: str) -> Locator:
     """The tree's entry whose own row names name."""
-    return page.locator(f'.tree li:has(> .tree-row .node-name:text-is("{name}"))').last
+    return page.locator(f'.tree li:has(> .tree-row .node-name:text-is("{name}"), > section > .tree-row .node-name:text-is("{name}"))').last
 
 
 def _row(page: Page, name: str) -> Locator:
-    return _entry(page, name).locator("> .tree-row")
+    return _entry(page, name).locator("> .tree-row, > section > .tree-row")
 
 
 def _under(page: Page, name: str) -> list[str]:
     """The names of the entries drawn right under the entry called name."""
-    return _entry(page, name).locator("> ul > li > .tree-row .node-name").all_inner_texts()
+    return _entry(page, name).locator("> ul > li > .tree-row .node-name, > ul > li > section > .tree-row .node-name").all_inner_texts()
 
 
 with description("Story: Edit Node In Practice Explorer") as self:

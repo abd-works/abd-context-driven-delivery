@@ -1,5 +1,5 @@
 """Where a class code declares and a model document's card describes is written, kept with its removal's change while
-the class is still on the graph (``PersistentNode._with_places_kept``), so a format that writes the removal later, the
+the class is still on the graph (``PersistentNode.with_places_kept``), so a format that writes the removal later, the
 card among them, finds the file it takes the class out of (card 7022039e02d6)."""
 
 from expects import equal, expect
@@ -26,7 +26,7 @@ with description("the removal of a class code declares and its card describes, i
         fixture = practice_from_files(_FILES)
         node = next(node for node in fixture.practice.reading.in_graph.nodes("OoadClass") if node.name == "Ledger")
         ledger = OoadClass.from_graph_node(node, fixture.practice, _CODE)
-        self.kept = ledger._with_places_kept(NodeChange("OoadClass", node.path, _CODE, "remove")).written_at
+        self.kept = ledger.with_places_kept(NodeChange("OoadClass", node.path, _CODE, "remove")).written_at
 
     with it("should keep the card that describes the class, by its format"):
         expect(self.kept.cards).to(equal({"markdown": _MODEL}))
@@ -49,7 +49,7 @@ with description("a class taken off the graph, then out of the code that declare
         self.graph = fixture.practice.reading.graph
         node = next(node for node in fixture.practice.reading.in_graph.nodes("OoadClass") if node.name == "Ledger")
         ledger = OoadClass.from_graph_node(node, fixture.practice, _CODE)
-        change = ledger._with_places_kept(NodeChange("OoadClass", node.path, _CODE, "remove", practice="clean_engineering"))
+        change = ledger.with_places_kept(NodeChange("OoadClass", node.path, _CODE, "remove", practice="clean_engineering"))
         MovedInGraph(fixture.practice.reading.in_graph, _CODE).removed(node.path)
         self.written = OoadClass.removed_from_code(self.graph, change, "python")
         self.root = Path(fixture.practice.reading.in_graph.source_root)

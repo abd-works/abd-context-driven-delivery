@@ -2179,8 +2179,9 @@ class OpenedStoryMap(OpenedSections):
         """Save the first scenario of story, a story of this map no scenarios file holds, by writing its scenarios file in
         the story's own folder under story_tests (``{epic}/{sub-epic}/{story}/{story_snake}_story.test.md``), under the
         scenarios template's front matter (``scenarios_front_matter``), so it reads by itself as a scenarios file before
-        its scenario has a step, the story map left as it was, and having the knowledge graph read that one file; a scenario a story test already writes has
-        the steps it has there. Refused (``_refused_off_own_lines``) when a
+        its scenario has a step, and having the knowledge graph read that one file; a scenario a story test already writes has
+        the steps it has there. The story's heading on the map is then led to the new file (``_heading_led_to_its_file``),
+        every other line of the map as it was. Refused (``_refused_off_own_lines``) when a
         file is already there, since it holds what the graph did not read as this story's."""
         # The markdown story map's module imports this one.
         from cdd_guidance.practices.stories.model.markdown.nodes import MarkdownStory
@@ -2202,7 +2203,23 @@ class OpenedStoryMap(OpenedSections):
             except Exception:
                 self._session.graph.file_texts.take_away(file)
                 raise
-        return self.shown()
+        self.shown()
+        return self._heading_led_to_its_file(story)
+
+    def _heading_led_to_its_file(self, story: StoryNode) -> StoryMap:
+        """Lead story's heading on each story map that writes it to the scenarios file the knowledge graph holds for it,
+        a link to a file no longer there taken off (*OutlinedNode* ``LINKED_TO_ITS_FILE``), every other line as it was,
+        and answer the map as the graph then holds it: the rule that a story map links each story to its scenarios file
+        held only after a write of the whole map, so a story given its first scenario by a node tool stayed unlinked
+        (card decd803e8553). The map as shown when no map writes the story on its own lines."""
+        # The markdown story map's module imports this one.
+        from cdd_guidance.practices.stories.model.markdown.nodes import LINKED_TO_ITS_FILE
+
+        root = Path(self._practice.reading.in_graph.source_root)
+        nodes = [node for node in self._nodes_on_own_lines(story) if is_story_map_file(root / node.source.file)]
+        if not nodes:
+            return self.shown()
+        return self._save_on_own_lines(LinesEdit(story, nodes, lambda lines, node: story.rendered_on(node, None, LINKED_TO_ITS_FILE, {}), lambda in_graph: True))
 
     def story_file_of(self, name: str, parent: StoryNode) -> str:
         """The scenarios file a story called name under parent has, as a path from the project: its own folder under

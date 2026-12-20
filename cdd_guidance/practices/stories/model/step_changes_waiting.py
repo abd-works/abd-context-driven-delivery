@@ -14,6 +14,7 @@ from typing import TYPE_CHECKING, Any
 
 from harness.graph.location import Location
 from harness.graph.persistent_node import OwnLinesNotWritten
+from harness.markdown.format import Format
 
 from cdd_guidance.practices.stories.model.story_test_left import StoryTestLeft
 from cdd_guidance.practices.stories.model.written_in_every import written_in_every
@@ -134,8 +135,9 @@ class StepChangesWaiting:
         """Write the change in each story test that writes its scenario, on the step it was made on there, and answer the
         story tests, read again. None is written, and none answered, where a story test does not write the steps the
         scenarios file held before the changes waiting, as one a person wrote on meanwhile: the change is then written
-        as any other."""
-        if self._change.operation not in (*_SAID, "remove", "move_before", "new_step", "new_continuation"):
+        as any other. A format that is not code writes no story test, so it writes the change as any other too, as the
+        map's markdown passes a step renamed by hand in its scenarios file (*HandEdits*)."""
+        if not Format(self._format).is_code or self._change.operation not in (*_SAID, "remove", "move_before", "new_step", "new_continuation"):
             return []
         scenario = self._scenario()
         if scenario is None:

@@ -515,17 +515,18 @@ class GraphReads:
             viewed = reading.files_viewed(node)
             self.open_files(viewed)
             if node.type in reading.types_showing_links:
-                self.open_files(self._linked_in(viewed))
+                self.open_files(self._linked_in(viewed, node))
             self._read_written_again(viewed)
             self._open_overlays_viewed(node)
 
-    def _linked_in(self, files: list[Path]) -> list[Path]:
+    def _linked_in(self, files: list[Path], node: Node) -> list[Path]:
         """The files those of files link, by each practice switched on (``PracticeReading.files_linked_in``), such as the
         code a story test imports, which its steps invoke and observe: the trees are read with no file named (card
         9b39e3b56078), so a step opened with its story test links what it reaches only once these are read too. Only a
         node of ``types_showing_links`` reads them, such as a scenario, whose steps show with their links: a story or a
-        sub-epic shows only names, so opening it reads no code."""
-        return [linked for practice in self._graph.practices.opened.values() for linked in practice.reading.files_linked_in(files)]
+        sub-epic shows only names, so opening it reads no code. A class or a member of the code reads what the names its
+        own code writes lead to (card ae4342470feb)."""
+        return [linked for practice in self._graph.practices.opened.values() for linked in practice.reading.files_linked_in(files, node)]
 
     def _open_overlays_viewed(self, node: Node) -> None:
         """Read the files each overlay applied to node's practice names for what it hangs under node
@@ -1588,7 +1589,7 @@ class GraphReads:
             return HandEditsFound()
         graph = self._graph
         found = FileNodesHeld.of(graph, list(named)).edits_since(held)
-        if not found.renames:
+        if not found.any_made:
             return found
         # The edit a node tool makes is kept whole in the change log; the module of edits imports the graph's reads.
         from harness.graph.files_of_edit import edit_whole

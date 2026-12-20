@@ -432,6 +432,12 @@ Then walk that scenario again, the AI first and then the person, with only that 
 
 Keep one walk for each sub-epic for the whole of hardening, and record into it every walk of that sub-epic's scenarios: the AI's, the person's, and each walk again after a fix. A step walked again replaces the same walker's earlier walk of it and keeps the other walker's, so the walk holds where each step stands now for the AI and for the person, and the story map page draws only a sub-epic's newest run, so a second walk opened for one scenario would hide every other scenario's verdict. A second list, such as a checklist in a handoff or on a card, disagrees with the walks after the first fix, and nobody can tell which is right.
 
+#### Scaffold
+
+**When scaffolding only** (`/partition` or a names-only first cut, not full generation at this fidelity), follow this subsection. Do not use the Guidance above or the Rules below.
+
+Rough walk index for a **partition** pass or first cut: for each epic of the increment, one card of walks, and under it each sub-epic, the one walk it gets, and the scenarios of its stories to walk, each by its path from the story map (`Sell Books › Fill Cart › Add Book To Cart › Add one book`) with the screen it starts on. No verdicts, screenshots, fixes or regression runs yet: the index says what is to be walked, and the walks record what was seen.
+
 #### Rules
 
 ```yaml

@@ -429,18 +429,31 @@ class FormerPaths:
             after = change.path_after(change.node_path) if change.practice == practice else None
             if after is not None and after != change.node_path:
                 self._taken_from.setdefault(after, []).append((at, change.node_path))
+        # Each change in the log's order: its place, the path it took a node from and the path it gave it.
+        self._in_order = sorted((at, source, after) for after, steps in self._taken_from.items() for at, source in steps)
         # Each path a change took a node away from.
-        self._left = {source for steps in self._taken_from.values() for _, source in steps}
+        self._left = {source for _, source, _ in self._in_order}
 
     def left_behind(self, path: str) -> bool:
-        """Whether a rename or a move the log keeps took the node at path, or a node above it, away from there: a file
-        that still names a node at path names it as it was before that change."""
-        parts = path.split("/")
-        return any("/".join(parts[:end]) in self._left for end in range(1, len(parts) + 1))
+        """Whether a rename or a move the log keeps took the node at path away from there, path naming the nodes above it
+        by the names they hold now or held before: a file that still names a node at path names it as it was before that
+        change. The node's earliest path, carried through every change in the log's order, ends elsewhere; the path a
+        node holds now ends at itself, even when the log took a node above it away from an earlier name."""
+        earliest = ([path, *self.of(path)])[-1]
+        return self._carried(earliest) != path
 
     def left_at_or_under(self, path: str) -> bool:
-        """Whether a node at path, below it or above it is one a rename or a move the log keeps took away from there."""
-        return self.left_behind(path) or any(left.startswith(f"{path}/") for left in self._left)
+        """Whether a node at path, below it or above it is one a rename or a move the log keeps took away from there,
+        path naming the nodes by the names they hold now or held before."""
+        held = [path, *self.of(path)]
+        return self.left_behind(path) or any(left.startswith(f"{each}/") for each in held for left in self._left)
+
+    def _carried(self, path: str) -> str:
+        """path carried through every change of the log in order: where the node at path, or under it, stands now."""
+        for _, source, after in self._in_order:
+            if path == source or path.startswith(f"{source}/"):
+                path = after + path[len(source):]
+        return path
 
     def of(self, path: str) -> list[str]:
         """Each path the node at path now held before, the latest first; none when nothing renamed or moved it, or a

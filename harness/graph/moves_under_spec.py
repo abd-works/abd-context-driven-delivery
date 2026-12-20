@@ -257,7 +257,7 @@ with description("the drawing beside the file of a node moved under another pare
         # A person placed the cell of a node that stays.
         self.placed = re.sub(r'(id="ordering-custom-order--note"[^>]*>\s*(?:<mxCell[^>]*>\s*)?<mxGeometry x=")[^"]*', r"\g<1>395", self.on.drawing)
         self.on.graph.render_stamps.write((self.on.root / _MODEL).with_suffix(".drawio"), self.placed)
-        self.change = self.line._with_places_kept(NodeChange("DomainClass", "ordering/order/order-line", _MODEL, "move_under", {"parent": "ordering/basket"}))
+        self.change = self.line.with_places_kept(NodeChange("DomainClass", "ordering/order/order-line", _MODEL, "move_under", {"parent": "ordering/basket"}))
         self.line.moved_under(basket)
 
     with after.each:

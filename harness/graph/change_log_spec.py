@@ -113,6 +113,15 @@ with description("the change log a graph keeps its edits in"):
             former = self.log.former_paths_now("stories")
             expect([former.left_at_or_under("sales"), former.left_at_or_under("returns")]).to(equal([True, False]))
 
+        # Card 19fe98ce08cd: a story renamed, then its epic renamed, its story test moved to the epic's new folder still
+        # naming the story as it was.
+        with it("should tell a path a change took a node away from, named under the latest name of the node above it"):
+            former = self.log.former_paths_now("stories")
+            expect([former.left_behind("sales/purchases/pay"), former.left_behind("sales/purchases/settle")]).to(equal([True, False]))
+
+        with it("should tell a folder, by the latest name of a node, that a path left behind lies under"):
+            expect(self.log.former_paths_now("stories").left_at_or_under("sales/purchases")).to(equal(True))
+
     with it("should hold no change before an edit"):
         expect(self.log.last_position).to(equal(0))
 

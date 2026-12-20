@@ -50,8 +50,8 @@ with description("the fidelities of every practice CDD ships") as self:
     with before.all:
         self.practices = PRACTICE_CATALOGUE.create_all()
 
-    # A fidelity with no Guidance and no Rules of its own, such as Stories' and BDD's hardening, which hold only the
-    # Overview that describes them, is held empty until the person writes it, so it has no Scaffold yet.
+    # A fidelity with no Guidance and no Rules of its own, such as BDD's hardening, which holds only the Overview that
+    # describes it, is held empty until the person writes it, so it has no Scaffold yet.
     with it("should each give a Scaffold once written, which a partition at that fidelity indexes by"):
         missing = sorted(
             f"{practice.key}: {fidelity.name}"

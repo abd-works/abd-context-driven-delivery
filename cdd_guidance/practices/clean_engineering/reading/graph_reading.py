@@ -10,7 +10,9 @@ with the folders that read takes, for each read: what one read finds stays on th
 from __future__ import annotations
 
 import os
+import re
 from pathlib import Path, PurePosixPath
+from collections.abc import Iterable
 from typing import Callable
 
 from harness.agent_tools.progress import report_progress
@@ -90,6 +92,8 @@ _CONTEXT_DOCUMENTS_READ = frozenset({CARD_NAME, "bounded-context.md"})
 _MEASURED_SUFFIXES = frozenset(suffix for language in CODE_LANGUAGES for suffix in language.suffixes)
 # The edges by which code calls or reads a member: Clean Engineering's, a step's, a spec's and a test's alike.
 _REACHING_KINDS = frozenset({"invokes", "retrievedUsing"})
+# A name code writes, which may be a class or a function it calls or annotates with.
+_WRITTEN_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 
 
 class GraphReading(HoldsProjectTestCode, PracticeReading):
@@ -579,6 +583,50 @@ class GraphReading(HoldsProjectTestCode, PracticeReading):
             return super().files_behind(node)
         files = self._folder_files(node)
         return sorted([*files.own(), *files.described()])
+
+    types_showing_links = ("OoadClass", "Operation", "Property")
+
+    def files_linked_in(self, files: Iterable[Path], node: Node | None = None) -> list[Path]:
+        """The files the code of node, a class or a member viewed, leads to by the names it writes, each once, which a
+        view of it reads after its own file: of each name, the file an import of node's file brings it from, and the
+        file of a class the graph holds by its name alone (``add_named``) that the file's imports or folder lead to
+        (``CodeFile.may_mean_one_of``), as `Board.reread(board)` names a class beside it. The trees are read with no file
+        read (card 9b39e3b56078), so a call naming a class of a file nobody opened was joined to nothing, and the
+        operation showed no invokes and said nothing (card ae4342470feb). Only the names node's own code writes, its
+        calls and annotations, never every import of its file: ticket.py's thirty imports took a class's view from 3 s
+        to 25 s. None for files read with no node viewed, or a node of a file that is not code of this practice."""
+        root = whole_path(Path(self.in_graph.source_root))
+        if node is None or node.type not in self.types_showing_links or not node.source.file:
+            return []
+        relative = self._code_relative(root, root / node.source.file)
+        if relative is None or not any(whole_path(path) == root / relative for path in files):
+            return []
+        named_only: dict[str, set[str]] = {}
+        for held in self.in_graph.named_only("OoadClass"):
+            named_only.setdefault(held.name, set()).add(held.source.file)
+        code_file = self.code_index.file(relative)
+        linked: list[str] = []
+        for name in sorted(set(_WRITTEN_NAME.findall(self._code_naming_links(node)))):
+            linked.extend(sorted(code_file.imported_files_of(name)))
+            linked.extend(file for file in sorted(named_only.get(name, ())) if code_file.may_mean_one_of(name, {file}))
+        return [path for file in dict.fromkeys(linked) if file != relative and (path := root / file).is_file()]
+
+    def _code_relative(self, root: Path, path: Path) -> str | None:
+        """path from root, when it is a code file of this practice under root; none for a model document or another file."""
+        whole = whole_path(path)
+        if whole.suffix not in self.practice.formats.suffixes or whole.name.endswith(MODEL_DOCUMENT_ENDING) or not whole.is_relative_to(root):
+            return None
+        return whole.relative_to(root).as_posix()
+
+    def _code_naming_links(self, node: Node) -> str:
+        """The code whose names node links: a member's own lines; a class's declaration line, which names its bases, and
+        the lines of its properties, which name the classes it holds, never its operations' bodies, each read when it
+        is opened."""
+        if node.type != "OoadClass":
+            return self.code_index.code_of(node)
+        own = self.code_index.code_of(node).splitlines()[:1]
+        held = [self.code_index.code_of(each) for each in self.in_graph.nodes("Property") if each.source.file == node.source.file and each.get_fact("owner") == node.name]
+        return "\n".join([*own, *held])
 
     def files_toward(self, node: Node, below: str) -> list[Path]:
         """Of a folder, the model documents that card its classes, and of its own files only those declaring a class at

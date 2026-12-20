@@ -139,7 +139,7 @@ with description("a persistent node drawn in the drawing beside its file") as se
             self.drawing.write_bytes(DrawnMark(self.drawing.read_text(encoding="utf-8")).unmarked.encode("utf-8"))
             os.utime(self.drawing, ns=(stamp, stamp))
             node = _node(self.graph, self.formats, (self.drawing, self.file), _GraphNode("m/order", {}), DRAWN_FIDELITIES)
-            node._with_places_kept(NodeChange("Cart", "m/order", "cart.md", "edit_description", {"description": "Holds lines."}))
+            node.with_places_kept(NodeChange("Cart", "m/order", "cart.md", "edit_description", {"description": "Holds lines."}))
 
         with it("should take the drawing for the tool's draw before the edit"):
             expect(self.graph.render_stamps.changed_by_hand(self.drawing)).to(equal(False))
@@ -153,7 +153,7 @@ with description("a persistent node drawn in the drawing beside its file") as se
             self.drawing.write_bytes(DrawnMark(self.drawing.read_text(encoding="utf-8")).unmarked.encode("utf-8"))
             os.utime(self.drawing, ns=(stamp, stamp))
             node = _node(self.graph, self.formats, (self.drawing, self.file), _GraphNode("m/order", {}))
-            node._with_places_kept(NodeChange("Cart", "m/order", "cart.md", "edit_description", {"description": "Holds lines."}))
+            node.with_places_kept(NodeChange("Cart", "m/order", "cart.md", "edit_description", {"description": "Holds lines."}))
 
         with it("should leave the drawing as it is, drawing nothing to take it"):
             expect(self.graph.render_stamps.changed_by_hand(self.drawing)).to(equal(True))
@@ -165,7 +165,7 @@ with description("a persistent node drawn in the drawing beside its file") as se
             self.drawing.write_bytes(DrawnMark(self.drawing.read_text(encoding="utf-8")).unmarked.replace('value="Line"', 'value="Row"').encode("utf-8"))
             os.utime(self.drawing, ns=(stamp, stamp))
             node = _node(self.graph, self.formats, (self.drawing, self.file), _GraphNode("m/order", {}), DRAWN_FIDELITIES)
-            node._with_places_kept(NodeChange("Cart", "m/order", "cart.md", "edit_description", {"description": "Holds lines."}))
+            node.with_places_kept(NodeChange("Cart", "m/order", "cart.md", "edit_description", {"description": "Holds lines."}))
             expect(self.graph.render_stamps.changed_by_hand(self.drawing)).to(equal(True))
 
     with context("with no drawing beside its file"):

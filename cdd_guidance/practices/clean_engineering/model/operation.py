@@ -389,6 +389,13 @@ class Operation(InvariantHolder, OoadNode):
         prefix = "- " if self.name.startswith("_") else ""
         return f"{prefix}{self.name}({params}){suffix}"
 
+    @property
+    def added_with(self) -> Dict[str, str]:
+        """Its declaration as its class's ``new_member`` takes it, `{static}` or `{classmethod}` before it when it is one,
+        so a hand edit adding it to a card adds it as written there (*HandEdits*)."""
+        kind = "{static} " if self.is_static else "{classmethod} " if self.is_classmethod else ""
+        return {"declaration": f"{kind}{self.save()}"}
+
     def as_record(self) -> dict:
         return {
             "name": self.name,

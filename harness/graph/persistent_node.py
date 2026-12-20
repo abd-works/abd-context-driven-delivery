@@ -994,7 +994,7 @@ class PersistentNode(ModelNode):
     def removed(self) -> PersistentNode:
         """Take this node and every node headed under it out of its file (*HeadingNodeLines*) and off the knowledge
         graph (*MovedInGraph*); answer the node taken out. What each drawing draws it and the nodes under it by, and the
-        code that declares it, is kept with the change before (``_with_places_kept``), while they are still on the graph. A node its tools named by a code file writes
+        code that declares it, is kept with the change before (``with_places_kept``), while they are still on the graph. A node its tools named by a code file writes
         no line there: the code is written as a format of its own, which fails while code cannot take a class out
         (``_made_in_own_format``). A practice's node class gets the tool, ``remove``, by declaring ``ordered_under``."""
         node = self._graph_node
@@ -1003,7 +1003,7 @@ class PersistentNode(ModelNode):
         MovedInGraph(node.practice.reading.in_graph, node.source.file).removed(node.path)
         return self
 
-    def _with_places_kept(self, change: NodeChange) -> NodeChange:
+    def with_places_kept(self, change: NodeChange) -> NodeChange:
         """change, kept with what each drawing beside a file this node is written in draws (*DrawnBefore*) and where
         each code format declared the node when it removes it (``NodeChange.written_at``), read while the graph still
         holds the node, so each format writes the removal then or, for a format switched off or failed now, later
@@ -1994,6 +1994,13 @@ class PersistentNode(ModelNode):
         kind = type(self).kind_written_by(self._formats_writing(format).adapter_class(format))
         return self if isinstance(self, kind) else kind.named(self.name).standing_on(node)
 
+    @property
+    def added_with(self) -> dict[str, str]:
+        """What its parent's add tool takes to make this node as it stands, by the name of each argument, such as its
+        name; a kind whose add takes more, such as a step's keyword or a member's declaration, says so. A hand edit that
+        adds the node makes it with these (*HandEdits*)."""
+        return {"name": self.name}
+
     def change(self, operation: str, arguments: dict[str, str]) -> NodeChange:
         """The change operation makes on this node with arguments, made by whoever the call answering it serves."""
         call = CALLS_BEING_ANSWERED.current
@@ -2020,7 +2027,7 @@ class PersistentNode(ModelNode):
         made while it waits in the log and holds back every later edit of that file (card 16bdb756ecda)."""
         log = self.persisted_on.changes
         with self.persisted_on.reads.unchanging([self.practice_key]), log.making(), edit_whole(self.persisted_on):
-            logged = change if replaying else log.append(self._with_places_kept(change))
+            logged = change if replaying else log.append(self.with_places_kept(change))
             if not replaying:
                 self._logged = logged
             taken: list[bool] = []

@@ -25,6 +25,7 @@ import sys
 import time
 import urllib.error
 import urllib.parse
+from contextlib import ExitStack
 from urllib.request import urlopen
 from pathlib import Path
 
@@ -144,6 +145,12 @@ def _free_port() -> int:
 
 def _git(folder: Path, *args: str) -> None:
     subprocess.run(["git", *args], cwd=folder, capture_output=True, text=True, check=True)
+
+
+def _ended(process: subprocess.Popen) -> None:
+    """process killed, and waited for until it has gone."""
+    process.kill()
+    process.wait()
 
 
 def _write(root: Path, path: str, text: str) -> None:
@@ -270,13 +277,26 @@ class FilesStack:
 
     def __init__(self, started_for: Path | None = None, seed=_seed_project) -> None:
         """started_for is the project the master app is started for, the one a call naming no project is about; the
-        seeded project when none is given. seed writes the project."""
+        seeded project when none is given. seed writes the project. When a part fails to start, such as Chromium when
+        Playwright's browsers are not installed, the parts already started are stopped and the failure is raised as it
+        came, so a spec's setup shows its own error and leaves no server running."""
         self.top = Path(SPEC_FOLDERS.made(prefix="files-e2e-")).resolve()
+        self._started = ExitStack()
+        self._started.callback(shutil.rmtree, self.top, ignore_errors=True)
+        try:
+            self._start(started_for, seed)
+        except BaseException:
+            self._started.close()
+            raise
+
+    def _start(self, started_for: Path | None, seed) -> None:
+        """Each part started in turn, each kept to be stopped by close, the last started stopped first."""
         self.project = self.top / "project"
         self.project.mkdir()
         # The server's throwaway home first, so a whiteboard the seed publishes belongs to the home the server reads it under.
         self.cdd = SpecServer()
         self.cdd.start()
+        self._started.callback(self.cdd.stop)
         seed(self.project)
         # The session's files alone: the Knowledge Graph's trees would answer to the names of the File Explorer's own.
         PaneLayout.load(project=self.project).pane("knowledge-graph").turn_on(False)
@@ -284,12 +304,16 @@ class FilesStack:
         self.drawio_root.mkdir()
         self.drawio_port = _free_port()
         self._drawio = subprocess.Popen([sys.executable, str(_DRAWIO_VIEWER), str(self.drawio_root), str(self.drawio_port)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        self._started.callback(_ended, self._drawio)
         self._wait_for(self.drawio_port, "the draw.io viewer")
         self.port = free_page_port()
         self._app = master_app(self.port, GRAPH_PROJECT=str(started_for or self.project), DRAWIO_PORT=str(self.drawio_port))
+        self._started.callback(_ended, self._app)
         page_started(self.port)
         self._playwright = sync_playwright().start()
+        self._started.callback(self._playwright.stop)
         self.browser = self._playwright.chromium.launch()
+        self._started.callback(self.browser.close)
         self._user_agent = self._browser_user_agent()
 
     @classmethod
@@ -376,14 +400,7 @@ class FilesStack:
         Sessions(self.project).named(STORY_REVIEW).toggle_guidance("practice", "stories")
 
     def close(self) -> None:
-        self.browser.close()
-        self._playwright.stop()
-        self._app.kill()
-        self._app.wait()
-        self._drawio.kill()
-        self._drawio.wait()
-        self.cdd.stop()
-        shutil.rmtree(self.top, ignore_errors=True)
+        self._started.close()
 
 
 def drawio_editor(page: Page):
@@ -538,11 +555,13 @@ def graph_view(page: Page) -> None:
 
 def open_branches(page: Page, *names: str) -> None:
     """Each branch of names opened inside the one opened before it, so a name two branches share, such as Remove Tickets
-    under stories and under Manage Tickets, opens the one on the path."""
+    under stories and under Manage Tickets, opens the one on the path. A practice's row is the entry's own, and every
+    other node's row is inside the node's view, the section the base component draws."""
     scope = page.locator("ul.graph-tree")
     for name in names:
         scope.locator(f'.tree-row > button[aria-label="Open {name}"]').first.click()
-        scope = scope.locator(f'li.graph-entry:has(> .tree-row > button[aria-label="Close {name}"])').first
+        closes = f'.tree-row > button[aria-label="Close {name}"]'
+        scope = scope.locator(f"li.graph-entry:has(> {closes}, > section > {closes})").first
         scope.wait_for(timeout=GRAPH_READ_MILLISECONDS)
 
 

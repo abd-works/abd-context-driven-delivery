@@ -182,7 +182,7 @@ with description("Story: Show Only Chosen Stages And Fidelities In Every Open UI
 
         with it("Then the Knowledge Graph app no longer shows Add one book, and Add Book and its epics stay open where they were"):
             shown = settled(lambda: nodes_drawn(self.page), lambda now: ("Scenario", "Add one book") not in now)
-            still_open = self.page.locator('li[data-kind] > .tree-row button.tree-twist[aria-expanded="true"]').evaluate_all(
+            still_open = self.page.locator('li[data-kind] > .tree-row button.tree-twist[aria-expanded="true"], li[data-kind] > section > .tree-row button.tree-twist[aria-expanded="true"]').evaluate_all(
                 "twists => twists.map(twist => twist.closest('li').querySelector('.node-name').textContent)")
             expect((("Scenario", "Add one book") in shown, [name for name in ("Sell Books", "Fill Cart") if name in still_open])).to(equal((False, ["Sell Books", "Fill Cart"])))
 

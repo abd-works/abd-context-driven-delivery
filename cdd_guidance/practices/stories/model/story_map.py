@@ -605,9 +605,19 @@ class StoryNode(PersistentNode, ABC):
 
     @classmethod
     def written_where_left_in(cls, graph: Any, change: NodeChange, format: str, call: ToolCall) -> List[str]:
-        """None: a story test that still names a story or a scenario as it was is written as the change is, on every
-        block that names it, its own and a shared story file's (``left_over_written``)."""
-        return []
+        """A scenarios file that still heads the node as it was, apart from the file change was made in, as one does
+        after a person renamed the story by hand on the map: its heading written as the base kind writes a node left
+        behind (*PersistentNode*). None in code: a story test that still names a story or a scenario as it was is
+        written as the change is, on every block that names it, its own and a shared story file's
+        (``left_over_written``)."""
+        left = graph.left_in(change, format) if change.operation == "rename" and not Format(format).is_code else None
+        if left is None:
+            return []
+        file = left.source.file
+        if not cls.from_graph_node(left, left.practice, file).rendered_on(left, None, "rename", change.arguments):
+            raise OwnLinesNotWritten(cls.from_graph_node(left, left.practice, file), "rename")
+        graph.reads.refresh([str(Path(left.practice.reading.in_graph.source_root) / file)], checks=False)
+        return [file]
 
     # -- the edits its kind declares (*DeclaredTools*), made on the part its story map holds and saved as every other edit
     # of the map is, so each format writes them the one way it writes the node
@@ -1208,6 +1218,15 @@ class StoryNode(PersistentNode, ABC):
         it does for an epic, a sub-epic and a story; no other kind has one."""
         return False
 
+    def written_everywhere(self, change: NodeChange) -> None:
+        """Move the folder change's path named under story_tests to the one the path change gives the node names, once
+        every format has written change in the files there (``story_folder_moved``): the finish of a rename a person made
+        by hand on the map, which the map held already, so no save of the map moved it. An edit made by its tool moved
+        the folder as it saved the map, which leaves nothing to move."""
+        now = change.path_after(change.node_path)
+        if self.moves_its_folder and now is not None and now != change.node_path:
+            self.story_map.opened.story_folder_moved(change.node_path, now)
+
     def written_in_code(self, format: str, change: NodeChange) -> bool:
         """Write change in the story tests of format, a code format, which write no description, so a description
         edit has nothing to write there (``code_edit_written``). Whether it could. An edit of a story, or of a node under
@@ -1360,9 +1379,14 @@ class Example(StoryNode):
 
     def record_used_by(self, recording: StoryRecording, scenario: "Node", lines: "Source", story: "Story") -> None:
         """Relate scenario to this example, which story, its own, holds and scenario uses (``examples``), without
-        hanging the example under it: the story it is placed under names its path."""
-        owner = recording.example_owner(self, story, None, lines.file)
-        node = self._recorded_node(recording, f"stories:Example:{lines.file}:{owner}{self.name}", lines)
+        hanging the example under it: the story it is placed under names its path. An example an earlier scenario
+        recorded keeps the node and the lines it was recorded at: a scenario only a story test in code writes, read after
+        the scenarios file's, would otherwise place the story's own row at the same line of the story test, and the
+        scenarios file would hold the example no longer, so a hand edit beside it took the example for removed."""
+        node = recording.node_of(self)
+        if node is None:
+            owner = recording.example_owner(self, story, None, lines.file)
+            node = self._recorded_node(recording, f"stories:Example:{lines.file}:{owner}{self.name}", lines)
         recording.graph.edges.relate("examples", scenario, node)
 
     def _recorded_node(self, recording: StoryRecording, key: str, lines: "Source") -> "Node":
@@ -2220,6 +2244,12 @@ class Step(CodeHeld):
     def removed_with(self) -> str:
         """The steps chained onto it, which go with it; nothing when none is."""
         return counted(len(self._ands), "step chained onto it", "steps chained onto it") if self._ands else ""
+
+    @property
+    def added_with(self) -> Dict[str, str]:
+        """Its keyword and text, which its scenario's ``new_step`` takes as its step_type and a step's
+        ``new_continuation`` as its keyword."""
+        return {"step_type": self.keyword, "keyword": self.keyword, "text": self.text}
 
     @property
     def keyword(self) -> str:

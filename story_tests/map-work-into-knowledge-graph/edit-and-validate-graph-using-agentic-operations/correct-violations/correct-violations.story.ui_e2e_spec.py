@@ -91,7 +91,7 @@ with description("Fix Graph Violations From Files App, in a real browser") as se
             rules_shown(self.page, "STORY MAP")
             self.page.locator('button.graph-node[title="Practice stories"]').wait_for(timeout=GRAPH_READ_MILLISECONDS)
             open_branches(self.page, "stories", "Remove Tickets", "Retire Tickets", "Process Ticket Archive")
-            story = self.page.locator('li.graph-entry:has(> .tree-row button.graph-node[title="Story Process Ticket Archive"])')
+            story = self.page.locator('li.graph-entry:has(> .tree-row button.graph-node[title="Story Process Ticket Archive"], > section > .tree-row button.graph-node[title="Story Process Ticket Archive"])')
             story.get_by_role("button", name="Open rules", exact=True).first.click()
             self.rule_row = story.locator(f'.tree-row:has(button.graph-node[title^="Rule {STORY_NAME_RULE}:"])').first
             filled(self.stack)
