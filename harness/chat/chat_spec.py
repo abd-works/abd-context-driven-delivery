@@ -293,6 +293,19 @@ with description("a chat") as self:
             [chat.name for chat in Chats.load().list()]
             expect(set(self.read)).to(equal({CHAT}))
 
+    # Card bdf717056bba: a check-in that waited on its own chat's check-in lock never answered, and every later check-in
+    # of that chat, one a second from its chat bar, waited behind it until the cdd server's 40 shared worker threads
+    # were all held and no call of any chat was answered.
+    with context("that checks in"):
+        with before.each:
+            self.answered = []
+            checking_in = threading.Thread(target=lambda: self.answered.append(Chat.load(CHAT).check_in(is_busy=False, name="repo · first words")), daemon=True)
+            checking_in.start()
+            checking_in.join(timeout=0.5)
+
+        with it("should answer the check-in without waiting on itself"):
+            expect(self.answered).to(equal([[]]))
+
     # (S) Chat --> Check In With Board
     with context("that has checked in"):
         with before.each:

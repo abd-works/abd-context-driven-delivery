@@ -490,7 +490,7 @@ class Chat:
     def check_in(self, is_busy: bool = False, name: str = "", folder: str = "") -> list[ChatCommand]:
         """Check chat in, as its cdd-board mod does every second: say whether a turn is running, what to call the chat, and the folder it works in, and take the commands ready for it. A fill stays waiting while a turn runs, because one made during a turn can report success and show nothing."""
         with CHECK_IN_LOCKS.of(self._folder):
-            return self.check_in(is_busy, name, folder)
+            return self._check_in(is_busy, name, folder)
 
     def _check_in(self, is_busy: bool, name: str, folder: str) -> list[ChatCommand]:
         self._folder.mkdir(parents=True, exist_ok=True)
@@ -617,12 +617,12 @@ class ChatMailbox:
             path = waiting / self._next_file_name()
             JsonFile(path).write({"kind": kind, "text": text, "sent_at": self._chat.clock()})
         _messages_changed()
-        return self.message(path, WAITING)
+        return self._message(path, WAITING)
 
     def message(self, message: str) -> ChatMessage | None:
         """The message sent to the chat with this id, in whatever state it is; none once it was removed or forgotten."""
         found = next(((path, state) for state in MESSAGE_STATES if (path := self._folder / state / f"{message}.json").is_file()), None)
-        return self.message(*found) if found is not None else None
+        return self._message(*found) if found is not None else None
 
     @property
     def version(self) -> int:
@@ -635,7 +635,7 @@ class ChatMailbox:
         """The latest messages sent to the chat, newest first, as many as it keeps."""
         sent = [(path, state) for state in MESSAGE_STATES for path in self._sent_in(state)]
         newest = sorted(sent, key=lambda entry: entry[0].name, reverse=True)[: self._chat.kept_messages]
-        return [self.message(path, state) for path, state in newest]
+        return [self._message(path, state) for path, state in newest]
 
     def confirm(self, message: str, is_shown: bool, reason: str) -> None:
         """A message the chat took was shown, or was refused for reason. One resent since waits again, and the chat's
