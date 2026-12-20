@@ -93,6 +93,20 @@ class HandAdd:
 
 
 @dataclass(frozen=True)
+class HandMove:
+    """One node a person moved by hand in file among its siblings of one type under one parent, every one of them kept
+    at its path: the node now, and the path of the sibling it now stands just before (before)."""
+
+    file: str
+    now: NodeHeld
+    before: str
+
+    @property
+    def said(self) -> str:
+        return f"{self.now.type} {self.now.path} moved by hand before {self.before} in {self.file}"
+
+
+@dataclass(frozen=True)
 class HandEditsTooMany:
     """More nodes a person changed by hand in file at once than the largest batch of node edits the speed targets hold
     (``LARGEST_BATCH``), such as a story map pasted over another: carried one edit at a time they would hold the refresh
@@ -167,33 +181,36 @@ def _held(node: Node, practice: str, file: str) -> NodeHeld | None:
 
 
 class HandEditsFound:
-    """The renames, removals and adds a person made by hand, and the changes whose place does not settle which edit
-    they were."""
+    """The renames, removals, adds and moves a person made by hand, and the changes whose place does not settle which
+    edit they were."""
 
     def __init__(self) -> None:
         self.renames: list[HandRename] = []
         self.removals: list[HandRemoval] = []
         self.adds: list[HandAdd] = []
+        self.moves: list[HandMove] = []
         self.unmatched: list[HandEditUnmatched | HandEditsTooMany] = []
         self._unsettled: set[str] = set()
 
     @property
     def any_made(self) -> bool:
         """Whether a hand edit was found that the other formats are sent."""
-        return bool(self.renames or self.removals or self.adds)
+        return bool(self.renames or self.removals or self.adds or self.moves)
 
     def compare(self, file: str, was: list[NodeHeld], now: list[NodeHeld]) -> None:
         """Find what changed in file from was to now, shallowest first: under each parent, the siblings of each type in
         the order of their lines, one gone and one new at the same place being a rename, which the nodes under it then
         follow, only nodes gone being removals, which take the nodes under them out with them, and only nodes new being
-        adds, each placed before the next sibling held already. A change whose places do not settle which edit it was,
-        such as a node at a path another held under another name beside a node new or gone, is told, and the nodes under
-        it left as they are. More edits than one batch carries are told, and none is made."""
-        counts = (len(self.renames), len(self.removals), len(self.adds))
+        adds, each placed before the next sibling held already. With none new or gone, siblings in a new order are
+        moves. A change whose places do not
+        settle which edit it was, such as a node at a path another held under another name beside a node new or gone,
+        is told, and the nodes under it left as they are. More edits than one batch carries are told, and none is
+        made."""
+        counts = (len(self.renames), len(self.removals), len(self.adds), len(self.moves))
         self._compared(file, was, now)
-        found = len(self.renames) + len(self.removals) + len(self.adds) - sum(counts)
+        found = len(self.renames) + len(self.removals) + len(self.adds) + len(self.moves) - sum(counts)
         if found > LARGEST_BATCH:
-            del self.renames[counts[0]:], self.removals[counts[1]:], self.adds[counts[2]:]
+            del self.renames[counts[0]:], self.removals[counts[1]:], self.adds[counts[2]:], self.moves[counts[3]:]
             self.unmatched.append(HandEditsTooMany(file, found))
 
     def _compared(self, file: str, was: list[NodeHeld], now: list[NodeHeld]) -> None:
@@ -212,6 +229,7 @@ class HandEditsFound:
         gone = [node for node in before if node.path not in after_paths]
         new = [node for node in after if node.path not in before_paths]
         if not gone and not new:
+            self._kept_paths_compared(file, before, after)
             return
         if _named_otherwise(before, after):
             self._told(file, key, gone, new)
@@ -229,6 +247,16 @@ class HandEditsFound:
             return
         self._told(file, key, gone, new)
 
+    def _kept_paths_compared(self, file: str, before: list[NodeHeld], after: list[NodeHeld]) -> None:
+        """Find what changed among siblings that keep every path, each list in the order of its lines: the nodes not in
+        the longest run kept in their order, which ends at the last sibling, are moved, each before the sibling it now
+        stands before."""
+        order = [node.path for node in before]
+        if order == [node.path for node in after]:
+            return
+        kept = _kept_in_order([order.index(node.path) for node in after])
+        self.moves.extend(HandMove(file, after[at], after[at + 1].path) for at in reversed(range(len(after))) if at not in kept)
+
     def _told(self, file: str, key: tuple[str, str], gone: list[NodeHeld], new: list[NodeHeld]) -> None:
         """Tell the change under one parent whose places do not settle which edit it was, and leave the nodes under it
         as they are."""
@@ -237,7 +265,7 @@ class HandEditsFound:
 
     @property
     def said(self) -> list[str]:
-        return [each.said for each in (*self.renames, *self.removals, *self.adds, *self.unmatched)]
+        return [each.said for each in (*self.renames, *self.removals, *self.adds, *self.moves, *self.unmatched)]
 
 
 def _named_otherwise(before: list[NodeHeld], after: list[NodeHeld]) -> bool:
@@ -245,6 +273,23 @@ def _named_otherwise(before: list[NodeHeld], after: list[NodeHeld]) -> bool:
     step's does, shows a node put before it so, which no add or removal alone tells."""
     names = {node.path: node.name for node in before}
     return any(names.get(node.path, node.name) != node.name for node in after)
+
+
+def _kept_in_order(places: list[int]) -> set[int]:
+    """The indexes of the longest run of places that rises, as the siblings that kept their order do, among those that
+    end at the last place, so every node moved has a sibling after it to be moved before: what stays where it was."""
+    longest = [1] * len(places)
+    previous = [-1] * len(places)
+    for at, place in enumerate(places):
+        for earlier in range(at):
+            # The later of two runs alike is kept, so of two siblings swapped the one now first is moved before the other.
+            if places[earlier] < place and longest[earlier] + 1 >= longest[at]:
+                longest[at], previous[at] = longest[earlier] + 1, earlier
+    kept, at = set(), len(places) - 1
+    while at >= 0:
+        kept.add(at)
+        at = previous[at]
+    return kept
 
 
 def _next_held(node: NodeHeld, after: list[NodeHeld], held: set[str]) -> str:
@@ -270,12 +315,36 @@ class HandEdits:
     def made(self, found: HandEditsFound) -> None:
         """Make each rename found as the node tool that renames such a node makes it: the tool of the node that holds it
         as a part, such as a class's ``rename_member`` for an operation, else the node's own ``rename``; then each
-        removal as the node's own ``remove`` makes it; then each add as its parent's add tool makes it."""
+        removal as the node's own ``remove`` makes it; then each add as its parent's add tool makes it; then each move
+        as the node's own ``move_before`` makes it."""
         with HAND_EDITS_MAKING.making():
             self._renames_made(found)
             for removal in found.removals:
                 self._removed(removal, found)
             self._adds_made(found)
+            moves, found.moves = found.moves, []
+            for move in moves:
+                if self._moved(move):
+                    found.moves.append(move)
+                else:
+                    found.unmatched.append(HandEditUnmatched(move.file, move.now.type, move.now.parent_path, (move.now.name,), (move.now.name,)))
+
+    def _moved(self, move: HandMove) -> bool:
+        """Keep the move as the node's move tool keeps one: the tool of the node holding it as a part that moves such a
+        part before another, as ``move_member_before`` an operation, else the node's own ``move_before``, on the node as
+        the file the person changed holds it; then write it in every other format as graph.synch writes a format behind
+        on it: whether it was made, a node no such tool moves being told."""
+        now, part = move.now, _part_renaming(self._graph, move.now, move.file)
+        moving = _part_tool(part[1], "move_") + "_before" if part is not None else "move_before"
+        if part is not None and hasattr(part[0], moving):
+            loaded = part[0].load(move.file, now.parent_path, call=self._call)
+            self._kept_and_written(part[0], loaded, now.parent_path, move.file, moving, {"member": now.path, "other": move.before})
+            return True
+        kind = _kind_of(self._graph, now)
+        if part is not None or kind is None or not hasattr(kind, moving):
+            return False
+        self._kept_and_written(kind, kind.load(move.file, now.path, call=self._call), now.path, move.file, moving, {"other": move.before})
+        return True
 
     def _adds_made(self, found: HandEditsFound) -> None:
         """Make each add found, shallowest first, so a node added under a node added comes after it; a node under a part
@@ -463,6 +532,11 @@ def _kind_of(graph: Graph, node: NodeHeld, named: bool = True) -> type[Persisten
     return based[0] if len(based) == 1 else None
 
 
+def _fact_tools(kind: type[PersistentNode]) -> ChainMap[str, str]:
+    """The tool that edits each fact of kind, as its ``fact_tools`` and those of the kinds it builds on name them."""
+    return ChainMap(*(vars(base)["fact_tools"] for base in kind.__mro__ if "fact_tools" in vars(base)))
+
+
 def _part_tool(renaming: str, verb: str) -> str:
     """The name of the holder's tool that does verb to the part renaming, its tool that renames it, renames: each part's
     tools are named for it, ``rename_member`` beside ``remove_member`` and ``new_member``."""
@@ -482,7 +556,7 @@ def _adding_tool(kind: type[PersistentNode], child: str) -> str | None:
     named = f"new_{Name(child).snake}"
     if hasattr(kind, named):
         return named
-    tool = ChainMap(*(vars(base)["fact_tools"] for base in kind.__mro__ if "fact_tools" in vars(base))).get("decomposedInto")
+    tool = _fact_tools(kind).get("decomposedInto")
     return tool if tool is not None and hasattr(kind, tool) else None
 
 
@@ -515,7 +589,7 @@ def _part_renaming(graph: Graph, node: NodeHeld, file: str) -> tuple[type[Persis
     practice, part = type(graph.practices.named(node.practice)), Name(node.type).camel
     found = [kind for kind in set(PersistentNode.kinds.values()) if getattr(kind, "practice_class", None) is practice and part in getattr(kind, "part_types", ()) and kind.loads_type(parents[0].type)]
     for kind in _based(found):
-        tool = ChainMap(*(vars(base)["fact_tools"] for base in kind.__mro__ if "fact_tools" in vars(base))).get(f"{part}.name")
+        tool = _fact_tools(kind).get(f"{part}.name")
         if tool is not None:
             return kind, tool
     return None

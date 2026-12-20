@@ -154,6 +154,29 @@ with description("a hand edit found as the graph reads a file again") as self:
         with it("should say the steps changed whose places do not tell which edit it was"):
             expect(self.said).to(contain("their places not telling which edit it was"))
 
+    with context("a scenario moved by hand before the first scenario of its story"):
+
+        with before.all:
+            self.shop = Shop()
+            self.shop.said_by_the_graph()
+            opened = "#### Scenario: Open the Cart\n\n*When* the Customer opens the Cart\n\n"
+            text = (self.shop.root / SCENARIOS).read_text(encoding="utf-8")
+            self.said = _renamed_by_hand(self.shop, text, text.replace(opened, "").replace("#### Scenario: Add one book", f"{opened}#### Scenario: Add one book"))
+            self.changes = self.shop.graph.changes.after(0)
+
+        with it("should leave the story tests' order as its move tool leaves it, since code keeps no order of scenarios"):
+            texts = [self.shop.text(file) for file in (PYTHON, TYPESCRIPT, JAVASCRIPT)]
+            expect([0 < text.find("Add one book") < text.find("Open the Cart") for text in texts]).to(equal([True] * 3))
+
+        with it("should keep the move in the change log as made by a hand edit"):
+            expect([(change.operation, change.node_path, change.arguments, change.source) for change in self.changes]).to(equal([("move_before", OPENED, {"other": ONE_BOOK}, ChangeSource.HAND_EDIT)]))
+
+        with it("should say the move in the refresh's answer"):
+            expect(self.said).to(contain("moved by hand"))
+
+        with it("should tell no failed write"):
+            expect(self.said).not_to(contain("could not write"))
+
     with context("more stories added by hand to the story map at once than one batch of node edits carries"):
 
         with before.all:
@@ -220,6 +243,24 @@ with description("a hand edit found as the graph reads a file again") as self:
                 ("new_member", "shop/ledger", {"declaration": "count(kind: str): int"}, ChangeSource.HAND_EDIT),
                 ("move_member_before", "shop/ledger", {"member": "shop/ledger/count", "other": "shop/ledger/empty"}, ChangeSource.HAND_EDIT),
             ]))
+
+        with it("should tell no failed write"):
+            expect(self.said).not_to(contain("could not write"))
+
+    with context("an operation moved by hand on its class's card"):
+
+        with before.all:
+            self.project = EditedProject(CLASS_FILES)
+            card = self.project.root / SHOP_CARD
+            card.write_text(card.read_text(encoding="utf-8").replace("+ close(): None\n+ reopen(): None\n", "+ reopen(): None\n+ close(): None\n"), encoding="utf-8", newline="\n")
+            self.said = self.project.graph.refresh([SHOP_CARD]).message
+            self.code = (self.project.root / LEDGER).read_text(encoding="utf-8")
+
+        with it("should move it in the code, as the class's move_member_before writes it"):
+            expect(0 < self.code.find("def reopen(") < self.code.find("def close(")).to(equal(True))
+
+        with it("should keep the move on the class in the change log as made by a hand edit"):
+            expect([(change.operation, change.node_path, change.arguments, change.source) for change in self.project.graph.changes.after(0)]).to(equal([("move_member_before", "shop/ledger", {"member": "shop/ledger/reopen", "other": "shop/ledger/close"}, ChangeSource.HAND_EDIT)]))
 
         with it("should tell no failed write"):
             expect(self.said).not_to(contain("could not write"))
