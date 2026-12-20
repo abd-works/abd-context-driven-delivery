@@ -201,8 +201,8 @@ class HandEditsFound:
         """Find what changed in file from was to now, shallowest first: under each parent, the siblings of each type in
         the order of their lines, one gone and one new at the same place being a rename, which the nodes under it then
         follow, only nodes gone being removals, which take the nodes under them out with them, and only nodes new being
-        adds, each placed before the next sibling held already. With none new or gone, siblings in a new order are
-        moves. A change whose places do not
+        adds, each placed before the next sibling held already. With none new or gone, a node whose name changed at the
+        path it keeps, as a step's text, is a rename, and siblings in a new order are moves. A change whose places do not
         settle which edit it was, such as a node at a path another held under another name beside a node new or gone,
         is told, and the nodes under it left as they are. More edits than one batch carries are told, and none is
         made."""
@@ -248,9 +248,11 @@ class HandEditsFound:
         self._told(file, key, gone, new)
 
     def _kept_paths_compared(self, file: str, before: list[NodeHeld], after: list[NodeHeld]) -> None:
-        """Find what changed among siblings that keep every path, each list in the order of its lines: the nodes not in
-        the longest run kept in their order, which ends at the last sibling, are moved, each before the sibling it now
-        stands before."""
+        """Find what changed among siblings that keep every path, each list in the order of its lines: a node whose name
+        changed at its path is renamed, as a step whose text changed, and the nodes not in the longest run kept in
+        their order, which ends at the last sibling, are moved, each before the sibling it now stands before."""
+        names = {node.path: node.name for node in before}
+        self.renames.extend(HandRename(file, replace(node, name=names[node.path]), node) for node in after if names[node.path] != node.name)
         order = [node.path for node in before]
         if order == [node.path for node in after]:
             return
@@ -412,7 +414,7 @@ class HandEdits:
                 if part is not None:
                     self._part_renamed(*part, rename)
                     continue
-                kind = _kind_of(self._graph, rename.was)
+                kind = _kind_of(self._graph, rename.was, named=rename.was.path != rename.now.path)
                 if kind is None:
                     found.unmatched.append(HandEditUnmatched(rename.file, rename.was.type, rename.was.parent_path, (rename.was.name,), (rename.now.name,)))
                     continue
@@ -423,7 +425,7 @@ class HandEdits:
         then write it in every other format as graph.synch writes a format behind on it, which reads the files that hold
         the node by its old name first, on a graph opened by names too."""
         graph, was, now = self._graph, rename.was, rename.now
-        change = NodeChange(f"{kind.__module__}.{kind.__qualname__}", was.path, rename.file, "rename", {"name": now.name}, ChangeSource.HAND_EDIT, node_name=was.name, practice=was.practice, new_path=now.path)
+        change = NodeChange(f"{kind.__module__}.{kind.__qualname__}", was.path, rename.file, "rename", {"name": _renamed_to(kind, now)}, ChangeSource.HAND_EDIT, node_name=was.name, practice=was.practice, new_path=now.path)
         logged = graph.changes.append(change)
         held = Format.from_extension(Path(rename.file).suffix).name
         renamed = kind.load(rename.file, now.path, call=self._call)
@@ -535,6 +537,13 @@ def _kind_of(graph: Graph, node: NodeHeld, named: bool = True) -> type[Persisten
 def _fact_tools(kind: type[PersistentNode]) -> ChainMap[str, str]:
     """The tool that edits each fact of kind, as its ``fact_tools`` and those of the kinds it builds on name them."""
     return ChainMap(*(vars(base)["fact_tools"] for base in kind.__mro__ if "fact_tools" in vars(base)))
+
+
+def _renamed_to(kind: type[PersistentNode], node: NodeHeld) -> str:
+    """What kind's ``rename`` takes to give node the name it has now: the fact its ``fact_tools`` name rename the tool
+    of, as a step's text, which its name opens with its keyword; else its name."""
+    fact = next((each for each, tool in _fact_tools(kind).items() if tool == "rename"), "name")
+    return dict(node.added_with).get(fact, node.name)
 
 
 def _part_tool(renaming: str, verb: str) -> str:

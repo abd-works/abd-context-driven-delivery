@@ -177,6 +177,23 @@ with description("a hand edit found as the graph reads a file again") as self:
         with it("should tell no failed write"):
             expect(self.said).not_to(contain("could not write"))
 
+    with context("a step's text changed by hand in its scenarios file"):
+
+        with before.all:
+            self.shop = Shop()
+            self.shop.said_by_the_graph()
+            self.said = _renamed_by_hand(self.shop, "*When* the Customer adds Tiny Tales  \n", "*When* the Customer adds Grand Atlas  \n")
+            self.changes = self.shop.graph.changes.after(0)
+
+        with it("should rename it in the Python, TypeScript and JavaScript story tests"):
+            expect([("the Customer adds Grand Atlas" in self.shop.text(file), "the Customer adds Tiny Tales" in self.shop.text(file)) for file in (PYTHON, TYPESCRIPT, JAVASCRIPT)]).to(equal([(True, False)] * 3))
+
+        with it("should keep the step's rename at its path in the change log as made by a hand edit"):
+            expect([(change.operation, change.node_path, change.arguments.get("name"), change.source) for change in self.changes]).to(equal([("rename", f"{ONE_BOOK}/step-2", "the Customer adds Grand Atlas", ChangeSource.HAND_EDIT)]))
+
+        with it("should tell no failed write"):
+            expect(self.said).not_to(contain("could not write"))
+
     with context("more stories added by hand to the story map at once than one batch of node edits carries"):
 
         with before.all:
