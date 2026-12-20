@@ -80,6 +80,11 @@ class RunOnServer(Protocol):
     def beside(self) -> list[RunBeside]:
         """Everything else running on the server now."""
 
+    @property
+    def awaiting(self) -> str:
+        """What the run awaits on the event loop, holding no thread, as the cause of its wait, such as the work of its tool
+        on the other lane; nothing while it does not."""
+
 
 class ServerWatch:
     """The server's one *Watch*. Each run of a chat's call is one action. A run whose work has a target of its own, such
@@ -283,6 +288,9 @@ class ServerWatch:
             return f"the work of {run.call.request.tool}"
         if waits_behind:
             return f"the work of {waits_behind}"
+        if run.thread is None and run.awaiting:
+            # It awaits something on the event loop, holding no thread, such as the other lane's answer.
+            return run.awaiting
         waited_beside = [other for other in beside if other.is_held_to_target or other.seconds_held >= seconds * _BESIDE_SHARE]
         if waited_beside:
             return f"the work of {max(waited_beside, key=lambda other: other.seconds_held).name}"

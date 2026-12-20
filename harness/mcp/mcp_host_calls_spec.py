@@ -431,3 +431,35 @@ with description("a cdd server answering a chat's tool calls") as self:
         with it("should open each with the options it worked out for the first"):
             protocol = self.chat.protocol
             expect(protocol.create_initialization_options() is protocol.create_initialization_options()).to(equal(True))
+
+
+# Card 9a2a36d62c09: the lane that answers a call was worked out two or three times per call, once on the event loop,
+# reading the lanes' records on disk. It is worked out once, on a worker thread.
+with description("McpHost.other_lane_answering, the lane that answers a call instead of this server") as self:
+    with before.each:
+        from harness.mcp.examples.server_lanes_examples import DevLaneInProcess, seed_host, seed_main_checkout, seed_stable_lane_routing, seed_ticket_worktree
+
+        root = Path(SPEC_FOLDERS.made())
+        self.worktree = seed_ticket_worktree(root, seed_main_checkout(root / "dev-side"))
+        self.lanes, self.stable_host = seed_stable_lane_routing(root, DevLaneInProcess(seed_host(self.worktree)))
+        self.main = root / "abd-context-driven-delivery"
+        self.answering = lambda project: self.stable_host.other_lane_answering(self.stable_host.call_sent({}, project, self.stable_host.tool_request("call-outcomes.balance")))
+
+    with context("on the stable lane, while the dev lane serves a feature"):
+        with before.each:
+            self.lanes.dev.home.serve_from(self.worktree)
+
+        with it("should be the dev lane for a call of a ticket's worktree"):
+            expect(self.answering(self.worktree)).to(equal(self.lanes.dev))
+
+        with it("should be none for a call of the main checkout"):
+            expect(self.answering(self.main)).to(equal(None))
+
+    with context("on the stable lane, while the dev lane serves no feature"):
+        with it("should be none, so the stable lane answers the worktree's call on main"):
+            expect(self.answering(self.worktree)).to(equal(None))
+
+    with context("in a host made in process, with no lanes"):
+        with it("should be none"):
+            host = McpHost.from_refs((_CALL_OUTCOMES,), repo=str(_REPO), project=str(self.main))
+            expect(host.other_lane_answering(host.call_sent({}, self.worktree, host.tool_request("call-outcomes.balance")))).to(equal(None))

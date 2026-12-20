@@ -21,6 +21,7 @@ from expects import be_a, contain, equal, expect, raise_error
 from mamba import after, before, context, description, it
 
 import harness.metrics.watch as watch_module
+from harness.agent_tools.news_wait import NEWS_WAITS, News, NewsWait
 from harness.agent_tools.thread_waits import BACKGROUND_RUNS, THREAD_WAITS
 from harness.agent_tools.tool_call import ToolCall, ToolRequest
 from harness.mcp import tool_calls
@@ -62,13 +63,47 @@ class GraphWaitingWork(HeldWork):
         return super().__call__(call, reporter)
 
 
-class NewsWaitingWork(HeldWork):
-    """A tool's work that holds a page's ask for news until the spec lets it go, and answers any other call at once."""
+class NewsWaitingWork:
+    """A tool's work that holds a page's ask for news open until the spec says the board changed, as board.show_after
+    does, and answers any other call at once. It counts the threads it runs on at once."""
+
+    def __init__(self) -> None:
+        self.news = News()
+        self.is_changed = False
+        self.asked = 0
+        self.on_threads = 0
+        self._guard = threading.Lock()
 
     def __call__(self, call: ToolCall, reporter) -> object:
-        if call.request.tool == "board.show_after":
-            return super().__call__(call, reporter)
-        return "answered"
+        if call.request.tool != "board.show_after":
+            return "answered"
+        with self._guard:
+            self.asked += 1
+        NEWS_WAITS.wait(NewsWait(self.news, lambda: self.is_changed, 0.01, call.arguments.get("wait_seconds", LONG_SECONDS)))
+        return "changed" if self.is_changed else "unchanged"
+
+    def change(self) -> None:
+        self.is_changed = True
+        self.news.tell()
+
+
+class StuckLane:
+    """The other lane, stuck: it takes every check-in handed to it and answers none until the spec lets it go."""
+
+    name = "dev"
+
+    def __init__(self) -> None:
+        self.handed: list[ToolCall] = []
+        self.released = anyio.Event()
+
+    def of(self, call: ToolCall) -> "StuckLane | None":
+        return self if call.request.tool == "chat.check_in" else None
+
+    async def answered(self, _lane: "StuckLane", call: ToolCall, handed) -> object:
+        self.handed.append(call)
+        handed()
+        await self.released.wait()
+        return "checked in"
 
 
 class LongCheckingWork(HeldWork):
@@ -77,16 +112,6 @@ class LongCheckingWork(HeldWork):
 
     def __call__(self, call: ToolCall, reporter) -> object:
         if call.request.tool == "session.check_changed_artifact":
-            return super().__call__(call, reporter)
-        return "answered"
-
-
-class OtherLaneWork(HeldWork):
-    """A tool's work that waits on the other lane for each check-in handed to it, as a lane that never answers keeps it
-    waiting, until the spec lets it go, and answers any other call at once."""
-
-    def __call__(self, call: ToolCall, reporter) -> object:
-        if call.request.tool == "chat.check_in":
             return super().__call__(call, reporter)
         return "answered"
 
@@ -111,6 +136,18 @@ class _Answer(list):
 class FailedWork:
     def __call__(self, _call: ToolCall, _reporter) -> object:
         raise ValueError("graph is corrupt")
+
+
+async def _until(is_so: Callable[[], bool]) -> None:
+    """Wait until is_so, letting the event loop and the worker threads run meanwhile."""
+    with anyio.fail_after(LONG_SECONDS):
+        while not is_so():
+            await anyio.sleep(0.001)
+
+
+def _threads_held(calls: _ToolCalls) -> int:
+    """How many worker threads the runs of calls hold now, of any set."""
+    return sum(1 for running in calls._running if running.is_on_its_thread)
 
 
 async def _until_every_run_ended(calls: _ToolCalls) -> None:
@@ -391,23 +428,44 @@ with description("tool calls on worker threads") as self:
             expect(self.published).to(equal("published"))
 
     # Card bdf717056bba: the long polls the pages hold open took every shared worker thread, so a queue call, a chat's
-    # check-in and an edit each waited minutes for one, and the edit's watch said it waited with nothing else running.
-    with context("with every shared worker thread held by calls waiting for news"):
+    # check-in and an edit each waited minutes for one. Card 9a2a36d62c09: a page's wait for news holds no thread at all.
+    with context("with fifty pages waiting for news while nothing changes"):
         with before.each:
+            self.work = NewsWaitingWork()
+            self.calls = _ToolCalls(self.work, waits_for_news=lambda call: call.request.tool == "board.show_after")
+            self.answers = []
+
+            async def pages_wait_then_board_changes():
+                anyio.to_thread.current_default_thread_limiter().total_tokens = 1
+                async with anyio.create_task_group() as pages:
+                    for page in range(50):
+                        pages.start_soon(self._asked, ToolCall.sent({"version": page}, Path("project"), ToolRequest(tool="board.show_after")))
+                    await _until(lambda: self.work.asked >= 50)
+                    self.threads_held = _threads_held(self.calls)
+                    self.shown = await self.calls.run(ToolCall.sent({}, Path("project"), ToolRequest(tool="queue.show")), PUBLISH_SECONDS, None)
+                    self.work.change()
+
+            async def asked(call):
+                self.answers.append(await self.calls.run(call, LONG_SECONDS, None))
+
+            self._asked = asked
+            anyio.run(pages_wait_then_board_changes)
+
+        with it("should hold no worker thread while they wait"):
+            expect(self.threads_held).to(equal(0))
+
+        with it("should answer a quick call at once"):
+            expect(self.shown).to(equal("answered"))
+
+        with it("should answer every page once the board changes"):
+            expect(self.answers).to(equal(["changed"] * 50))
+
+    with context("with a page waiting for news when nothing changes before its wait runs out"):
+        with it("should answer the page as it stands"):
             work = NewsWaitingWork()
             calls = _ToolCalls(work, waits_for_news=lambda call: call.request.tool == "board.show_after")
-
-            async def queue_call_while_news_is_awaited():
-                anyio.to_thread.current_default_thread_limiter().total_tokens = 1
-                await calls.run(ToolCall.sent({"version": 3}, Path("project"), ToolRequest(tool="board.show_after")), SHORT_SECONDS, None)
-                self.shown = await calls.run(ToolCall.sent({}, Path("project"), ToolRequest(tool="queue.show")), PUBLISH_SECONDS, None)
-                work.released.set()
-                await _until_every_run_ended(calls)
-
-            anyio.run(queue_call_while_news_is_awaited)
-
-        with it("should answer a call that waits for no news on a shared thread the news waits leave free"):
-            expect(self.shown).to(equal("answered"))
+            answer = anyio.run(calls.run, ToolCall.sent({"version": 1, "wait_seconds": SHORT_SECONDS}, Path("project"), ToolRequest(tool="board.show_after")), LONG_SECONDS, None)
+            expect(answer).to(equal("unchanged"))
 
     # Card bdf717056bba: the chat bar's check of each edited file, a call that may take minutes, ran 500 to 2,300 s each
     # on the dev lane, handed over by the stable lane; forty of them held every shared thread, and every chat's queue
@@ -429,27 +487,41 @@ with description("tool calls on worker threads") as self:
         with it("should answer a quick call on a shared thread the long calls leave free"):
             expect(self.shown).to(equal("answered"))
 
-    # Card df0c5c00a5f9: the stable lane hands a worktree chat's calls to the dev lane and waits for its reply on a worker
-    # thread. While the dev lane answered nothing, forty check-ins handed over held every shared thread of the stable
-    # lane, and no chat of either lane had a call answered or its tools listed.
-    with context("with as many calls handed to another lane that never answers as there are shared worker threads"):
+    # Card df0c5c00a5f9: the stable lane hands a worktree chat's calls to the dev lane. While the dev lane answered
+    # nothing, forty check-ins handed over held every shared thread of the stable lane, and no chat of either lane had a
+    # call answered or its tools listed. Card 9a2a36d62c09: a call handed over holds no thread while it waits.
+    with context("with fifty calls handed to another lane that answers nothing, beside fifty pages waiting for news"):
         with before.each:
-            work = OtherLaneWork()
-            calls = _ToolCalls(work, answered_by_other_lane=lambda call: call.request.tool == "chat.check_in")
+            self.lane = StuckLane()
+            self.work = NewsWaitingWork()
+            self.calls = _ToolCalls(self.work, waits_for_news=lambda call: call.request.tool == "board.show_after", other_lane_of=self.lane.of, answered_on=self.lane.answered)
 
             async def own_call_while_the_other_lane_answers_nothing():
-                shared = anyio.to_thread.current_default_thread_limiter()
-                async with anyio.create_task_group() as handing_over:
-                    for chat in range(int(shared.total_tokens)):
-                        handing_over.start_soon(calls.run, ToolCall.sent({}, Path(f"worktree-{chat}"), ToolRequest(tool="chat.check_in")), SHORT_SECONDS, None)
-                self.shown = await calls.run(ToolCall.sent({}, Path("project"), ToolRequest(tool="queue.show")), PUBLISH_SECONDS, None)
-                work.released.set()
-                await _until_every_run_ended(calls)
+                anyio.to_thread.current_default_thread_limiter().total_tokens = 1
+                async with anyio.create_task_group() as waiting:
+                    for chat in range(50):
+                        waiting.start_soon(self.calls.run, ToolCall.sent({}, Path(f"worktree-{chat}"), ToolRequest(tool="chat.check_in")), LONG_SECONDS, None)
+                        waiting.start_soon(self.calls.run, ToolCall.sent({"version": chat}, Path("project"), ToolRequest(tool="board.show_after")), LONG_SECONDS, None)
+                    await _until(lambda: len(self.lane.handed) >= 50 and self.work.asked >= 50)
+                    self.threads_held = _threads_held(self.calls)
+                    self.cause = [run.awaiting for run in self.calls._running if run.call.request.tool == "chat.check_in"][0]
+                    self.shown = await self.calls.run(ToolCall.sent({}, Path("project"), ToolRequest(tool="queue.show")), PUBLISH_SECONDS, None)
+                    self.lane.released.set()
+                    self.work.change()
 
             anyio.run(own_call_while_the_other_lane_answers_nothing)
 
-        with it("should answer a call of its own on a shared thread the calls handed over leave free"):
+        with it("should hold no worker thread for the calls handed over or the pages"):
+            expect(self.threads_held).to(equal(0))
+
+        with it("should answer a call of its own at once"):
             expect(self.shown).to(equal("answered"))
+
+        with it("should hand each call over once"):
+            expect(len(self.lane.handed)).to(equal(50))
+
+        with it("should name the work on the other lane as what a call handed over waits for"):
+            expect(self.cause).to(equal("the work of chat.check_in on the dev lane"))
 
     with context("with every shared worker thread held by a call that never ends"):
         with before.each:

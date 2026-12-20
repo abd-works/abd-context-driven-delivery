@@ -5,8 +5,13 @@ Scenarios: story_tests/register-and-install-toolsets/serve-cdd-code-in-lanes/, o
 """
 from __future__ import annotations
 
+import asyncio
 import threading
+from collections.abc import Callable
 from pathlib import Path
+
+import anyio
+import anyio.to_thread
 
 from harness.agent_tools.chat_pointer import ChatPointer
 from harness.agent_tools.thread_waits import FirstReads
@@ -14,7 +19,7 @@ from harness.agent_tools.tool_call import ToolCall, ToolRequest
 from harness.mcp.cdd_home import CddHome
 from harness.mcp.front_door import LANE_CALL_PATH
 from harness.mcp.mcp_address import DEV_PORT_AFTER_STABLE, LaneReply, McpAddress, SentCall
-from harness.mcp.mcp_server import HttpEndpoints, McpHost
+from harness.mcp.mcp_server import ChatProtocol, HttpEndpoints, McpHost
 from harness.mcp.server_lanes import ServerLanes
 from harness.mcp.server_watch import RunBeside, ServerWatch
 from harness.metrics.limit_break import Break
@@ -125,10 +130,10 @@ class DevLaneInProcess(McpAddress):
         would, without the seconds a real refused connection takes on Windows."""
         raise ConnectionRefusedError(f"no front door on port {self.port} in this process")
 
-    def send_lane_call(self, call: SentCall, reply_seconds: float, handed: threading.Event) -> LaneReply:
+    async def lane_call(self, call: SentCall, reply_seconds: float, handed: Callable[[], None]) -> LaneReply:
         self.handed_over.append(call)
-        handed.set()
-        return self._answered(call)
+        handed()
+        return await anyio.to_thread.run_sync(self._answered, call)
 
     def _answered(self, call: SentCall) -> LaneReply:
         """The dev lane's reply to call, once it has the call."""
@@ -149,11 +154,11 @@ class DevLaneHoldingCalls(DevLaneInProcess):
     def let_go(self) -> None:
         self._let_go.set()
 
-    def send_lane_call(self, call: SentCall, reply_seconds: float, handed: threading.Event) -> LaneReply:
+    async def lane_call(self, call: SentCall, reply_seconds: float, handed: Callable[[], None]) -> LaneReply:
         if not self._is_reached:
             self.holding.set()
-            self._let_go.wait(5)
-        return super().send_lane_call(call, reply_seconds, handed)
+            await anyio.to_thread.run_sync(self._let_go.wait, 5)
+        return await super().lane_call(call, reply_seconds, handed)
 
     def _answered(self, call: SentCall) -> LaneReply:
         if self._is_reached:
@@ -169,23 +174,58 @@ def seed_stable_lane_routing(root: Path, dev_lane: DevLaneInProcess) -> tuple[Se
     return lanes, seed_host(seed_main_checkout(root), lanes)
 
 
+def answered_on(host: McpHost, tool: str, project: Path) -> object:
+    """host's answer to a chat's call of tool on project, as its chat protocol answers it, awaited on an event loop of
+    its own: a call the other lane answers is handed to it there."""
+    return asyncio.run(ChatProtocol(host).answered(host.call_sent({}, project, host.tool_request(tool))))
+
+
+def tools_listed_on(host: McpHost, project: Path) -> list[str]:
+    """The names of the tools host lists a chat working on project."""
+    return [tool["name"] for tool in asyncio.run(host.tools_listed(project))]
+
+
+class CallAwaitingTheDevLane:
+    """A chat's call of tool on project, answered by host on an event loop of a thread of its own while dev_lane holds
+    it, so a spec reads what the run says it awaits."""
+
+    def __init__(self, host: McpHost, tool: str, project: Path, dev_lane: DevLaneHoldingCalls) -> None:
+        self._chat = ChatProtocol(host)
+        self._call = host.call_sent({}, project, host.tool_request(tool))
+        self._dev_lane = dev_lane
+        self._thread = threading.Thread(target=lambda: asyncio.run(self._chat.answered(self._call)), daemon=True)
+
+    def awaiting_once_held(self) -> str:
+        """What the run awaits once the dev lane holds the call, after which the dev lane lets it go."""
+        self._thread.start()
+        try:
+            self._dev_lane.holding.wait(5)
+            running = list(self._chat.runs)
+            return running[0].awaiting if running else ""
+        finally:
+            self._dev_lane.let_go()
+            self._thread.join(5)
+
+
 class _CallRunning:
     """A chat's call of tool running on the stable lane's thread, which has run no Python of its own."""
 
-    def __init__(self, tool: str, thread: int | None) -> None:
+    def __init__(self, tool: str, awaiting: str) -> None:
         self.call = ToolCall.sent({}, Path("project"), ToolRequest(tool=tool, chat=ChatPointer("ada"), answers_a_chat=True))
-        self.thread = thread
+        self.thread = None
         self.seconds_held = 0.0
         self.beside: list[RunBeside] = []
+        self.awaiting = awaiting
 
 
-def told_past_its_limit(tool: str, thread: int | None) -> Break:
-    """What the stable lane's watch tells of a call of tool, running on thread, once it passes the 10 s a chat's call may
-    take: the watch's clock is the spec's, so no second really passes."""
+def told_past_its_limit(tool: str, awaiting: str) -> Break:
+    """What the stable lane's watch tells of a call of tool, awaiting what awaiting says on the event loop, holding no
+    thread, once it passes the 10 s a chat's call may take: the watch's clock is the spec's, so no second really
+    passes."""
     clock, told = FakeWatchClock(), []
     watch = ServerWatch(clock, first_reads=FirstReads(clock.now), collections=HeapCollections(clock.now))
     watch.tell_with(told.append)
-    run = _CallRunning(tool, thread)
+    run = _CallRunning(tool, awaiting)
     watch.hold_to([Target(watch.answered(run.call).node_path, SPEED, 10, "one-chat-call")])
     watch.began(run)
     clock.pass_seconds(11)

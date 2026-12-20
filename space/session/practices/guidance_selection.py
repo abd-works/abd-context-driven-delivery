@@ -9,12 +9,10 @@ action runs on its fidelities, the one place a command and its ``format=`` are w
 from __future__ import annotations
 
 import functools
-import threading
-import time
 from typing import TYPE_CHECKING, Callable, ClassVar, Iterable, Literal
 
+from harness.agent_tools.news_wait import NEWS_WAITS, News, NewsWait
 from harness.agent_tools.progress import report_progress
-from harness.agent_tools.thread_waits import THREAD_WAITS
 from harness.graph.change_log import FidelityFormat, FormatState
 from harness.graph.pattern_overlays import GraphOverlay
 from harness.graph.schema_edges import SchemaKey
@@ -40,7 +38,7 @@ if TYPE_CHECKING:
 GUIDANCE_WAIT_SECONDS = 25
 GUIDANCE_CHECK_SECONDS = 1.0
 # Wakes every waiting read of a guidance selection this server changed, so none of them checks the disk in a loop.
-_GUIDANCE_CHANGED = threading.Condition()
+_GUIDANCE_CHANGED = News()
 
 # The part of the selection a press toggles: a stage, a practice, a format group, the format group the others follow,
 # which files every pane shows, a collection of rules, one rule, or the rules only the whole working copy finds.
@@ -812,8 +810,7 @@ class GuidanceSelection:
             fields.guidance.version = fields.guidance.version + 1
 
         self._session.record.update(raised, "guidance version raised")
-        with _GUIDANCE_CHANGED:
-            _GUIDANCE_CHANGED.notify_all()
+        _GUIDANCE_CHANGED.tell()
 
     def wait_past(self, version: int, changes_mark: str = "", changes_at: int = -1) -> None:
         """Return once the version is past version, or, for a page that names the changes it drew (``changes_mark``),
@@ -821,13 +818,13 @@ class GuidanceSelection:
         (``changes_at``), once the log moved past it: at once when it already is, else as soon as a change raises it, else
         after GUIDANCE_WAIT_SECONDS with it unchanged. A version below the one asked about waits too, so a chat bar that
         drew a selection past its session's, as after a session switch, reads again only as often as one that is up to
-        date, never in a tight loop, and takes the lower answer when the wait ends. The thread holds no interpreter while
-        it waits, so the time counts as waiting (*ThreadWaits*), not as running Python."""
-        deadline = time.monotonic() + GUIDANCE_WAIT_SECONDS
-        while self._on_disk() <= version and (not changes_mark or changes_mark == self.changes_mark) and (changes_at < 0 or self.changes_at <= changes_at) and time.monotonic() < deadline:
-            # Woken at once by a change this server makes; a change another process writes is seen within a check.
-            with THREAD_WAITS.waiting(), _GUIDANCE_CHANGED:
-                _GUIDANCE_CHANGED.wait(min(GUIDANCE_CHECK_SECONDS, max(0.0, deadline - time.monotonic())))
+        date, never in a tight loop, and takes the lower answer when the wait ends. It holds no worker thread of the cdd
+        server while it waits (*NewsWaits*)."""
+        def is_new() -> bool:
+            return self._on_disk() > version or bool(changes_mark) and changes_mark != self.changes_mark or 0 <= changes_at < self.changes_at
+
+        # Woken at once by a change this server makes; a change another process writes is seen within a look.
+        NEWS_WAITS.wait(NewsWait(_GUIDANCE_CHANGED, is_new, GUIDANCE_CHECK_SECONDS, GUIDANCE_WAIT_SECONDS))
         self._session.record.read_again()
 
     def _on_disk(self) -> int:

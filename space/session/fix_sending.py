@@ -5,14 +5,12 @@ CDD Kanban and every pane read and turn the same choice."""
 from __future__ import annotations
 
 import json
-import threading
-import time
 import zlib
 from pathlib import Path
 from typing import Literal
 
 from harness.agent_tools import agent_toolset
-from harness.agent_tools.thread_waits import THREAD_WAITS
+from harness.agent_tools.news_wait import NEWS_WAITS, News, NewsWait
 from harness.agent_tools.agent_tools import agent_tool, noSessionLog, tool_subject
 from harness.agent_tools.tool_call import ToolCall
 from harness.chat.chat import Chat, ChatMessage, Chats, FileToOpen
@@ -30,7 +28,7 @@ FIX_SENDING_WAIT_SECONDS = 25.0
 FIX_SENDING_CHECK_SECONDS = 1.0
 # Wakes every waiting read when this server changes where messages go, so a choice made in one window reaches the others
 # at once rather than at the next look.
-_FIX_SENDING_CHANGED = threading.Condition()
+_FIX_SENDING_CHANGED = News()
 
 # How a message reaches a chat: "command" is sent as it is; "fill" waits in the chat's prompt for the person to send.
 SendingKind = Literal["command", "fill"]
@@ -115,11 +113,8 @@ class FixSending:
     @agent_tool
     @noSessionLog
     def show_after(self, version: int, wait_seconds: float = FIX_SENDING_WAIT_SECONDS) -> FixSending:
-        """Answer where messages go once it reads other than at version, as the page last read it: at once when it already does, else as soon as a chat is chosen or Send directly is turned in this server, else when a look each FIX_SENDING_CHECK_SECONDS finds a chat checked in, started or ended a turn, or went silent, else after wait_seconds with it unchanged. A page holds one such call open in place of reading where messages go on a timer. The thread holds no interpreter while it waits."""
-        deadline = time.monotonic() + wait_seconds
-        while self.version == version and time.monotonic() < deadline:
-            with THREAD_WAITS.waiting(), _FIX_SENDING_CHANGED:
-                _FIX_SENDING_CHANGED.wait(min(FIX_SENDING_CHECK_SECONDS, max(0.0, deadline - time.monotonic())))
+        """Answer where messages go once it reads other than at version, as the page last read it: at once when it already does, else as soon as a chat is chosen or Send directly is turned in this server, else when a look each FIX_SENDING_CHECK_SECONDS finds a chat checked in, started or ended a turn, or went silent, else after wait_seconds with it unchanged. A page holds one such call open in place of reading where messages go on a timer. It holds no worker thread of the cdd server while it waits (*NewsWaits*)."""
+        NEWS_WAITS.wait(NewsWait(_FIX_SENDING_CHANGED, lambda: self.version != version, FIX_SENDING_CHECK_SECONDS, wait_seconds))
         return self
 
     @mcp
@@ -196,5 +191,4 @@ class FixSending:
         held = self._file.read()
         held[field] = value
         self._file.write(held)
-        with _FIX_SENDING_CHANGED:
-            _FIX_SENDING_CHANGED.notify_all()
+        _FIX_SENDING_CHANGED.tell()

@@ -2,6 +2,7 @@
 dev-lane chat's call to the dev lane, and a repin or an install restarts the dev lane's server under it, resetting the
 connection. The chat hears at once which lane restarted and that the call can be sent again, never a wait."""
 
+import asyncio
 import json
 import os
 import shutil
@@ -16,6 +17,8 @@ _REPO = Path(__file__).resolve().parents[2]
 if str(_REPO) not in sys.path:
     sys.path.insert(0, str(_REPO))
 
+import anyio
+import anyio.to_thread
 from expects import be_above, be_below, contain, equal, expect, raise_error
 from mamba import after, before, context, description, it
 
@@ -35,7 +38,7 @@ _WAIT_SECONDS = 0.01
 class _ResettingAddress(McpAddress):
     """The dev lane's port, whose server closes the connection of every call handed to it, as one restarting does."""
 
-    def send_lane_call(self, call, reply_seconds, handed):
+    async def lane_call(self, call, reply_seconds, handed):
         raise LaneConnectionReset(self.port, "[WinError 10054] An existing connection was forcibly closed by the remote host")
 
 
@@ -53,20 +56,21 @@ class _AnsweringDaemon:
 class _MissingToolAddress(McpAddress):
     """The dev lane's port, whose server runs code from before the tool asked for was added."""
 
-    def send_lane_call(self, call, reply_seconds, handed):
+    async def lane_call(self, call, reply_seconds, handed):
         return LaneReply(failure={"kind": "ToolNotEnrolled", "message": "ticket.files_under_workpath is not a tool the cdd server publishes"})
 
 
 class _SlowAnsweringAddress(McpAddress):
     """The dev lane's port, whose server takes a moment to answer every call handed to it."""
 
-    def send_lane_call(self, call, reply_seconds, handed):
-        time.sleep(_WAIT_SECONDS)
+    async def lane_call(self, call, reply_seconds, handed):
+        handed()
+        await asyncio.sleep(_WAIT_SECONDS)
         return LaneReply(answer="answered")
 
 
 class _StartingDaemon:
-    """The dev lane's server, restarting: the lane waits for its start lock before it hands the call over."""
+    """The dev lane's server, restarting: the lane waits for its start lock before it is ready for the call."""
 
     def __init__(self) -> None:
         self.address = _SlowAnsweringAddress(_DEV_PORT)
@@ -74,6 +78,11 @@ class _StartingDaemon:
 
     def ensure(self) -> None:
         time.sleep(_WAIT_SECONDS)
+
+
+def _answered(lane: ServerLane, call: ToolCall) -> object:
+    """lane's answer to call, awaited on an event loop of its own."""
+    return asyncio.run(lane.answer(call, lambda: None))
 
 
 def _waited_while(work) -> float:
@@ -92,19 +101,19 @@ with description("a tool call handed to the dev lane") as self:
 
     with context("that the dev lane's server restarts while answering"):
         with it("should fail naming the lane, the tool and that its server restarted"):
-            expect(lambda: self.lane.answer(self.call)).to(
+            expect(lambda: _answered(self.lane, self.call)).to(
                 raise_error(LaneRestarted, contain("session.guidance_selection_after", "dev lane", "restarted"))
             )
 
         with it("should say the call can be sent again"):
-            expect(lambda: self.lane.answer(self.call)).to(raise_error(LaneRestarted, contain("call session.guidance_selection_after again")))
+            expect(lambda: _answered(self.lane, self.call)).to(raise_error(LaneRestarted, contain("call session.guidance_selection_after again")))
 
     # Issue 250: the chat was told only that the tool does not exist, though the code the lane names has it.
     with context("that fails there while the dev lane's server runs other code than the lane names"):
         with it("should fail saying which code that server runs"):
             self.lane.daemon.address = _MissingToolAddress(_DEV_PORT)
             self.lane.daemon.servers = SimpleNamespace(shortfall="its server still runs the code in runtime-old")
-            expect(lambda: self.lane.answer(self.call)).to(
+            expect(lambda: _answered(self.lane, self.call)).to(
                 raise_error(LaneCallFailed, contain("is not a tool the cdd server publishes; on the dev lane, its server still runs the code in runtime-old")))
 
     with context("that waits for the dev lane's server to start and to answer"):
@@ -112,15 +121,29 @@ with description("a tool call handed to the dev lane") as self:
             self.lane.daemon = _StartingDaemon()
 
         with it("should answer what the dev lane answered"):
-            expect(self.lane.answer(self.call)).to(equal("answered"))
+            expect(_answered(self.lane, self.call)).to(equal("answered"))
 
-        with it("should count its wait for the start lock and for the answer as waiting"):
-            expect(_waited_while(lambda: self.lane.answer(self.call))).to(be_above(_WAIT_SECONDS * 1.8))
+        with it("should count its wait for the start lock as waiting"):
+            expect(_waited_while(self.lane.ready)).to(be_above(_WAIT_SECONDS * 0.9))
 
-        with it("should hold its thread running Python for almost none of the call"):
+        with it("should hold its thread running Python for almost none of its wait for the start lock"):
             began = time.perf_counter()
-            waited = _waited_while(lambda: self.lane.answer(self.call))
+            waited = _waited_while(self.lane.ready)
             expect(time.perf_counter() - began - waited).to(be_below(_WAIT_SECONDS))
+
+        # Card 9a2a36d62c09: forty calls handed to a dev lane that answered nothing held every shared worker thread.
+        with it("should await the answer on the event loop, running nothing on a worker thread"):
+            threads_used = []
+
+            async def answered_counting_threads():
+                limiter = anyio.to_thread.current_default_thread_limiter()
+                waiting = asyncio.create_task(self.lane.answer(self.call, lambda: None))
+                await asyncio.sleep(_WAIT_SECONDS / 2)
+                threads_used.append(limiter.borrowed_tokens)
+                return await waiting
+
+            asyncio.run(answered_counting_threads())
+            expect(threads_used).to(equal([0]))
 
 
 # Older than the moment a file's time is trusted from, so what was read from it is used again.

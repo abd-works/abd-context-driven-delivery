@@ -14,10 +14,10 @@ from typing import Literal, Protocol, TypedDict
 from urllib.parse import quote
 
 from harness.agent_tools import agent_toolset
+from harness.agent_tools.news_wait import NEWS_WAITS, News, NewsWait
 from harness.agent_tools.agent_tools import agent_tool, noSessionLog, tool_subject
 from harness.installation.data_class import data_field, identity, language_adapter
 from harness.installation.json_file import JsonFile, JsonFileUnreadable
-from harness.agent_tools.thread_waits import THREAD_WAITS
 from harness.mcp.mcp_annotations import idempotent, long_call, mcp, waits_for_news
 from harness.process.lock_file import LockFile
 from harness.agent_tools.chat_pointer import ChatPointer
@@ -76,7 +76,7 @@ MESSAGES_WAIT_SECONDS = 25.0
 MESSAGES_CHECK_SECONDS = 1.0
 # Wakes every waiting read of messages when this process sends, moves or removes one, so a page shows it at once rather
 # than at the next look.
-_MESSAGES_CHANGED = threading.Condition()
+_MESSAGES_CHANGED = News()
 # The Claude app opens a new chat on a folder from this link, with its prompt filled in for the person to send.
 NEW_CHAT_LINK = "claude://code/new"
 # How long the system may take to hand a link to the app registered for its scheme.
@@ -476,11 +476,9 @@ class Chat:
     @agent_tool
     @noSessionLog
     def messages_after(self, version: int, wait_seconds: float = MESSAGES_WAIT_SECONDS) -> ChatMessages:
-        """Answer the latest messages sent to chat, as chat.messages lists them, once they read other than at version, as the page last read them: at once when they already do, else as soon as a message is sent, moved or removed in this server, else when a look each MESSAGES_CHECK_SECONDS finds one changed by another process, such as the chat's mod taking or showing it, or the chat going silent, else after wait_seconds with them unchanged. A page holds one such call open in place of reading the messages on a timer. The thread holds no interpreter while it waits."""
-        deadline = time.monotonic() + wait_seconds
-        while (read := self.mailbox.version) == version and time.monotonic() < deadline:
-            with THREAD_WAITS.waiting(), _MESSAGES_CHANGED:
-                _MESSAGES_CHANGED.wait(min(MESSAGES_CHECK_SECONDS, max(0.0, deadline - time.monotonic())))
+        """Answer the latest messages sent to chat, as chat.messages lists them, once they read other than at version, as the page last read them: at once when they already do, else as soon as a message is sent, moved or removed in this server, else when a look each MESSAGES_CHECK_SECONDS finds one changed by another process, such as the chat's mod taking or showing it, or the chat going silent, else after wait_seconds with them unchanged. A page holds one such call open in place of reading the messages on a timer. It holds no worker thread of the cdd server while it waits (*NewsWaits*)."""
+        NEWS_WAITS.wait(NewsWait(_MESSAGES_CHANGED, lambda: self.mailbox.version != version, MESSAGES_CHECK_SECONDS, wait_seconds))
+        read = self.mailbox.version
         return ChatMessages(self.mailbox.latest(), read)
 
     @idempotent
@@ -584,8 +582,7 @@ class Chat:
 
 def _messages_changed() -> None:
     """Wake every read waiting on a chat's messages: one was sent, moved on, or removed in this process."""
-    with _MESSAGES_CHANGED:
-        _MESSAGES_CHANGED.notify_all()
+    _MESSAGES_CHANGED.tell()
 
 
 def _stat_of(path: Path) -> os.stat_result | None:

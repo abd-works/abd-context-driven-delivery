@@ -34,6 +34,7 @@ from harness.process.process_ending import PROCESS_ENDING
 from harness.process.whole_path import whole_path
 from harness.agent_tools.tool_call import CHAT_FOLDER_ARGUMENT, SESSION_OPENING, ToolCall, ToolRequest
 from harness.installation.destination import ChannelServer, RegisteredChannel, SkippedTool, SkippedTools, StandUp
+from harness.agent_tools.news_wait import NothingNewYet
 from harness.installation.data_class import SentValue, data_of
 from harness.installation.ide_layout import IdeLayout
 from harness.installation.install_record import InstallRecord
@@ -928,13 +929,21 @@ class McpHost:
                 self._servers = {**self._servers, project: server}
             return server
 
-    def tools_listed_for(self, project: Path | None) -> list[dict[str, Any]]:
-        """The tools a chat working on project is listed, as data: the other lane's when that lane answers project's
-        calls, as the dev lane does a ticket's worktree while it serves a feature, so the chat can call every tool the
-        feature adds; else this server's own, the built-in ping and restart first."""
-        other_lane = self._other_lane_answering(self.call_sent({}, project, self.tool_request(BUILTIN_LIST_TOOLS))) if project else None
+    async def tools_listed(self, project: Path | None, threads: Any = None) -> list[dict[str, Any]]:
+        """The tools a chat working on project is listed, as data, worked out on threads: the other lane's, awaited
+        holding no thread, when that lane answers project's calls, as the dev lane does a ticket's worktree while it
+        serves a feature, so the chat can call every tool the feature adds; else this server's own."""
+        import anyio.to_thread
+
+        listing = self.call_sent({}, project, self.tool_request(BUILTIN_LIST_TOOLS))
+        other_lane = await anyio.to_thread.run_sync(self.other_lane_answering, listing, limiter=threads) if project is not None else None
         if other_lane is not None:
-            return other_lane.tools_for(project)
+            return await other_lane.tools_for(project)
+        return await anyio.to_thread.run_sync(self.tools_listed_for, project, limiter=threads)
+
+    def tools_listed_for(self, project: Path | None) -> list[dict[str, Any]]:
+        """The tools this server lists a chat working on project, as data, the built-in ping and restart first. A chat
+        whose calls the other lane answers is listed that lane's (``tools_listed``)."""
         no_arguments = {"type": "object", "properties": {}}
         builtins = [
             self._listed(BUILTIN_PING_TOOL, "Health check for the CDD MCP host process.", no_arguments),
@@ -996,9 +1005,6 @@ class McpHost:
         """Answer call: the built-in ping and restart here, any other tool on the server of the project it names."""
         if call.request.tool == BUILTIN_PING_TOOL:
             return PONG
-        other_lane = self._other_lane_answering(call)
-        if other_lane is not None:
-            return self._answered_by(other_lane, call)
         if call.request.tool == BUILTIN_RESTART_TOOL:
             # A running call, so this server, retired once its calls end, answers the restart before it stops.
             with self._stop_gate.running_call():
@@ -1009,37 +1015,39 @@ class McpHost:
         with entered():
             return self._answer_between_restarts(call)
 
-    def is_answered_by_other_lane(self, call: ToolCall) -> bool:
-        """Whether the other lane answers call, as the dev lane answers a worktree chat's calls the stable lane hands
-        it, so this server's thread for it only waits for that lane's reply."""
-        return self._other_lane_answering(call) is not None
+    def other_lane_answering(self, call: ToolCall) -> ServerLane | None:
+        """The lane that answers call instead of this server, its server started first when none answers: the dev lane,
+        for a call of a worktree chat on the stable lane while the dev lane serves a feature; none for any other call,
+        and in a host with no lanes, made in process. It reads the lanes' records on disk, so it runs on a worker thread,
+        once per call (card 9a2a36d62c09)."""
+        if self._lanes is None or self._home is None:
+            return None
+        lane = self._lanes.other_lane_answering(self._home, call.project)
+        return lane.ready() if lane is not None else None
+
+    async def answered_by(self, lane: ServerLane, call: ToolCall, handed: Callable[[], None]) -> object:
+        """lane's answer to call, awaited on the event loop, holding no thread; handed is called once lane's server has
+        the call. An idempotent call the lane's server cut off by restarting is sent once more."""
+        try:
+            return await lane.answer(call, handed)
+        except LaneRestarted:
+            if not self._checkout_toolsets.is_idempotent(call.request.tool):
+                raise
+            return await lane.answer(call, handed)
 
     def runs_alone(self, tool: str) -> bool:
         """Whether a call of tool runs on a worker thread of its own, whatever holds the rest: the restart, which a call
         that never got a thread left waiting 600 s (card bdf717056bba)."""
         return tool == BUILTIN_RESTART_TOOL
 
-    def answer_again(self, call: ToolCall) -> object:
-        """Answer call once more on this server's own lane, as the server its front door forwards to now answers it: a
-        restart cut the call off here, and the call is idempotent, so its chat hears the new server's answer instead.
-        A host with no lanes, made in process, has no other server to ask, so the call stays cut off."""
+    async def answered_again(self, call: ToolCall) -> object:
+        """call's answer once more from this server's own lane, as the server its front door forwards to now answers it,
+        awaited holding no thread: a restart cut the call off here, and the call is idempotent, so its chat hears the
+        new server's answer instead. A host with no lanes, made in process, has no other server to ask, so the call stays
+        cut off."""
         if self._lanes is None or self._home is None:
             raise ToolCallStopped(call.request.tool)
-        return self._lanes.lane_of(self._home).answer(call)
-
-    def _answered_by(self, lane: ServerLane, call: ToolCall) -> object:
-        """lane's answer to call; an idempotent call the lane's server cut off by restarting is sent once more."""
-        try:
-            return lane.answer(call)
-        except LaneRestarted:
-            if not self._checkout_toolsets.is_idempotent(call.request.tool):
-                raise
-            return lane.answer(call)
-
-    def _other_lane_answering(self, call: ToolCall) -> ServerLane | None:
-        if self._lanes is None or self._home is None:
-            return None
-        return self._lanes.other_lane_answering(self._home, call.project)
+        return await self._lanes.lane_of(self._home).answer(call, lambda: None)
 
     def _project_named_outside_a_chat(self) -> Path:
         """The project of a call made in process, which no chat names: the folder ``CDD_PROJECT`` names, else the
@@ -1076,7 +1084,7 @@ class McpHost:
         return {"ping": PONG, "tool": tool}
 
     def _log_failure(self, call: ToolCall, failure: BaseException) -> None:
-        if isinstance(failure, ServedCodeLacks) and not failure.first_told:
+        if isinstance(failure, ServedCodeLacks) and not failure.first_told or isinstance(failure, NothingNewYet):
             return
         session = call.session
         if session is not None:
@@ -1186,9 +1194,14 @@ class ChatProtocol:
         it running, so the chat hears it can call again rather than waiting on a closed connection (issue 119)."""
         self._tool_calls.cut_off()
 
-    def threads_for(self, call: ToolCall) -> Any:
-        """The worker threads call runs on, as a chat's call of its tool runs (*_ToolCalls* ``threads_for``)."""
-        return self._tool_calls.threads_for(call)
+    @property
+    def runs(self) -> list[Any]:
+        """The runs of calls not yet ended, each saying what it awaits (``awaiting``)."""
+        return list(self._tool_calls.runs)
+
+    async def answered_for_other_lane(self, call: ToolCall) -> SentValue:
+        """The answer to a call the other lane handed over (*_ToolCalls* ``answered_for_other_lane``)."""
+        return await self._tool_calls.answered_for_other_lane(call)
 
     def content_blocks(self, answer: SentValue) -> list[types.TextContent]:
         """The answer as the chat reads it: text, or its data as JSON."""
@@ -1240,14 +1253,12 @@ class ChatProtocol:
 
         @self.protocol.list_tools()
         async def handle_list_tools() -> list[types.Tool]:
-            import anyio.to_thread
-
             project = self._listing_project()
             # A chat lists its tools before it calls one, so the listing never waits for a shared thread (card
-            # df0c5c00a5f9): the other lane's listing on the threads kept for calls it answers, this server's own on
-            # the graph-free ones, since it reads no graph.
+            # df0c5c00a5f9): it is worked out on the graph-free threads, since it reads no graph, and the other lane's
+            # listing is awaited holding no thread (card 9a2a36d62c09).
             listing = self._host.call_sent({}, project, self._host.tool_request(BUILTIN_LIST_TOOLS))
-            listed = await anyio.to_thread.run_sync(self._host.tools_listed_for, project, limiter=self._tool_calls.threads_for(listing))
+            listed = await self._host.tools_listed(project, self._tool_calls.threads_for(listing))
             return [types.Tool(**tool) for tool in listed]
 
         @self.protocol.call_tool()
@@ -1296,7 +1307,7 @@ class ChatProtocol:
         types = self._mcp_types()
         try:
             call = self._call_from_chat(name, arguments)
-            value = await self._answer_off_loop(call)
+            value = await self.answered(call)
             if isinstance(value, _StillRunning):
                 return types.CallToolResult(content=self.content_blocks(value.message), structuredContent=value.structured)
             return types.CallToolResult(content=self.content_blocks(value))
@@ -1327,9 +1338,9 @@ class ChatProtocol:
         caller_port = headers.get(CALLER_PORT_HEADER)
         return ChatRequest(headers, int(caller_port) if caller_port else None, self._claude_settings, self._host.chat_projects)
 
-    async def _answer_off_loop(self, call: ToolCall) -> SentValue | _StillRunning:
-        """Run the call on a worker thread, because a synchronous call on the event loop holds every other chat's
-        requests. A call still running at its time limit keeps running and is answered as still running, not failed.
+    async def answered(self, call: ToolCall) -> SentValue | _StillRunning:
+        """The answer to call, as a chat hears it, worked out on worker threads, because a synchronous call on the event
+        loop holds every other chat's requests. A call still running at its time limit keeps running and is answered as still running, not failed.
         ``cdd.ping`` answers on the event loop itself, so it says whether the loop answers, whatever the worker threads
         are busy with."""
         if call.request.tool == BUILTIN_PING_TOOL:
@@ -1347,11 +1358,9 @@ class ChatProtocol:
     async def _answered_again(self, call: ToolCall) -> SentValue:
         """call's answer from the server the lane's front door forwards to now, counted while it runs, so this server
         is not stopped before the chat has it."""
-        import anyio.to_thread
-
         self.answering_again += 1
         try:
-            return await anyio.to_thread.run_sync(self._host.answer_again, call)
+            return await self._host.answered_again(call)
         finally:
             self.answering_again -= 1
 
@@ -1458,7 +1467,7 @@ class HttpEndpoints:
             return JSONResponse(refused.as_data, status_code=403)
         call = ToolCall.from_sent(await request.json(), self._host)
         try:
-            return JSONResponse(LaneReply(await self._answer_off_loop(call)).as_data)
+            return JSONResponse(LaneReply(await self._answered(call)).as_data)
         except _LaneCallFailed as failed:
             return JSONResponse(LaneReply.failed(failed.failure).as_data)
 
@@ -1499,14 +1508,12 @@ class HttpEndpoints:
             await asyncio.sleep(_ANSWERS_SENT_SECONDS / 10)
         await asyncio.sleep(_ANSWERS_SENT_SECONDS)
 
-    async def _answer_off_loop(self, call: ToolCall) -> object:
-        """The call's answer, run on a worker thread of the kind a chat's call of its tool runs on, so a page's long poll
-        the other lane hands over never takes a thread every chat's calls share (card bdf717056bba); a failure is raised
-        as *_LaneCallFailed*, which carries it back."""
-        import anyio.to_thread
-
+    async def _answered(self, call: ToolCall) -> object:
+        """The call's answer, worked out as a chat's call of its tool is, so a page's long poll the other lane hands over
+        holds no thread while it waits for news (card 9a2a36d62c09); a failure is raised as *_LaneCallFailed*, which
+        carries it back."""
         try:
-            return await anyio.to_thread.run_sync(self._host.answer_for_chat, call, None, limiter=self._chat_protocol.threads_for(call))
+            return await self._chat_protocol.answered_for_other_lane(call)
         except Exception as failure:
             raise _LaneCallFailed(failure) from failure
 

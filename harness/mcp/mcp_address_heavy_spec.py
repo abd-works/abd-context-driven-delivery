@@ -1,7 +1,7 @@
 """The cdd server's port reached for real: a port where another program answers the ping with text that is not JSON, one
 where nothing listens for a tool call the other lane hands it, and one whose server resets the connection while answering,
 as a server restarting under a call does."""
-
+import asyncio
 import socket
 import struct
 import threading
@@ -139,7 +139,7 @@ with description("the cdd server's port reached") as self:
                 self.address = McpAddress(probe.getsockname()[1])
 
         with it("should refuse a tool call handed to it, naming the port"):
-            expect(lambda: self.address.send_lane_call(_SentCall(), 2.0, threading.Event())).to(raise_error(LaneUnreachable, contain(f"port {self.address.port}")))
+            expect(lambda: asyncio.run(self.address.lane_call(_SentCall(), 2.0, lambda: None))).to(raise_error(LaneUnreachable, contain(f"port {self.address.port}")))
 
     with context("that the other lane's server is meant to answer, while it resets the connection answering"):
         with before.each:
@@ -150,6 +150,6 @@ with description("the cdd server's port reached") as self:
             self.server.close()
 
         with it("should refuse the tool call at once, naming the port and that the server restarted or stopped"):
-            expect(lambda: self.address.send_lane_call(_SentCall(), 5.0, threading.Event())).to(
+            expect(lambda: asyncio.run(self.address.lane_call(_SentCall(), 5.0, lambda: None))).to(
                 raise_error(LaneConnectionReset, contain(f"port {self.address.port}", "restarted or stopped"))
             )

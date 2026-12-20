@@ -40,6 +40,7 @@ class FakeRun:
         self.seconds_held = held
         self.beside = list(beside)
         self.thread = thread
+        self.awaiting = ""
 
 
 def _graph_of(repository: str, session: str, nodes: int) -> OpenGraph:

@@ -6,7 +6,6 @@ from __future__ import annotations
 import json
 import os
 import threading
-import time
 from bisect import bisect_right
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
@@ -15,7 +14,8 @@ from enum import Enum
 from pathlib import Path
 from typing import BinaryIO, TextIO
 
-from harness.agent_tools.thread_waits import THREAD_WAITS, WaitedLock
+from harness.agent_tools.news_wait import NEWS_WAITS, News, NewsWait
+from harness.agent_tools.thread_waits import WaitedLock
 from harness.graph.edit_in_log import EditInLog, EditProcess, FileWrite, text_mark, undone_said
 from harness.graph.file_lines import long_path
 from harness.graph.lines_of_edits import LinesOfEdit, LinesOfEdits
@@ -29,7 +29,7 @@ from harness.process.lock_file import LockFile
 # The file in the graph's folder that keeps its change log; it belongs to the session, never to the project's history.
 CHANGE_LOG_FILE_NAME = "change-log.jsonl"
 # How often a call waiting past a position looks at the log's file, for a change another process appended to it.
-_WAIT_CHECK_SECONDS = 1.0
+WAIT_CHECK_SECONDS = 1.0
 # How long a write of the log waits for another process writing it, as a cdd server ending does while the one started in
 # its place opens the log.
 _LOCK_SECONDS = 10.0
@@ -570,12 +570,12 @@ class ChangeLog:
         # Whether this thread is making a change now, so an edit an edit calls, such as a story's rename calling the
         # rename every node shares, is part of that change and not a change of its own.
         self._making = threading.local()
-        # How many changes this process has appended, told to each call waiting past a position (``wait_past``) under a
-        # lock of its own, so a call that waits never holds the log's lock. A count, never a position: a log replaced by
-        # one at a lower position counts its positions from the start again, and a position kept from the old log made
-        # every wait answer at once, so the call spun for its whole time (card 3f0cc373d03d).
-        self._appended = threading.Condition()
-        self._appends = 0
+        # How many changes this process has appended, told to each call waiting past a position (``wait_past``) by news
+        # of its own, so a call that waits never holds the log's lock. A count, never a position: a log replaced by one
+        # at a lower position counts its positions from the start again, and a position kept from the old log made every
+        # wait answer at once, so the call spun for its whole time (card 3f0cc373d03d).
+        self.appended = News()
+        self.appends = 0
         # The changes each fidelity's format took while it waited for an earlier one, by its key (``took``).
         self._taken: dict[str, set[int]] = {}
         # The passes held (``passes_held``) while they are; none while they are not.
@@ -1006,18 +1006,9 @@ class ChangeLog:
         change this process appends answers it though the log, replaced by one at a lower position, is not past position,
         so the caller sees the log went back. A page holds one such call open, so an edit a chat makes shows in its
         Knowledge Graph at once (card ba34e08d0c61).
-        The thread holds no lock and no interpreter while it waits, so the time counts as waiting (*ThreadWaits*)."""
-        deadline = time.monotonic() + seconds
-        while (left := deadline - time.monotonic()) > 0:
-            with self._appended:
-                appends = self._appends
-            if self.last_position > position:
-                return
-            with THREAD_WAITS.waiting(), self._appended:
-                if self._appends == appends:
-                    self._appended.wait(min(_WAIT_CHECK_SECONDS, left))
-                if self._appends != appends:
-                    return
+        It holds no lock while it waits, and no worker thread of the cdd server (*NewsWaits*)."""
+        appends = self.appends
+        NEWS_WAITS.wait(NewsWait(self.appended, lambda: self.last_position > position or self.appends != appends, WAIT_CHECK_SECONDS, seconds))
 
     def append(self, change: NodeChange) -> NodeChange:
         """Append change at the next position and keep it on disk before answering it at its position."""
@@ -1035,9 +1026,8 @@ class ChangeLog:
             self._last = logged.position
             for appended in getattr(self._making, "appended", ()):
                 appended.append(logged)
-            with self._appended:
-                self._appends += 1
-                self._appended.notify_all()
+            self.appends += 1
+            self.appended.tell()
             return logged
 
     @contextmanager

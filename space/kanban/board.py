@@ -2,16 +2,14 @@
 
 from __future__ import annotations
 
-import threading
-import time
 from abc import ABC, abstractmethod
 from functools import cached_property
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 from harness.agent_tools import agent_toolset
+from harness.agent_tools.news_wait import NEWS_WAITS, News, NewsWait
 from harness.agent_tools.agent_tools import agent_tool, noSessionLog, tool_subject
-from harness.agent_tools.thread_waits import THREAD_WAITS
 from harness.agent_tools.tool_call import ToolCall
 from harness.catalog_generator.catalog_examples import CatalogFidelity
 from harness.chat.chat import Chat, Chats
@@ -51,13 +49,12 @@ BOARD_WAIT_SECONDS = 25.0
 BOARD_CHECK_SECONDS = 1.0
 # Wakes every waiting read of a board when a Kanban tool in this process writes, so a page shows it at once rather than
 # at the next look.
-_BOARD_CHANGED = threading.Condition()
+_BOARD_CHANGED = News()
 
 
 def board_changed() -> None:
     """Wake every read waiting on a board: a Kanban tool in this process has written what a board is read from."""
-    with _BOARD_CHANGED:
-        _BOARD_CHANGED.notify_all()
+    _BOARD_CHANGED.tell()
 
 
 class ColumnNotFoundError(LookupError):
@@ -313,12 +310,9 @@ class Board:
     @agent_tool
     @noSessionLog
     def show_after(self, version: int, wait_seconds: float = BOARD_WAIT_SECONDS) -> Board:
-        """Return the session board, as board.show does, once it reads other than at version, as the page last read it: at once when it already does, else as soon as a Kanban tool writes in this server, else when a look each BOARD_CHECK_SECONDS finds a ticket's record or log, the board's file, an idea or the chats changed by another process, else after wait_seconds with it unchanged. Each look compares modification times and sizes, and reads no file whole and builds no board. A page holds one such call open in place of reading the board on a timer. The thread holds no interpreter while it waits."""
-        deadline = time.monotonic() + wait_seconds
-        while (read := self.sources.version()) == version and time.monotonic() < deadline:
-            with THREAD_WAITS.waiting(), _BOARD_CHANGED:
-                _BOARD_CHANGED.wait(min(BOARD_CHECK_SECONDS, max(0.0, deadline - time.monotonic())))
-        self._version = read
+        """Return the session board, as board.show does, once it reads other than at version, as the page last read it: at once when it already does, else as soon as a Kanban tool writes in this server, else when a look each BOARD_CHECK_SECONDS finds a ticket's record or log, the board's file, an idea or the chats changed by another process, else after wait_seconds with it unchanged. Each look compares modification times and sizes, and reads no file whole and builds no board. A page holds one such call open in place of reading the board on a timer. It holds no worker thread of the cdd server while it waits (*NewsWaits*)."""
+        NEWS_WAITS.wait(NewsWait(_BOARD_CHANGED, lambda: self.sources.version() != version, BOARD_CHECK_SECONDS, wait_seconds))
+        self._version = self.sources.version()
         return self
 
     @mcp

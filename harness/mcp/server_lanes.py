@@ -5,8 +5,12 @@ from __future__ import annotations
 import logging
 import threading
 from collections import OrderedDict
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
+
+import anyio
+import anyio.to_thread
 
 from harness.agent_tools.served_code import MissingFromServedCode
 from harness.agent_tools.thread_waits import THREAD_WAITS
@@ -14,11 +18,11 @@ from harness.agent_tools.tool_call import ToolCall, ToolRequest
 from harness.git.checkout import Checkout
 from harness.mcp.cdd_home import CddHome
 from harness.mcp.lane_front_door import LaneFrontDoor
-from harness.mcp.mcp_address import BUILTIN_LIST_TOOLS, DEV_LANE_FOLDER, DEV_PORT_AFTER_STABLE, LaneConnectionReset, LaneReply, McpAddress
+from harness.mcp.mcp_address import BUILTIN_LIST_TOOLS, DEV_LANE_FOLDER, DEV_PORT_AFTER_STABLE, LaneConnectionReset, McpAddress
 from harness.mcp.mcp_daemon import McpDaemon, ServedCheckout
 
 # How long the stable lane waits for the dev lane to answer one tool call. The chat is told a call is still running at
-# the tool's own time limit; this only bounds how long the stable lane's worker thread keeps waiting after that.
+# the tool's own time limit; this only bounds how long the stable lane keeps awaiting the answer after that.
 LANE_CALL_SECONDS = 60 * 60
 
 logger = logging.getLogger(__name__)
@@ -164,44 +168,31 @@ class ServerLane:
             self.daemon.stop("the worktree of the feature it served is gone")
         return said
 
-    def tools_for(self, project: Path) -> list[dict[str, Any]]:
-        """The tools this lane's server serves, as data, listed for a chat working on project, starting the server first
-        when none answers."""
-        self._started()
-        listing = ToolCall(project=project, request=ToolRequest(tool=BUILTIN_LIST_TOOLS))
-        reply = self._sent(listing)
-        if reply.failure:
-            raise LaneCallFailed(self.name, BUILTIN_LIST_TOOLS, reply.failure, self.daemon.servers.shortfall)
-        return list(reply.answer or [])
-
-    def answer(self, call: ToolCall) -> object:
-        """Have this lane's server answer call, starting it first when none answers."""
-        self._started()
-        reply = self._sent(call)
-        if reply.failure:
-            raise LaneCallFailed(self.name, call.request.tool, reply.failure, self.daemon.servers.shortfall)
-        return reply.answer
-
-    def _started(self) -> None:
-        """Start this lane's server when none answers. The thread waits for the server's start lock, held while another
-        call starts it, and for the server to answer, so the time counts as waiting (*ThreadWaits*), not as running
-        Python."""
+    def ready(self) -> ServerLane:
+        """This lane, its server started first when none answers. The thread waits for the server's start lock, held
+        while another call starts it, and for the server to answer, so the time counts as waiting (*ThreadWaits*), not
+        as running Python."""
         with THREAD_WAITS.waiting():
             self.daemon.ensure()
+        return self
 
-    def _sent(self, call: ToolCall) -> LaneReply:
-        """The reply of this lane's server to call; a server that restarts while answering raises *LaneRestarted*. The
-        thread only waits for the other server's answer, so the time counts as waiting (*ThreadWaits*), behind the work
-        of the call on this lane: the watch names that as the cause of a call slow here, where it named only the place
-        it waited in, McpAddress.send_lane_call, while the dev lane's story.rename waited on its drawings (card
-        4a59321f0013). The lane's own watch names what the call waited for there. Only once the lane has the call: a wait
-        to reach it is not its work, so the watch names the place it waits in (card 999bee98868e)."""
-        handed = threading.Event()
+    async def tools_for(self, project: Path) -> list[dict[str, Any]]:
+        """The tools this lane's server serves, as data, listed for a chat working on project."""
+        listing = ToolCall(project=project, request=ToolRequest(tool=BUILTIN_LIST_TOOLS))
+        return list(await self.answer(listing, lambda: None) or [])
+
+    async def answer(self, call: ToolCall, handed: Callable[[], None]) -> object:
+        """This lane's server's answer to call, awaited on the event loop, holding no thread; handed is called once the
+        server has the call. A server that restarts while answering raises *LaneRestarted*; one that answers with a
+        failure, *LaneCallFailed*, naming what its code lacks when it runs other code than its lane names."""
         try:
-            with THREAD_WAITS.waiting(lambda: f"{call.request.tool} on the {self.name} lane" if handed.is_set() else ""):
-                return self.daemon.address.send_lane_call(call, LANE_CALL_SECONDS, handed)
+            reply = await self.daemon.address.lane_call(call, LANE_CALL_SECONDS, handed)
         except LaneConnectionReset as reset:
             raise LaneRestarted(self.name, call.request.tool, reset) from reset
+        if reply.failure:
+            shortfall = await anyio.to_thread.run_sync(lambda: self.daemon.servers.shortfall)
+            raise LaneCallFailed(self.name, call.request.tool, reply.failure, shortfall)
+        return reply.answer
 
 
 class ServerLanes:

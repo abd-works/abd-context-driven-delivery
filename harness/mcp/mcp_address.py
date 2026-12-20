@@ -3,11 +3,12 @@ script imports this on every chat's start, inside the time Claude Code gives a h
 answers is found without loading the framework that starts one."""
 from __future__ import annotations
 
+import asyncio
 import http.client
 import json
 import os
 import socket
-import threading
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Protocol
@@ -187,19 +188,48 @@ class McpAddress:
         except (json.JSONDecodeError, KeyError, TypeError, ValueError):
             return None
 
-    def send_lane_call(self, call: SentCall, reply_seconds: float, handed: threading.Event) -> LaneReply:
-        """Hand call to the server on this port and wait up to reply_seconds for its reply: the tool's answer, or the
-        failure that stopped it. handed is set once the server has the call, its request sent on a connection made,
-        so a wait before then is not told as the call's work on that server (card 999bee98868e)."""
-        connection = http.client.HTTPConnection(self.HOST, self.port, timeout=reply_seconds)
+    async def lane_call(self, call: SentCall, reply_seconds: float, handed: Callable[[], None]) -> LaneReply:
+        """Hand call to the server on this port and await its reply on the event loop, up to reply_seconds, holding no
+        thread: the tool's answer, or the failure that stopped it. handed is called once the server has the call, its
+        request sent on a connection made, so a wait before then is not told as the call's work on that server (card
+        999bee98868e)."""
+        body = json.dumps(call.as_sent()).encode("utf-8")
+        request = (f"POST {LANE_CALL_PATH} HTTP/1.1\r\nHost: {self.HOST}:{self.port}\r\nContent-Type: application/json\r\n"
+                   f"Content-Length: {len(body)}\r\nConnection: close\r\n\r\n").encode("ascii") + body
         try:
-            connection.request("POST", LANE_CALL_PATH, body=json.dumps(call.as_sent()), headers={"Content-Type": "application/json"})
-            handed.set()
-            reply = connection.getresponse()
-            return LaneReply.read(json.loads(reply.read().decode("utf-8")))
-        except ConnectionResetError as reset:
+            async with asyncio.timeout(reply_seconds):
+                reader, writer = await asyncio.open_connection(self.HOST, self.port)
+                try:
+                    writer.write(request)
+                    await writer.drain()
+                    handed()
+                    return LaneReply.read(json.loads(await self._reply_body(reader)))
+                finally:
+                    writer.close()
+        except (ConnectionResetError, asyncio.IncompleteReadError, _ClosedBeforeAnswering) as reset:
             raise LaneConnectionReset(self.port, str(reset) or type(reset).__name__) from reset
-        except (OSError, http.client.HTTPException, json.JSONDecodeError) as failure:
-            raise LaneUnreachable(self.port, str(failure)) from failure
-        finally:
-            connection.close()
+        except (OSError, TimeoutError, ValueError) as failure:
+            raise LaneUnreachable(self.port, str(failure) or type(failure).__name__) from failure
+
+    async def _reply_body(self, reader: asyncio.StreamReader) -> bytes:
+        """The body of the HTTP reply reader reads, sent whole by its length or in chunks; a connection closed before
+        any reply raises *_ClosedBeforeAnswering*."""
+        if not await reader.readline():
+            raise _ClosedBeforeAnswering("the connection closed with no reply")
+        headers: dict[str, str] = {}
+        while (line := await reader.readline()) not in (b"\r\n", b"\n", b""):
+            name, _, value = line.decode("latin-1").partition(":")
+            headers[name.strip().lower()] = value.strip()
+        if "content-length" in headers:
+            return await reader.readexactly(int(headers["content-length"]))
+        if headers.get("transfer-encoding", "").lower() != "chunked":
+            return await reader.read()
+        body = b""
+        while size := int((await reader.readline()).split(b";")[0].strip() or b"0", 16):
+            body += await reader.readexactly(size)
+            await reader.readline()
+        return body
+
+
+class _ClosedBeforeAnswering(Exception):
+    """The server closed the connection before it sent any reply, as one that restarts or stops while answering does."""

@@ -18,7 +18,7 @@ from typing import Callable
 
 from harness.agent_tools import agent_toolset
 from harness.agent_tools.agent_tools import agent_tool, noSessionLog, tool_subject
-from harness.agent_tools.thread_waits import THREAD_WAITS
+from harness.agent_tools.news_wait import NEWS_WAITS, News, NewsWait
 from harness.agent_tools.tool_call import ToolCall
 from harness.installation.data_class import data_field, language_adapter
 from harness.mcp.mcp_annotations import graph_free, idempotent, long_call, mcp, waits_for_news
@@ -232,7 +232,7 @@ class Windows:
         self._leading_kind = leading_kind
         self._lock = threading.Lock()
         # Wakes every page's ask held open (since_each) when a window says something or the windows change.
-        self._news = threading.Condition(self._lock)
+        self._news = News()
         self._windows: dict[str, OpenWindow] = {}
         self._messages: list[WindowMessage] = []
         self._version = 0
@@ -338,7 +338,7 @@ class Windows:
             self._version += 1
             self._messages.append(WindowMessage(self._version, window, sender.kind if sender else "", topic, payload, sender.sync if sender else OFF))
             del self._messages[:-KEPT_MESSAGES]
-            self._news.notify_all()
+            self._news.tell()
             return self
 
     @idempotent
@@ -356,18 +356,13 @@ class Windows:
         as another window says something, joins, leaves or is synchronized anew, else with nothing once the wait runs
         out; a look each NEWS_CHECK_SECONDS finds a window closed for not asking. A page held one such ask in place of
         asking once a second, about 65 asks a minute from an idle page (card 0515f1bd9a44). Asking keeps each window open.
-        The thread holds no interpreter while it waits."""
-        deadline = time.monotonic() + wait_seconds
-        with self._news:
-            answers = self._followed_by_each(versions)
-            while not any(answers.values()) and (left := deadline - time.monotonic()) > 0:
-                with THREAD_WAITS.waiting():
-                    self._news.wait(min(NEWS_CHECK_SECONDS, left))
-                answers = self._followed_by_each(versions)
-            return answers
+        It holds no worker thread of the cdd server while it waits (*NewsWaits*)."""
+        NEWS_WAITS.wait(NewsWait(self._news, lambda: any(self._followed_by_each(versions).values()), NEWS_CHECK_SECONDS, wait_seconds))
+        return self._followed_by_each(versions)
 
     def _followed_by_each(self, versions: dict[str, int]) -> dict[str, list[WindowMessage]]:
-        return {window: self._followed_by(window, version) for window, version in versions.items()}
+        with self._lock:
+            return {window: self._followed_by(window, version) for window, version in versions.items()}
 
     def _followed_by(self, window: str, version: int) -> list[WindowMessage]:
         asking = self._windows.get(window)
@@ -487,7 +482,7 @@ class Windows:
         hub before the change and arrives after it, and every window that read them before is told they changed."""
         self._version += 1
         self._windows_changed_at = self._version
-        self._news.notify_all()
+        self._news.tell()
 
     def _windows_changed(self) -> WindowMessage:
         """The message that tells a window the windows changed since it read them."""

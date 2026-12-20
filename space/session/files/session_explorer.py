@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 import shutil
-import time
 from pathlib import Path
 from typing import TYPE_CHECKING, Callable
 
+from harness.agent_tools.news_wait import NEWS_WAITS, NewsWait
+from harness.graph.change_log import WAIT_CHECK_SECONDS
 from harness.agent_tools.agent_tools import agent_tool, noSessionLog
 from harness.agent_tools.tool_call import ToolCall
 from harness.annotations.annotation import hosted_only
@@ -199,10 +200,13 @@ class SessionExplorer:
         if position < 0 or position > changes.last_position:
             return GraphChanges.of(changes, position)
         shown = FilesShownWhole(shown_whole or {}, self.session_files.read, self.session_files.modified, self._held_as_is, lambda: self.graph.reads.changing.is_held_elsewhere)
-        deadline = time.monotonic() + GRAPH_CHANGES_WAIT_SECONDS
-        while not (changed := shown.changed()) and changes.last_position <= position and (left := deadline - time.monotonic()) > 0:
-            changes.wait_past(position, min(left, FILES_SHOWN_LOOKED_AT_SECONDS) if shown_whole else left)
-        return GraphChanges.of(changes, position, changed)
+        appends = changes.appends
+
+        def is_new() -> bool:
+            return changes.last_position > position or changes.appends != appends or bool(shown.changed())
+
+        NEWS_WAITS.wait(NewsWait(changes.appended, is_new, min(FILES_SHOWN_LOOKED_AT_SECONDS, WAIT_CHECK_SECONDS), GRAPH_CHANGES_WAIT_SECONDS))
+        return GraphChanges.of(changes, position, shown.changed())
 
     def _held_as_is(self, file: str) -> bool:
         """Whether the session's graph holds file, named from the project, as it is on disk: its tools wrote it, or a read
