@@ -87,6 +87,8 @@ class NodeRecord(NodeIdentity):
     end_line: int
     stage: str
     facts: NodeFacts
+    # The node's path in its practice (``Node.path``), kept only on a node a violation beside a report was found on.
+    path: NotRequired[str]
 
 
 class PracticeRecord(TypedDict):
@@ -203,6 +205,9 @@ class SavedNode:
         self.end_line = int(record.get("end_line") or 0)
         self.stage = str(record.get("stage") or "")
         self.facts = dict(record.get("facts") or {})
+        # The node's path in its practice, which a comment on the node names it by: kept only beside a report, for
+        # the nodes its violations were found on (``SavedGraph.with_paths_from``); empty elsewhere.
+        self.path = str(record.get("path") or "")
 
     @property
     def location(self) -> Location:
@@ -238,9 +243,13 @@ class SavedNode:
             "facts": node.facts,
         })
 
+    def at_path(self, path: str) -> SavedNode:
+        """This node kept at path, its path in its practice."""
+        return SavedNode({**self.record, "path": path})
+
     @property
     def record(self) -> NodeRecord:
-        return {
+        record: NodeRecord = {
             "node_id": self.node_id,
             "name": self.name,
             "type": self.type,
@@ -251,6 +260,9 @@ class SavedNode:
             "stage": self.stage,
             "facts": self.facts,
         }
+        if self.path:
+            record["path"] = self.path
+        return record
 
 
 def _in_saved_order(files: dict[str, str | Path | None]) -> Callable[[Edge[str]], tuple[str, str, str]]:
@@ -363,6 +375,13 @@ class SavedPractice:
         hit = {violation.node_id for violation in self.violations}
         nodes = [SavedNode({**node.record, "facts": {}}) for node in self.nodes if node.node_id in hit]
         return SavedPractice.from_fields(self.name, self.source_root, {}, nodes, [], self.violations)
+
+    def with_paths_from(self, graph: Graph) -> SavedPractice:
+        """This practice with each node kept at its path in graph, the graph it was saved from; a node graph no longer
+        holds keeps none."""
+        found = {node.node_id: graph.node(node.node_id) for node in self.nodes}
+        nodes = [node.at_path(found[node.node_id].path) if found[node.node_id] is not None else node for node in self.nodes]
+        return SavedPractice.from_fields(self.name, self.source_root, self.root_facts, nodes, self.edges, self.violations)
 
     @property
     def violations_by_node(self) -> dict[str, list[Violation]]:
@@ -559,6 +578,12 @@ class SavedGraph:
         """This graph keeping, in each practice, only its violations and the nodes they were found on, with the overlays
         it was loaded with: what a validation report keeps beside it, so the board shows each violation on its node."""
         return SavedGraph(self.overlays, {name: practice.violated for name, practice in self.practices.items()})
+
+    def with_paths_from(self, graph: Graph) -> SavedGraph:
+        """This saved graph with each node kept at its path in graph, the graph it was saved from, so a page can comment
+        on the node a violation beside a report was found on, which a comment names by its practice and path. Asked of
+        a graph that keeps only its violated nodes, since each path is worked out from the graph."""
+        return SavedGraph(self.overlays, {name: practice.with_paths_from(graph) for name, practice in self.practices.items()})
 
     def of_practices(self, keys: list[str]) -> SavedGraph:
         """This saved graph holding only the practices keys names."""

@@ -269,10 +269,11 @@ class CheckedGraph:
     def save_at(self, destination: Path) -> None:
         """Keep the violations of the graph this call checked at destination, beside a report, each with the node it
         was found on, so the board shows the report's violations on their nodes. Only those, since the whole graph of a
-        repository runs to a hundred megabytes and the board reads none of the rest."""
+        repository runs to a hundred megabytes and the board reads none of the rest. Each of those nodes is kept at its
+        path in the session's graph, which a comment on the violation names its node by."""
         if destination in self._files or self._checked is None:
             return
-        destination.write_text(self._checked.violated.text, encoding="utf-8")
+        destination.write_text(self._checked.violated.with_paths_from(self._session.graph).text, encoding="utf-8")
 
     def found_by(self, fidelity: FidelityGuidance) -> list[Violation]:
         """The violations fidelity's practice found in the graph this call checks, accepted or not: what the session's

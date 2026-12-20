@@ -303,6 +303,20 @@ with description("a saved graph"):
         with it("should answer its violations by practice"):
             expect(len(SavedGraph.from_text(self.text).violations(["clean_engineering"]))).to(equal(len(_violations(self.graph))))
 
+    # Decision 45 (card a3aaf73b9434): a comment on a violation names its node by practice and path, so the graph kept
+    # beside a report keeps the path of each node a violation was found on, worked out from the graph it was saved from.
+    with context("kept beside a report, with the paths of its violated nodes in the graph it was saved from"):
+        with before.all:
+            beside = SavedGraph.from_graph(self.graph).violated.with_paths_from(self.graph)
+            self.kept = SavedGraph.from_text(beside.text).practices["clean_engineering"].nodes
+
+        with it("should keep each violated node at its path in the graph"):
+            graph = self.graph
+            expect({node.node_id: node.path for node in self.kept}).to(equal({node.node_id: graph.node(node.node_id).path for node in self.kept}))
+
+        with it("should keep no path on a node of the whole graph saved"):
+            expect(any("path" in node for node in json.loads(self.text)["practices"]["clean_engineering"]["nodes"])).to(equal(False))
+
     # The person, 2026-12-16: the graph's history is kept as the delta git shows between two saves, so a save after a
     # refresh lists its records where the save before listed them; a refresh drops a file's nodes and reads them again at
     # the end, which showed every record of the file as removed and added again.
