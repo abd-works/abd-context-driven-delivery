@@ -1588,7 +1588,7 @@ class GraphReads:
             return HandEditsFound()
         graph = self._graph
         found = FileNodesHeld.of(graph, list(named)).edits_since(held)
-        if not found.renames:
+        if not found.any_made:
             return found
         # The edit a node tool makes is kept whole in the change log; the module of edits imports the graph's reads.
         from harness.graph.files_of_edit import edit_whole

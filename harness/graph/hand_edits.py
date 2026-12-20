@@ -62,10 +62,23 @@ class HandRename:
 
 
 @dataclass(frozen=True)
+class HandRemoval:
+    """One node a person took out by hand in file, with every node under it: only nodes gone, and none new, among the
+    siblings of one type under one parent."""
+
+    file: str
+    was: NodeHeld
+
+    @property
+    def said(self) -> str:
+        return f"{self.was.type} {self.was.path} removed by hand in {self.file}"
+
+
+@dataclass(frozen=True)
 class HandEditUnmatched:
     """Nodes a person changed by hand under one parent in file whose place does not settle which edit it was, such as
-    two renamed at once, a rename beside a move, or a node added or taken out, which no other format is sent: never
-    guessed by their words (graph-identity.md)."""
+    two renamed at once or a rename beside a move, which no other format is sent: never guessed by their words
+    (graph-identity.md)."""
 
     file: str
     type: str
@@ -117,24 +130,32 @@ def _held(node: Node, practice: str, file: str) -> NodeHeld | None:
 
 
 class HandEditsFound:
-    """The renames a person made by hand, and the changes whose place does not settle which edit they were."""
+    """The renames and removals a person made by hand, and the changes whose place does not settle which edit they
+    were."""
 
     def __init__(self) -> None:
         self.renames: list[HandRename] = []
+        self.removals: list[HandRemoval] = []
         self.unmatched: list[HandEditUnmatched] = []
+
+    @property
+    def any_made(self) -> bool:
+        """Whether a hand edit was found that the other formats are sent."""
+        return bool(self.renames or self.removals)
 
     def compare(self, file: str, was: list[NodeHeld], now: list[NodeHeld]) -> None:
         """Find what changed in file from was to now, shallowest first: under each parent, the siblings of each type in
         the order of their lines, one gone and one new at the same place being a rename, which the nodes under it then
-        follow."""
+        follow, and only nodes gone being removals, which take the nodes under them out with them."""
         renamed: dict[str, str] = {}
+        removed: set[str] = set()
         for depth in sorted({node.depth for node in (*was, *now)}):
-            before = [node.under_renamed(renamed) for node in was if node.depth == depth]
+            before = [held for node in was if node.depth == depth and not _under_any(held := node.under_renamed(renamed), removed)]
             after = [node for node in now if node.depth == depth]
             for key in dict.fromkeys((node.type, node.parent_path) for node in (*before, *after)):
-                self._compare_siblings(file, key, [n for n in before if (n.type, n.parent_path) == key], [n for n in after if (n.type, n.parent_path) == key], renamed)
+                self._compare_siblings(file, key, [n for n in before if (n.type, n.parent_path) == key], [n for n in after if (n.type, n.parent_path) == key], renamed, removed)
 
-    def _compare_siblings(self, file: str, key: tuple[str, str], before: list[NodeHeld], after: list[NodeHeld], renamed: dict[str, str]) -> None:
+    def _compare_siblings(self, file: str, key: tuple[str, str], before: list[NodeHeld], after: list[NodeHeld], renamed: dict[str, str], removed: set[str]) -> None:
         before, after = sorted(before, key=lambda node: node.line), sorted(after, key=lambda node: node.line)
         before_paths, after_paths = {node.path for node in before}, {node.path for node in after}
         gone = [node for node in before if node.path not in after_paths]
@@ -145,16 +166,25 @@ class HandEditsFound:
             self.renames.append(HandRename(file, gone[0], new[0]))
             renamed[gone[0].path] = new[0].path
             return
+        if not new:
+            self.removals.extend(HandRemoval(file, node) for node in gone)
+            removed.update(node.path for node in gone)
+            return
         self.unmatched.append(HandEditUnmatched(file, key[0], key[1], tuple(node.name for node in gone), tuple(node.name for node in new)))
 
     @property
     def said(self) -> list[str]:
-        return [each.said for each in (*self.renames, *self.unmatched)]
+        return [each.said for each in (*self.renames, *self.removals, *self.unmatched)]
+
+
+def _under_any(node: NodeHeld, paths: set[str]) -> bool:
+    """Whether node stands under one of paths."""
+    return any(node.path.startswith(f"{path}/") for path in paths)
 
 
 class HandEdits:
-    """The hand edits a refresh of the graph found, made as node edits: each rename kept in the change log as the
-    rename tool keeps one, said to be made by a hand edit, held already by the file the person changed, and written in
+    """The hand edits a refresh of the graph found, made as node edits: each rename or removal kept in the change log as
+    its tool keeps one, said to be made by a hand edit, held already by the file the person changed, and written in
     every other format that holds the node at its old path, by that node's own replay of the change, as graph.synch
     writes a format behind on it. A format that holds no node there, such as a drawing, takes it from graph.synch."""
 
@@ -163,14 +193,20 @@ class HandEdits:
 
     def made(self, found: HandEditsFound) -> None:
         """Make each rename found as the node tool that renames such a node makes it: the tool of the node that holds it
-        as a part, such as a class's ``rename_member`` for an operation, else the node's own ``rename``."""
+        as a part, such as a class's ``rename_member`` for an operation, else the node's own ``rename``; then each
+        removal as the node's own ``remove`` makes it."""
         with HAND_EDITS_MAKING.making():
+            self._renames_made(found)
+            for removal in found.removals:
+                self._removed(removal, found)
+
+    def _renames_made(self, found: HandEditsFound) -> None:
             for rename in found.renames:
-                part = _part_renaming(self._graph, rename)
+                part = _part_renaming(self._graph, rename.was, rename.file)
                 if part is not None:
                     self._part_renamed(*part, rename)
                     continue
-                kind = _kind_renaming(self._graph, rename.was)
+                kind = _kind_of(self._graph, rename.was)
                 if kind is None:
                     found.unmatched.append(HandEditUnmatched(rename.file, rename.was.type, rename.was.parent_path, (rename.was.name,), (rename.now.name,)))
                     continue
@@ -188,6 +224,41 @@ class HandEdits:
         for each in _fidelities_of_file(renamed, rename.file, held):
             graph.changes.wrote(FidelityFormat.of(each, held), logged.position)
         self._names_left_written(kind, logged)
+        graph.change_written_in_every_format(logged, self._call)
+
+    def _removed(self, removal: HandRemoval, found: HandEditsFound) -> None:
+        """Keep the removal as the node's remove tool keeps one, with the code files, cards and drawings that held it
+        (``PersistentNode.with_places_kept``), held already by the fidelity whose file the person changed, then write it
+        in every other format as graph.synch writes a format behind on it. The node is loaded from a file of another
+        format that holds it still, since the file the person changed holds it no longer; one no other file holds was
+        written nowhere else, and is left as it is."""
+        graph, was = self._graph, removal.was
+        part = _part_renaming(graph, was, removal.file)
+        if part is not None and hasattr(part[0], _removing(part[1])):
+            self._part_removed(part[0], _removing(part[1]), removal)
+            return
+        kind, place = _kind_of(graph, was), _place_elsewhere(graph, was, removal.file)
+        if kind is None or place is None:
+            if kind is None:
+                found.unmatched.append(HandEditUnmatched(removal.file, was.type, was.parent_path, (was.name,), ()))
+            return
+        loaded = kind.load(place, was.path, call=self._call)
+        change = NodeChange(f"{kind.__module__}.{kind.__qualname__}", was.path, removal.file, "remove", {}, ChangeSource.HAND_EDIT, node_name=was.name, practice=was.practice)
+        logged = graph.changes.append(loaded.with_places_kept(change))
+        held = Format.from_extension(Path(removal.file).suffix).name
+        for each in _fidelities_of_file(loaded, removal.file, held):
+            graph.changes.wrote(FidelityFormat.of(each, held), logged.position)
+        graph.change_written_in_every_format(logged, self._call)
+
+    def _part_removed(self, holder: type[PersistentNode], tool: str, removal: HandRemoval) -> None:
+        """Keep the removal of a part as tool, the holder's tool that removes it, keeps one, on the node holding it in
+        the file the person changed, which holds it no longer; then write it in every other format as graph.synch writes
+        a format behind on it."""
+        graph, was = self._graph, removal.was
+        loaded = holder.load(removal.file, was.parent_path, call=self._call)
+        change = NodeChange(f"{holder.__module__}.{holder.__qualname__}", was.parent_path, removal.file, tool, {"member": was.path}, ChangeSource.HAND_EDIT, node_name=loaded.name, practice=was.practice, named_before={"member": was.name})
+        logged = graph.changes.append(change)
+        self._wrote(loaded, Format.from_extension(Path(removal.file).suffix).name, logged)
         graph.change_written_in_every_format(logged, self._call)
 
     def _names_left_written(self, kind: type[PersistentNode], logged: NodeChange) -> None:
@@ -235,8 +306,16 @@ def _fidelities_of_file(node: PersistentNode, file: str, format: str) -> list[Fi
     return [each for each in node.fidelities_writing if each.name == at] or node.fidelities_writing_in(format)
 
 
-def _kind_renaming(graph: Graph, node: NodeHeld) -> type[PersistentNode] | None:
-    """The kind of persistent node whose tools rename a node of node's practice and type, whose path its name gives:
+def _place_elsewhere(graph: Graph, node: NodeHeld, file: str) -> str | None:
+    """A file other than file that the graph holds node in, by its path: the first of its places; none when no other
+    file holds it."""
+    in_graph = graph.practices.named(node.practice).reading.in_graph
+    places = (place.file for held in in_graph.nodes_at_path(node.path) if held.type == node.type for _format, place in held.all_places)
+    return next((each for each in places if each and each != file), None)
+
+
+def _kind_of(graph: Graph, node: NodeHeld) -> type[PersistentNode] | None:
+    """The kind of persistent node whose tools edit a node of node's practice and type, whose path its name gives:
     the one the others of that type build on."""
     # The persistent node is a model node, whose module imports the graph's.
     from harness.graph.persistent_node import PersistentNode
@@ -247,18 +326,24 @@ def _kind_renaming(graph: Graph, node: NodeHeld) -> type[PersistentNode] | None:
     return based[0] if len(based) == 1 else None
 
 
-def _part_renaming(graph: Graph, rename: HandRename) -> tuple[type[PersistentNode], str] | None:
-    """The kind of the node holding the renamed node as a part, and the tool of that kind that renames the part, as
+def _removing(renaming: str) -> str:
+    """The name of the holder's tool that removes the part renaming, its tool that renames it, renames: each part's
+    tools are named for it, ``rename_member`` beside ``remove_member``."""
+    return renaming.replace("rename_", "remove_", 1)
+
+
+def _part_renaming(graph: Graph, node: NodeHeld, file: str) -> tuple[type[PersistentNode], str] | None:
+    """The kind of the node holding node as a part in file, and the tool of that kind that renames the part, as
     its ``fact_tools`` name it for the part's name (``<part>.name``), such as ``OoadClass.rename_member`` for an
     operation; none when the node is no kind's part, or its parent in the file is no such kind's."""
     # The persistent node is a model node, whose module imports the graph's.
     from harness.graph.persistent_node import PersistentNode
 
-    in_graph = graph.practices.named(rename.was.practice).reading.in_graph
-    parents = [node for node in in_graph.nodes_at_path(rename.was.parent_path) if node.place_in(rename.file) is not None]
+    in_graph = graph.practices.named(node.practice).reading.in_graph
+    parents = [held for held in in_graph.nodes_at_path(node.parent_path) if held.place_in(file) is not None]
     if not parents:
         return None
-    practice, part = type(graph.practices.named(rename.was.practice)), Name(rename.was.type).camel
+    practice, part = type(graph.practices.named(node.practice)), Name(node.type).camel
     found = [kind for kind in set(PersistentNode.kinds.values()) if getattr(kind, "practice_class", None) is practice and part in getattr(kind, "part_types", ()) and kind.loads_type(parents[0].type)]
     for kind in _based(found):
         tool = ChainMap(*(vars(base)["fact_tools"] for base in kind.__mro__ if "fact_tools" in vars(base))).get(f"{part}.name")

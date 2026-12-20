@@ -1379,9 +1379,14 @@ class Example(StoryNode):
 
     def record_used_by(self, recording: StoryRecording, scenario: "Node", lines: "Source", story: "Story") -> None:
         """Relate scenario to this example, which story, its own, holds and scenario uses (``examples``), without
-        hanging the example under it: the story it is placed under names its path."""
-        owner = recording.example_owner(self, story, None, lines.file)
-        node = self._recorded_node(recording, f"stories:Example:{lines.file}:{owner}{self.name}", lines)
+        hanging the example under it: the story it is placed under names its path. An example an earlier scenario
+        recorded keeps the node and the lines it was recorded at: a scenario only a story test in code writes, read after
+        the scenarios file's, would otherwise place the story's own row at the same line of the story test, and the
+        scenarios file would hold the example no longer, so a hand edit beside it took the example for removed."""
+        node = recording.node_of(self)
+        if node is None:
+            owner = recording.example_owner(self, story, None, lines.file)
+            node = self._recorded_node(recording, f"stories:Example:{lines.file}:{owner}{self.name}", lines)
         recording.graph.edges.relate("examples", scenario, node)
 
     def _recorded_node(self, recording: StoryRecording, key: str, lines: "Source") -> "Node":

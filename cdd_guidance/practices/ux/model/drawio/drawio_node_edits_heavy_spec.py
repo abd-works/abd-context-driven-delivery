@@ -53,7 +53,7 @@ def _kept(node, change: NodeChange) -> NodeChange:
     """change, kept with what the drawing draws before it and appended to the graph's change log, as ``persist`` keeps
     it: a rename drawn onto no drawing pairs the drawing's cells with the render's by the paths the log brings them to
     (*DrawnBefore* ``drawn_now``), so a change the log never took leaves the old cell beside the new."""
-    return node.persisted_on.changes.append(node._with_places_kept(change))
+    return node.persisted_on.changes.append(node.with_places_kept(change))
 
 
 with description("a node of a UX map edited in its JSON document, drawn in the drawing beside it"):

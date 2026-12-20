@@ -7,7 +7,7 @@ from mamba import after, before, context, description, it
 
 from cdd_guidance.practices.clean_engineering.model.class_facts_spec_support import FILES as CLASS_FILES, LEDGER, SHOP_CARD
 from cdd_guidance.practices.clean_engineering.model.edited_project_spec_support import EditedProject, projects_closed
-from cdd_guidance.practices.stories.model.fixtures.edited_bookshop import JAVASCRIPT, MAP, ONE_BOOK, PYTHON, SCENARIOS, STORY, TYPESCRIPT, Shop
+from cdd_guidance.practices.stories.model.fixtures.edited_bookshop import JAVASCRIPT, MAP, ONE_BOOK, OPENED, PYTHON, SCENARIOS, STORY, TYPESCRIPT, Shop
 from harness.graph.change_log import ChangeSource
 
 
@@ -68,6 +68,29 @@ with description("a hand edit found as the graph reads a file again") as self:
         with it("should keep the rename in the change log as made by a hand edit"):
             expect([(change.operation, change.node_path, change.arguments.get("name"), change.source) for change in self.changes]).to(equal([("rename", STORY, "Put Book In Cart", ChangeSource.HAND_EDIT)]))
 
+    with context("a scenario removed by hand from its scenarios file"):
+
+        with before.all:
+            self.shop = Shop()
+            self.shop.said_by_the_graph()
+            self.said = _renamed_by_hand(self.shop, "#### Scenario: Open the Cart\n\n*When* the Customer opens the Cart\n\n", "")
+            self.changes = self.shop.graph.changes.after(0)
+
+        with it("should take it out of the Python, TypeScript and JavaScript story tests, as its remove tool does"):
+            expect([("Open the Cart" in self.shop.text(file), "Add one book" in self.shop.text(file)) for file in (PYTHON, TYPESCRIPT, JAVASCRIPT)]).to(equal([(False, True)] * 3))
+
+        with it("should keep the removal in the change log as made by a hand edit"):
+            expect([(change.operation, change.node_path, change.source) for change in self.changes]).to(equal([("remove", OPENED, ChangeSource.HAND_EDIT)]))
+
+        with it("should keep the story test files that declared it with the removal"):
+            expect(sorted(each for files in self.changes[0].written_at.code.values() for each in files)).to(equal(sorted([PYTHON, TYPESCRIPT, JAVASCRIPT])))
+
+        with it("should hold no scenario at its path in the graph"):
+            expect(self.shop.graph.practices.named("stories").reading.in_graph.nodes_at_path(OPENED)).to(equal([]))
+
+        with it("should say the removal in the refresh's answer"):
+            expect(self.said).to(contain("removed by hand"))
+
     with context("two scenarios renamed by hand at once and swapped"):
 
         with before.all:
@@ -100,3 +123,18 @@ with description("a hand edit found as the graph reads a file again") as self:
 
         with it("should tell no failed write"):
             expect(self.said).not_to(contain("could not write"))
+
+    with context("an operation removed by hand from its class's card"):
+
+        with before.all:
+            self.project = EditedProject(CLASS_FILES)
+            card = self.project.root / SHOP_CARD
+            card.write_text(card.read_text(encoding="utf-8").replace("+ reopen(): None\n", ""), encoding="utf-8", newline="\n")
+            self.said = self.project.graph.refresh([SHOP_CARD]).message
+            self.code = (self.project.root / LEDGER).read_text(encoding="utf-8")
+
+        with it("should take it out of the code, as the class's remove_member writes it"):
+            expect(["def reopen(" in self.code, "def close(" in self.code]).to(equal([False, True]))
+
+        with it("should keep the removal on the class in the change log as made by a hand edit"):
+            expect([(change.operation, change.node_path, change.arguments, change.source) for change in self.project.graph.changes.after(0)]).to(equal([("remove_member", "shop/ledger", {"member": "shop/ledger/reopen"}, ChangeSource.HAND_EDIT)]))

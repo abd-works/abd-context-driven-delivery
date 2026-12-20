@@ -38,7 +38,7 @@ class _DrawnMap:
         the graph's change log, as ``persist`` keeps it: a rename drawn onto no drawing pairs the board's elements with
         the render's by the paths the log brings them to (*DrawnBefore* ``drawn_now``), so a change the log never took
         leaves the old element beside the new."""
-        return node.persisted_on.changes.append(node._with_places_kept(NodeChange("ux", node.path, _MAP_FILE, operation, arguments, node_name=node.name)))
+        return node.persisted_on.changes.append(node.with_places_kept(NodeChange("ux", node.path, _MAP_FILE, operation, arguments, node_name=node.name)))
 
     def drawn(self, node, change: NodeChange) -> bool:
         """Whether change, already made in the JSON document, was drawn on the board."""
@@ -132,7 +132,7 @@ with description("a node of a UX map edited in its JSON document, drawn on the b
         with before.all:
             self.map = _DrawnMap()
             control = self.map.node("Control", "Browse")
-            change = control._with_places_kept(NodeChange("ux", control.path, _MAP_FILE, "remove", {}, node_name=control.name))
+            change = control.with_places_kept(NodeChange("ux", control.path, _MAP_FILE, "remove", {}, node_name=control.name))
             control.removed()
             self.written = control.incorporate("claude_artifact", change)
 
