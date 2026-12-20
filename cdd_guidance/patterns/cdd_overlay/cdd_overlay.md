@@ -64,6 +64,7 @@ chat or app  →  overlay node tool (published from the schema)  →  PatternNod
 | **Pattern class** | `CddTool` (`cdd_tool/cdd_tool.py`), registered by its folder's name | Written from its template (`cdd-overlay.new_cdd_overlay_pattern_class`), only for extras (build plan step 2), then through Clean Engineering's node tools | The overlay as a graph applies it, by name, with its reading and its rules. |
 | **Practice** | Clean Engineering | Written by hand | The practice the overlay refines. Its node tools (`folder.new_class`, `ooad-class.rename`, …) are what a refining overlay node's verbs go through. |
 | **Overlay document and its sections** | `cdd_tool.md`, its `## Overview`, `### Participants`, `## Shared rules` | Written by the overlay's node tools: `cdd-overlay.new_cdd_overlay_document`, then `new_cdd_overlay_section` and `edit_text` | A section is named by its heading under what holds it, holds its text (the lines under its heading before its first subsection), and owns its subsections, each one heading level deeper. |
+| **Action guidance block** | in `cdd_tool.md`, the block for Clean Engineering's model under `## Action guidance` | Written by `cdd-overlay-section.new_cdd_overlay_action_guidance` under the document's Action guidance section; its prose changed with `edit_text` | Prose one action follows at one fidelity of one practice while the overlay is applied: a `###` heading, a `yaml` fence naming the practice, the fidelity and the action, then the prose. See Action guidance below. |
 | **Python domain helper module** | `cdd_tool/story_typing.py`, `cdd_tool/tool_files.py` | Written empty from its template (`cdd-overlay.new_cdd_overlay_python_helper_module`), then its classes and members through Clean Engineering's node tools | Python the reading, several rules or several story tests share. See Guidance for when one is needed. |
 | **TypeScript helper module** | none in `cdd_tool` today | Written empty from its template (`cdd-overlay.new_cdd_overlay_typescript_helper_module`), then through Clean Engineering's node tools | TypeScript the overlay's own presentations or its page and browser story tests share. Never mixed with the Python helper. |
 | **The overlay's story and its tier tests** | the story of `cdd_tool` and its `{story_snake}_story.test.md` and `{story_snake}_story.test.py` | Written by Stories' node tools (`story-map.new_epic`, `epic.new_story`, `story.new_scenario`, `scenario.new_example`, `story.make_story_test`) | The overlay's tests, typed by its Stories practice overlay (`practices/stories/model/schema.yaml`); see Testing below. |
@@ -250,6 +251,64 @@ of Python.
 The loop is real and harmless: the `cdd_tool` overlay checks these tools' code, and these tools edit the `cdd_tool`
 overlay's files. They only ever change files, never the code that is running, so nothing edits itself while it works.
 
+### Action guidance
+
+An overlay changes how an action is done at one stage of one practice, beside the rules it adds: when Clean
+Engineering's model is generated with the `cdd_tool` overlay applied, the agent is told to model the domain as
+resources first; when Stories' scenarios are generated, to write each scenario as a test of the domain logic called
+directly. Rules say what the result must hold; action guidance says how to get there, so it is prose the agent reads
+while it works, not a rule a validate reports.
+
+**Where it is kept.** In the overlay's own document, in one `## Action guidance` section, so it is read and reviewed with
+the rest of the overlay's guidance, and written through node tools like every other section. The section holds one block
+for each practice, fidelity and action the overlay has something to say about, and no other subsection. A block is a
+`###` heading that says what the prose asks for, then a `yaml` fence naming where it applies, then the prose:
+
+```yaml
+practice: clean_engineering    # the practice's key, its folder's name
+fidelity: model                # the fidelity's name, as the practice's document heads its block
+action: generate               # the action's name; a list, such as [generate, validate], for several
+```
+
+The fence is read by the same parser that reads a fidelity's settings from its block in a practice's document
+(`PARSED_TEXTS.of(body).yaml_fields`, as `FidelityGuidance.from_block` reads them), so the document needs no second
+format and no reader of its own. Each block names one practice and one fidelity; prose for another stage is another
+block, because what an agent should hear at the model is not what it should hear at the code.
+
+**How an action uses it.** Every action, such as generate, validate or satisfy, is a `GuidanceAction`, which already
+hands the agent the shared rules of each overlay the work is held to (`SessionBrief.overlay_rules`). Beside those rules
+it asks each such overlay for the blocks whose practice and fidelity are the fidelity it works at on a listed practice,
+and whose action is its own name, and appends their prose under the overlay's name. When no block matches, nothing is
+added, and the instructions are what they were without the section. The overlay owns its blocks and answers which match
+(`pattern.action_guidance`); the action owns the fidelities and its own name, so neither hands the other a list of names
+to look up.
+
+```
+ActionGuidance <<Value>>
+// one block of an overlay's ## Action guidance section
++ heading: str
++ practice: str
++ fidelity: str
++ actions: tuple[str, ...]
++ text: str
++ applies_to(fidelity: FidelityGuidance, action: GuidanceAction): bool
++ instructions(): str
+
+ActionGuidanceBlocks <<Collection>>
+// the blocks one document's ## Action guidance section holds, read once from the parsed document
++ applying_to(fidelity: FidelityGuidance, action: GuidanceAction): list[ActionGuidance]
+```
+
+**Its node tool.** The block is a node type of this overlay's own schema, `cddOverlayActionGuidance`, owned by a
+section and written from its template, so `SchemaNodeTools` makes its tools with no Python:
+`cdd-overlay-section.new_cdd_overlay_action_guidance` on the overlay's Action guidance section, then `edit_practice`,
+`edit_fidelity`, `edit_action`, `edit_text`, `show` and `remove` on the block. The Action guidance section itself is made
+like any section, with `cdd-overlay-document.new_cdd_overlay_section`.
+
+**The first filled example is the `cdd_tool` overlay.** Its document's Action guidance section gives the steps of
+[Building a CDD tool](../cdd_tool/cdd_tool.md#building-a-cdd-tool) to the actions that carry them out: Clean
+Engineering's model and code, and Stories' scenarios and acceptance tests, each for generate and validate.
+
 ### Realizations
 
 The first flow shows how a node type written in a schema becomes tools. The second shows a chat adding the guidance
@@ -386,6 +445,9 @@ Agreed with the person on 2026-12-19, for CDD tools and the Clean Engineering ov
 8. **Shared rules written:** each overlay node type has a schema entry, refines exactly one practice node where a
    practice reads it, declares its pattern and template, is found by its path identity, and is changed only through
    its tools.
+9. **Action guidance:** the `cddOverlayActionGuidance` node type and its template, `ActionGuidance` read from an
+   overlay's document, every action appending the blocks that match its fidelity and name, and the `cdd_tool` overlay's
+   blocks as the first example (card 3dc24bb100e7).
 
 ## Shared rules
 

@@ -60,6 +60,7 @@ cddOverlaySection:
   - text?: string    # its body: the lines under its heading before its first subsection, such as the bullets of Shared rules
   - belongsTo: cddOverlayDocument | cddOverlaySection [1]
   - sections: cddOverlaySection [0..*]    # owns: its subsections, in the order written, each named by its heading
+  - actionGuidance: cddOverlayActionGuidance [0..*]    # owns: the blocks of the Action guidance section, in the order written, each named by its heading
   - describes: cddOverlayNodeType | cddOverlayRule [0..1]    # link: the node type a Participants entry describes, or the rule a Shared rules bullet states
   where:
     - it is named by its heading under what holds it, so two sections of one heading under two parents are two nodes,
@@ -68,6 +69,27 @@ cddOverlaySection:
     - text is set when the section is made and changed by edit_text, which rewrites its body and leaves its heading and
       its subsections as they are
     - Shared rules' text holds one bullet per cddOverlayRule, its slug first
+    - only the ## section headed Action guidance holds action guidance blocks, and it holds no other subsection
+
+cddOverlayActionGuidance:
+  # recognised by: a ### heading under the ## Action guidance section of an overlay's document, followed by a ```yaml
+  # fence naming its practice, fidelity and action; a PatternNode, written from templates/clean_engineering/
+  # cddOverlayActionGuidance.md. Read by ActionGuidance (harness/guidance/action_guidance.py), whose fence parser is the
+  # one a fidelity's block is read with (PARSED_TEXTS.of(body).yaml_fields)
+  - heading: string
+  - practice: string
+  - fidelity: string
+  - action: string
+  - text?: string    # its prose: the lines after its fence, which the action appends to its instructions
+  - belongsTo: cddOverlaySection [1]
+  where:
+    - it is named by its heading under the Action guidance section, and a second block of a heading the section already
+      holds is refused
+    - practice is the key of a practice the overlay lays node types over, such as clean_engineering
+    - fidelity is the name of one of that practice's fidelities, as the practice's document heads its block, such as model
+    - action is the name of one action, such as generate, or a list of them in brackets, such as [generate, validate]
+    - an action working at that fidelity of that practice, with the overlay applied, appends its text to its instructions;
+      every other action is told nothing of it
 
 cddOverlayPatternClass:
   # recognised by: the class in {overlay}/{overlay}.py whose base class is Pattern
