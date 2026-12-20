@@ -38,7 +38,7 @@ The cdd server's MCP side: one *ProjectToolsets* for each project a chat works o
 
 ## ChatProtocol
 
-The MCP protocol a host speaks to chats: the SDK's protocol server with the host's handlers, made the first time it is asked for, so a call dispatched in process (a probe, a script, a spec) never loads the SDK. Each call a chat sends runs on a worker thread, and one still running at its time limit is answered as still running. A call that only waits for news, such as a page's long poll, runs on threads of its own, as one that needs no graph does, and a restart on a thread of its own, so the asks pages hold open never take the threads every chat's calls share (card bdf717056bba).
+The MCP protocol a host speaks to chats: the SDK's protocol server with the host's handlers, made the first time it is asked for, so a call dispatched in process (a probe, a script, a spec) never loads the SDK. Each call a chat sends runs on a worker thread, and one still running at its time limit is answered as still running. A call that only waits for news, such as a page's long poll, runs on threads of its own, as one that needs no graph does and one that may take minutes (`@long_call`), such as the chat bar's check of an edited file, and a restart on a thread of its own, so the asks pages hold open never take the threads every chat's calls share (card bdf717056bba).
 
 + ChatProtocol(host: McpHost)
 ------
@@ -50,7 +50,7 @@ The MCP protocol a host speaks to chats: the SDK's protocol server with the host
 + cut_off_running_calls(): None
 	// as the server is about to be stopped with calls still running: each caller hears ToolCallStopped, saying to call again
 + threads_for(call: ToolCall): Any
-	// the worker threads call runs on: its own for a restart, the news waits', the graph-free ones, else none, the shared ones
+	// the worker threads call runs on: its own for a restart, the news waits', the graph-free ones, the long calls', else none, the shared ones
 	// the answer as the chat reads it: text, or its data as JSON
 ---<<answers each call through>>--> McpHost
 ---<<makes one for each request from the module as it is now>>--> ChatRequest

@@ -107,6 +107,11 @@ GRAPH_FREE_THREADS = 16
 # for any chat's call, and a queue call, a check-in and an edit each waited minutes (card bdf717056bba). A thread that
 # waits for news holds no interpreter.
 NEWS_WAIT_THREADS = 64
+# The worker threads kept for calls that may take minutes (``@long_call``), such as a graph read, a validate, or the chat
+# bar's check of each file an agent edits, apart from the shared ones: forty such checks of one checkout, 500 to 2,300 s
+# each, held every shared thread of the dev lane, and every chat's queue call, check-in and edit waited for one (card
+# bdf717056bba). Beyond these a long call waits for the one before it, never a quick call for it.
+LONG_CALL_THREADS = 24
 
 
 @dataclass(frozen=True)
@@ -265,7 +270,8 @@ class _ToolCalls:
     has ended and keeps its outcome for that caller to collect."""
 
     def __init__(self, work: ToolWork, watch: ServerWatch = SERVER_WATCH, graph_free: Callable[[ToolCall], bool] | None = None,
-                 waits_for_news: Callable[[ToolCall], bool] | None = None, runs_alone: Callable[[ToolCall], bool] | None = None) -> None:
+                 waits_for_news: Callable[[ToolCall], bool] | None = None, runs_alone: Callable[[ToolCall], bool] | None = None,
+                 is_long: Callable[[ToolCall], bool] | None = None) -> None:
         # What answers a call on its worker thread, with a reporter for its progress.
         self._work = work
         # Whether a call needs no knowledge graph, so it runs on threads of its own.
@@ -275,6 +281,8 @@ class _ToolCalls:
         # Whether a call must be answered whatever holds every other thread, as a restart must, so it gets a thread of
         # its own each time.
         self._runs_alone = runs_alone or self._is_running_alone
+        # Whether a call may take minutes, so it runs on threads of its own and never holds one a quick call needs.
+        self._is_long = is_long or self._is_long_call
         # The threads kept for each kind of call, made on the event loop that first runs one, with the loop.
         self._kept_threads: dict[str, tuple[asyncio.AbstractEventLoop, anyio.CapacityLimiter]] = {}
         # What holds each run to its limit.
@@ -315,13 +323,17 @@ class _ToolCalls:
         such as a page's long poll, so the asks pages hold open never take the threads every chat's calls share; threads
         of their own for a call that needs no knowledge graph (``@graph_free``), such as a window's publish, so it is
         answered while every shared thread waits for the graph's hold, as 80 s of edits and reads waiting on it once left
-        a publish to fail (issue 297); none, the server's shared threads, for any other."""
+        a publish to fail (issue 297); threads of their own for a call that may take minutes (``@long_call``), so the chat
+        bar's checks of edited files, each minutes long, never hold the threads a queue call or a check-in needs; none,
+        the server's shared threads, for any other."""
         if self._runs_alone(call):
             return anyio.CapacityLimiter(1)
         if self._waits_for_news(call):
             return self._kept("news", NEWS_WAIT_THREADS)
         if self._graph_free(call):
             return self._kept("graph-free", GRAPH_FREE_THREADS)
+        if self._is_long(call):
+            return self._kept("long", LONG_CALL_THREADS)
         return None
 
     def _kept(self, kind: str, count: int) -> anyio.CapacityLimiter:
@@ -356,6 +368,10 @@ class _ToolCalls:
     def _is_waiting_for_news(self, call: ToolCall) -> bool:
         host = call.request.mcp_host
         return host is not None and host.checkout_toolsets.waits_for_news(call.request.tool)
+
+    def _is_long_call(self, call: ToolCall) -> bool:
+        host = call.request.mcp_host
+        return host is not None and host.checkout_toolsets.is_long_call(call.request.tool)
 
     def _is_running_alone(self, call: ToolCall) -> bool:
         host = call.request.mcp_host

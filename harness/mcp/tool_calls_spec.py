@@ -71,6 +71,16 @@ class NewsWaitingWork(HeldWork):
         return "answered"
 
 
+class LongCheckingWork(HeldWork):
+    """A tool's work that holds the check of an edited file until the spec lets it go, and answers any other call at
+    once."""
+
+    def __call__(self, call: ToolCall, reporter) -> object:
+        if call.request.tool == "session.check_changed_artifact":
+            return super().__call__(call, reporter)
+        return "answered"
+
+
 class RestartingWork(HeldWork):
     """A tool's work that hangs until the spec lets it go, but for a restart, which answers at once."""
 
@@ -387,6 +397,26 @@ with description("tool calls on worker threads") as self:
             anyio.run(queue_call_while_news_is_awaited)
 
         with it("should answer a call that waits for no news on a shared thread the news waits leave free"):
+            expect(self.shown).to(equal("answered"))
+
+    # Card bdf717056bba: the chat bar's check of each edited file, a call that may take minutes, ran 500 to 2,300 s each
+    # on the dev lane, handed over by the stable lane; forty of them held every shared thread, and every chat's queue
+    # call waited for one.
+    with context("with every shared worker thread held by calls that may take minutes"):
+        with before.each:
+            work = LongCheckingWork()
+            calls = _ToolCalls(work, is_long=lambda call: call.request.tool == "session.check_changed_artifact")
+
+            async def queue_call_while_edits_are_checked():
+                anyio.to_thread.current_default_thread_limiter().total_tokens = 1
+                await calls.run(ToolCall.sent({"path": "tool_calls.py"}, Path("project"), ToolRequest(tool="session.check_changed_artifact")), SHORT_SECONDS, None)
+                self.shown = await calls.run(ToolCall.sent({}, Path("project"), ToolRequest(tool="queue.show")), PUBLISH_SECONDS, None)
+                work.released.set()
+                await _until_every_run_ended(calls)
+
+            anyio.run(queue_call_while_edits_are_checked)
+
+        with it("should answer a quick call on a shared thread the long calls leave free"):
             expect(self.shown).to(equal("answered"))
 
     with context("with every shared worker thread held by a call that never ends"):
