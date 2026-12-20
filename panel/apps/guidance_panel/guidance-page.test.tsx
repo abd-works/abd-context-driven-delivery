@@ -206,8 +206,8 @@ class GuidancePageServer {
     // A wait on where messages go is held as the cdd server holds it while nothing changes elsewhere.
     if (path === '/fix-sending/show-after') return new Promise<never>(() => undefined);
     if (path.startsWith('/fix-sending/')) return this.fixSending(path.slice('/fix-sending/'.length), body);
-    // The session's comments, which the guidance panel counts and every pane shows (FileComments.show): none here.
-    if (path.startsWith('/file-comments/')) return { session_file: '', comments: [], subject_comments: [], not_sent_count: 0, processed_count: 0 };
+    // The chat's comments, which the guidance panel counts and every pane shows (Comments.show): none here.
+    if (path.startsWith('/comments/')) return { chat_id: '', every: [], count: 0, version: 0 };
     // The project's windows (harness/windows): synchronized, with no window driving, as the hub starts.
     if (path.startsWith('/windows/')) return this.hub(path, body);
     // The pane layout keeps a pane turned on or off for the next read of the panes (PaneLayout.keep).

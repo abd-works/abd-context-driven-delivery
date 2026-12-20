@@ -12,7 +12,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { FilesPage } from '../../../../panel/apps/guidance_panel/shared/files/files-page'
 import { linkTo } from '../../../../panel/apps/guidance_panel/shared/files/panel-of-files'
 import { SessionCommentsView } from '../../../../panel/apps/guidance_panel/shared/files/session-comments-view'
-import { CHECKOUT_FLOW, EMPTY_CART_COMMENT, type HeldOnLines, ORDER_FILE, SessionCommentsServer } from '../session-comments-server'
+import { CHECKOUT_FLOW, EMPTY_CART_COMMENT, type HeldOnLines, ORDER_FILE, SessionCommentsServer, checkoutChatChosen } from '../session-comments-server'
 
 // Interaction: a comment on order.py's lines start to end, in state.
 const commentOn = (start: number, end: number, state: HeldOnLines['state']): HeldOnLines => {
@@ -28,7 +28,7 @@ describe('Clear Processed Comments', () => {
     let page: FilesPage
 
     beforeAll(() => {
-      page = new FilesPage(server, linkTo(CHECKOUT_FLOW))
+      page = new FilesPage(server, linkTo(CHECKOUT_FLOW), undefined, undefined, checkoutChatChosen(server))
     })
     afterAll(cleanup)
 
@@ -40,7 +40,7 @@ describe('Clear Processed Comments', () => {
 
     it("When the Person clears checkout-flow's processed comments from the guidance panel", async () => {
       fireEvent.click(within(screen.getByLabelText('Comments')).getByRole('button', { name: 'Clear processed (1)' }))
-      await waitFor(() => expect(server.fileComments.length).toBe(2))
+      await waitFor(() => expect(server.commentsOnLines.length).toBe(2))
     })
 
     it('Then no comment marker shows beside line 12', async () => {

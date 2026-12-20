@@ -13,14 +13,14 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { FilesPage } from '../../../../panel/apps/guidance_panel/shared/files/files-page'
 import { linkTo } from '../../../../panel/apps/guidance_panel/shared/files/panel-of-files'
 import { SessionCommentsView } from '../../../../panel/apps/guidance_panel/shared/files/session-comments-view'
-import { CHECKOUT_FLOW, EMPTY_CART_COMMENT, NOT_ANSWERING, ORDER_FILE, SessionCommentsServer } from '../session-comments-server'
+import { CHECKOUT_FLOW, EMPTY_CART_COMMENT, NOT_ANSWERING, ORDER_FILE, SessionCommentsServer, checkoutChatChosen } from '../session-comments-server'
 
 // How long one wait on the comments is held, and the first wait after an ask that failed (READ_AGAIN_AFTER_FAILURES_MS).
 const WAIT_ENDS_AFTER = SessionCommentsServer.WAIT_ENDS_AFTER
 const ASKS_AGAIN_AFTER_FAILURE = 2_000
 
 const drawnFor = (server: SessionCommentsServer) => {
-  const page = new FilesPage(server, linkTo(CHECKOUT_FLOW))
+  const page = new FilesPage(server, linkTo(CHECKOUT_FLOW), undefined, undefined, checkoutChatChosen(server))
   return { page, ...render(<SessionCommentsView comments={page.sessionComments} onShowList={() => undefined} />) }
 }
 
@@ -40,7 +40,7 @@ describe('Mark Comment Processed', () => {
 
     it("Given checkout-flow's comments hold *order.py:L12-L14*, not sent, and none sent", () => {
       server.seed(EMPTY_CART_COMMENT)
-      expect(server.fileComments.map((comment) => comment.state)).toEqual(['not_sent'])
+      expect(server.commentsOnLines.map((comment) => comment.state)).toEqual(['not_sent'])
     })
 
     it("When the guidance panel shows checkout-flow's comments", async () => {
@@ -65,7 +65,7 @@ describe('Mark Comment Processed', () => {
 
     it("Given checkout-flow's comment *order.py:L12-L14* is sent, as a message to *checkout-chat*", () => {
       server.seed({ ...EMPTY_CART_COMMENT, state: 'sent' })
-      expect(server.fileComments.map((comment) => comment.state)).toEqual(['sent'])
+      expect(server.commentsOnLines.map((comment) => comment.state)).toEqual(['sent'])
     })
 
     it("Given the guidance panel waits on checkout-flow's comments with one ask held open while one is sent", async () => {

@@ -3,7 +3,7 @@ import { useState, type CSSProperties, type KeyboardEvent, type ReactNode } from
 import './comment-box.css'
 
 // The comment box every page comments with: the Files app on lines of a file, the board on a violation of a report and
-// on a ticket. What a comment is on, and every rule about it, is Python's (FileComments); a page hands the box the
+// on a ticket. What a comment is on, and every rule about it, is Python's (Comments, Comment); a page hands the box the
 // operations that keep, send, edit and delete its comments, and the box only collects the words and shows the state.
 
 export type CommentState = 'not_sent' | 'sent' | 'processed'

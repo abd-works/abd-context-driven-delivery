@@ -84,7 +84,7 @@ const WINDOW_OPERATIONS = ['new_window_id', 'join', 'leave', 'choose_sync', 'pub
 // The cdd server as the page reaches it, for the session graph-fixes with Stories on.
 function serverAnswer(hub: WindowsHub, operation: string, body: Record<string, unknown>, url: string): unknown {
   if (WINDOW_OPERATIONS.includes(operation)) return hub.answer(operation, body)
-  if (operation === 'show' && url.includes('/file-comments/')) return { session_file: '', comments: [], subject_comments: [], not_sent_count: 0, processed_count: 0 }
+  if (operation === 'show' && url.includes('/comments/')) return { chat_id: '', every: [], count: 0, version: 0 }
   if (operation === 'show') return { name: 'graph-fixes', repo_name: 'abd-cdd', branch: 'graph-fixes', root: 'C:/dev/abd-cdd-graph-fixes' }
   if (operation === 'listed_files') return { files: FILES.map((path) => ({ path, exists: true, is_changed: false, link: '', published_kind: '', published_name: '', format: 'markdown', fidelities: [], is_listed: true, is_in_changes: false, hidden_by_formats: [] })), hidden_by_formats: [] }
   if (operation === 'files_under_workpath') return []

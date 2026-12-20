@@ -6,7 +6,7 @@
  *
  * - each fidelity the Person chose shows its own count on its practice's chip, with no list to open first;
  * - a count in the Knowledge Graph opens its practice's violations, over every fidelity chosen, in the right panel;
- * - Fix on a violation in the right panel sends it through the session's comments (FileComments.fix), as the Content
+ * - Fix on a violation in the right panel sends it through the chat's comments (Comments.fix), as the Content
  *   Viewer's Fix rule does, and says Sent to chat.
  *
  * The session's answers are written here as session.graph_trees and session.open_report answer them; that the session
@@ -71,7 +71,7 @@ const SELECTION = {
 
 // The page as the right panel reaches it: the session answers each report asked for, or holds it while reading is set,
 // the cdd server's progress tells one more of the steps in told each time it is read, and the session's comments send
-// each fix asked of them (SessionComments.fix, which calls file-comments.fix with the chat chosen).
+// each fix asked of them (SessionComments.fix, which calls comments.fix on the comments of the chat chosen).
 function pageOf({ told = [] as string[], reading = false } = {}) {
   const asked: string[][] = []
   const fixed: string[][] = []
@@ -195,7 +195,7 @@ describe('Open Violations Window', () => {
       fireEvent.click(await screen.findByRole('button', { name: `Fix ${STORY_MAP}:4` }))
     })
 
-    it("Then the fix goes to the chosen chat as the session's comments go, a comment on the story map's lines of that rule sent through file-comments.fix, as the Kanban board's violations report and the Content Viewer's Fix rule send theirs, and the button says Sent to chat", async () => {
+    it("Then the fix goes to the chosen chat as the session's comments go, a comment on the story map's lines of that rule sent through comments.fix, as the Kanban board's violations report and the Content Viewer's Fix rule send theirs, and the button says Sent to chat", async () => {
       const { fixed } = await opened()
       fireEvent.click(await screen.findByRole('button', { name: `Fix ${STORY_MAP}:4` }))
       expect(await screen.findByText('Sent to chat')).toBeTruthy()

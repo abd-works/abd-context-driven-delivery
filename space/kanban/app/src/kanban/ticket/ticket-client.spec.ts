@@ -485,15 +485,16 @@ describe('Open Ticket Chat', () => {
     })
 
     // Reported 2026-12-02: a comment's Send with no chat named the ticket as the chat, and cdd said the chat called
-    // domain-objects-stop-calling-repositories was not connected.
-    it("should send none of the ticket's comments and ask for its chat", async () => {
+    // domain-objects-stop-calling-repositories was not connected. A comment belongs to the chat it goes to, so with none
+    // it is not kept either.
+    it("should keep and send none of the ticket's comments and ask for its chat", async () => {
       const { page, asked } = await board.page()
       await board.chat('chat-1').checkIn()
       await page.chat.readChoice()
       const comments = ticketOn(page, ACTIVE).comments
       const subject = ticketOn(page, ACTIVE).client.prompts.comment_subject
       await comments.composingOn(subject).addAndSend('Split out the refunds')
-      expect([asked.filter(request => request.path.includes('file-comments') && request.path.endsWith('/send')), page.store.state.toasts.at(-1)?.text]).toEqual([[], 'No chat works on checkout-flow yet: open its chat from its card, or pick one in the chat list.'])
+      expect([asked.filter(request => request.path.startsWith('/api/comments/') || request.path.startsWith('/api/comment/')), page.store.state.toasts.at(-1)?.text]).toEqual([[], 'No chat works on checkout-flow yet: open its chat from its card, or pick one in the chat list.'])
     })
 
     it("should send none of the ticket's commands and ask for its chat", async () => {

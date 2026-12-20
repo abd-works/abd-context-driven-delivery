@@ -1212,8 +1212,8 @@ const WINDOW_OPERATIONS = ['join', 'leave', 'choose_sync', 'publish'];
 const hub = { sync: 'parent', joined: new Set<string>() };
 
 function answer(operation: string, body: Record<string, unknown>, url = ''): unknown {
-  // The session's comments, as file_comments.show answers them for a session with none.
-  if (operation === 'show' && url.includes('/file-comments/')) return { session_file: '', comments: [], subject_comments: [], not_sent_count: 0, processed_count: 0 };
+  // The chat's comments, as comments.show answers them for a chat with none.
+  if (operation === 'show' && url.includes('/comments/')) return { chat_id: '', every: [], count: 0, version: 0 };
   // A file the session reads beside a node (session.file): none here, so the Content Viewer draws the node's own lines.
   if (operation === 'file') return null;
   if (operation === 'new_window_id') return `${String(body.kind)}-000001`;

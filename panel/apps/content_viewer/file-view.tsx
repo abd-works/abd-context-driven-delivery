@@ -125,7 +125,7 @@ type Opened = { menu?: { lines: CommentLines; top: number; left: number }; compo
 
 // The comments of a markdown file's rendered page, kept as the source view keeps them: selected text, right-clicked,
 // offers Add comment and Add to context on the lines it was drawn from; Add comment opens the same comment box under
-// them, which keeps the comment through the same file-comments operations; a comment's marker opens the same card, to
+// them, which keeps the comment through the same comments operations; a comment's marker opens the same card, to
 // edit, send or delete it. The menu and the boxes sit over the view, in wrapper, outside the page, which scrolls sideways
 // and would cut them off.
 function usePageComments({ comments, actions, onAddToContext }: Pick<FileViewProps, 'actions' | 'onAddToContext'> & { comments: FileCommentData[] }) {

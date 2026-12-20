@@ -18,7 +18,7 @@ import { SessionCommentsView } from '../../../../panel/apps/guidance_panel/share
 import { ExplorerTrees } from '@cdd/harness/graph/explorer-trees'
 import { PagelessGraphView } from '../../../../panel/apps/knowledge_graph/graph/graph-view-fixtures'
 import { NodeGraphViews } from '@cdd/harness/graph/node-graph-views'
-import { ADD_BOOK_TO_CART, CHECKOUT_FLOW, SessionCommentsServer, SPLIT_BY_PAYMENT } from '../session-comments-server'
+import { ADD_BOOK_TO_CART, CHECKOUT_FLOW, SessionCommentsServer, SPLIT_BY_PAYMENT, checkoutChatChosen } from '../session-comments-server'
 
 const STORY_MAP = '.context/story-map.md'
 
@@ -45,7 +45,7 @@ describe('Add Comment To Node Or Edge In Any Window', () => {
     let page: FilesPage
 
     beforeAll(() => {
-      page = new FilesPage(server, linkTo(CHECKOUT_FLOW))
+      page = new FilesPage(server, linkTo(CHECKOUT_FLOW), undefined, undefined, checkoutChatChosen(server))
       render(
         <SessionCommentsContext.Provider value={page.sessionComments}>
           <SessionCommentsView comments={page.sessionComments} onShowList={() => undefined} />
@@ -86,7 +86,7 @@ describe('Add Comment To Node Or Edge In Any Window', () => {
     let page: FilesPage
 
     beforeAll(() => {
-      page = new FilesPage(server, linkTo(CHECKOUT_FLOW))
+      page = new FilesPage(server, linkTo(CHECKOUT_FLOW), undefined, undefined, checkoutChatChosen(server))
       render(
         <SessionCommentsContext.Provider value={page.sessionComments}>
           <PagelessGraphView trees={new ExplorerTrees([STORIES_AREA_ENTRY])} loading={false} selectedIds={[]} activeRule="" rulesShownOf={(each) => each.rules} onSelect={() => undefined} editing={{ views: new NodeGraphViews(), api: server, sending: { sent: async (_drawing, send) => send() } }} />
@@ -108,7 +108,7 @@ describe('Add Comment To Node Or Edge In Any Window', () => {
     })
 
     it("And checkout-flow's comments hold no comment", () => {
-      expect([...server.fileComments, ...server.subjectComments]).toEqual([])
+      expect([...server.commentsOnLines, ...server.subjectComments]).toEqual([])
     })
   })
 })

@@ -226,11 +226,18 @@ export class TicketChat {
     return chat ? this.chats.connected(chat) : undefined
   }
 
+  // The id of the chat whatever the board sends for the ticket goes to, whose comments the ticket's comments are: its own
+  // chat, else the one a person picked; empty with neither.
+  get id(): string {
+    if (this.isWithoutChat) return ''
+    return this.found?.id ?? this.chats.pickedId
+  }
+
   // A comment on the ticket goes where every command for it goes, by the chat's id: its own chat, else the one a person
   // picked; with neither, the person is asked for one, and nothing is sent.
   sendComment(send: (chat: string) => Promise<unknown>): Promise<unknown> {
     if (this.isWithoutChat) return this.askForChat()
-    return send(this.found?.id ?? this.chats.pickedId)
+    return send(this.id)
   }
 
   get isOpening(): boolean {

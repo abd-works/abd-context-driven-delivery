@@ -7,7 +7,8 @@ import { boardRoutes } from '@cdd/space/kanban/board'
 import { fidelityProgressRoutes } from '@cdd/space/kanban/fidelity-progress'
 import { stageRoutes } from '@cdd/space/kanban/stage'
 import { ticketRoutes } from '@cdd/space/kanban/ticket'
-import { fileCommentsRoutes } from '@cdd/space/session/files/file-comments'
+import { commentRoutes } from '@cdd/harness/chat/comment'
+import { commentsRoutes } from '@cdd/harness/chat/comments'
 import { practiceRoutes } from '@cdd/harness/guidance/practice'
 import { sessionRoutes } from '@cdd/space/session/session'
 import { chatRoutes } from '@cdd/harness/chat/chat'
@@ -41,7 +42,7 @@ export function createApp(projects: ProjectConnections, port: number, staticRoot
   app.use(express.json())
   // The board and the Story UI editor both reach the chat routes; each route is mounted once. The Story UI reads how
   // far the chat's fix of a failure it showed has come (failure-fix.of).
-  const routes = new Set([...boardRoutes, ...stageRoutes, ...ticketRoutes, ...fidelityProgressRoutes, ...sessionRoutes, ...fileCommentsRoutes, ...practiceRoutes, ...backlogItemRoutes, ...chatRoutes, ...chatsRoutes, ...fixSendingRoutes, ...appRoutes, ...storyMapRoutes, ...failureFixRoutes])
+  const routes = new Set([...boardRoutes, ...stageRoutes, ...ticketRoutes, ...fidelityProgressRoutes, ...sessionRoutes, ...commentsRoutes, ...commentRoutes, ...practiceRoutes, ...backlogItemRoutes, ...chatRoutes, ...chatsRoutes, ...fixSendingRoutes, ...appRoutes, ...storyMapRoutes, ...failureFixRoutes])
   app.use(API_ROOT, cddRoutes(projects, [...routes]))
   // The Story UI editor answers on this server too, at its own page, so it shares the board's port and the board's
   // state: its calls are the story map's generated routes above, and its page is the one its own folder builds.

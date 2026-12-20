@@ -12,7 +12,6 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import type { ExplorerEntryData, NodeData } from '@cdd/harness/graph/graph'
-import { FixSendingClientGenerated } from '@cdd/space/session/fix-sending'
 
 import { ContentViewerPane } from '../../../../panel/apps/content_viewer/content-viewer-pane'
 import { FilesPage } from '../../../../panel/apps/guidance_panel/shared/files/files-page'
@@ -23,7 +22,7 @@ import { ExplorerTrees } from '@cdd/harness/graph/explorer-trees'
 import { PagelessGraphView } from '../../../../panel/apps/knowledge_graph/graph/graph-view-fixtures'
 import { NodeGraphViews } from '@cdd/harness/graph/node-graph-views'
 import { selectLines } from '../monaco-stand-in'
-import { ADD_BOOK_TO_CART, CHECKOUT_CHAT, CHECKOUT_FLOW, EMPTY_CART_COMMENT, ORDER_FILE, SessionCommentsServer, SPLIT_BY_PAYMENT } from '../session-comments-server'
+import { ADD_BOOK_TO_CART, CHECKOUT_CHAT, CHECKOUT_FLOW, EMPTY_CART_COMMENT, ORDER_FILE, SessionCommentsServer, SPLIT_BY_PAYMENT, checkoutChatChosen } from '../session-comments-server'
 
 vi.mock('@monaco-editor/react', () => import('../monaco-stand-in'))
 
@@ -42,8 +41,7 @@ describe('Send Comments To Chat As Draft', () => {
     let page: FilesPage
 
     beforeAll(() => {
-      const checkoutChat = { id: CHECKOUT_CHAT, name: CHECKOUT_CHAT, is_busy: false, folder: '' }
-      page = new FilesPage(server, linkTo(CHECKOUT_FLOW), undefined, undefined, new FixSendingClientGenerated(server, { chat: checkoutChat, chats: [checkoutChat], sends_directly: false }))
+      page = new FilesPage(server, linkTo(CHECKOUT_FLOW), undefined, undefined, checkoutChatChosen(server))
       render(
         <SessionCommentsContext.Provider value={page.sessionComments}>
           <SessionCommentsView comments={page.sessionComments} onShowList={() => undefined} />
@@ -65,7 +63,7 @@ describe('Send Comments To Chat As Draft', () => {
       fireEvent.click(within(screen.getByRole('menu', { name: 'Source menu' })).getByRole('menuitem', { name: 'Add comment' }))
       fireEvent.change(screen.getByLabelText('Comment'), { target: { value: EMPTY_CART_COMMENT.text } })
       fireEvent.click(screen.getByRole('button', { name: 'Add' }))
-      await waitFor(() => expect(server.fileComments.length).toBe(1))
+      await waitFor(() => expect(server.commentsOnLines.length).toBe(1))
       fireEvent.contextMenu(screen.getByText('Add Book To Cart', { selector: '.node-name' }))
       fireEvent.click(await within(rowOf('Add Book To Cart')).findByRole('menuitem', { name: 'Add comment' }))
       fireEvent.change(screen.getByLabelText('Comment'), { target: { value: SPLIT_BY_PAYMENT } })
@@ -79,7 +77,7 @@ describe('Send Comments To Chat As Draft', () => {
     })
 
     it("Then checkout-flow's comments hold *order.py:L12-L14* and the comment on *sell-books/fill-cart/add-book-to-cart* as sent to *checkout-chat*", () => {
-      expect([...server.fileComments, ...server.subjectComments].map((comment) => [comment.anchor, comment.state])).toEqual([[EMPTY_CART_COMMENT.anchor, 'sent'], [ADD_BOOK_TO_CART, 'sent']])
+      expect([...server.commentsOnLines, ...server.subjectComments].map((comment) => [comment.anchor, comment.state])).toEqual([[EMPTY_CART_COMMENT.anchor, 'sent'], [ADD_BOOK_TO_CART, 'sent']])
     })
 
     it('And the Knowledge Graph marks *Add Book To Cart* with its comment as sent', async () => {

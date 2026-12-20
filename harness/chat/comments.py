@@ -172,6 +172,8 @@ class _Sending:
         self.sent_text = sent_text
 
 
+@identity("chat_id", "anchor")
+@language_adapter(language="typescript")
 @agent_toolset
 class Comment:
     """Its kinds, FileComment and SubjectComment, give its anchor, prompt and record; Comment is not abstract in Python, because the tools it publishes make a blank one when they are installed. One comment for the chat, always on a knowledge graph node, kept by the node's practice and path and asked of the
@@ -193,6 +195,12 @@ class Comment:
     @property
     def comments(self) -> Comments:
         return self._comments
+
+    @property
+    @data_field
+    def chat_id(self) -> str:
+        """The chat the comment is written for, which every page names it by with its anchor."""
+        return self._comments.chat_id
 
     @property
     def node(self) -> Node | None:
@@ -223,6 +231,7 @@ class Comment:
         return self._text
 
     @property
+    @data_field
     def anchor(self) -> str:
         raise NotImplementedError(type(self).__name__)
 

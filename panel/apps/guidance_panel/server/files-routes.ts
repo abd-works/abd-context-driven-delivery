@@ -8,7 +8,8 @@ import { failureFixRoutes } from '@cdd/tools/error_display/failure-fix'
 import { formatAlignmentRoutes } from '@cdd/align/format-alignment'
 import { fidelityProgressRoutes } from '@cdd/space/kanban/fidelity-progress'
 import { ticketRoutes } from '@cdd/space/kanban/ticket'
-import { fileCommentsRoutes } from '@cdd/space/session/files/file-comments'
+import { commentRoutes } from '@cdd/harness/chat/comment'
+import { commentsRoutes } from '@cdd/harness/chat/comments'
 import { FixSendingAdapter, fixSendingRoutes } from '@cdd/space/session/fix-sending'
 import { practiceRoutes } from '@cdd/harness/guidance/practice'
 import { SessionAdapter, sessionRoutes } from '@cdd/space/session/session'
@@ -35,7 +36,8 @@ const TICKET_ROUTES = ['/ticket/:ticket/files-under-workpath', '/ticket/:ticket/
 export const filesRoutes: CddRoute[] = [
   ...sessionRoutes,
   ...formatAlignmentRoutes,
-  ...fileCommentsRoutes,
+  ...commentsRoutes,
+  ...commentRoutes,
   ...fidelityProgressRoutes,
   ...practiceRoutes,
   ...failureRoutes,

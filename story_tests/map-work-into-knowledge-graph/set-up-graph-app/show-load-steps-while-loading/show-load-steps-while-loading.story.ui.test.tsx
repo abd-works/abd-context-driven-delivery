@@ -92,7 +92,7 @@ class LoadingServer {
     if (operation === 'graph_branch') return { ...STORIES_TREE, children: [{ ...STORIES_TREE, node: { ...STORIES_TREE.node, node_id: 'story-delete-ticket', name: DELETE_TICKET, type: 'Story', type_label: 'Story' }, label: DELETE_TICKET, children_left_out: 0 }], children_left_out: 0 }
     if (operation === 'graph_changes_after') return (body.position as number) < 0 ? { position: 0, changed: [] } : new Promise(() => undefined)
     if (operation === 'filter_choices') return { node_types: [], offered_node_types: [], relationships: ['contains'], rules: [] }
-    if (operation === 'show' && url.includes('/file-comments/')) return { session_file: '', comments: [], subject_comments: [], not_sent_count: 0, processed_count: 0 }
+    if (operation === 'show' && url.includes('/comments/')) return { chat_id: '', every: [], count: 0, version: 0 }
     if (operation === 'new_window_id') return `${String(body.kind)}-000001`
     if (['join', 'leave', 'choose_sync', 'publish'].includes(operation)) return { version: 0, windows: [] }
     if (operation === 'since_each') return {}

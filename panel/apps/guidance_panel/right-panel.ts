@@ -60,7 +60,7 @@ export class RightPanel {
     return Boolean(report && !report.answered && !report.failure);
   }
 
-  // Shows the session's comments, every one made in any pane, in place of what it showed, as FileComments holds them.
+  // Shows the chat's comments, every one made in any pane, in place of what it showed, as Comments holds them.
   showComments(): void {
     this.opened += 1;
     this.show('comments');
@@ -104,7 +104,7 @@ export class RightPanel {
   }
 
   // Fix on violations the panel lists: the session's comments comment on the lines each rule breaks in each file and send
-  // them to the chat chosen for messages (SessionComments.fix, FileComments.fix), as the Content Viewer's Fix rule does
+  // them to the chat chosen for messages (SessionComments.fix, Comments.fix), as the Content Viewer's Fix rule does
   // and the Kanban board's violations report sends its fixes; Sent to chat once every one reached the chat.
   async fix(violations: ViolationData[]): Promise<FixOutcome> {
     const places = [...new Map(violations.map((violation) => [`${violation.location}\n${violation.rule}`, violation])).values()];

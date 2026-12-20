@@ -56,7 +56,7 @@ class FakeFilesServer implements CddApi {
     if (path.endsWith('/file') && this.openFile) return { ...this.openFile, path: String(body.path) } as Result
     if (path.endsWith('/graph-source')) return this.sourceOf(this.nodes.find(node => node.node_id === body.node_id)) as Result
     if (path === '/graph/source-at') return this.sourceOf(this.nodes.find(node => node.practice === body.practice && node.path === body.path)) as Result
-    if (path.includes('/file-comments/') && path.endsWith('/show')) return { session_file: '', comments: this.comments, subject_comments: [], not_sent_count: 0, processed_count: 0 } as Result
+    if (path.startsWith('/comments/') && path.endsWith('/show')) return { chat_id: 'chat-1', every: this.comments, count: this.comments.length, version: 0 } as Result
     if (path.endsWith('/guidance-selection')) return this.selection() as Result
     if (path.startsWith('/session/') && path.endsWith('/show')) return { name: 'release-2', repo_name: 'abd-cdd', branch: 'release-2', root: 'C:/dev/abd-cdd-2' } as Result
     if (path.endsWith('/guidance-selection-after')) return (await this.after(Number(body.version))) as Result
@@ -817,21 +817,25 @@ describe('Fix Broken Rule As A Comment', () => {
     endLine: 3,
   }
 
-  // A session with src/order.py open, which keeps each comment added and answers it sent once sent, as file-comments does.
+  // A session with src/order.py open, which keeps each comment added to the chat's comments and answers it sent once
+  // sent, as comments.add and comment.send do.
   class CommentingServer extends FakeFilesServer {
     comments: { anchor: string; range: object; text: string; state: string }[] = []
     isChatDown = false
 
     override async post<Result>(path: string, body: Record<string, unknown> = {}): Promise<Result | null> {
       if (path.endsWith('/file')) return { path: 'src/order.py', text: ORDER, language: 'python', comments: this.comments, changes: [], folds: [] } as Result
-      if (!path.includes('/file-comments/')) return super.post<Result>(path, body)
+      if (!path.startsWith('/comments/') && !path.startsWith('/comment/')) return super.post<Result>(path, body)
       this.posts.push({ path, body })
       if (path.endsWith('/add')) this.comments.push({ anchor: `${body.path}:L${body.start_line}-L${body.end_line}`, range: {}, text: String(body.text), state: 'not_sent' })
       if (path.endsWith('/send') && this.isChatDown) throw new Error("chat 'chat-1' is not connected: is the cdd-board mod loaded in it?")
-      if (path.endsWith('/send')) this.comments = this.comments.map(comment => (comment.anchor === body.anchor ? { ...comment, state: 'sent' } : comment))
-      return { session_file: 'release-2', comments: this.comments } as Result
+      if (path.endsWith('/send')) this.comments = this.comments.map(comment => (comment.anchor === anchorSentIn(path) ? { ...comment, state: 'sent' } : comment))
+      return { chat_id: 'chat-1', every: this.comments, count: this.comments.length, version: this.comments.length } as Result
     }
   }
+
+  // The anchor of the comment a comment.send call names in its path, /comment/<chat>/<anchor>/send.
+  const anchorSentIn = (path: string) => decodeURIComponent(path.split('/')[3] ?? '')
 
   async function corrected(server = new CommentingServer(), link = STAGE_LINK) {
     const page = pageOf(server, 'release-2', `${link}&file=src/order.py`)
@@ -840,7 +844,8 @@ describe('Fix Broken Rule As A Comment', () => {
     return { page, server, outcome }
   }
 
-  const commentPosts = (server: FakeFilesServer, ending: string) => server.posts.filter(post => post.path.includes('/file-comments/') && post.path.endsWith(ending)).map(post => post.body)
+  const commentPosts = (server: FakeFilesServer, ending: string) => server.posts.filter(post => post.path.startsWith('/comments/chat-1/') && post.path.endsWith(ending)).map(post => post.body)
+  const commentsSent = (server: FakeFilesServer) => server.posts.filter(post => post.path.startsWith('/comment/chat-1/') && post.path.endsWith('/send')).map(post => anchorSentIn(post.path))
 
   describe('with the chat chosen for messages connected', () => {
     it("should comment on the rule's lines of the open file", async () => {
@@ -853,7 +858,7 @@ describe('Fix Broken Rule As A Comment', () => {
     })
 
     it('should send the comment to the chat chosen for messages', async () => {
-      expect(commentPosts((await corrected()).server, '/send')).toEqual([{ anchor: 'src/order.py:L2-L3', chat: 'chat-1' }])
+      expect(commentsSent((await corrected()).server)).toEqual(['src/order.py:L2-L3'])
     })
 
     it('should answer that it was sent to the chat', async () => {
@@ -892,7 +897,7 @@ describe('Fix Broken Rule As A Comment', () => {
   describe('fixed by the rule', () => {
     it('should ask Python to comment on every place of the rule in the open file and send them to the chat chosen for messages', async () => {
       const { server } = await fixed(page => page.comments.fixRule('limit-operation-parameters'))
-      expect(commentPosts(server, '/fix')).toEqual([{ path: 'src/order.py', chat: 'chat-1', rule: 'limit-operation-parameters', cross_file: false }])
+      expect(commentPosts(server, '/fix')).toEqual([{ path: 'src/order.py', rule: 'limit-operation-parameters', cross_file: false }])
     })
 
     it('should answer that it was sent to the chat', async () => {
@@ -903,7 +908,7 @@ describe('Fix Broken Rule As A Comment', () => {
   describe('fixed all at once', () => {
     it('should ask Python to comment on every broken place in the open file, of any rule', async () => {
       const { server } = await fixed(page => page.comments.fixAll())
-      expect(commentPosts(server, '/fix')).toEqual([{ path: 'src/order.py', chat: 'chat-1', rule: '', cross_file: false }])
+      expect(commentPosts(server, '/fix')).toEqual([{ path: 'src/order.py', rule: '', cross_file: false }])
     })
 
     describe('with no chat chosen for messages', () => {
@@ -1224,7 +1229,7 @@ describe('Open Linked File Beside The File', () => {
     it("should keep a comment on the domain model on the domain model's lines", async () => {
       const { page, server } = await bookFollowed()
       await page.linkedComments.add({ start: 5, end: 6 }, 'Book needs an ISBN')
-      expect(server.posts.filter(post => post.path.includes('/file-comments/') && post.path.endsWith('/add')).map(post => post.body.path)).toEqual([MODEL])
+      expect(server.posts.filter(post => post.path.startsWith('/comments/') && post.path.endsWith('/add')).map(post => post.body.path)).toEqual([MODEL])
     })
 
     describe('that has another link followed, from either file', () => {
@@ -1523,9 +1528,9 @@ describe('Comment On Any Window: the open file read again after a press on a com
         const read = { path: 'src/order.py', text: ORDER, language: 'python', comments: [{ anchor: ANCHOR, range: { path: 'src/order.py', start_line: 1, end_line: 2 }, text: 'say which cart', state: this.state }], changes: [], folds: [] }
         return new Promise(answer => this.fileReads.push(() => answer(read as Result)))
       }
-      if (path.includes('/file-comments/') && path.endsWith('/add')) {
+      if (path.startsWith('/comments/') && path.endsWith('/add')) {
         this.posts.push({ path, body })
-        return { session_file: 'release-2', comments: [], subject_comments: [] } as Result
+        return { chat_id: 'chat-1', every: [], count: 0, version: 0 } as Result
       }
       return super.post<Result>(path, body)
     }
