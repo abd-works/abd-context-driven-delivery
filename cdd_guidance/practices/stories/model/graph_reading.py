@@ -510,7 +510,7 @@ class StoriesReading(PracticeReading):
     types_opened_with_tree = ("Epic", "SubEpic")
     types_showing_links = ("Scenario", "Background", "Given", "When", "Then", "Step")
 
-    def files_linked_in(self, files: Iterable[Path]) -> list[Path]:
+    def files_linked_in(self, files: Iterable[Path], node: Node | None = None) -> list[Path]:
         """The model documents the terms of each scenarios file among files link (``documents_linked_in``), never a story map's links to them, and the code
         each story test in code among files imports, where what its steps invoke and observe is declared, each that is
         there: a file read with its steps reads these after it, so a step links what it reaches without a tree read

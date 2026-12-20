@@ -387,9 +387,10 @@ class PracticeReading:
     # its files too, as a scenario shows its steps with the operations they invoke; none for a practice that links none.
     types_showing_links: tuple[str, ...] = ()
 
-    def files_linked_in(self, files: Iterable[Path]) -> list[Path]:
+    def files_linked_in(self, files: Iterable[Path], node: Node | None = None) -> list[Path]:
         """The files that the links in files, of this practice, lead to, each once, which a view that shows what its nodes
-        link reads after them (``GraphReads.open_files``); none, as here, for a practice whose files link none."""
+        link reads after them (``GraphReads.open_files``); node, when given, is the node a view opened, whose own code
+        may say which of them it links, as Clean Engineering's does. None, as here, for a practice whose files link none."""
         return []
 
     def is_unread(self, node: Node) -> bool:

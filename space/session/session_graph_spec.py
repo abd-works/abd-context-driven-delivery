@@ -163,6 +163,22 @@ def _entry_named(session, entries: list, name: str):
     return None
 
 
+def _entry_in_file(session, entries: list, file: str, name: str):
+    """The first entry called name read from file, in entries or below them, opening only the branches on the way to it,
+    as a person opens one class's operation: a class or member of another file is passed by unopened."""
+    for entry in entries:
+        source = entry.node.source.file if entry.node.source is not None else ""
+        if entry.node.type in ("OoadClass", "Operation", "Property") and source != file:
+            continue
+        if entry.node.name == name:
+            return entry
+        branch = session.graph_branch(entry.node.node_id) if entry.children_left_out or not entry.children else entry
+        found = _entry_in_file(session, [child for child in (branch.children if branch else []) if isinstance(child, ExplorerEntry)], file, name)
+        if found is not None:
+            return found
+    return None
+
+
 def _entry_opened_on(session, entries: list, name: str, page: str):
     """The first entry called name in entries or below them, each entry above it opened on page as a person opens it,
     and no other."""
@@ -1043,6 +1059,32 @@ with description("a session's graph"):
             self.project.seed_file(views.TICKET_CODE, OUTRIGHT_TICKET_TEXT)
             delete = self.data_of(views.session_of(self).graph_branch(node_id=views.node_id_of(self, "delete", views.LISTED)))
             self.invoked = [node_sent(child)["name"] for child in delete["children"] if (child["edge"] or {}).get("kind") == "invokes"]
+
+        with after.all:
+            self.project.close()
+
+        with it("should list the operation it invokes under the operation"):
+            expect(self.invoked).to(contain("reread"))
+
+    # Card ae4342470feb, cause 2: with Clean Engineering alone, opening Ticket.delete read ticket.py and nothing else, so
+    # Board, whose file nobody opened, stayed held by its name alone and the call naming it outright was joined to
+    # nothing: the operation showed no invokes and said nothing. Opening an operation reads the files its code imports
+    # and those of the classes its imports or folder lead to (``GraphReading.files_linked_in``), as Stories reads a story
+    # test's imports with its steps.
+    with context("on the board project with Clean Engineering alone, asked for the branch of an operation that calls a class of an unopened file named outright"):
+        with before.all:
+            from space.kanban import graph_view_examples as views
+            from space.kanban.board_project_examples import open_board_project
+            from space.kanban.session_board_examples import SessionSeed
+
+            open_board_project(self)
+            only_code = {key: {"enabled": False} for key in ("ux", "ddd", "bdd", "stories")}
+            views.seed_checkout_flow_with_graph_files(self, SessionSeed(views.CHECKOUT_FLOW.name, views.CHECKOUT_FLOW.title, fields={**views.CHECKOUT_FLOW.fields, "practices": only_code}))
+            self.project.seed_file(views.TICKET_CODE, OUTRIGHT_TICKET_TEXT)
+            session = views.session_of(self)
+            delete = _entry_in_file(session, session.graph_trees().trees, views.TICKET_CODE, "delete")
+            branch = session.graph_branch(delete.node.node_id)
+            self.invoked = [child.node.name for child in branch.children if isinstance(child, ExplorerEntry) and child.edge is not None and child.edge.type.kind == "invokes"]
 
         with after.all:
             self.project.close()
