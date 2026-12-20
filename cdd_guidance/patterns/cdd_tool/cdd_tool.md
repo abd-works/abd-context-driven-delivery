@@ -421,6 +421,26 @@ A field is editable in a generated view only where an operation changes it. A fi
 - **A long operation says what it is doing.** Python calls `report_progress` (`harness/agent_tools/progress.py`), and an app shows each step with `ProgressViewGenerated`.
 - **A failed call is told, never hidden.** The connection raises `CddToolError` for a failed tool and `CddNotConnectedError` when the cdd server cannot be reached.
 
+### Building a CDD tool
+
+A CDD tool is built in this order, and the person reviews the model, the Python and the sub-types before the next step starts. Each review comes before the step that would be expensive to undo: once Python is generated from, every layer follows a wrong model, and once story tests are written against a sub-type, they follow it too. The queue strategy [new-cdd-tool](../../practices/kanban/strategies/new-cdd-tool.md) gives a card these steps, so a robot cannot skip one.
+
+| Step | What is made | Made with | Held to |
+|---|---|---|---|
+| 1. Model | The domain classes, their operations, properties and relationships, in markdown or a drawing | `clean-engineering-model`, with the `cdd_tool` overlay on | Clean Engineering's model rules, resource-oriented classes first (`shape-classes-around-resources`, `put-logic-on-the-owning-resource`, `hold-state-on-the-object-not-in-parameters`) |
+| **Review** | The person reads the model | | |
+| 2. Python | The domain class, its operations and the annotations that publish them | `module.new_class`, `ooad-class.new_member`, `ooad-class.rename` and the other Clean Engineering node tools; only bodies by hand | The model, the pattern's [Shared rules](#shared-rules), and its schemas (`practices/*/model/schema.yaml`) |
+| **Review** | The person reads the Python | | |
+| 3. Sub-types | The hand-written client, adapter or view an app needs over a generated class, and the app around the generated views | `cdd-generated-client.new_cdd_hand_written_client`, `cdd-generated-adapter.new_cdd_hand_written_adapter`, `cdd-generated-view.new_cdd_hand_written_view`, `cdd-apps.new_cdd_app`; then the bodies by hand | The templates' rules (`templates/typescript/`), `views-start-from-the-generated-view`, `one-class-per-object` |
+| **Review** | The person reads the sub-types | | |
+| 4. Generate | The TypeScript of every annotated class, then the unit spec and story test scaffolds, one for each tier | `python scripts/install.py --ide Claude`; `story.make_story_test`; `spec.new_spec` | Nothing generated is edited by hand |
+| 5. Story tests | Each scenario's steps and each spec's examples, failing first | `story.*`, `scenario.*` and `spec.*` node tools, with Clean Engineering's for any class a test needs | The TDD supplement; the stories' scenarios |
+| 6. Validate | Every violation of the pattern's schemas and rules, fixed | `validate` with the `cdd_tool` overlay on, then `satisfy` until none is left | The schemas and every Shared rule, checked and judged |
+
+**Every class and member is made through a node tool.** A node tool that fails, or takes 10 seconds or more, stops the step: report the call and its answer, and never make that edit by hand, because a hand edit hides the failure from whoever fixes the tool and misses the formats and rules the tool keeps.
+
+**Not yet made by a tool:** the story test scaffold makes one file for a story, not one for each tier (domain, server, page, browser), and no tool writes a unit spec's examples from a domain class's operations. Until those exist, step 4 writes the tier files and the specs' describes through `spec.new_spec` and `spec.new_description`.
+
 ### Overlay node tools
 
 How an overlay's node types, this pattern's among them, get their node tools is the design of every CDD
