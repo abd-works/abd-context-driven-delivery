@@ -9,7 +9,7 @@ import threading
 import time
 from contextlib import contextmanager
 from pathlib import Path
-from typing import TYPE_CHECKING, Callable, Iterator
+from typing import TYPE_CHECKING, Callable, Collection, Iterator
 
 from harness.agent_tools.progress import report_progress
 from harness.agent_tools.thread_waits import THREAD_WAITS, WaitedLock
@@ -230,6 +230,9 @@ class GraphReads:
         self.files_not_read = FilesNotRead(graph)
         # The folders the names were read from (``_folders_held``).
         self._folders_named: list[Path] = []
+        # The files changed since the graph was saved that hold no part of the hierarchy, whose nodes a practice restored
+        # later forgets as it is restored, as those restored with the graph's head did (``restored``).
+        self._forgotten_as_restored: list[Path] = []
         # The files written under the graph's folder since it was last made current, as Windows tells them
         # (*FolderChanges*), begun before the first check of every file; and whether the manifest held keeps the files
         # as that check found them, with every change told since read, so making the graph current looks at the files
@@ -377,8 +380,10 @@ class GraphReads:
 
     def _restored_by_names(self, folder: Path, names: list[Path]) -> GraphRebuilt | None:
         """Hold the graph saved for folder when it holds the practices chosen, on the same roots, with the same overlays,
-        and keeps the manifest of what it read under the graph key a read makes now; then read again the files of names,
-        those holding the hierarchy, that changed, were added or are gone since, and forget the nodes of every other file
+        and keeps the manifest of what it read under the graph key a read makes now, reading only what its file says of
+        itself before its practices (``GraphPractices.opened_on_head``): each practice is restored on the thread of the
+        call that first names it (``restored``). Then read again the files of names, those holding the hierarchy, that
+        changed, were added or are gone since, every practice restored first, and forget the nodes of every other file
         changed since, which is read again when a node of it is opened. Why the saved graph was not held, none when it
         was: when it was not, the graph is open on folder again by names (``_named_on``), holding no node."""
         graph = self._graph
@@ -386,11 +391,12 @@ class GraphReads:
         held_before = sum(len(practice.reading.in_graph.nodes()) for practice in graph.practices.opened.values())
         with SETTLED_HEAP.paused():
             try:
-                saved = graph.practices.reopen_from(graph.saved_file)
+                saved = graph.practices.opened_on_head(graph.saved_file)
             except SavedGraphUnusable as unusable:
                 self._keep_stamps_of(unusable.rendered)
                 return unusable.rebuilt
             graph.build.heap_settled_unwalked(held_before)
+        graph.practices.restores = self.restored
         overlays = self._overlays_held_with(saved, overlays)
         check = self._saved_checked(saved, chosen, overlays, names)
         if check.manifest is None:
@@ -402,9 +408,47 @@ class GraphReads:
             return check.rebuilt
         self._take_manifest_of(saved)
         self._names_changed_read(check, {check.manifest.file_key.name_of(path) for path in names})
-        self._rules_ran_as_saved()
-        self.whole_check.checked_as_saved(saved.manifest.file_key)
+        self.whole_check.checked_as_saved(saved.manifest.file_key, saved.checked)
+        if not saved.practices_named_first:
+            # Its practices are named in them alone: the save that holds them all names them first.
+            self.changed_unsaved()
         return None
+
+    def restored(self, keys: Collection[str] | None = None) -> None:
+        """Restore from the graph's saved file, on this thread and holding the graph's reads, each practice of keys, or
+        every one when none is named, that the graph chose from it and has not restored yet: a call waits only for the
+        practices it reads (card bdf717056bba). Each is held as it was saved, its nodes of the files changed since that
+        hold no part of the hierarchy forgotten, what its rules found taken as found by the rules of now when they are
+        the rules it was saved by, and the folders it was read from kept. The graph is opened again by names when its
+        file was written by another since it was opened from it, or cannot be read."""
+        practices = self._graph.practices
+        if not practices.unrestored:
+            return
+        with self.taken():
+            asked = set(practices.unrestored) if keys is None else {practice.reading.in_graph.practice.key for key in keys if (practice := practices.held.get(key) or practices.sharing.get(key)) is not None}
+            if not asked & practices.unrestored:
+                return
+            file = self._graph.saved_file
+            try:
+                if not file.is_as_held:
+                    raise SavedGraphUnusable(file.path, GraphRebuilt("the saved graph was written by another since the graph was opened from it"))
+                restored = practices.restored_from(file, asked)
+            except SavedGraphUnusable as unusable:
+                report_progress(unusable.rebuilt.progress)
+                self.open_names(self._graph.scope.folder)
+                return
+            self._kept_as_saved(restored)
+
+    def _kept_as_saved(self, practices: list[PracticeGuidance]) -> None:
+        """Have practices, just restored, hold what they were saved with as the files are now: their nodes of the files
+        changed since that hold no part of the hierarchy forgotten, what their rules found kept when the rules are those
+        they were saved by, and the folders they were read from."""
+        if not practices:
+            return
+        if self._forgotten_as_restored:
+            self._graph.build.forget(self._forgotten_as_restored)
+        self._rules_ran_as_saved(practices)
+        self._folders_named = sorted(set(self._folders_named) | set(self._folders_held(practices)))
 
     def _overlays_held_with(self, saved: SavedGraph, overlays: list[str]) -> list[str]:
         """The overlays the graph holds saved with: the saved graph's own, laid on the graph, when the graph keeps a saved
@@ -430,12 +474,13 @@ class GraphReads:
             return ManifestCheck(GraphRebuilt.from_reasons(differences), None, None)
         return saved.manifest.check(GraphSources(self._graph).key, self._candidates_of(saved.manifest, names))
 
-    def _rules_ran_as_saved(self) -> None:
+    def _rules_ran_as_saved(self, practices: list[PracticeGuidance]) -> None:
         """Have each node held as it was saved whose rules ran, by the rules made as they are now, say so: what they found
         is saved on it (*RulesNotRun* keeps the nodes they have not run on, and what made them), so a check finds it
         judged and reads its file no more, and a view shows it passing or broken rather than unchecked. What rules made
         otherwise found is let go of, so no node shows it. The files changed since are those changed since saved."""
-        for key, practice in self._graph.practices.opened.items():
+        for practice in practices:
+            key = practice.key
             not_run = RulesNotRun(practice.reading.in_graph.root)
             nodes = practice.reading.in_graph.nodes()
             if not_run.made_by != self._rules_code_of(key):
@@ -454,27 +499,30 @@ class GraphReads:
         return sorted(set(names) | {path for path in kept if path.exists()})
 
     def _names_changed_read(self, check: ManifestCheck, names: set[str]) -> None:
-        """Read again what check found changed among names, those holding the hierarchy, and each file gone since; forget
-        the nodes of every other changed file, and keep it out of the manifest, so it is read when a node of it is
-        opened. A file added since outside names is not read, as on a graph opened by names it never was."""
+        """Read again what check found changed among names, those holding the hierarchy, and each file gone since, every
+        practice restored first, since a refresh reads every practice its files may change; forget the nodes of every
+        other changed file, in each practice as it is restored (``restored``), and keep it out of the manifest, so it is
+        read when a node of it is opened. A file added since outside names is not read, as on a graph opened by names
+        it never was."""
         found = check.files
         project = check.manifest.project
         to_read = [name for name in found.files_to_read if name in names or name in found.removed]
         to_forget = [name for name in found.changed if name not in names]
         manifest = check.manifest.without(to_forget + [name for name in found.added if name not in names])
-        if to_forget:
-            self._graph.build.forget([project / name for name in to_forget])
+        self._forgotten_as_restored = [project / name for name in to_forget]
+        self._kept_as_saved(list(self._graph.practices.opened.values()))
         if not to_read:
             self._graph.manifest = manifest
             return
+        self.restored()
         self._refresh([str(project / name) for name in to_read], BuildTask(BuildStep.REFRESH, checks=False), manifest)
 
-    def _folders_held(self) -> list[Path]:
-        """Each folder a node of the graph was read from, such as a module or a package, which no manifest keeps: one
-        gone since is read again, so its nodes go (``_names_read_again``)."""
+    def _folders_held(self, practices: list[PracticeGuidance] | None = None) -> list[Path]:
+        """Each folder a node of the graph was read from, such as a module or a package, which no manifest keeps, of
+        practices alone when named: one gone since is read again, so its nodes go (``_names_read_again``)."""
         graph = self._graph
         found = set()
-        for practice in graph.practices.opened.values():
+        for practice in graph.practices.opened.values() if practices is None else practices:
             in_graph = practice.reading.in_graph
             root = Path(in_graph.source_root)
             found |= {root / node.source.file for kind in practice.reading.folder_types for node in in_graph.nodes(kind) if node.source is not None and node.source.file}
@@ -760,6 +808,9 @@ class GraphReads:
             rebuilt = self._opened_again_if_stale()
             if rebuilt is None and (graph.manifest is None or practices is None or not self.holds_whole_read):
                 rebuilt = self._names_read_again(folder)
+            # A call that only shows the nodes of the practices it names waits for those alone; any other may follow a
+            # link into any practice, as an edit tells the practices linked to what it renames.
+            self.restored(practices if practices is not None and not linked else None)
         self.open_files(files or [] if practices is not None else self._opened_at_once(files or []))
         if practices is None or (linked and self._owes_links_to(practices)):
             # A call naming no practice, such as a view drawing the whole graph, finds every practice linked, and a call
@@ -906,6 +957,9 @@ class GraphReads:
         with self.taken():
             changed_in, failed = [], {}
             for practice in graph.practices.chosen:
+                if practice.key in graph.practices.unrestored:
+                    # Its names are held as it was saved once it is restored.
+                    continue
                 reading = practice.reading
                 changed = [file for file in reading.names_listed.changed() if not self.has_read(file)]
                 if changed:

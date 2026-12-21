@@ -174,6 +174,61 @@ with description("a graph opened from the graph saved for its folder"):
         with it("should make each edge between the nodes it joins, never an edge between their ids beside it"):
             expect(self.edges_made).to(equal(0))
 
+    # Card bdf717056bba: the whole saved graph, 137,000 nodes and 517,000 edges on this repository, was restored before
+    # any call was answered, so a story map shown after a restart waited 13 s for every practice. Each practice is now
+    # restored on the thread of the call that first names it.
+    with context("that keeps two practices, opened for a call that shows the first alone"):
+        with before.all:
+            _written(_saved(self.folder), self.folder)
+            self.graph = _graph_of(self.folder)
+            self.graph.reads.open_names(self.folder)
+            self.graph.reads.current(["stories"], None, linked=False)
+            self.stories_alone = self.graph.node(_STORY), self.graph.node(_CART), sorted(self.graph.practices.opened)
+
+        with it("should hold the nodes of the practice the call names"):
+            expect(self.stories_alone[0].node_id).to(equal(_STORY))
+
+        with it("should not restore the practice no call named yet"):
+            expect((self.stories_alone[1], self.stories_alone[2])).to(equal((None, ["stories"])))
+
+        with it("should hold the edges within the first practice at once"):
+            expect(_children(self.graph, _STORY, "has")).to(equal([_SCENARIO]))
+
+        with context("then for a call that names the second"):
+            with before.all:
+                self.graph.reads.current(["clean_engineering"], None, linked=False)
+
+            with it("should hold the edges from the first practice to the second, with their facts, each waiting until the second was restored"):
+                edges = self.graph.edges.from_parent("realizedBy", self.graph.node(_STORY))
+                expect(sorted((edge.child.node_id, edge.facts or {}) for edge in edges)).to(equal(sorted([(_CART, {"named_on": ["4"]}), (_SCENARIO, {}), (_ORDER, {})])))
+
+            with it("should hold the violations the second practice keeps"):
+                expect([violation.message for violation in self.graph.node(_CART).violations]).to(equal(["Cart shows its insides."]))
+
+    with context("that keeps two practices, saved again while only the first is restored"):
+        with before.all:
+            _written(_saved(self.folder), self.folder)
+            graph = _graph_of(self.folder)
+            graph.reads.open_names(self.folder)
+            graph.reads.current(["stories"], None, linked=False)
+            graph.save_json()
+            self.reopened, _, _ = _opened(self.folder)
+
+        with it("should keep the practice not restored as it was saved"):
+            expect(sorted(node.node_id for node in self.reopened.practices.named("clean_engineering").reading.in_graph.nodes())).to(equal(sorted([_CART, _ORDER, _TOTAL])))
+
+        with it("should keep the edges of the restored practice that wait for the other"):
+            expect(sorted(_children(self.reopened, _STORY, "realizedBy"))).to(equal(sorted([_CART, _SCENARIO, _ORDER])))
+
+    with context("that keeps two practices, the second asked for by its key before any call names it"):
+        with before.all:
+            _written(_saved(self.folder), self.folder)
+            self.graph = _graph_of(self.folder)
+            self.graph.reads.open_names(self.folder)
+
+        with it("should restore it as it is asked for, never answer it empty"):
+            expect(sorted(node.node_id for node in self.graph.practices.named("clean_engineering").reading.in_graph.nodes())).to(equal(sorted([_CART, _ORDER, _TOTAL])))
+
     # The overlays a saved graph names are applied before its records are taken, as a load applies them before it
     # reads: a violation of a rule only an overlay adds was dropped when the node holding it carried none of the
     # overlay's rules yet (card 7c0f6f8571de).

@@ -7,10 +7,9 @@ waited for the interpreter (#207)."""
 import time
 from unittest.mock import patch
 
-from expects import be_above, be_below, equal, expect
+from expects import be_below, equal, expect
 from mamba import before, context, description, it
 
-from harness.agent_tools.thread_waits import BACKGROUND_RUNS
 from harness.graph.edge import Edge, EdgeType
 from harness.graph.graph import Graph
 from harness.graph.saved_graph import SavedGraph, SavedNode, SavedPractice
@@ -111,14 +110,6 @@ with description("a saved practice's edges and violations held again"):
 
         with it("should hold them within a unit example's budget"):
             expect(self.seconds).to(be_below(_UNIT_BUDGET_SECONDS))
-
-    with context("held by a run in the background, such as the server's warm-up"):
-        with before.all:
-            with BACKGROUND_RUNS.running("warm-up"):
-                self.pauses = _pauses_holding(self.saved)
-
-        with it("should give way to the calls beside it between batches"):
-            expect(self.pauses).to(be_above(10))
 
     with context("held on a thread that answers a call or makes an edit"):
         with before.all:

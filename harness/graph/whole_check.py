@@ -110,11 +110,12 @@ class WholeCheck:
         self._checked_as = names.manifest.file_key if names.manifest is not None else None
         self._look()
 
-    def checked_as_saved(self, key: FileKey) -> None:
-        """The graph was opened from its saved file, whose manifest is key: what its rules found was found on the files as
-        key keeps them, so the files changed since are those changed since it was saved."""
+    def checked_as_saved(self, key: FileKey, checked: bool) -> None:
+        """The graph was opened from its saved file, whose manifest is key, saved after a check when checked, or holding
+        a node the rules ran on: what its rules found was found on the files as key keeps them, so the files changed
+        since are those changed since it was saved."""
         self._checked_as = key
-        self._saved_check_held = any(node.rules_have_run for practice in self._names.practices.opened.values() for node in practice.reading.in_graph.nodes())
+        self._saved_check_held = checked or any(node.rules_have_run for practice in self._names.practices.opened.values() for node in practice.reading.in_graph.nodes())
         self._look()
 
     @property

@@ -2,19 +2,19 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Collection, Iterable
 from pathlib import Path
 from typing import TYPE_CHECKING, Protocol
 
 from harness.agent_tools.progress import report_progress
 from harness.agent_tools.thread_waits import WaitedLock
+from harness.graph.records_restored import EdgesWaiting, RecordsRestored
 from harness.graph.settled_heap import SETTLED_HEAP
 from harness.guidance.practice_catalogue import UnknownPractice
 
 if TYPE_CHECKING:
     from harness.graph.graph import Graph, Node, PracticeNodes
     from harness.graph.node_filter import FilterRequest
-    from harness.graph.records_restored import RecordsRestored
     from harness.graph.saved_graph import SavedGraph, SavedGraphFile
     from harness.guidance.guidance import PracticeGuidance
 
@@ -71,6 +71,14 @@ class GraphPractices:
         # A call waiting here for a tree another thread places, such as the warm read in the background, holds no
         # interpreter, so the server watch counts the wait as waiting (#216).
         self._trees_lock = WaitedLock()
+        # The keys of the practices chosen from a saved graph whose records are not restored yet: each is restored when
+        # a call first names it (``restored_from``), and is not open until then (card bdf717056bba).
+        self.unrestored: set[str] = set()
+        # The saved edges of the practices restored that wait for a practice of unrestored (*EdgesWaiting*).
+        self.edges_waiting = EdgesWaiting()
+        # What restores the practices of keys a call names, taking the graph's reads: set by the graph's reads as they
+        # open the graph from its saved file, so a practice asked for by key or class is restored before it is opened.
+        self.restores: Callable[[list[str]], object] | None = None
 
     @property
     def shown(self) -> dict[str, PracticeGuidance]:
@@ -164,33 +172,55 @@ class GraphPractices:
         for practice in self.chosen:
             self._open(practice, practice.reading.in_graph.source_root_path)
 
-    def reopen_from(self, file: SavedGraphFile) -> SavedGraph:
-        """Choose and hold every practice file keeps of those the graph holds, with the overlays it was saved with, each
-        on the source root it was saved with, under the folder of the graph's scope, each node and edge made as its record is read
-        (``SavedGraphFile.restored_into``); the saved graph, without its records. ``SavedGraphUnusable`` when the file cannot
-        be used, the graph then holding each chosen practice open with no node."""
-        return self._held_from(file.restored_into, chooses=True)
-
-    def _held_from(self, restored_into: Callable[[RecordsRestored], SavedGraph], chooses: bool) -> SavedGraph:
-        """Hold the practices a saved graph keeps as restored_into hands their records over, as ``hold`` holds them,
-        choosing them, and the overlays the file was saved with, when chooses; on a failure, every chosen practice open with no node."""
-        from harness.graph.records_restored import RecordsRestored
-
+    def opened_on_head(self, file: SavedGraphFile) -> SavedGraph:
+        """Choose every practice file keeps of those the graph holds, each on the source root it was saved with, under
+        the folder of the graph's scope, with the overlays it was saved with, reading only what the file says of itself
+        before its practices (``SavedGraphFile.restored_into`` naming none): no practice is open until a call first names
+        it, which restores it then (``restored_from``), so a story map shown after a restart waits for Stories alone,
+        not the 137,000 nodes and 517,000 edges of every practice (card bdf717056bba). A file that names its practices
+        only in them, as one saved before it named them first, is restored whole now. The saved graph, without its
+        records; ``SavedGraphUnusable`` when the file cannot be used, the graph then holding each chosen practice open
+        with no node."""
+        folder = self._graph.scope.folder
         with self._trees_lock:
             self._let_go_of_all()
             self._graph.schema_edges.syncs = False
-            taker = RecordsRestored(self._graph, self.held, self._graph.scope.folder, self._open, takes_overlays=chooses)
+            taker = RecordsRestored(self._graph, self.held, folder, self._open, takes_overlays=True, waiting=self.edges_waiting)
             try:
                 with SETTLED_HEAP.paused():
-                    saved = restored_into(taker)
-                    taker.finished()
+                    saved = file.restored_into(taker, [])
+                    if saved.practices_named_first:
+                        taker.overlays(list(saved.overlays))
+                    else:
+                        saved = file.restored_into(taker, None)
+                        taker.finished()
             except BaseException:
                 self.open_chosen()
                 raise
-            if chooses:
-                self.choose(taker.roots)
+            self.choose({self.held[key]: Path(root) if root else folder for key, root in saved.roots.items() if key in self.held})
+            self.unrestored = {practice.key for practice in self.chosen if practice.key not in self.opened}
             self.rebuild_trees()
         return saved
+
+    def restored_from(self, file: SavedGraphFile, keys: Collection[str]) -> list[PracticeGuidance]:
+        """Restore from file each practice of keys not restored yet (``unrestored``), its nodes made as their records
+        are read, as far into the file as the last of them, then its edges, those that waited for it among them
+        (*EdgesWaiting*), and its violations; an edge reaching a practice still not restored waits for it. The practices
+        restored, none when every one of keys was; ``SavedGraphUnusable`` when the file cannot be used."""
+        asked = frozenset(keys) & self.unrestored
+        if not asked:
+            return []
+        with self._trees_lock:
+            self._graph.schema_edges.syncs = False
+            self.unrestored -= asked
+            taker = RecordsRestored(self._graph, {key: self.held[key] for key in asked}, self._graph.scope.folder, self._open, waiting=self.edges_waiting)
+            with SETTLED_HEAP.paused():
+                file.restored_into(taker, sorted(asked))
+                taker.waited(self.edges_waiting.taken_for(asked))
+                taker.finished(frozenset(self.unrestored))
+            restored = [self.held[key] for key in asked if key in self.opened]
+            self.rebuild_trees(restored)
+        return restored
 
     def node_finder(self) -> Callable[[str], Node | None]:
         """What finds the node a saved id names, as ``Graph.node`` finds it: an id starts with the key of the practice
@@ -303,6 +333,8 @@ class GraphPractices:
         """practice, opened in the graph on the folder it last loaded the first time it is asked for: the practice whose
         reading it shares, for one that builds on another."""
         reader = practice.reading.in_graph.practice
+        if reader.key in self.unrestored and self.restores is not None:
+            self.restores([reader.key])
         if reader.key not in self.opened:
             self._open(reader, reader.reading.in_graph.source_root_path or self._graph.scope.folder)
         return practice
@@ -314,6 +346,8 @@ class GraphPractices:
     def _close_all(self) -> None:
         """Forget every practice's nodes and edges, so a load reads them again from nothing."""
         self.opened = {}
+        self.unrestored = set()
+        self.edges_waiting.clear()
         for practice in self.held.values():
             practice.reading.in_graph.loading.close()
 
@@ -323,5 +357,7 @@ class GraphPractices:
         freed by reference counting as they go, while the graph is frozen out of the collector's reach, rather than wait
         for a whole walk of the heap (card 31d5f328a751)."""
         self.opened = {}
+        self.unrestored = set()
+        self.edges_waiting.clear()
         for practice in self.held.values():
             practice.reading.in_graph.loading.let_go()

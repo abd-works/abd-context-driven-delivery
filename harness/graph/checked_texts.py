@@ -82,11 +82,13 @@ class NodeTexts:
         files.survey([practice.reading.in_graph for practice in opened.values()])
         beside = files.folders_beside(graph)
         # Joined once, at the end: the text is megabytes, and each join copies it.
-        parts = [f'{{"version":{SAVED_SHAPE_VERSION},"overlays":{_encoded(list(graph.overlays))},"practices":{{']
+        # Written in the order a save writes them (``SavedGraph.document``): what the graph says of itself first.
+        roots = {name: practice.reading.in_graph.source_root for name, practice in opened.items()}
+        parts = [f'{{"version":{SAVED_SHAPE_VERSION},"overlays":{_encoded(list(graph.overlays))}' + (f',"held_beside":{_encoded(beside)}' if beside else "") + f',"roots":{_encoded(roots)},"practices":{{']
         for place, (name, practice) in enumerate(opened.items()):
             parts.append(f'{"," if place else ""}{_encoded(name)}:')
             parts.extend(self._practice_parts(practice, files))
-        parts.append("}" + (f',"held_beside":{_encoded(beside)}' if beside else "") + "}")
+        parts.append("}}")
         return "".join(parts)
 
     def _forget_touched(self) -> None:

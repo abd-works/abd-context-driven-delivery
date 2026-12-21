@@ -460,10 +460,12 @@ class SessionGraph(WriteFailuresTold):
             self._counts_kept_current()
 
     def _warmed_here(self, call: ToolCall | None) -> None:
-        """Open the graph by names and make it current on this thread, within the warm's call, as a chat's call."""
+        """Open the graph by names and make it current on this thread, within the warm's call, as a chat's call, restoring
+        no practice from its saved file: each is restored on the thread of the call that first names it (card
+        bdf717056bba)."""
         try:
             with CALLS_BEING_ANSWERED.answering(self._warm_call):
-                self._made_current(call, None)
+                self._made_current(call, [], linked=False)
         except Exception as failure:
             self._session.log.by(call.request.chat if call is not None else None).failure(failure, tool="session graph warm")
             raise

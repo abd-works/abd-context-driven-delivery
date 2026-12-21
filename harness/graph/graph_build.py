@@ -199,7 +199,10 @@ class GraphBuild:
         this process: there is one graph, in the cdd server, with no helper process (card baf9af6cecfc), and a graph
         opened by names reads only the files a node opened names. A read of the whole working copy, and a refresh that
         read a good part of the graph again, settle the heap after it (*SettledHeap*), so the edits after it are never
-        held by a collection walking the graph."""
+        held by a collection walking the graph. Every practice the graph has not restored from its saved file yet is
+        restored first, since a read may change any practice, and one not restored would miss the change."""
+        if self.graph.practices.unrestored:
+            self.graph.reads.restored()
         self._run_in_process(task, state)
         if task.step is BuildStep.READ:
             self.heap_settled()

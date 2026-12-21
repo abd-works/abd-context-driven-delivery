@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Callable
 
 from harness.agent_tools.progress import report_progress
-from harness.graph.edge import EdgeFacts, EdgeRecord, EdgeType
+from harness.graph.edge import Edge, EdgeFacts, EdgeRecord, EdgeType
 from harness.graph.location import Location
 from harness.graph.violation import Violation, ViolationData
 
@@ -24,8 +24,9 @@ _EDGES_AT_ONCE = 10_000
 
 # An edge as it is recorded: its type, the two nodes it joins, and its facts.
 _Joined = tuple[EdgeType, "Node", "Node", "EdgeFacts | None"]
-# An edge whose node at one end or both was not made yet when its record was read, that end named by its id.
-_Waiting = tuple[EdgeType, "Node | str", "Node | str", "EdgeFacts | None"]
+# An edge whose node at one end or both was not made yet when its record was read, that end named by its id, with the key
+# of the practice whose records keep it.
+_Waiting = tuple[EdgeType, "Node | str", "Node | str", "EdgeFacts | None", str]
 # The longest word a restore keeps one copy of: a name, a type, a file or a short fact. A longer text, such as an
 # operation's body, is seldom written twice.
 _SHARED_AT_MOST = 200
@@ -68,6 +69,49 @@ class SharedWords:
         return value
 
 
+def _id_of(end: Node | str) -> str:
+    """The saved id of an edge's end, made or not."""
+    return end if isinstance(end, str) else end.node_id
+
+
+def _practice_of(node_id: str) -> str:
+    """The key of the practice a saved node id names, the part before its first colon (``clean_engineering:OoadClass:...``)."""
+    return node_id.partition(":")[0]
+
+
+class EdgesWaiting:
+    """The saved edges of the practices restored so far whose other end is a node of a practice not restored yet, each
+    with the key of the practice whose records keep it, ends by their ids: a graph restores each practice when a call
+    first names it, so an edge from a story to a class waits here until Clean Engineering is restored, then is recorded
+    between the two nodes, and a save meanwhile writes it with the practice that keeps it (card bdf717056bba)."""
+
+    def __init__(self) -> None:
+        self._waiting: list[tuple[str, Edge[str]]] = []
+
+    def __bool__(self) -> bool:
+        return bool(self._waiting)
+
+    def add(self, owner: str, edge: Edge[str]) -> None:
+        """Keep edge, kept by the practice keyed owner, until the practice of its other end is restored."""
+        self._waiting.append((owner, edge))
+
+    def taken_for(self, keys: frozenset[str]) -> list[tuple[str, Edge[str]]]:
+        """The edges waiting with an end in a practice of keys, which is being restored, taken from those waiting, in the
+        order they were kept."""
+        taken = [(owner, edge) for owner, edge in self._waiting if _practice_of(edge.parent) in keys or _practice_of(edge.child) in keys]
+        if taken:
+            self._waiting = [(owner, edge) for owner, edge in self._waiting if not (_practice_of(edge.parent) in keys or _practice_of(edge.child) in keys)]
+        return taken
+
+    def of(self, owner: str) -> list[Edge[str]]:
+        """The edges waiting that the practice keyed owner keeps, as a save writes them with its own."""
+        return [edge for kept_by, edge in self._waiting if kept_by == owner]
+
+    def clear(self) -> None:
+        """Let go of every edge waiting, as the graph lets go of the saved graph they were read from."""
+        self._waiting = []
+
+
 class RecordsRestored:
     """The records of one saved graph file, taken into graph as each is read: the practices held of those the file
     keeps (held), each opened on the root it was saved with under folder (opened), then its nodes, its edges and its
@@ -79,8 +123,10 @@ class RecordsRestored:
     rules they add and keeps its violations of them."""
 
     def __init__(self, graph: Graph, held: dict[str, PracticeGuidance], folder: Path | None, opened: Callable[[PracticeGuidance, Path | None], None],
-                 takes_overlays: bool = False) -> None:
+                 takes_overlays: bool = False, waiting: EdgesWaiting | None = None) -> None:
         self._graph = graph
+        # Where an edge whose other end is in a practice the graph has not restored yet waits for it.
+        self._edges_waiting = waiting
         self._takes_overlays = takes_overlays
         self._held = held
         self._folder = folder
@@ -146,7 +192,7 @@ class RecordsRestored:
         group = (record["parent"] if parent is None else id(parent), edge_type.kind)
         if parent is None or child is None or group in self._waiting_groups:
             self._waiting_groups.add(group)
-            self._waiting.append((edge_type, parent or record["parent"], child or record["child"], self._edge_facts(record)))
+            self._waiting.append((edge_type, parent or record["parent"], child or record["child"], self._edge_facts(record), self._part.practice.key))
             return
         self._joined.append((edge_type, parent, child, self._edge_facts(record)))
         if len(self._joined) >= _EDGES_AT_ONCE:
@@ -165,15 +211,25 @@ class RecordsRestored:
                 record[name] = words.word(record[name])
         self._violations.append(Violation.from_data(record))
 
-    def finished(self) -> None:
-        """Record every edge that waited whose ends are both made now, in the order read, leaving out one whose end the
-        file keeps no node of, as a restore always has; then give each node its saved violations in place of those it
-        held."""
+    def waited(self, edges: list[tuple[str, Edge[str]]]) -> None:
+        """Take edges, each with the key of the practice that keeps it, which waited for a practice this restore holds
+        (*EdgesWaiting*): each is recorded with the edges that waited here, once every node is made."""
+        self._waiting.extend((edge.type, edge.parent, edge.child, edge.facts, owner) for owner, edge in edges)
+
+    def finished(self, unrestored: frozenset[str] = frozenset()) -> None:
+        """Record every edge that waited whose ends are both made now, in the order read; keep waiting one whose end not
+        made is of a practice of unrestored, those the graph has not restored yet, and leave out one whose end the file
+        keeps no node of, as a restore always has; then give each node its saved violations in place of those it held."""
         self._record_joined()
         found = self._found
-        waited = [(edge_type, parent, child, facts) for edge_type, parent_or_id, child_or_id, facts in self._waiting
-                  if (parent := parent_or_id if not isinstance(parent_or_id, str) else found(parent_or_id)) is not None
-                  and (child := child_or_id if not isinstance(child_or_id, str) else found(child_or_id)) is not None]
+        waited = []
+        for edge_type, parent_or_id, child_or_id, facts, owner in self._waiting:
+            parent = parent_or_id if not isinstance(parent_or_id, str) else found(parent_or_id)
+            child = child_or_id if not isinstance(child_or_id, str) else found(child_or_id)
+            if parent is not None and child is not None:
+                waited.append((edge_type, parent, child, facts))
+            elif self._edges_waiting is not None and all(_practice_of(end) in unrestored for end, made in ((parent_or_id, parent), (child_or_id, child)) if made is None):
+                self._edges_waiting.add(owner, Edge(edge_type, _id_of(parent_or_id), _id_of(child_or_id), facts))
         self._waiting, self._waiting_groups = [], set()
         self._graph.edges.restored_all(waited)
         self._restore_violations()

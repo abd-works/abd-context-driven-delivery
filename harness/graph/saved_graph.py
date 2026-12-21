@@ -416,9 +416,17 @@ class SavedGraph:
         judgment: SavedJudgment = NO_JUDGMENT,
         log_position: int = 0,
         rendered: SavedStamps | None = None,
+        roots: dict[str, str] | None = None,
+        checked: bool = False,
     ) -> None:
         self.overlays = list(overlays)
         self.practices = dict(practices)
+        # The source root of each practice the file keeps, by its key, as its head says it before any practice's
+        # records: a restore that reads the head alone knows every practice the file keeps (card bdf717056bba).
+        self._head_roots = dict(roots or {})
+        # Whether the rules had run on a node of it when it was saved, as its head says, so a graph opened on its head
+        # alone knows a check was saved with it (*WholeCheck.saved_check_held*).
+        self.checked = checked
         self.held_beside = list(held_beside or [])
         self.manifest = manifest
         self.judgment = judgment
@@ -427,17 +435,29 @@ class SavedGraph:
         # The render stamps this save keeps; none says nothing of them, so a save keeps those its file holds.
         self.rendered = rendered
 
+    @property
+    def roots(self) -> dict[str, str]:
+        """The source root of each practice the file keeps, by its key: those its head names, and each practice it holds,
+        so a graph read only as far as its head still says every practice it keeps and where each was read from."""
+        return {**self._head_roots, **{name: practice.source_root for name, practice in self.practices.items()}}
+
+    @property
+    def practices_named_first(self) -> bool:
+        """Whether the file this graph was read from names its practices and their roots before any practice's records,
+        as every save writes it, so its head alone says what it keeps; a graph holding no practice names none to read."""
+        return bool(self._head_roots) or not self.practices
+
     def at_log_position(self, position: int) -> SavedGraph:
         """This saved graph holding every change of the graph's change log up to position."""
-        return SavedGraph(self.overlays, self.practices, self.held_beside, self.manifest, self.judgment, position, self.rendered)
+        return SavedGraph(self.overlays, self.practices, self.held_beside, self.manifest, self.judgment, position, self.rendered, self._head_roots, self.checked)
 
     def with_manifest(self, manifest: GraphManifest) -> SavedGraph:
         """This saved graph keeping manifest, what it was made from."""
-        return SavedGraph(self.overlays, self.practices, self.held_beside, manifest, self.judgment, self.log_position, self.rendered)
+        return SavedGraph(self.overlays, self.practices, self.held_beside, manifest, self.judgment, self.log_position, self.rendered, self._head_roots, self.checked)
 
     def with_rendered(self, rendered: SavedStamps | None) -> SavedGraph:
         """This saved graph keeping rendered, the render stamps of the drawings its graph wrote; none says nothing of them."""
-        return SavedGraph(self.overlays, self.practices, self.held_beside, self.manifest, self.judgment, self.log_position, rendered)
+        return SavedGraph(self.overlays, self.practices, self.held_beside, self.manifest, self.judgment, self.log_position, rendered, self._head_roots, self.checked)
 
     def keeping_rendered(self, kept: SavedStamps | None) -> SavedGraph:
         """This saved graph as written over a file holding kept, its render stamps: kept as they are when this graph says
@@ -478,7 +498,13 @@ class SavedGraph:
         opened = {name: practice for name, practice in graph.practices.opened.items() if not practices or name in practices}
         saved_files.survey([practice.reading.in_graph for practice in opened.values()])
         beside = [] if files is None else saved_files.folders_beside(graph)
-        return cls(graph.overlays, {name: SavedPractice.from_practice(practice, saved_files) for name, practice in opened.items()}, beside)
+        kept = {name: SavedPractice.from_practice(practice, saved_files) for name, practice in opened.items()}
+        if files is None:
+            # An edge of a practice restored that waits for one not restored yet is the practice's all the same.
+            for name, practice in kept.items():
+                practice.edges.extend(graph.practices.edges_waiting.of(name))
+        checked = files is None and any(node.rules_have_run for practice in opened.values() for node in practice.reading.in_graph.nodes())
+        return cls(graph.overlays, kept, beside, checked=checked)
 
     @classmethod
     def from_document(cls, document: GraphDocument, source: str = "") -> SavedGraph:
@@ -493,7 +519,8 @@ class SavedGraph:
         manifest = GraphManifest.from_record(document["manifest"]) if "manifest" in document else None
         judgment = SavedJudgment.from_record(document["judgment"]) if "judgment" in document else NO_JUDGMENT
         rendered = SavedStamps.from_record(document["rendered"]) if "rendered" in document else None
-        return cls(list(document.get("overlays") or []), kept, list(document.get("held_beside") or []), manifest, judgment, int(document.get("log_position") or 0), rendered)
+        roots = {str(name): str(root or "") for name, root in document["roots"].items()} if isinstance(document.get("roots"), dict) else None
+        return cls(list(document.get("overlays") or []), kept, list(document.get("held_beside") or []), manifest, judgment, int(document.get("log_position") or 0), rendered, roots, bool(document.get("checked")))
 
     @classmethod
     def from_text(cls, text: str, source: str = "") -> SavedGraph:
@@ -558,6 +585,9 @@ class SavedGraph:
             document["judgment"] = self.judgment.record
         if self.log_position:
             document["log_position"] = self.log_position
+        if self.checked:
+            document["checked"] = True
+        document["roots"] = {name: practice.source_root for name, practice in self.practices.items()}
         # Last, so what the file says of itself is read before any practice, and a restore of one practice stops once
         # past it (``SavedGraphRecords.restored_into``).
         document["practices"] = {name: practice.record for name, practice in self.practices.items()}
@@ -595,7 +625,7 @@ class SavedGraph:
         are this graph's too; a save puts them over the older one's (``keeping_rendered``)."""
         kept = dict(older.practices) if older is not None else {}
         kept.update(self.practices)
-        return SavedGraph(self.overlays, kept, manifest=self.manifest, rendered=self.rendered)
+        return SavedGraph(self.overlays, kept, manifest=self.manifest, log_position=self.log_position, rendered=self.rendered, checked=self.checked or (older is not None and older.checked))
 
     def holds(self, practice_roots: dict[str, Path], overlays: list[str]) -> bool:
         """True when this saved graph holds every practice asked for, each read from the same folder, with the same
@@ -607,11 +637,11 @@ class SavedGraph:
         read from another folder, or other overlays; none when it holds them all. Practices it holds besides are fine."""
         reasons = []
         for name, root in practice_roots.items():
-            saved = self.practices.get(name)
+            saved = self.roots.get(name)
             if saved is None:
                 reasons.append(f"the saved graph holds no {name}")
-            elif Path(saved.source_root).resolve() != Path(root).resolve():
-                reasons.append(f"the saved graph read {name} from {Path(saved.source_root).resolve().as_posix()}, not {Path(root).resolve().as_posix()}")
+            elif Path(saved).resolve() != Path(root).resolve():
+                reasons.append(f"the saved graph read {name} from {Path(saved).resolve().as_posix()}, not {Path(root).resolve().as_posix()}")
         if overlay_names(self.overlays) != overlay_names(list(overlays)):
             reasons.append(f"the saved graph applied {_overlays_named(self.overlays)}, not {_overlays_named(list(overlays))}")
         return reasons
@@ -818,7 +848,7 @@ class SavedGraphRecords:
                 raise SavedGraphOutdated(str(self.path), within[0].get("version"))
             key, holder = path[1], within[-1]
             if named is not None and key not in named:
-                if named <= set(begun) and "manifest" in within[0]:
+                if named <= set(begun) and "roots" in within[0]:
                     raise _PastPracticesNamed({**within[0], "practices": dict(within[1])})
                 return _read_past
             if not begun:
@@ -910,6 +940,13 @@ class SavedGraphFile:
         saved = self._parsed(data)
         self._hold(saved, stamp)
         return saved
+
+    @property
+    def is_as_held(self) -> bool:
+        """Whether the file is as this object last read or wrote it, so what it keeps of a practice not read yet is what
+        it kept then."""
+        held = self._held
+        return held is not None and self._stamp() == held.stamp
 
     def restored_into(self, taker: SavedRecordsTaker, practices: Collection[str] | None = None) -> SavedGraph:
         """Hand each record of the saved graph to taker as it is read (*SavedGraphRecords*), of the practices named alone
@@ -1068,7 +1105,7 @@ class SavedGraphFile:
     def _hold(self, saved: SavedGraph, stamp: tuple[int, int] | None) -> None:
         """Keep the practices saved holds, its log position and its render stamps, as the file's, with the file's time
         and size, stamp, as it was read or written."""
-        self._held = None if stamp is None else GraphFileWritten(self.path, stamp, frozenset(saved.practices), saved.log_position)
+        self._held = None if stamp is None else GraphFileWritten(self.path, stamp, frozenset(saved.roots), saved.log_position)
         self._rendered = saved.rendered
 
     def _stamp(self) -> tuple[int, int] | None:

@@ -1654,8 +1654,9 @@ class GraphExplorer:
             # them yet showed a filter of code an empty tree, saying nothing.
             self.reads.list_every_name()
         self.reads.whole_check.look_again()
-        opened = self.practices.opened
         shown = self.practices.shown
+        self.reads.restored(wanted.practices or list(shown))
+        opened = self.practices.opened
         named = [opened[key] for key in wanted.practices if key in opened] if wanted.practices else [practice for key, practice in opened.items() if key in shown]
         level = ExplorerLevel(wanted)
         return [tree for practice in named if (tree := level.opened(practice.reading.in_graph.root)) is not None]
