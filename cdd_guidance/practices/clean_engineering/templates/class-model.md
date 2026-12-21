@@ -18,6 +18,13 @@ format: md
 
 {{Why these types belong together. Invariants that span the cluster.}}
 
+```{{language}}
+{{resource}} = {{owner}}.{{resource}}               # {{reaching it from the object that owns it}}
+{{resource}}.{{read}}                              # {{what this read answers}}
+{{resource}}.{{change}}({{arguments}})               # {{what this change does}}
+```
+<!-- One dot-notation example above every major resource: a class a caller reaches by itself. Show reaching it from its owner, its main reads and each change it makes, with a # comment on what each line answers. Put it above the package's cards instead when several of its classes are reached together. -->
+
 ### **{{ClassName}}** <<{{Stereotypes}}>>
 
 The *{{ClassName}}* is {{what it is for, told from the class: the job a caller hires it for}}. The {{ClassName}} {{how it works at a high level, and which classes it works with: who does what to whom}}.

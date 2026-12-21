@@ -23,7 +23,12 @@ fidelity: modules
     the words from the module they name.
 
   Write human-readable markdown only. Sit the language immediately under the
-  module heading — no blank line — then the Purpose block.
+  module heading — no blank line — then the dot-notation example, then the
+  Purpose block.
+
+  The example walks the module's major resources the way a caller types them:
+  the entry object, its main reads and each change it offers, with a short #
+  comment where a line's answer is not obvious. Keep it current with the seam.
 -->
 
 # {module_path}
@@ -31,6 +36,13 @@ fidelity: modules
 These lines ARE the definition. Identity and purpose. Not a decorator or merge.}
 
 {Another sentence naming the next term a caller uses, and the annotation they type.}
+
+```{language}
+{entry} = {EntryClass}.{how a caller gets it}({arguments})     # {what it answers}
+{entry}.{resource}[{key}].{read}                           # {what it answers}
+{entry}.{resource}[{key}].{collection}.{change}({arguments})  # {what changes}
+for {item} in {entry}.{collection}: ...
+```
 
 - **Purpose:** {the job a caller hires this module for — not how it is wired}
 - **Seam (terms):** {Concept}, {AnotherConcept}, ...
