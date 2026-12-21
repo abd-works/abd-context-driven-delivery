@@ -518,11 +518,6 @@ class EditTurn:
         empty when none does (*WaitedLock* ``held_by``)."""
         return self._lock.held_by
 
-    def give_way(self) -> None:
-        """Wait until each edit waiting now for the turn has taken it, as a synch does between its turns
-        (*GraphSynch*)."""
-        self._lock.give_way()
-
 
 class _AppendsTold:
     """A listener of the changes a thread appends (``ChangeLog.appends_told``), taking each as ``appended_here``'s list

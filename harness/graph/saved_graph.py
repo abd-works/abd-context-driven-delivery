@@ -15,7 +15,6 @@ import threading
 from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING, Any, Callable, NotRequired, Protocol, TypeAlias, TypedDict
 
-from harness.agent_tools.thread_waits import BACKGROUND_RUNS
 from harness.annotations.name import Name
 from harness.graph.edge import Edge, EdgeIndex, EdgeRecord
 from harness.graph.graph_file_written import GraphFileWritten
@@ -296,9 +295,7 @@ class SavedPractice:
     @classmethod
     def from_practice(cls, practice: PracticeGuidance, files: SavedFiles) -> SavedPractice:
         """The practice as the graph that holds it has it now, only its nodes read from files and the edges files
-        keeps, giving way between nodes and edges on a run in the background (``BACKGROUND_RUNS.through``): three
-        sessions' saves made in the server's interpreter at once held board.overview over 2 s after a restart (#217).
-        Its nodes are listed by id, their violations with them, and its edges by parent, kind and the file of their
+        keeps. Its nodes are listed by id, their violations with them, and its edges by parent, kind and the file of their
         child, the children a parent holds from one file in the order it holds them, which a restore keeps, as a class's
         members in the order its file writes them: a refresh reads a file's nodes again at the end, so in the order held
         they moved on every save, and a diff of two saves, the graph's history, showed them all changed (the person,
@@ -309,8 +306,8 @@ class SavedPractice:
             practice.key,
             practice.reading.in_graph.source_root,
             files.kept_root_facts(practice.reading.in_graph),
-            [SavedNode.from_node(node) for node in BACKGROUND_RUNS.through(nodes)],
-            sorted((edge.saved for edge in BACKGROUND_RUNS.through(edges)), key=_in_saved_order({node.node_id: node.source.file for node in nodes})),
+            [SavedNode.from_node(node) for node in nodes],
+            sorted((edge.saved for edge in edges), key=_in_saved_order({node.node_id: node.source.file for node in nodes})),
             [violation for node in nodes for violation in node.violations],
         )
 
@@ -320,8 +317,8 @@ class SavedPractice:
             name,
             str(record.get("source_root") or ""),
             dict(record.get("root_facts") or {}),
-            [SavedNode(item) for item in BACKGROUND_RUNS.through(record.get("nodes") or [])],
-            [Edge.from_record(item) for item in BACKGROUND_RUNS.through(record.get("edges") or [])],
+            [SavedNode(item) for item in record.get("nodes") or []],
+            [Edge.from_record(item) for item in record.get("edges") or []],
             [Violation.from_data(item) for item in record.get("violations") or []],
         )
 
@@ -504,7 +501,7 @@ class SavedGraph:
         answers with, whose rules' violations and candidates it keeps, each under the practice of its node (a node list keeps
         no pattern overlays, so only each practice's own scanners count); empty text holds no practices.
         ``SavedGraphOutdated`` for a saved graph in another shape."""
-        return cls.from_read(JsonPartsRead.of_text(text, _RECORDS_DEPTH, BACKGROUND_RUNS.through) if text and not text.isspace() else None, source)
+        return cls.from_read(JsonPartsRead.of_text(text, _RECORDS_DEPTH) if text and not text.isspace() else None, source)
 
     @classmethod
     def from_read(cls, read: JsonPartsRead | None, source: str = "") -> SavedGraph:
@@ -534,7 +531,7 @@ class SavedGraph:
         there writes the changes it holds first (*UnsavedGraphs*)."""
         UNSAVED_GRAPHS.save_before_reading(path)
         data = path.read_bytes()
-        return cls.from_read(JsonPartsRead.of_bytes(data, _RECORDS_DEPTH, BACKGROUND_RUNS.through) if data and not data.isspace() else None, str(path))
+        return cls.from_read(JsonPartsRead.of_bytes(data, _RECORDS_DEPTH) if data and not data.isspace() else None, str(path))
 
     @classmethod
     def from_violations(cls, violations: list[Violation], overlays: list[str] | None = None) -> SavedGraph:
@@ -741,8 +738,8 @@ class SavedFiles:
         kinds = [kind for kind in in_graph.node_types if not reading.is_on_demand(kind)]
         chosen = self._surveyed.get(id(in_graph))
         if chosen is None or self._some_written_in is not False:
-            return [node for kind in kinds for node in BACKGROUND_RUNS.through(in_graph.nodes(kind)) if self.reads(node) or (not self._edited_only and node.holds_violation_over_all)]
-        return [node for kind in kinds for node in BACKGROUND_RUNS.through(in_graph.nodes(kind)) if id(node) in chosen]
+            return [node for kind in kinds for node in in_graph.nodes(kind) if self.reads(node) or (not self._edited_only and node.holds_violation_over_all)]
+        return [node for kind in kinds for node in in_graph.nodes(kind) if id(node) in chosen]
 
     def keeps(self, edge: Edge[Node]) -> bool:
         """Whether edge joins two nodes read from the files, or one of them to its practice's root, and neither is loaded
@@ -761,7 +758,7 @@ class SavedFiles:
         it of every edge of the graph took about half a second of a one-file check on this repository (card
         2f5349326f11)."""
         if self._named is None:
-            return [edge for edge in BACKGROUND_RUNS.through(index.of()) if self.keeps(edge)]
+            return [edge for edge in index.of() if self.keeps(edge)]
         near = {id(edge): edge for node in nodes if self.reads(node) for edge in (*index.leaving(node), *index.reaching(node))}
         kinds = {kind: place for place, kind in enumerate(index.kinds)}
         return sorted((edge for edge in near.values() if self.keeps(edge)), key=lambda edge: kinds[edge.kind])
@@ -820,7 +817,7 @@ class SavedGraphRecords:
             return getattr(taker, self._TAKEN_BY[path[2]]) if begun[key] else _read_past
 
         with SETTLED_HEAP.paused():
-            document = JsonPartsRead.of_file(self.path, _RECORDS_DEPTH, BACKGROUND_RUNS.through, sinks=sink).document()
+            document = JsonPartsRead.of_file(self.path, _RECORDS_DEPTH, sinks=sink).document()
         if not isinstance(document, dict):
             raise SavedGraphOutdated(str(self.path), type(document).__name__)
         return SavedGraph.from_document(document, str(self.path))
@@ -831,14 +828,12 @@ def _read_past(_record: Any) -> None:
 
 
 def _let_go(document: GraphDocument) -> None:
-    """Let go of the records of a graph document read here, one at a time, giving way between them on a run in the
-    background (``BACKGROUND_RUNS.through``), once the saved graph made from it holds what it keeps of them: a document
-    of 214 MB let go of at once freed its 400 000 edge records in one step that held the interpreter for 100 ms (#210)."""
+    """Let go of the records of a graph document read here, once the saved graph made from it holds what it keeps of
+    them, so the memory they hold is freed before the rest of the restore runs."""
     for practice in (document.get("practices") or {}).values():
         for records in (practice.get("nodes"), practice.get("edges"), practice.get("violations")):
             if isinstance(records, list):
-                for _ in BACKGROUND_RUNS.through(range(len(records))):
-                    records.pop()
+                records.clear()
 
 
 def file_stamp(path: Path) -> tuple[int, int] | None:
@@ -966,7 +961,7 @@ class SavedGraphFile:
         214 MB graph held every call of the cdd server for seconds (#210)."""
         try:
             with SETTLED_HEAP.paused_while_decoding():
-                document = JsonPartsRead.of_bytes(data, _RECORDS_DEPTH, BACKGROUND_RUNS.through).document()
+                document = JsonPartsRead.of_bytes(data, _RECORDS_DEPTH).document()
         except ValueError as unreadable:
             raise SavedGraphUnusable(self.path, GraphRebuilt(f"the saved graph {self.path} cannot be read: {unreadable}")) from unreadable
         if not isinstance(document, dict):
@@ -1012,7 +1007,7 @@ class SavedGraphFile:
         264a2f807953); one whose stamps are not every stamp its graph keeps puts them over the file's (card 24d58cf0409a)."""
         with self._file.held():
             merged = self._merged(saved)
-            JsonParts(merged.document, _RECORDS_DEPTH, BACKGROUND_RUNS.through).swapped_in_at(self.path)
+            JsonParts(merged.document, _RECORDS_DEPTH).swapped_in_at(self.path)
             self._hold(merged, self._stamp())
         return self.path
 

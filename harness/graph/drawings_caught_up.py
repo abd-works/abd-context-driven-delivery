@@ -85,7 +85,6 @@ class DrawingsCaughtUp:
         self._synch.drawn[drawing] = at
         if undone:
             log.drawn_without(undone)
-            self._synch.moved_on()
         for change in shown:
             self._passed_once_drawn(change)
 
@@ -109,7 +108,6 @@ class DrawingsCaughtUp:
             return
         if is_drawn:
             self._graph.changes.wrote(self._written, change.position)
-            self._synch.moved_on()
 
     def _left_to_draw(self, change: NodeChange) -> dict[Path, Path]:
         """The drawings that show what change was made on and were not drawn since it, each with the file it is drawn

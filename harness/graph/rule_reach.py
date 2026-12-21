@@ -452,16 +452,6 @@ class ChangeSoFar:
         # for every kind, as edge_kinds.
         self.joined_kinds = joined_kinds
 
-    def followed_by(self, later: ChangeSoFar) -> ChangeSoFar:
-        """This change and later, made after it, as one change, standing for this change's refresh: an after-edit check
-        reads its files in one build and runs their supplement overlays and rules in the builds after it (*RulesLeft*),
-        and a reading asking what the refresh changed then is asked of both, as one build that read and ran the rules
-        answered it."""
-        edge_kinds = None if self.edge_kinds is None or later.edge_kinds is None else self.edge_kinds | later.edge_kinds
-        joined_kinds = None if self.joined_kinds is None or later.joined_kinds is None else self.joined_kinds | later.joined_kinds
-        return ChangeSoFar([*self.pairs, *later.pairs], self.types | later.types, self.facts | later.facts, edge_kinds, joined_kinds,
-            self.dropped_files | later.dropped_files, refresh=self.refresh)
-
     def reaches(self, types: frozenset[str], facts: frozenset[str], joined_kinds: frozenset[str], edge_fact_kinds: frozenset[str] = frozenset()) -> bool:
         """Whether a node of one of types came or went, one of facts changed, an edge of one of joined_kinds came or went
         between other nodes, or an edge of one of edge_fact_kinds changed at all, its facts included. A reading that

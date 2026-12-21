@@ -552,10 +552,9 @@ with description("a file opened on a graph opened by names for no chat's call") 
 
 
 class StepsHeldForAnEdit:
-    """The steps a check's rules stage takes, each supplement overlay's read and each practice's rules in turn, the
-    first of them held until a call waits for the graph's reads, as the TDD overlay's read over a large graph keeps an
-    edit arriving meanwhile waiting; what ran, in order: each step, named for its overlay or its practice, and the
-    edit."""
+    """The steps a check's rules take, each supplement overlay's read and each practice's rules in turn, the first of
+    them held until a call waits for the graph's reads; what ran, in order: each step, named for its overlay or its
+    practice, and the edit."""
 
     def __init__(self, graph: Graph) -> None:
         self.happened: list[str] = []
@@ -591,9 +590,9 @@ class StepsHeldForAnEdit:
             time.sleep(0.005)
 
 
-# Card 9eb5fa46b8a1, step 13: the check after an edit read its file and ran its rules in one build, holding the graph's
-# reads, so every edit arriving meanwhile waited out the whole check, about 24 s on the server, half of it the TDD
-# overlay. The lead's decision: an edit goes ahead of after-edit checks.
+# The person, 2026-12-20: no give-way. The check after an edit reads its file and runs its rules in one build, holding
+# the graph's reads until it ends, which takes under a second on this repository's graph; an edit arriving meanwhile
+# waits for it.
 with description("an after-edit check on a graph opened by names") as self:
     with context("that runs its rules while an edit waits for the graph"):
         with before.all:
@@ -616,10 +615,8 @@ with description("an after-edit check on a graph opened by names") as self:
         with after.all:
             self.shop.removed()
 
-        # The review of 003d555dc (card 1e84700583e6): the edit lands after the step under way, the TDD overlay's read,
-        # before every step after it.
-        with it("should make the edit before the check runs the rest of its rules"):
-            expect(self.rules.happened[:3]).to(equal(["overlay TddOverlay", "edit", "overlay PerformanceOverlay"]))
+        with it("should make the edit once the check has run all its rules"):
+            expect(self.rules.happened[-1]).to(equal("edit"))
 
         with it("should still run the rules of every node read from the file it checks"):
             expect(self.cart_nodes & self.not_run).to(be_empty)

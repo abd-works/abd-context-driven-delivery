@@ -16,7 +16,6 @@ from dataclasses import dataclass, field
 from typing import Dict, Iterable, List, NamedTuple, Optional, Set, Tuple
 
 from cdd_guidance.practices.clean_engineering.model.diagram.diagram_node import DiagramNode
-from harness.agent_tools.thread_waits import BACKGROUND_RUNS
 from harness.whiteboard import Box
 from cdd_guidance.practices.clean_engineering.model.diagram.geometry import segments_cross
 
@@ -521,11 +520,9 @@ class _ArrowSearch:
 
     def run(self) -> Optional[List[Point]]:
         """The cheapest way from the arrow's begin to its end, searched from the cheapest cell and heading first; none
-        when no way is open. Each step is given way between on a thread running in the background
-        (``BACKGROUND_RUNS.through``), as a drawing written after an edit's answer is, so the calls answered beside it
-        are not held while every arrow a drawing lacked is routed (card 64dc09dd646f)."""
+        when no way is open."""
         frontier, best, expanded = self._frontier, self._best, self._expanded
-        for _ in BACKGROUND_RUNS.through(iter(lambda: bool(frontier), False)):
+        while frontier:
             _estimate, cost, cell, heading = heapq.heappop(frontier)
             here = (cell, heading)
             if cost > best[here] or cost > expanded.get(here, _UNREACHED) - CROSSING_PRICE:

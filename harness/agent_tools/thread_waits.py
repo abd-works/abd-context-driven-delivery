@@ -12,7 +12,7 @@ import sys
 import threading
 import time
 from contextlib import AbstractContextManager, contextmanager
-from typing import Callable, Iterable, Iterator, TypeVar
+from typing import Callable, Iterator
 
 if sys.platform == "win32":
     from ctypes import wintypes
@@ -23,37 +23,13 @@ from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall
 # How often a call waiting for another tells its own caller what it waits on: a client hears nothing else while it
 # waits, and Claude Code gives up on a call it has heard nothing from for five minutes.
 WAIT_REPORT_SECONDS = 10.0
-# How many items a run in the background goes through between two pauses (``BackgroundRuns.through``), and how long it
-# pauses: a few milliseconds of Python, then a millisecond in which every thread waiting for the interpreter, such as a
-# call between two file reads, takes it. Without the pause each such thread waits out the switch interval, 5 ms, after
-# every system call it makes, and a call making 3 000 of them, as board.overview does, took 30 s beside the warm-up of
-# a large saved graph (#207).
-GIVE_WAY_EVERY = 1_000
-GIVE_WAY_SECONDS = 0.001
-# The longest a run in the background goes on between two pauses, whatever the batch: a call that comes back from a
-# system call while the run holds the interpreter waits for it, so the run holds it only a couple of milliseconds.
-GIVE_WAY_AFTER_SECONDS = 0.002
-# A call that began less than this long ago and is running Python, not waiting, goes first: a run in the background waits
-# at its next pause until it ends or is older (#211). Three warm reads restoring large saved graphs at a start stretched
-# board.overview, a fraction of a second of Python, to over 10 s by the clock. A call still running after it, such as
-# one waiting on the very graph the run restores, no longer holds the run back.
-CALLS_GO_FIRST_SECONDS = 1.0
-# A call older than that still running Python is given most of the interpreter: at each pause the run waits this many
-# times as long as it went on since the last, so it runs a tenth of the time beside such a call and still ends, even
-# beside a call that waits for it without saying so. Giving way only in a call's first second let one restore of a saved
-# graph stretch board.overview, a little longer than a second, past 10 s after a restart (#213).
-CALLS_SHARE = 9
 # How long no call may have been answered before a run in the background makes a collection walking the whole heap: no
 # call can come between the objects such a collection walks, and one of the cdd server's 2 to 3 GB of objects holds every
 # chat's call for seconds, so a session's put-off reads settling the heap after a worker's answer held board.overview over
 # 10 s (#219). A call coming in between two calls a chat makes a moment apart waits out no collection.
 QUIET_SECONDS_BEFORE_HEAP_WALK = 2.0
-# How long a run in the background sleeps between two looks at whether a call still goes first.
-CALL_LOOK_SECONDS = 0.005
 # How often a call waiting for a run in the background to end looks whether that run waits its turn behind another.
 TURN_LOOK_SECONDS = 0.05
-
-Item = TypeVar("Item")
 
 # The right Windows asks for to read a thread's times, and how many of the units it counts them in make a second.
 _THREAD_QUERY_LIMITED_INFORMATION = 0x0800
@@ -159,12 +135,10 @@ THREAD_WAITS = ThreadWaits()
 class BackgroundRun:
     """One long run of Python on a thread that answers no call, such as the warm-up that restores the open sessions'
     graphs as the server starts: what it is, its thread, and the seconds it has held that thread running Python
-    (``ThreadWaits.seconds_running``); and whether it gives way only while a call is answered on
-    another thread, rather than to every thread alike (``gives_way_to_calls_alone``)."""
+    (``ThreadWaits.seconds_running``)."""
 
-    def __init__(self, name: str, gives_way_to_calls_alone: bool = False) -> None:
+    def __init__(self, name: str) -> None:
         self.name = name
-        self.gives_way_to_calls_alone = gives_way_to_calls_alone
         self.thread = threading.get_ident()
         self._ran_before = THREAD_WAITS.seconds_running(self.thread)
 
@@ -174,14 +148,10 @@ class BackgroundRun:
 
 
 class BackgroundRuns:
-    """The long runs of Python the process makes in the background, on threads that answer no call. Every thread shares
-    the one interpreter, so such a run slows every call beside it: it gives way to them between batches of what it
-    goes through (``through``), and the server watch names it beside the calls running when it tells a chat its
-    call was slow, since the run, not the call, may be what held the interpreter (#207); at each pause it also waits
-    while a call begun less than a second ago runs Python (#211), and gives most of the interpreter to an older one still
-running Python (#213). Runs that restore a saved graph take turns
-    (``one_at_a_time``). A thread marks its run (``running``); a run inside another is the outer one. The process keeps
-    one (``BACKGROUND_RUNS``)."""
+    """The long runs of Python the process makes in the background, on threads that answer no call. The server watch
+    names each beside the calls running when it tells a chat its call was slow, since the run, not the call, may be
+    what held the interpreter (#207). Runs that restore a saved graph take turns (``one_at_a_time``). A thread marks its
+    run (``running``); a run inside another is the outer one. The process keeps one (``BACKGROUND_RUNS``)."""
 
     def __init__(self) -> None:
         self._guard = threading.Lock()
@@ -193,16 +163,12 @@ running Python (#213). Runs that restore a saved graph take turns
         self._turn_waiters: set[int] = set()
 
     @contextmanager
-    def running(self, name: str, gives_way_to_calls_alone: bool = False) -> Iterator[None]:
-        """Count what this thread does inside as the background run called name. A run that gives way to calls alone
-        pauses only while a call is answered on a thread that is no run in the background, and goes on unpaused beside
-        none: a drawing written after an edit's answer, paused a millisecond in every three beside no call, took twice
-        as long to catch up (card 64dc09dd646f). Other runs pause whatever is beside them, since a thread answering no
-        call, such as a hook's, may be waiting for the interpreter too."""
+    def running(self, name: str) -> Iterator[None]:
+        """Count what this thread does inside as the background run called name."""
         thread = threading.get_ident()
         with self._guard:
             if thread not in self._runs:
-                self._runs[thread] = BackgroundRun(name, gives_way_to_calls_alone)
+                self._runs[thread] = BackgroundRun(name)
             self._depth[thread] = self._depth.get(thread, 0) + 1
         try:
             yield
@@ -211,14 +177,6 @@ running Python (#213). Runs that restore a saved graph take turns
                 self._depth[thread] -= 1
                 if not self._depth[thread]:
                     del self._depth[thread], self._runs[thread]
-
-    def through(self, items: Iterable[Item]) -> Iterable[Item]:
-        """items, given way between on a thread running in the background: after every ``GIVE_WAY_EVERY`` of them the
-        thread sleeps ``GIVE_WAY_SECONDS``, so the calls waiting for the interpreter run meanwhile. On any other thread,
-        such as one answering a call or an edit, items as they are, never paused."""
-        if threading.get_ident() not in self._runs:
-            return items
-        return self._given_way(items)
 
     @contextmanager
     def one_at_a_time(self) -> Iterator[None]:
@@ -254,28 +212,6 @@ running Python (#213). Runs that restore a saved graph take turns
         with self._guard:
             return run.ident in self._turn_waiters
 
-    def _given_way(self, items: Iterable[Item]) -> Iterator[Item]:
-        with self._guard:
-            calls_alone = self._runs[threading.get_ident()].gives_way_to_calls_alone
-        since = time.perf_counter()
-        for index, item in enumerate(items, start=1):
-            yield item
-            went_on = time.perf_counter() - since
-            if not index % GIVE_WAY_EVERY or went_on >= GIVE_WAY_AFTER_SECONDS:
-                if not calls_alone or self._calls_answered():
-                    self._give_way(went_on)
-                since = time.perf_counter()
-
-    def _give_way(self, went_on: float = 0.0) -> None:
-        """Sleep ``GIVE_WAY_SECONDS``, then for as long as a call goes first (``_calls_go_first``), then, while an older
-        call runs Python, ``CALLS_SHARE`` times as long as the run went on, went_on seconds, since its last pause."""
-        with THREAD_WAITS.waiting():
-            time.sleep(GIVE_WAY_SECONDS)
-            while self._calls_go_first():
-                time.sleep(CALL_LOOK_SECONDS)
-            if self._calls_running():
-                time.sleep(went_on * CALLS_SHARE)
-
     def may_walk_heap(self, quiet_seconds: float | None = None) -> bool:
         """Whether a collection walking the whole heap may be made now (*SettledHeap*), which holds the interpreter in one
         piece no call can come between, on whatever thread it is made: only at a quiet moment, no call answered now on
@@ -299,19 +235,6 @@ running Python (#213). Runs that restore a saved graph take turns
         with self._guard:
             background = set(self._runs)
         return any(thread not in background for thread in CALLS_BEING_ANSWERED.threads_answering)
-
-    def _calls_go_first(self) -> bool:
-        """Whether a call on another thread, begun less than ``CALLS_GO_FIRST_SECONDS`` ago, is running Python now."""
-        return self._calls_running(CALLS_GO_FIRST_SECONDS)
-
-    def _calls_running(self, under: float | None = None) -> bool:
-        """Whether a call on another thread, begun less than under seconds ago when under is given, is running Python
-        now: a thread waiting, on a worker process or a lock, or one that is itself a run in the background, is not."""
-        now = time.monotonic()
-        with self._guard:
-            background = set(self._runs)
-        return any((under is None or now - began < under) and thread not in background and not THREAD_WAITS.is_waiting(thread)
-                   for thread, began in CALLS_BEING_ANSWERED.threads_answering.items())
 
     @property
     def now(self) -> list[BackgroundRun]:
@@ -508,9 +431,7 @@ class WaitedLock:
 
     def waiting_in_line(self) -> AbstractContextManager[None]:
         """Name this thread among the threads waiting to take the lock while inside, though it only tries for the lock
-        (``take_if_free``, ``take_within``) between other work: a holder running in the background gives way to it as
-        to any call waiting (``GraphReads.give_way``). The Story UI's poll, which only tried, was never named, so the
-        read of every file held the graph's reads from it for minutes and every poll was refused (card 9b39e3b56078)."""
+        (``take_if_free``, ``take_within``) between other work, so the server watch names it among the calls waiting."""
         return self._waiters.waiting(lambda: self.held_by)
 
     @property
@@ -609,14 +530,3 @@ class WaitedLock:
             return True
         self._lock.release()
         return False
-
-    def give_way(self) -> None:
-        """Wait until each thread waiting now to take the lock has taken it, as a thread that lets go of the lock and
-        means to take it again at once does: a lock let go of and taken again goes to the thread running, and the
-        threads waiting would wait on. Called by a thread that does not hold the lock."""
-        waiting = self.waiters
-        if not waiting:
-            return
-        with THREAD_WAITS.waiting():
-            while waiting & self.waiters:
-                time.sleep(GIVE_WAY_SECONDS)

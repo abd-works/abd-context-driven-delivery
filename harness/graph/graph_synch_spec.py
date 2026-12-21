@@ -485,7 +485,6 @@ with description("graph.synch over many changes of its change log"):
     with context("that an edit waits for while it writes"):
         with before.all:
             self.graph = _HeldGraph(self.folder / "waited")
-            self.graph.synch_turn_seconds = 0
             self.node = self.graph.node = _EditedMeanwhileNode(self.graph.changes)
             for at in range(1, 5):
                 self.graph.changes.append(_removal(_GoneNode, at))
@@ -493,8 +492,10 @@ with description("graph.synch over many changes of its change log"):
             self.graph.synch(ToolCall())
             self.node.edit.join()
 
-        with it("should let the edit be made before its last change is written"):
-            expect(self.node.made.index("the edit")).to(equal(1))
+        # The person, 2026-12-20: no lock-yielding. A synch writes every change waiting in one hold of the turn, and an
+        # edit waiting for the turn is made once it ends.
+        with it("should make the edit once every change is written"):
+            expect(self.node.made.index("the edit")).to(equal(4))
 
         with it("should write the changes in the order made"):
             expect([made for made in self.node.made if made != "the edit"]).to(equal([1, 2, 3, 4]))

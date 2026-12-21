@@ -11,11 +11,10 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from expects import be_false, be_true, contain, equal, expect, have_len, raise_error
+from expects import be_false, contain, equal, expect, have_len, raise_error
 from mamba import after, before, context, description, it
 
 from harness.agent_tools.chat_pointer import ChatPointer
-from harness.agent_tools.thread_waits import BACKGROUND_RUNS, WaitedLock
 from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall, ToolRequest
 from harness.graph.change_log import ChangeLog
 from harness.graph.graph_reads import GraphReads
@@ -65,8 +64,6 @@ class _EditsOfAGraph:
         self.done: list[str] = []
         self.rendering = threading.Event()
         self.rendered = threading.Event()
-        # Whether the thread rendering slowly was a run in the background that gives way to calls alone, as it rendered.
-        self.gave_way_to_calls_alone: bool | None = None
 
     def answered(self, edit: str, drawn_slowly: bool = False) -> None:
         """Answer edit, leaving its drawing to be drawn after its answer."""
@@ -80,7 +77,6 @@ class _EditsOfAGraph:
         """Draw edit's drawing, rendering it with the graph let go, until told it rendered when drawn slowly."""
         with _holding(self.graph), WritesAfterAnswer.graph_let_go(self.graph):
             if slowly:
-                self.gave_way_to_calls_alone = any(run.thread == threading.get_ident() and run.gives_way_to_calls_alone for run in BACKGROUND_RUNS.now)
                 self.rendering.set()
                 self.rendered.wait(_WAIT_SECONDS)
         self.done.append(f"{edit} drawn")
@@ -112,11 +108,6 @@ with description("the drawings of node edits drawn after each edit's answer") as
         with it("should make the next edit before the drawing is written"):
             expect(self.before_drawn).to(equal(["second made"]))
 
-        # Card 64dc09dd646f: a class diagram's render held the interpreter, and an edit answered beside it waited for it
-        # after each system call: 1.9 s rather than 0.07 s.
-        with it("should render as a run in the background that gives way to the calls answered beside it"):
-            expect(self.edits.gave_way_to_calls_alone).to(be_true)
-
         with it("should write the drawing once it rendered"):
             self.edits.rendered.set()
             self.edits.writes.write_waiting()
@@ -144,19 +135,6 @@ with description("the drawings of node edits drawn after each edit's answer") as
 
         with it("should wait for the call to be answered, then make the write"):
             expect([self.written_meanwhile, self.written.wait(_WAIT_SECONDS)]).to(equal([False, True]))
-
-    # Card 4a59321f0013: the drawing after a story's rename held the Change Log's turn 6 s on the dev lane, and the rename
-    # that named it back, asked for at once, waited behind it.
-    with context("with the next edit asked for just after an edit's answer"):
-        with before.each:
-            with CALLS_BEING_ANSWERED.answering(ToolCall()):
-                self.edits.answered("first")
-            with CALLS_BEING_ANSWERED.answering(ToolCall()):
-                self.edits.edited_meanwhile("second", looked_up_for=_STARTED_AT_ONCE_SECONDS)
-            self.edits.writes.write_waiting()
-
-        with it("should make the next edit before the drawing is written"):
-            expect(self.edits.done).to(equal(["second made", "first drawn"]))
 
     # Card 9b99bbcde8f2: what a drawing written after an edit's answer said went to the chat the checkout was assigned to.
     with context("asked for by a chat's edit"):

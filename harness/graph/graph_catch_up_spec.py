@@ -5,8 +5,6 @@ files behind, since a swapped-out server never saved it, and every restart and e
 
 import json
 import shutil
-import threading
-import time
 from pathlib import Path
 from unittest.mock import patch
 
@@ -25,8 +23,6 @@ _KEPT = [f"shop/{name}.py" for name in ("cart", "till", "shelf", "stock", "price
 _CHANGED = "shop/basket.py"
 # A file kept as saved that changes while the graph reads it.
 _TILL = "shop/till.py"
-# How long a thread waits for another to get where an example needs it.
-_SETTLE_SECONDS = 0.05
 
 
 def _class_file(folder: Path, path: str, total: int = 1) -> None:
@@ -71,50 +67,6 @@ def _reopened(folder: Path) -> Graph:
     return graph
 
 
-def _given_way_while(graph: Graph, waiting) -> list[str]:
-    """What happened, in order, when a read run in the background gave way, holding the graph's reads, while waiting
-    waited on a thread of its own for the reads: waiting takes them and notes it, then the background read notes it
-    has them back."""
-    happened: list[str] = []
-    reads = graph.reads
-
-    def background() -> None:
-        changing = reads.changing
-        with reads.in_background(), changing:
-            started.set()
-            while not reads.changing.waiters:
-                time.sleep(_SETTLE_SECONDS / 10)
-            reads.give_way()
-            happened.append("background read has the reads")
-
-    started = threading.Event()
-    runs = threading.Thread(target=background)
-    runs.start()
-    started.wait(1)
-    waits = threading.Thread(target=waiting, args=(happened,))
-    waits.start()
-    runs.join(1)
-    waits.join(1)
-    return happened
-
-
-def _call_takes_the_reads(graph: Graph):
-    def call(happened: list[str]) -> None:
-        changing = graph.reads.changing
-        with changing:
-            happened.append("call has the reads")
-    return call
-
-
-def _background_takes_the_reads(graph: Graph):
-    def other(happened: list[str]) -> None:
-        reads = graph.reads
-        changing = reads.changing
-        with reads.in_background(), changing:
-            happened.append("other background read has the reads")
-    return other
-
-
 class _ReadStopped(RuntimeError):
     """The read under way stopped part way, after the graph was saved."""
 
@@ -135,34 +87,6 @@ def _saved_while_refreshing(graph: Graph, file: Path) -> str:
         except _ReadStopped:
             pass
     return saved[0]
-
-
-with description("a read of a graph run in the background, such as the links an edit's read left made after it answers"):
-
-    with before.each:
-        self.graph = _graph()
-
-    with context("that a call waits for the graph's reads"):
-
-        with it("should let the reads go until the call has taken them"):
-            expect(_given_way_while(self.graph, _call_takes_the_reads(self.graph))).to(equal(["call has the reads", "background read has the reads"]))
-
-    with context("while only another read run in the background waits for the reads"):
-
-        with it("should keep the reads, since two of them giving way to each other would take turns for ever"):
-            expect(_given_way_while(self.graph, _background_takes_the_reads(self.graph))).to(equal(["background read has the reads", "other background read has the reads"]))
-
-    with context("on a thread not run in the background"):
-
-        with it("should never have to give way"):
-            changing = self.graph.reads.changing
-            holder = threading.Thread(target=lambda: changing.__enter__() and time.sleep(_SETTLE_SECONDS) or changing.__exit__(None, None, None))
-            with changing:
-                holder.start()
-                time.sleep(_SETTLE_SECONDS / 5)
-                must = self.graph.reads.must_give_way
-            holder.join()
-            expect(must).to(equal(False))
 
 
 with description("a graph caught up after a restart, saved once the catch-up is read"):

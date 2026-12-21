@@ -106,7 +106,7 @@ class _Lock:
         self.held_elsewhere = False
         self.given_in_line = False
         # A read in the background, as the read of every file (EveryFileRead), holds the lock for minutes and lets it go
-        # only while a call is named as waiting for it (GraphReads.give_way).
+        # only while a call is named as waiting for it.
         self.gives_way_to_waiters = False
         self.waiting_now = 0
         self.held_here = 0
@@ -362,7 +362,7 @@ with description("the story map the Story UI polls"):
             expect(lambda: self.shown_maps.shown_for(self.graph.session, self.maps)).to(raise_error(StoryMapCatchingUp))
 
     # 2026-12-18 from 06:50: the read of every file (EveryFileRead) held the graph's reads for minutes, letting them go
-    # only to a call named as waiting for them (GraphReads.give_way); the poll, which only tried, never was, so every
+    # only to a call named as waiting for them; the poll, which only tried, never was, so every
     # poll of graph-fixes and main was refused after 30 s and the Story UI showed no map (card 9b39e3b56078).
     with context("polled again after the nodes changed, while a read of every file in the background holds the reads for minutes"):
         with before.all:

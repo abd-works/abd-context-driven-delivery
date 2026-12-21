@@ -19,7 +19,6 @@ from harness.agent_tools import agent_tool, agent_toolset
 from harness.annotations.annotation import hosted_only
 from harness.annotations.name import Name
 from harness.agent_tools.progress import report_progress
-from harness.agent_tools.thread_waits import BACKGROUND_RUNS
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
 from harness.installation.data_class import SourceFile, attribute_data, data_field, language_adapter
 from harness.installation.files import command, skill
@@ -49,7 +48,7 @@ from harness.graph.graph_build import GraphBuild
 import harness.graph.graph_app  # noqa: F401 - registers the Graph app with App, so the server health report lists it
 from harness.graph.graph_practices import GraphPractices
 from harness.graph.graph_reads import FILES_OPENED_AT_ONCE, GraphLetGo, GraphReads
-from harness.graph.graph_synch import SYNCH_TURN_SECONDS, GraphSynch
+from harness.graph.graph_synch import GraphSynch
 from harness.graph.node_filter import Filter, FilterChoices, FilterRequest
 from harness.graph.unchecked_files import UncheckedFiles
 from harness.graph.violation_correction import ViolationCorrections
@@ -2619,8 +2618,10 @@ class PracticeRuleRun:
         both = {check.slug for check in run if check.checks_each_node}
         self._check_each_node(context, reached, both | everywhere)
         self._judged_against.update(judged_against)
-        # Marked run only once they ran: a rule that fails leaves them not yet run for the next check to run.
-        not_run.run_for(set(not_run_nodes), not_run_checks)
+        # Marked run only once they ran: a rule that fails leaves them not yet run for the next check to run. After an
+        # edit, a check over the whole practice its change reached ran too, though the batch does not name it.
+        ran_read = {check.slug for check in run} & not_run.checks if reach is not None and rules_batch.runs_read else set()
+        not_run.run_for(set(not_run_nodes), not_run_checks | ran_read)
 
     def run_rules_not_yet_run(self, rules_batch: RulesBatchNotYetRun) -> None:
         """Leave not yet run what a check left not yet run (``check``): what runs run of it."""
@@ -2633,13 +2634,9 @@ class PracticeRuleRun:
 
     def _not_run_by(self, not_run: RulesNotRun, rules_batch: RulesBatchNotYetRun) -> tuple[frozenset[str], frozenset[str]]:
         """The checks over the whole practice and the nodes not yet run (not yet run) that runs runs in this practice: for a check
-        after an edit, the not yet run nodes read from the files the graph's refresh names, with, in its rules stage, what
-        its read left not run of this practice (*RulesLeft*)."""
+        after an edit, the not yet run nodes read from the files the graph's refresh names."""
         if rules_batch.runs_read:
-            read = self._not_run_read_from(not_run, list(self._part.graph.scope.named or []))
-            if rules_batch.practice != self._part.practice.key:
-                return frozenset(), read
-            return rules_batch.checks & not_run.checks, read | (rules_batch.nodes & not_run.nodes)
+            return frozenset(), self._not_run_read_from(not_run, list(self._part.graph.scope.named or []))
         return rules_batch.not_run_in(self._part.practice.key, not_run)
 
     def _not_run_read_from(self, not_run: RulesNotRun, files: list[Path]) -> frozenset[str]:
@@ -2657,7 +2654,7 @@ class PracticeRuleRun:
     def keep_rules_not_run(self, reach: RuleReach) -> tuple[frozenset[str], frozenset[str]]:
         """After a refresh that ran no rules, keep what its change reached for the next run of the rules (*RulesNotRun*):
         each check over the whole practice that reads what it changed, and each node it reached; answer them, the slugs
-        of the checks and the ids of the nodes, as the rules stage of an after-edit check runs them (*RulesLeft*). The
+        of the checks and the ids of the nodes. The
         nodes it read again take what every other such check found on the nodes they replace, at the lines they moved
         to, as a refresh that runs the rules gives them, since those checks would find it again."""
         practice = self._part.practice
@@ -2808,13 +2805,11 @@ class PracticeRestore:
         if saved.source_root:
             part.source_root_path = Path(saved.source_root)
         part.root.data.update(saved.root_facts)
-        # Counted as one change to the graph, not two for each node: a restore holds a hundred thousand (card
-        # 2f5349326f11). Counted after the last too, since a call the restore gives way to may read what it held so far.
-        part.graph.build.changed()
-        part.graph.paths.held()
-        for kept in BACKGROUND_RUNS.through(saved.nodes):
+        for kept in saved.nodes:
             if not part.holds(kept.node_id):
                 self._take(kept, counted=False)
+        # Counted as one change to the graph, not two for each node: a restore holds a hundred thousand (card
+        # 2f5349326f11).
         part.graph.build.changed()
         part.graph.paths.held()
 
@@ -2852,13 +2847,12 @@ class PracticeRestore:
     def links(self, saved: SavedPractice) -> None:
         """Record each edge saved keeps between nodes the graph holds, as it was saved and no other way: a practice that
         links its nodes to another's records the edge back itself when it wants one, so the graph holds exactly the edges
-        the build that saved them held. Then give each node its saved violations in place of those it held. A run in the
-        background, such as the server's warm-up, gives way to the calls beside it as it goes (``BACKGROUND_RUNS``)."""
+        the build that saved them held. Then give each node its saved violations in place of those it held."""
         graph = self._part.graph
         held = graph.practices.node_finder()
-        ends = [(kept.type, parent, child, kept.facts) for kept in BACKGROUND_RUNS.through(saved.edges) if (parent := held(kept.parent)) is not None and (child := held(kept.child)) is not None]
+        ends = [(kept.type, parent, child, kept.facts) for kept in saved.edges if (parent := held(kept.parent)) is not None and (child := held(kept.child)) is not None]
         graph.edges.record_all(ends)
-        for node_id, hits in BACKGROUND_RUNS.through(saved.violations_by_node.items()):
+        for node_id, hits in saved.violations_by_node.items():
             node = held(node_id)
             if node is not None:
                 node.forget_rules()
@@ -3073,8 +3067,6 @@ class Graph(GraphExplorer):
         self.render_stamps = RenderStamps(self._written_as_is, kept_in=lambda: self.kept_in, put_back=lambda put_back: self.failures_told.places_put_back(put_back), kept_by_hand=lambda kept: self.failures_told.kept_by_hand(kept))
         # Held while a synch writes the changes the formats are behind on (``synch``), so two never write one change.
         self._synching = threading.Lock()
-        # How long a synch writes before it lets the edits waiting for its turn be made (*GraphSynch*).
-        self.synch_turn_seconds = SYNCH_TURN_SECONDS
         # Whether an edit made now puts off building its tool's answer, as each edit of a batch but the last does
         # (NodeBatch), since its answer is not sent and a node tool answers its whole model.
         self.answers_put_off = False
@@ -3207,7 +3199,7 @@ class Graph(GraphExplorer):
         call = call or CALLS_BEING_ANSWERED.current or ToolCall()
         # A file changed by hand is read again for a change only while a call is answered, which a script's synch is not.
         with CALLS_BEING_ANSWERED.answering(call):
-            return GraphSynch(self, call, self.synch_turn_seconds).answered()
+            return GraphSynch(self, call, False).answered()
 
     @long_call
     @mcp
@@ -3223,9 +3215,9 @@ class Graph(GraphExplorer):
             discarded = ChangeDiscarded(self, position)
             if not format:
                 discarded.whole(call)
-                return GraphSynch(self, call, None).formats_synched
+                return GraphSynch(self, call, True).formats_synched
             let_go = discarded.in_format(format)
-        return GraphSynch(self, call, None).formats_synched.letting_go(let_go.stopped_waiting, let_go.written_by_synch)
+        return GraphSynch(self, call, True).formats_synched.letting_go(let_go.stopped_waiting, let_go.written_by_synch)
 
     def synched_in_turn(self, synch: GraphSynch) -> bool:
         """Write the changes each active format has not written, as ``synch`` says, for one turn of synch, its passes
@@ -3233,7 +3225,6 @@ class Graph(GraphExplorer):
         turn ends, never a line and a flush for every change passed (GitHub #201). A change whose write failed is
         not tried again by the synch's later passes, so its failure is told once.
         Whether nothing is left to write."""
-        synch.turn_begun()
         caught_up = None
         with edit_whole(self) as edit, synch.files_noted(edit), self.changes.passes_held(lambda passed, position: None):
             # A fidelity's format waits on another's that writes the same files and is behind on an earlier change, so
@@ -3244,8 +3235,6 @@ class Graph(GraphExplorer):
                     taken = self._synched(each, synch)
                     synch.took(each, taken)
                     caught_up += taken
-                if synch.is_turn_over:
-                    return False
         return True
 
     def renames_left(self) -> list[tuple[type[PersistentNode], list[NodeChange], str]]:
@@ -3319,7 +3308,7 @@ class Graph(GraphExplorer):
             self.replaying_log = True
             try:
                 # Each change is replayed in the project the graph was read from, whose open session keeps it.
-                synch = GraphSynch(self, ToolCall({}, self.scope.folder), None, leaves_drawings=CALLS_BEING_ANSWERED.current is not None)
+                synch = GraphSynch(self, ToolCall({}, self.scope.folder), True, leaves_drawings=CALLS_BEING_ANSWERED.current is not None)
                 self.synched_in_turn(synch)
                 self._drawings_left_after_answer(synch)
                 return synch.formats_synched
@@ -3335,7 +3324,7 @@ class Graph(GraphExplorer):
         made between two of them, and beside one while it renders (*DrawingsCaughtUp*). Nothing for a replay that left
         none."""
         if synch.leaves_drawings:
-            drawing = GraphSynch(self, synch.call, None)
+            drawing = GraphSynch(self, synch.call, True)
             behind = [each for each in self.active_fidelity_formats if each not in synch.formats and self.changes.behind(each)]
             WRITES_AFTER_ANSWER.of(self.changes).add_drawings_behind([partial(self._drawing_caught_up, DrawingsCaughtUp(self, each, drawing), each) for each in behind])
 
@@ -3355,13 +3344,11 @@ class Graph(GraphExplorer):
         behind = self.changes.waiting_for(written)
         if written.format in DRAWN_FORMATS:
             drawings = DrawingsCaughtUp(self, written, synch)
-            while not synch.is_turn_over and drawings.draw_next():
+            while drawings.draw_next():
                 pass
             return len(behind) - len(self.changes.waiting_for(written))
         held = FilesHeldBack(self.changes, written, lambda: self.practices.named(written.practice).reading.in_graph)
         for change in self._left_unwritten_where_shared(written, behind):
-            if synch.is_turn_over:
-                break
             if (written.key, change.position) in synch.failed or held.holds(change):
                 held.leave(change)
                 continue
@@ -3370,7 +3357,6 @@ class Graph(GraphExplorer):
                 is_written = self._synched_change(written, change, synch)
             if is_written:
                 held.written(change)
-                synch.moved_on()
             else:
                 held.leave(change)
         return len(behind) - len(self.changes.waiting_for(written))
@@ -3414,7 +3400,7 @@ class Graph(GraphExplorer):
         # The persistent node is a model node, whose module imports this one.
         from harness.graph.persistent_node import DRAWN_FORMATS
 
-        synch = GraphSynch(self, call, None)
+        synch = GraphSynch(self, call, True)
         # A format whose files another fidelity's take in passes a change that one holds (``_left_unwritten_where_shared``),
         # so it comes after the formats that write their files alone.
         formats = sorted((each for each in self.active_fidelity_formats if each.format not in DRAWN_FORMATS and each.writes(change)), key=lambda each: bool(self._writing_its_files(each)))

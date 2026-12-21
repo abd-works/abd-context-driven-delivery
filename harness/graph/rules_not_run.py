@@ -7,7 +7,6 @@ from typing import TYPE_CHECKING, TypedDict
 
 if TYPE_CHECKING:
     from harness.graph.graph import Node
-    from harness.graph.rule_reach import ChangeSoFar
 
 # The fact on a practice's root that keeps what its rules have not yet run, so the graph's saved file keeps it.
 RULES_NOT_RUN_FACT = "rules_not_run"
@@ -135,8 +134,7 @@ class BatchSizes:
 class RulesBatchNotYetRun:
     """What one run of the rules runs of what they have not yet run (*RulesNotRun*): every rule not yet run (``EVERY``), as a refresh that starts
     from the whole graph runs them; the node rules of the nodes read from the files the run reads (``READ``), as a check after
-    an edit and a start's warm of the graph run them, with, for the rules stage of a check after an edit, the checks and
-    nodes of one practice its read left not run (*RulesLeft*); or one batch a catch-up runs in the background (``from_rules_not_run``): the node
+    an edit and a start's warm of the graph run them; or one batch a catch-up runs in the background (``from_rules_not_run``): the node
     rules of some not yet run nodes of one practice, or one of its not yet run checks over the whole practice, and with either every
     rule the practice has not yet run by name that checks no whole practice, such as a node rule, which runs nothing as a batch of
     its own (card 8df196c59ccd). A catch-up that ran everything in one run held the graph's build for a minute, and
@@ -207,55 +205,5 @@ class RulesBatchNotYetRun:
 
 
 EVERY_RULE_NOT_YET_RUN = RulesBatchNotYetRun("every")
-
-
-class RulesLeft:
-    """What the read of an after-edit check left not run, by practice key, and how far the rules stage that runs it has
-    gone (``BuildStep.RULES``): the check reads its files with no rule run, holding the graph's reads only for that read,
-    then runs their rules a step at a time, each supplement overlay a step and each practice's rules a step, so a call
-    waiting for the graph's reads goes ahead of the steps left (*GraphReads* ``refreshed``). Before, the read and the rules
-    were one build, and every edit arriving meanwhile waited out the whole check, about 24 s on the cdd server, half of it
-    the TDD overlay (card 9eb5fa46b8a1). What a practice's read left is each check over the whole practice its change
-    reached and each node it reached (``PracticeRuleRun.keep_rules_not_run``), which the refresh would have run had it run
-    the rules."""
-
-    def __init__(self) -> None:
-        self._left: dict[str, tuple[frozenset[str], frozenset[str]]] = {}
-        # What the read, and each build of the stage so far, changed in each practice, by its key (``changed_in``).
-        self._changed: dict[str, ChangeSoFar] = {}
-        # The supplement overlays the stage has read, in the order the graph applies them.
-        self.overlays_read = 0
-        self._ran: set[str] = set()
-        # Whether every step of the stage is taken.
-        self.finished = False
-
-    def add(self, practice: str, checks: frozenset[str], nodes: frozenset[str]) -> None:
-        """A read left the checks over the whole practice and the node rules of nodes of practice, by its key, not run."""
-        held_checks, held_nodes = self._left.get(practice, (frozenset(), frozenset()))
-        self._left[practice] = (held_checks | checks, held_nodes | nodes)
-
-    def changed(self, practice: str, change: ChangeSoFar) -> None:
-        """A build of the read or of the stage changed change in practice, by its key, after what the builds before it
-        changed there."""
-        held = self._changed.get(practice)
-        self._changed[practice] = change if held is None else held.followed_by(change)
-
-    def changed_in(self, practice: str) -> ChangeSoFar | None:
-        """What the read and the builds of the stage so far changed in practice, by its key, as one change: a supplement
-        overlay the stage reads asks it as it would of the one build that read the files and ran their rules, so it
-        works out again what the read changed; none when they changed nothing there that was kept."""
-        return self._changed.get(practice)
-
-    def batch_of(self, practice: str) -> RulesBatchNotYetRun:
-        """What the stage runs of practice's rules not yet run: what the read left of it, with the node rules not yet run of
-        every node read from the files the graph's refresh names."""
-        checks, nodes = self._left.get(practice, (frozenset(), frozenset()))
-        return RulesBatchNotYetRun("read", practice, nodes, checks)
-
-    def has_run(self, practice: str) -> bool:
-        """Whether the stage has run practice's rules."""
-        return practice in self._ran
-
-    def ran(self, practice: str) -> None:
-        """The stage has run practice's rules."""
-        self._ran.add(practice)
+# The node rules of the nodes read from the files a run reads, as a check after an edit and a start's warm of the graph run.
+RULES_OF_FILES_READ = RulesBatchNotYetRun("read")

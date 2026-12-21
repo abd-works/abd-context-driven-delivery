@@ -9,7 +9,6 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Callable
 
 from harness.agent_tools.progress import report_progress
-from harness.agent_tools.thread_waits import BACKGROUND_RUNS
 from harness.graph.edge import EdgeFacts, EdgeRecord, EdgeType
 from harness.graph.location import Location
 from harness.graph.violation import Violation, ViolationData
@@ -169,12 +168,10 @@ class RecordsRestored:
     def finished(self) -> None:
         """Record every edge that waited whose ends are both made now, in the order read, leaving out one whose end the
         file keeps no node of, as a restore always has; then give each node its saved violations in place of those it
-        held. A run in the background, as the read of the rest of a graph, gives way
-        between them (``BACKGROUND_RUNS``), as it does between the records it reads: done in one go, they held every
-        call beside the take for a tenth of a second on a graph of a few thousand classes, more on a larger one (#228)."""
+        held."""
         self._record_joined()
         found = self._found
-        waited = [(edge_type, parent, child, facts) for edge_type, parent_or_id, child_or_id, facts in BACKGROUND_RUNS.through(self._waiting)
+        waited = [(edge_type, parent, child, facts) for edge_type, parent_or_id, child_or_id, facts in self._waiting
                   if (parent := parent_or_id if not isinstance(parent_or_id, str) else found(parent_or_id)) is not None
                   and (child := child_or_id if not isinstance(child_or_id, str) else found(child_or_id)) is not None]
         self._waiting, self._waiting_groups = [], set()
@@ -190,10 +187,10 @@ class RecordsRestored:
     def _restore_violations(self) -> None:
         """Give each node the violations kept on it, in place of those it held, in the order the file keeps them."""
         by_node: dict[str, list[Violation]] = {}
-        for violation in BACKGROUND_RUNS.through(self._violations):
+        for violation in self._violations:
             by_node.setdefault(violation.node_id, []).append(violation)
         self._violations = []
-        for node_id, hits in BACKGROUND_RUNS.through(by_node.items()):
+        for node_id, hits in by_node.items():
             node = self._found(node_id)
             if node is None:
                 continue

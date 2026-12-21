@@ -6,7 +6,7 @@ import shutil
 import time
 from pathlib import Path
 
-from expects import be_above, be_below, equal, expect, raise_error
+from expects import be_below, equal, expect, raise_error
 from mamba import after, before, context, description, it
 
 from harness.graph import json_parts
@@ -113,12 +113,6 @@ with description("a JSON document written a part at a time"):
 
         with it("should write far less than the whole text at once"):
             expect(max(self.writes.lengths) * 50).to(be_below(self.whole))
-
-        # #217: the cdd server's own save of a 223 MB graph was one json.dumps, which held every call for seconds.
-        with it("should go through the given way after each part, so a run in the background can give way"):
-            turns = []
-            JsonParts(self.document, 4, lambda items: (turns.append(item) or item for item in items)).written_to(_Writes())
-            expect(len(turns)).to(be_above(400))
 
     with context("swapped in over a file another holder reads"):
         with before.each:
@@ -239,11 +233,6 @@ with description("a JSON document read a part at a time"):
             JsonPartsRead.of_text(self.text, 4).document()
             longest_node = max(len(json.dumps(node, separators=_SEPARATORS)) for node in self.document["practices"]["stories"]["nodes"])
             expect(max(self.decoder.lengths)).to(equal(longest_node))
-
-        with it("should go through the given way after each part, so a run in the background can give way"):
-            turns = []
-            JsonPartsRead.of_text(self.text, 4, lambda items: (turns.append(item) or item for item in items)).document()
-            expect(len(turns)).to(be_above(400))
 
     with context("that cannot be read"):
         with it("should refuse a part that is not JSON"):

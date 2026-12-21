@@ -3,7 +3,6 @@ made in turns short enough that the edits of other calls go between them."""
 
 from __future__ import annotations
 
-import time
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
@@ -22,20 +21,15 @@ if TYPE_CHECKING:
     from harness.graph.edit_in_log import EditInLog
     from harness.graph.graph import Graph
 
-# How long graph.synch writes in one turn before an edit waiting for the turn is made: half the second a single edit has,
-# so an edit that waits for a synch still answers within it.
-SYNCH_TURN_SECONDS = 0.5
-
-
 class GraphSynch:
-    """One ``graph.synch``: what it has written so far, the changes whose write failed in it, and how long it writes
-    before it lets the edits waiting be made (turn_seconds; none for the replay as a graph loads, made in one turn and
-    reading no file again, which leaves the drawings for after the call's answer with leaves_drawings). Each file it needs is read again before it takes the turn edits take (``ChangeLog.taking_turns``),
-    and never while it has it: a synch that read while it held the turn kept every edit of every practice waiting for
-    over four minutes after a restart (issue #232). Between its turns each edit waiting for the turn is made, and each
-    format still writes the changes in the order made, since a turn begins with the changes then waiting."""
+    """One ``graph.synch``: what it has written so far and the changes whose write failed in it; whether it is the
+    replay as a graph loads (replays_at_load), which reads no file again and leaves the drawings for after the call's
+    answer with leaves_drawings. Each file it needs is read again before it takes the turn edits take
+    (``ChangeLog.taking_turns``), and never while it has it: a synch that read while it held the turn kept every edit of
+    every practice waiting for over four minutes after a restart (issue #232). It writes every change waiting in one
+    hold of the turn, each format in the order the changes were made."""
 
-    def __init__(self, graph: Graph, call: ToolCall, turn_seconds: float | None, leaves_drawings: bool = False) -> None:
+    def __init__(self, graph: Graph, call: ToolCall, replays_at_load: bool, leaves_drawings: bool = False) -> None:
         self.call = call
         self.leaves_drawings = leaves_drawings
         # Each change whose write failed in this synch, with the key of the fidelity's format it failed in, which it does
@@ -49,12 +43,10 @@ class GraphSynch:
         # Each file this synch wrote, as the log names it, in the order first written.
         self._files_wrote: dict[str, None] = {}
         self._graph = graph
-        self._turn_seconds = turn_seconds
-        self._turn_began = 0.0
-        self._moved_on = False
+        self._replays_at_load = replays_at_load
 
     def answered(self) -> FormatsSynched:
-        """Write every change waiting, a turn at a time, and answer how many were written and what still waits."""
+        """Write every change waiting, and answer how many were written and what still waits."""
         self._names_left_written()
         while True:
             self._failed_files_read_again()
@@ -66,12 +58,11 @@ class GraphSynch:
                 is_done = self._graph.synched_in_turn(self)
             if is_done:
                 return self.formats_synched
-            self._graph.changes.taking_turns.give_way()
 
     @property
     def is_replay_at_load(self) -> bool:
         """Whether this is the replay as the graph loads, which reads no file again."""
-        return self._turn_seconds is None
+        return self._replays_at_load
 
     @property
     def formats(self) -> list[FidelityFormat]:
@@ -86,20 +77,6 @@ class GraphSynch:
         if changes:
             self.written += changes
             self.formats_written[written.key] = self.formats_written.get(written.key, 0) + changes
-
-    def turn_begun(self) -> None:
-        self._turn_began = time.perf_counter()
-        self._moved_on = False
-
-    def moved_on(self) -> None:
-        """Note that a format went on to its next change in this turn, which each turn does before it ends."""
-        self._moved_on = True
-
-    @property
-    def is_turn_over(self) -> bool:
-        """Whether this turn has written for as long as a turn does; never before a format went on to its next change,
-        so a turn always brings the synch nearer its end."""
-        return self._turn_seconds is not None and self._moved_on and time.perf_counter() - self._turn_began >= self._turn_seconds
 
     @property
     def formats_synched(self) -> FormatsSynched:

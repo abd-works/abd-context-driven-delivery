@@ -496,7 +496,7 @@ class HandEdits:
         # The synch's module imports the graph's, which imports this one.
         from harness.graph.graph_synch import GraphSynch
 
-        synch = GraphSynch(self._graph, self._call, None)
+        synch = GraphSynch(self._graph, self._call, True)
         for each in {each.format for each in self._graph.active_fidelity_formats if each.practice == logged.practice and Format(each.format).is_code}:
             with self._graph.changes.writing(logged.position):
                 synch.written_and_read(kind.names_left_written(self._graph, [logged], each))

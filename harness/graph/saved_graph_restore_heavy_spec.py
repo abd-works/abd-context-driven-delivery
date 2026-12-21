@@ -22,7 +22,6 @@ import shutil
 import threading
 import time
 from pathlib import Path
-from unittest.mock import patch
 
 from expects import be_above, be_below, be_none, equal, expect
 from mamba import after, before, description, it
@@ -165,10 +164,9 @@ def _overviews_answered_while(restores: _RestoresAtOnce, root: Path) -> list[flo
     """The seconds by the clock each board.overview took, answered again and again while restores run, each counted as
     a call past its first second (#213)."""
     took: list[float] = []
-    with patch("harness.agent_tools.thread_waits.CALLS_GO_FIRST_SECONDS", 0.0):
-        restores.start()
-        while restores.running():
-            took.append(_overview_answered(root))
+    restores.start()
+    while restores.running():
+        took.append(_overview_answered(root))
     restores.join()
     return took
 

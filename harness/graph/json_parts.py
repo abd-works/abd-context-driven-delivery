@@ -4,7 +4,6 @@ back a part at a time, never decoded in one call."""
 from __future__ import annotations
 
 import codecs
-import itertools
 import json
 import re
 from pathlib import Path
@@ -43,13 +42,11 @@ class JsonParts:
 
     A part encodes in microseconds, so the interpreter changes threads between parts as it does between any two lines of
     Python, where ``json.dumps`` of a whole graph is one call into C that holds it for every thread of the process until
-    it ends: the cdd server's own save of a 223 MB graph held every call for seconds (#217). The write goes through the
-    turns ``through`` gives it after each part, which a run in the background pauses in (``BackgroundRuns.through``)."""
+    it ends: the cdd server's own save of a 223 MB graph held every call for seconds (#217)."""
 
-    def __init__(self, document: Any, depth: int, through: Callable[[Iterable[int]], Iterable[int]] = iter) -> None:
+    def __init__(self, document: Any, depth: int) -> None:
         self._document = document
         self._depth = depth
-        self._turns = iter(through(itertools.count()))
 
     def written_at(self, file: str | Path) -> Path:
         """Write the document as the whole of file, making its folder when there is none; the file written."""
@@ -92,7 +89,6 @@ class JsonParts:
             out.write("]")
         else:
             out.write(json.dumps(value, separators=_SEPARATORS))
-            next(self._turns)
 
     def _opens(self, value: Any, depth: int) -> bool:
         """Whether value is written as an object or array opened part by part, rather than as one part."""
@@ -105,18 +101,16 @@ class JsonPartsRead:
     ``json.loads`` decodes a whole document in one call into C, which holds the interpreter every thread of the process
     shares until it ends: a graph of 214 MB held it for seconds, and every call of the cdd server waited behind it
     (#210). A part decodes in microseconds, so the interpreter changes threads between parts as it does between any
-    two lines of Python, and the read goes through the turns ``through`` gives it after each part, which a run in the
-    background pauses in (``BackgroundRuns.through``). It holds what ``json.loads`` holds, and refuses with ``ValueError``
+    two lines of Python. It holds what ``json.loads`` holds, and refuses with ``ValueError``
     what ``json.loads`` refuses.
 
     With sinks, the items of an array of an object that sinks names are handed on as each is read, and the array is
     answered empty: a saved graph's records are each made into the node or edge they keep as they are read, so the read
     never holds the whole file's records, 1 GB at a server's start (card b9425cd866d9)."""
 
-    def __init__(self, pieces: Iterable[str], depth: int, through: Callable[[Iterable[int]], Iterable[int]] = iter, sinks: Sinks | None = None) -> None:
+    def __init__(self, pieces: Iterable[str], depth: int, sinks: Sinks | None = None) -> None:
         self._pieces = iter(pieces)
         self._depth = depth
-        self._turns = iter(through(itertools.count()))
         self._sinks = sinks
         # The text taken so far and not yet read, and where the read is in it.
         self._text = ""
@@ -124,20 +118,20 @@ class JsonPartsRead:
         self._ended = False
 
     @classmethod
-    def of_text(cls, text: str, depth: int, through: Callable[[Iterable[int]], Iterable[int]] = iter, piece: int = _PIECE, sinks: Sinks | None = None) -> "JsonPartsRead":
+    def of_text(cls, text: str, depth: int, piece: int = _PIECE, sinks: Sinks | None = None) -> "JsonPartsRead":
         """The document text holds, taken a piece of piece characters at a time."""
-        return cls((text[start:start + piece] for start in range(0, len(text), piece)), depth, through, sinks)
+        return cls((text[start:start + piece] for start in range(0, len(text), piece)), depth, sinks)
 
     @classmethod
-    def of_bytes(cls, data: bytes, depth: int, through: Callable[[Iterable[int]], Iterable[int]] = iter, piece: int = _PIECE, sinks: Sinks | None = None) -> "JsonPartsRead":
+    def of_bytes(cls, data: bytes, depth: int, piece: int = _PIECE, sinks: Sinks | None = None) -> "JsonPartsRead":
         """The document data holds as UTF-8, with or without a byte order mark, decoded a piece of piece bytes at a time."""
-        return cls(_decoded(data, piece), depth, through, sinks)
+        return cls(_decoded(data, piece), depth, sinks)
 
     @classmethod
-    def of_file(cls, path: Path, depth: int, through: Callable[[Iterable[int]], Iterable[int]] = iter, piece: int = _PIECE, sinks: Sinks | None = None) -> "JsonPartsRead":
+    def of_file(cls, path: Path, depth: int, piece: int = _PIECE, sinks: Sinks | None = None) -> "JsonPartsRead":
         """The document the file at path holds as UTF-8, with or without a byte order mark, read and decoded a piece of
         piece bytes at a time, so its bytes are never held whole; the file is let go of once the document is read."""
-        return cls(_read_from(path, piece), depth, through, sinks)
+        return cls(_read_from(path, piece), depth, sinks)
 
     def document(self) -> Any:
         """The whole document; ``ValueError`` when it is not one JSON value with nothing after it. The file read from, if
@@ -223,7 +217,6 @@ class JsonPartsRead:
             if end >= length or text[end] not in ",]":
                 break
             kept(value)
-            next(self._turns)
             at = end + 1
             if text[end] == "]":
                 self._at = at
@@ -256,7 +249,6 @@ class JsonPartsRead:
                 raise
             if end < len(self._text) or not self._took_more():
                 self._at = end
-                next(self._turns)
                 return value
 
     def _has_more(self) -> bool:

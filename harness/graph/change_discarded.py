@@ -221,7 +221,7 @@ class _DrawingsUndone:
         self._drawn: dict[Path, DrawingUndone] = {}
         for written in graph.active_fidelity_formats:
             changes = [change for change in edit.changes if written.writes(change)] if written.format in DRAWN_FORMATS else []
-            drawings = DrawingsCaughtUp(graph, written, GraphSynch(graph, call, None))
+            drawings = DrawingsCaughtUp(graph, written, GraphSynch(graph, call, True))
             for change in changes:
                 graph.files_reached_by(change, written)
                 for drawing, file in drawings.drawings_of(change).items():
@@ -238,7 +238,7 @@ class _DrawingsUndone:
             WRITES_AFTER_ANSWER.of(self._graph.changes).add(self._draw)
 
     def _draw(self) -> None:
-        reads, synch = self._graph.reads, GraphSynch(self._graph, self._call, None)
+        reads, synch = self._graph.reads, GraphSynch(self._graph, self._call, True)
         unchanging = reads.unchanging_after_answer if WritesAfterAnswer.draws_after_answers() else reads.unchanging
         for written in dict.fromkeys(each.written for each in self._drawn.values()):
             with unchanging([written.practice]):
