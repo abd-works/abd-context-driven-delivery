@@ -32,9 +32,10 @@ def open_with_every_format() -> GuidancePageProject:
 
 
 def written(guidance: dict, action: str) -> list[str]:
-    """The format groups the command of action names."""
+    """The formats the command of action names, by their chips' names."""
     named = guidance["commands"][action].split(" format=")[1].split(",")
-    return [group["label"] for group in guidance["formats"] if set(named) & set(group["formats"])]
+    formats = guidance["formats"]
+    return [name for name in formats["names"] if set(named) & {used for format in formats["every"] if format["name"] == name for used in format["used"]}]
 
 
 # Story: Keep Chosen Formats Across Actions

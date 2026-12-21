@@ -1,5 +1,5 @@
 import { isFailing } from '@cdd/harness/graph/node-rules';
-import type { RuleOnNodeData, ViolationData } from '@cdd/harness/graph/graph';
+import type { RuleOnNodeData, ViolationData } from '../../../../../harness/graph/web/generated/graph';
 
 // One place a selected rule is broken: what it says is wrong there and the lines it names, which the source view marks
 // and offers Fix this one for.

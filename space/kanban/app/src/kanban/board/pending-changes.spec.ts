@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
-import type { BoardData, ColumnData } from '@cdd/space/kanban/board'
-import type { TicketData } from '@cdd/space/kanban/ticket'
+import type { BoardData, ColumnData } from '../../../../web/generated/board'
+import type { TicketData } from '../../../../web/generated/ticket'
 
 import { BoardPage } from './board-page'
 import type { Send } from './board-api'

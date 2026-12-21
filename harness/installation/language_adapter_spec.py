@@ -50,7 +50,7 @@ _KANBAN = (
     "space.kanban.ticket:Ticket",
     "space.kanban.ticket:FidelityProgress",
     "space.kanban.backlog_item:BacklogItem",
-    "space.session.practices.practice_session_output:PracticeSessionOutput",
+    "harness.guidance.practice:Practice",
 )
 _ADAPTERS = "language-adapters/typescript"
 # Where a practice's generated files go in the checkout an install writes the practices' web packages into.
@@ -67,7 +67,7 @@ def _install(install_path, references=_KANBAN, web_packages=None):
 
 
 # The toolsets a practice node's data names besides its own, which its install is given so their types resolve.
-_NODE_PEERS = ("space.session.practices.practice_session_output:FidelitySessionOutput",)
+_NODE_PEERS = ("harness.guidance.practice:Fidelity",)
 
 
 def _install_made_up(toolset_class):
@@ -253,7 +253,7 @@ with description("a language adapter"):
             self.board = (self.root / "space/kanban/board.ts").read_text(encoding="utf-8")
             self.backlog_item = (self.root / "space/kanban/backlog-item.ts").read_text(encoding="utf-8")
             self.progress = (self.root / "space/kanban/fidelity-progress.ts").read_text(encoding="utf-8")
-            self.practice = (self.root / "space/session/practices/practice-session-output.ts").read_text(encoding="utf-8")
+            self.practice = (self.root / "harness/guidance/practice.ts").read_text(encoding="utf-8")
 
         with after.all:
             made = getattr(self, "made_all", None)
@@ -269,6 +269,8 @@ with description("a language adapter"):
                 "cdd-repeatable-routes.ts",
                 "cdd-shared.ts",
                 "cdd-views.tsx",
+                "harness/guidance/practice-views.tsx",
+                "harness/guidance/practice.ts",
                 "space/kanban/backlog-item-views.tsx",
                 "space/kanban/backlog-item.ts",
                 "space/kanban/board-views.tsx",
@@ -277,8 +279,6 @@ with description("a language adapter"):
                 "space/kanban/fidelity-progress.ts",
                 "space/kanban/ticket-views.tsx",
                 "space/kanban/ticket.ts",
-                "space/session/practices/practice-session-output-views.tsx",
-                "space/session/practices/practice-session-output.ts",
             ]))
 
         with it("should declare ES modules, so Node loads the files wherever the install sits"):
@@ -326,7 +326,7 @@ with description("a language adapter"):
                 self.graph = (install_path / _ADAPTERS / "harness/graph/graph.ts").read_text(encoding="utf-8")
 
             with it("should type data that holds a type another of its modules defines, as the graph's filtered nodes type their rules"):
-                expect(self.graph).to(contain("rules: GraphRuleData[]"))
+                expect(self.graph).to(contain("rules: RuleOnNodeData[]"))
 
             with it("should call each operation on the client the page holds, not on the class"):
                 expect(self.graph).to(contain("  inventory(): Promise<InventoryData | null> {"))
@@ -811,7 +811,7 @@ with description("a language adapter"):
         with before.all:
             self.made_all = SPEC_FOLDERS.since()
             out = Path(SPEC_FOLDERS.made(prefix="language-adapter-control-"))
-            _install(out, ["cdd_guidance.practices.ux.model.nodes:Control", "harness.graph.graph:Graph", "space.session.practices.practice_session_output:FidelitySessionOutput"], web_packages=out)
+            _install(out, ["cdd_guidance.practices.ux.model.nodes:Control", "harness.graph.graph:Graph", "harness.guidance.practice:Fidelity"], web_packages=out)
             self.control = _generated(out, "ux", "model/control.ts")
 
         with after.all:
@@ -841,9 +841,10 @@ with description("a language adapter"):
                 "cdd_guidance.practices.ddd.model.nodes:ContextMapping",
                 "harness.graph.graph:Graph",
                 "space.session.session:Session",
-                "space.session.practices.practice_session_output:FidelitySessionOutput",
+                "harness.guidance.practice:Fidelity",
             ], web_packages=self.web)
-            self.session = (out / _ADAPTERS / "space/session/session-views.tsx").read_text(encoding="utf-8")
+            self.session = (self.web / "space/session/web/generated/session-views.tsx").read_text(encoding="utf-8")
+            self.drawn_edits = (self.install_root / "harness/graph/drawn-edits.ts").read_text(encoding="utf-8")
             self.context_mapping = _generated(self.web, "ddd", "model/context-mapping-views.tsx")
             ddd_kinds = self.web / _GENERATED.format(practice="ddd") / "ddd-node-kinds.tsx"
             self.ddd = ddd_kinds.read_text(encoding="utf-8") if ddd_kinds.is_file() else ""
@@ -880,6 +881,23 @@ with description("a language adapter"):
             with it("should write no practice's file into the install, which keeps the files every practice shares"):
                 expect([(self.install_root / "practices").exists(), (self.install_root / "harness/graph/node-view.tsx").is_file()]).to(equal([False, True]))
 
+            # The person, 2026-12-20: "put them where they should go in the domain folders according to where i said
+            # they should go in the architecture pattern ... DOMAIN ORIENTED PACKAGING IS A MUST".
+            with it("should write each domain class's generated files into its own package's web/generated folder"):
+                written = sorted(path.relative_to(self.web).as_posix() for path in self.web.rglob("web/generated/*.ts*") if "cdd_guidance" not in path.as_posix())
+                expect(written).to(contain(
+                    "harness/graph/web/generated/graph.ts",
+                    "space/session/web/generated/session.ts",
+                    "space/session/web/generated/session-views.tsx",
+                    "harness/guidance/web/generated/fidelity.ts",
+                ))
+
+            with it("should write no domain class's file into the install"):
+                expect([(self.install_root / "space/session/session.ts").exists(), (self.install_root / "harness/graph/graph.ts").exists()]).to(equal([False, False]))
+
+            with it("should have the shared base import a domain class's generated file from its package's web/generated folder"):
+                expect(self.drawn_edits).to(contain("/harness/graph/web/generated/graph'"))
+
             with it("should import nothing of space into the base every practice shares, which takes what an app's objects answer as type parameters"):
                 naming_space = sorted(
                     f"{path.name}: {line.strip()}"
@@ -889,11 +907,11 @@ with description("a language adapter"):
                 )
                 expect(naming_space).to(equal([]))
 
-            with it("should reach the install's shared files from a practice's classes through the install's alias"):
+            with it("should reach the install's shared files from a practice's classes through the install's alias, and a domain class's from its package"):
                 expect([
                     "import type { CddConnection } from '@cdd/cdd-connection'" in self.epic_classes,
                     "from '@cdd/cdd-shared'" in self.epic_classes,
-                    "from '@cdd/space/session/practices/fidelity-session-output'" in self.epic_classes,
+                    "harness/guidance/web/generated/fidelity'" in self.epic_classes,
                 ]).to(equal([True, True, True]))
 
             with it("should list a practice's kinds from beside its base view, and the kind type through the install's alias"):
@@ -914,7 +932,7 @@ with description("a language adapter"):
             with context("written whole over a practice's generated folder that holds a file it no longer writes"):
                 with before.all:
                     out = Path(SPEC_FOLDERS.made(prefix="language-adapter-stale-practice-"))
-                    references = ("cdd_guidance.practices.stories.model.story_map:Epic", "space.session.practices.practice_session_output:FidelitySessionOutput")
+                    references = ("cdd_guidance.practices.stories.model.story_map:Epic", "harness.guidance.practice:Fidelity")
                     _install(out, references, web_packages=out)
                     self.stale = out / _GENERATED.format(practice="stories") / "model/retired-node.ts"
                     self.stale.write_text("// a node class since removed", encoding="utf-8")
@@ -1097,8 +1115,9 @@ with description("a language adapter"):
                 expect(self.story_map).to(contain('value={storyMap.scope.map((each) => each.read_path)}'))
 
         with description("the base node view"):
-            with it("should be written beside the graph's client, where the base node lives, with the sending it sends through"):
-                expect(sorted(path.name for path in self.graph_folder.iterdir())).to(contain("drawn-edits.ts", "node-edits-views.tsx", "node-view.tsx", "graph.ts"))
+            with it("should be written in the install with the sending it sends through, the graph's client in the graph's own package"):
+                names = {path.name for path in self.graph_folder.iterdir()}
+                expect([{"drawn-edits.ts", "node-edits-views.tsx", "node-view.tsx"} <= names, (self.web / "harness/graph/web/generated/graph.ts").is_file()]).to(equal([True, True]))
 
             with it("should be written with the tree of nodes every app reads and the following of the graph's changes every view reads again by"):
                 expect(sorted(path.name for path in self.graph_folder.iterdir())).to(contain("explorer-trees.ts", "node-tree.ts", "graph-changes-followed.ts"))

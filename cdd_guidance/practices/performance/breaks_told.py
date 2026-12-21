@@ -112,11 +112,11 @@ class BreaksTold:
     def _open_card(measures: str) -> Item | None:
         """The first card on a live chat's queue marked as about breaks of measures that is not done; none when every
         one is done or gone."""
-        from harness.chat.chat import Chats
+        from harness.chat.chat import Chat
         from tools.prompt_queue.prompt_queue import Queue
 
         _, about = _CARDS[measures]
-        queues = (Queue.of_chat(chat.id) for chat in Chats.load().list())
+        queues = (Queue.of_chat(chat.id) for chat in Chat.every())
         return next((queue.item(item.id) for queue in queues for item in queue.prompts if item.about == about and not item.is_done), None)
 
     def _keep_told(self, told: Break, failure: str, card: str) -> None:
@@ -132,11 +132,11 @@ class BreaksTold:
     def _chat_for(told: Break) -> str:
         """The chat that asked, while it is live; else a live one, working on CDD's checkout first and with a turn
         running first; empty when none is live."""
-        from harness.chat.chat import Chat, Chats
+        from harness.chat.chat import Chat
 
         if told.asked_by and Chat.load(told.asked_by).is_connected:
             return told.asked_by
-        live = sorted(Chats.load().list(), key=lambda chat: (not chat.folder or Path(chat.folder).resolve() != _CHECKOUT, not chat.is_busy))
+        live = sorted(Chat.every(), key=lambda chat: (not chat.folder or Path(chat.folder).resolve() != _CHECKOUT, not chat.is_busy))
         return live[0].id if live else ""
 
     @staticmethod

@@ -14,9 +14,11 @@ from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING
 
 from harness.graph.graph import Graph, Node, PracticeNodes
+from harness.graph.schema_conformance import UNREAD_FACT
 from harness.graph.location import Location
 from harness.graph.saved_graph import NodeIdentity
 
+from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngineering
 from cdd_guidance.practices.stories.model.story_folders import StoryFolders
 from cdd_guidance.practices.stories.model.story_map import HEADED_IN_FACT
 from cdd_guidance.practices.stories.model.story_map_files import STORY_TESTS_FOLDER
@@ -80,6 +82,18 @@ class StoryTyping:
             files = self._test_files(story)
             if files:
                 self._story(story, files)
+        self._tested_unread()
+
+    def _tested_unread(self) -> None:
+        """Say of each domain class no domain story tests that its testedBy is not read while a domain story's file is
+        unread (``UNREAD_FACT``): on a graph opened by names, the story tests a person has not opened are not read, and
+        any of them may invoke the class's operations, so it is not known to be missing."""
+        root = Path(self.graph.folder or ".")
+        unread = any(not self.graph.reads.has_read(root / tier.get_fact("file")) for tier in self.nodes.nodes("CddDomainStory"))
+        code = self.graph.practices.loaded(CleanEngineering)
+        for domain in self.graph.practices.part_of(code).nodes("CddDomainClass") if code is not None else []:
+            lacking = not self.tool.edges_to("testedBy", domain)
+            domain.set_fact(UNREAD_FACT, ["testedBy"] if lacking and unread else [])
 
     def _test_files(self, story: Node) -> list[str]:
         """The story test files of story: each in its own folder, ``story_tests/<epic>/<sub-epic>/<story>/``; each in

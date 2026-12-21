@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { CddApi } from '@cdd/cdd-shared'
-import { FixSendingClientGenerated, type FixSendingData } from '@cdd/space/session/fix-sending'
+import { FixSendingClientGenerated, type FixSendingData } from '../../../../../space/session/web/generated/fix-sending'
 
 import { chosenChatOf } from './fix-sending'
 

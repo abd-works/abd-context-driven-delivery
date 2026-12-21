@@ -101,6 +101,8 @@ reading: PracticeReading
 	// made once, as the kind reading_type names; the graph that holds the practice talks to it
 schema: Schema
 	// {practice}/model/schema.yaml, read once
+action_guidance: ActionGuidanceBlocks
+	// the ### blocks of its document's Action guidance section, read once; a pattern's are what each action appends at the fidelity a block names (card 3dc24bb100e7)
 working_set: WorkingSet
 	// made once, as the kind working_set_type names: the practices of its set it works with
 	Invariant: an unsupported fidelity or format raises ValueError at construction
@@ -126,8 +128,8 @@ examples: str
 ----
 answers_to(slug: str): PracticeGuidance | FidelityGuidance | None
 	// itself for its slug, the fidelity whose slug it is, else none
-work_in(session_output: PracticeSessionOutput): None
-	// the practice works in that output's session; each fidelity is given its FidelitySessionOutput through FidelityGuidance.work_in
+work_in(session_output: Practice): None
+	// the practice works in that output's session; each fidelity is given its Fidelity through FidelityGuidance.work_in
 session_folders: list[Path]
 	// the folders it writes and is read under in its session: its own folder, the one the project's .context/config.json names for it, else its default, then the folder its fidelities declare their outputs under; none outside a session
 generate_output(): str
@@ -144,6 +146,36 @@ shares_reading_of(practice: PracticeGuidance): None
 	// takes part in the knowledge graph through practice's reading and formats, as a subclass of practice does in a graph holding both
 reads_file_at(fidelity: str | None): FileFilter | None
 	// which files of its folders it reads at fidelity; every file, and Stories' story map examples alone at the story map
+
+## ActionGuidance (frozen)
+
+The prose a document adds to one action at one fidelity of one practice: a `###` block of its `## Action guidance` section, whose ```yaml fence names where it applies, read by the parser a fidelity's block is read with (`PARSED_TEXTS.of(body).yaml_fields`).
+
+ActionGuidance(heading, practice, fidelity, actions, text)
+------
+heading: str
+practice: str
+	// a practice's key, such as clean_engineering
+fidelity: str
+	// one of that practice's fidelities, as its document heads its block
+actions: tuple[str, ...]
+	// the fence's action: one name, or a list of them
+text: str
+	// the prose after the fence
+instructions: str
+	// its heading, then its prose
+----
+from_block(heading: str, body: str): ActionGuidance
+applies_to(fidelity: FidelityGuidance, action: AgentToolSet): bool
+	// the fidelity it names, of the practice it names, and an action whose slug it names
+
+## ActionGuidanceBlocks
+
+ActionGuidanceBlocks(document: MarkdownText)
+------
+----
+applying_to(fidelity: FidelityGuidance, action: AgentToolSet): list[ActionGuidance]
+	// the blocks action follows at fidelity, in the order written; none for a document without the section
 
 ## WorkingSet
 
@@ -369,7 +401,7 @@ companion_instructions: str
 _instructions_in(format: Format): str
 	// its instructions with its template in format; instructions is _instructions_in(format)
 _templates_in(format: Format): str
-session_output: FidelitySessionOutput | None
+session_output: Fidelity | None
 	// set when a session works on the practice
 slug: str
 	// "{practice slug}-{fidelity name}"
@@ -415,7 +447,7 @@ render(format: str, content: RenderContent, source: str | None): Rendered
 render_files(format: str, paths: list[str] | str, source: str | None, previous: str): Rendered
 	// a renderer that links to other files finds them in the folder of the first path
 	-> RenderRequest.from_files(self, ...).render
-work_in(session_output: FidelitySessionOutput): None
+work_in(session_output: Fidelity): None
 	// its reports and where a new one goes are its session output's: session_output.validation_reports.listed(), validation_reports.new(), each a ValidationReport
 
 ## DeclaredOutputs

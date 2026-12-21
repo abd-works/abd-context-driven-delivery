@@ -1,6 +1,7 @@
 # CDD overlay overlay on clean_engineering: the pieces every practice overlay is made of, and the fixed machinery that
-# turns an overlay's schema into node tools. It follows cdd_overlay.md, a draft the person is reviewing (2026-12-19).
-# Nothing here is built yet: no pattern class, no reading, no rules. Extend only.
+# turns an overlay's schema into node tools. It follows cdd_overlay.md. An overlay starts empty and is built only
+# through these node types' tools, then Clean Engineering's for members; what no tool writes, such as a body, is a
+# hand edit, which the graph reads as node edits. Extend only.
 #
 # The node types make TWO hierarchies, written from their roots down:
 #   - an overlay: its folder owns its pattern class, its reading, one schema per practice it refines, and its rules;
@@ -20,7 +21,7 @@
 # "recognised by" comments say how a reading would find each node; the reader skips comment lines.
 # No written: block on purpose: harness/guidance/written_blocks.py reads every pattern folder's schema.
 
-# ---- an overlay: written by hand, or by the overlay editing tools
+# ---- an overlay: made by its node tools, from cdd-overlay.new on
 
 cddOverlay:
   # recognised by: a folder of cdd_guidance/patterns holding a class that subclasses Pattern and at least one
@@ -35,7 +36,9 @@ cddOverlay:
   - reading: cddOverlayReading [0..1]    # owns: the class that types the practice's nodes as the overlay's; none for an overlay that only adds rules
   - practiceOverlays: cddPracticeOverlay [1..*]    # owns: one for each practice it lays node types over
   - sharedRules: cddOverlayRule [0..*]    # owns: the rules it shares across practices, in its rules/; a practice's own rules are under its practice overlay
-  - buildsOn: cddOverlay [0..*]    # link: the overlays it builds on, such as cdd_guidance_tool on cdd_tool
+  - buildsOn: cddOverlay [0..*]    # link: the overlays it builds on, such as cdd_guidance_pattern on cdd_tool, named by its pattern class's builds_on; a graph applies each first, so its schema refines their node types by key (is: cddDomainClass)
+  - pythonHelpers: cddOverlayPythonHelperModule [0..*]    # owns: the Python domain code its reading, rules and story tests share
+  - typescriptHelpers: cddOverlayTypescriptHelperModule [0..*]    # owns: the TypeScript its presentations and TypeScript tier tests share
   where:
     - name is the folder's name, the name a graph applies it by
 
@@ -45,23 +48,48 @@ cddOverlayDocument:
   # by heading (harness/guidance). Its section tools are proposed, made by the overlay's own code
   - path: "cdd_guidance/patterns/{overlay}/{overlay}.md"    # the file it is: a constraint, not a node
   - belongsTo: cddOverlay [1]
-  - overview: cddOverlaySection [1]    # owns: ## Overview, written from the template
-  - participants: cddOverlaySection [1]    # owns: ### Participants under Overview, one #### per node type
-  - guidance: cddOverlaySection [1]    # owns: ## Guidance
-  - sharedRules: cddOverlaySection [1]    # owns: ## Shared rules, one bullet per cddOverlayRule
+  - sections: cddOverlaySection [1..*]    # owns: its ## sections, in the order written, each named by its heading
   where:
-    - a new overlay's document is written whole from the template, each section with its heading and a line saying what goes there
-    - its sections are edited one at a time by their own node tools (proposed), never by rewriting the file
+    - a new overlay's document is written from its template with nothing under its title; its sections are added one
+      at a time, each with its text, by new_cdd_overlay_section, and every document has Overview, Guidance and Shared rules
+    - its sections are changed one at a time by their own node tools (edit_text), never by rewriting the file
 
 cddOverlaySection:
-  # recognised by: a heading of an overlay's document; a PatternNode, each kind of section with its own template
+  # recognised by: a heading of an overlay's document, ## under the document, one # more under each section above it
   - heading: string
-  - belongsTo: cddOverlayDocument [1]
+  - text?: string    # its body: the lines under its heading before its first subsection, such as the bullets of Shared rules
+  - belongsTo: cddOverlayDocument | cddOverlaySection [1]
+  - sections: cddOverlaySection [0..*]    # owns: its subsections, in the order written, each named by its heading
+  - actionGuidance: cddOverlayActionGuidance [0..*]    # owns: the blocks of the Action guidance section, in the order written, each named by its heading
   - describes: cddOverlayNodeType | cddOverlayRule [0..1]    # link: the node type a Participants entry describes, or the rule a Shared rules bullet states
   where:
-    - a new node type adds its entry under Participants, written from templates/cdd_overlay/participant.md; a new
-      rule adds its bullet under Shared rules, written from templates/cdd_overlay/rule.md
-    - an entry is removed or renamed with the node type or rule it describes
+    - it is named by its heading under what holds it, so two sections of one heading under two parents are two nodes,
+      and a second section of a heading its parent already holds is refused
+    - a new section goes after everything its parent holds, at one heading level below it
+    - text is set when the section is made and changed by edit_text, which rewrites its body and leaves its heading and
+      its subsections as they are
+    - Shared rules' text holds one bullet per cddOverlayRule, its slug first
+    - only the ## section headed Action guidance holds action guidance blocks, and it holds no other subsection
+
+cddOverlayActionGuidance:
+  # recognised by: a ### heading under the ## Action guidance section of an overlay's document, followed by a ```yaml
+  # fence naming its practice, fidelity and action; a PatternNode, written from templates/clean_engineering/
+  # cddOverlayActionGuidance.md. Read by ActionGuidance (harness/guidance/action_guidance.py), whose fence parser is the
+  # one a fidelity's block is read with (PARSED_TEXTS.of(body).yaml_fields)
+  - heading: string
+  - practice: string
+  - fidelity: string
+  - action: string
+  - text?: string    # its prose: the lines after its fence, which the action appends to its instructions
+  - belongsTo: cddOverlaySection [1]
+  where:
+    - it is named by its heading under the Action guidance section, and a second block of a heading the section already
+      holds is refused
+    - practice is the key of a practice the overlay lays node types over, such as clean_engineering
+    - fidelity is the name of one of that practice's fidelities, as the practice's document heads its block, such as model
+    - action is the name of one action, such as generate, or a list of them in brackets, such as [generate, validate]
+    - an action working at that fidelity of that practice, with the overlay applied, appends its text to its instructions;
+      every other action is told nothing of it
 
 cddOverlayPatternClass:
   # recognised by: the class in {overlay}/{overlay}.py whose base class is Pattern
@@ -75,7 +103,7 @@ cddOverlayPatternClass:
   where:
     - it is registered by its folder's name, with no name of its own
     - it holds no instructions of its own; its document holds them
-    - it is written only for what no convention gives, such as canvas_fixtures or story_test_folder
+    - it is written only for what no convention gives, such as canvas_fixtures, story_test_folder or builds_on
 
 cddOverlayReading:
   # recognised by: the class in {overlay}/graph_overlay.py whose base class is GraphOverlay
@@ -95,6 +123,7 @@ cddPracticeOverlay:
   - path: "cdd_guidance/patterns/{overlay}/practices/{practice}/"    # the folder that holds it: a constraint, not a node
   - practice: string
   - schema: string
+  - header?: [string]    # the comment lines its schema starts with, each without its #: what the overlay lays over the practice, its conventions
   - belongsTo: cddOverlay [1]
   - nodeTypes: cddOverlayNodeType [1..*]    # owns: its schema's entries, in the order written
   - rules: cddOverlayRule [0..*]    # owns: the rules in its rules/
@@ -108,9 +137,11 @@ cddOverlayNodeType:
   - refinesType?: string
   - isGenerated: boolean
   - fields?: [string]
-  - links?: [string]
+  - links?: [string]    # relationships: each its name, the node types it reaches and its cardinality, such as document: cddOverlayDocument [1]
   - constraints?: [string]
   - found?: string
+  - comments?: [string]    # the comment lines under its key, each without its #, such as how a reading recognises a node of it
+  - rules?: [string]    # the slugs of the rules that check its nodes, each under its rules:
   - belongsTo: cddPracticeOverlay [1]
   - template: cddOverlayTemplate [0..1]    # owns: what a new node of this type is written as, found by its name; none for a type the practice node's tools write alone
   - rules: cddOverlayRule [0..*]    # link: the rules its rules: block names
@@ -125,6 +156,39 @@ cddOverlayNodeType:
     - a refining type with no template is written by the practice node's own tools alone
     - it refines its practice node, never wraps it: it holds no copy of the node and answers no call in its place; its
       verbs go through the practice node's own tools where one stands behind it
+
+cddOverlayPythonHelperModule:
+  # recognised by: a .py file of the overlay's folder that is not its pattern class, reading, rules, spec or story test
+  - is: module
+  - refines: module [1]    # link: the Clean Engineering module it types, joined by identity
+  - path: "cdd_guidance/patterns/{overlay}/{helper}.py"    # the file it is: a constraint, not a node
+  - helper: string
+  - belongsTo: cddOverlay [1]
+  - usedBy: cddOverlayReading | cddOverlayRule | cddOverlayPythonHelperModule [1..*]    # link: what imports it
+  where:
+    - it is needed when the reading and more than one rule, or several story tests, need the same Python domain code,
+      such as how a class is typed as a domain class (cdd_tool's story_typing.py) or the named examples story tests
+      seed ({concept}_examples.py, as the Stories acceptance tests fidelity places them); code one class alone uses stays
+      in that class
+    - it holds Python domain code only: no drawing, nothing a browser runs, and no import of a TypeScript helper
+    - it is written empty from its template, then its classes and members through Clean Engineering's node tools
+      (module.new_class, ooad-class.new_member); only the bodies are written by hand
+
+cddOverlayTypescriptHelperModule:
+  # recognised by: a .ts file of the overlay's web/ folder that no generator writes and no app holds
+  - is: module
+  - refines: module [1]    # link: the Clean Engineering module it types, joined by identity
+  - path: "cdd_guidance/patterns/{overlay}/web/{helper}.ts"    # the file it is: a constraint, not a node
+  - helper: string
+  - belongsTo: cddOverlay [1]
+  - usedBy: class [1..*]    # link: the hand-written presentation, sub-type or TypeScript tier test that imports it
+  where:
+    - it is needed only when an app draws or edits the overlay's node types with more than the generic node view and
+      the generated {Type}Edits give, or when the overlay's page or browser tier tests share examples
+      (story_tests/{epic}/examples/{concept}.examples.ts places those)
+    - it holds no rule and no decision: those are the Python domain's (domain-lives-in-python), so the agent's tools
+      and the app judge alike; it imports no Python helper and no Python imports it
+    - it is written empty from its template, then its classes and members through Clean Engineering's node tools
 
 cddOverlayTemplate:
   # recognised by: convention, the file templates/<practice>/<nodeType>.<ext> of the overlay's folder; no schema entry names it
@@ -157,7 +221,7 @@ cddOverlayNodeTool:
   - editedThrough: cddOverlayGeneratedEdits [0..1]    # link: its graph.batch entry, where an app edits the node type
   where:
     - name is the node type's name in kebab case, a dot, then the verb, such as cdd-hand-written-view.rename
-    - verb is show, rename, move_to, remove, link, an edit of one field or link, or new_<child> for each owns: end
+    - verb is show, rename, move_to, remove, link, an edit of one field or link, add_to_<field> and edit_in_<field> of a list field (one item found by its key or position), or new_<child> for each owns: end
     - it is callable alone or in graph.batch, the same for a chat and an app
 
 cddOverlayGeneratedEdits:
@@ -180,7 +244,7 @@ cddPatternNode:
   - goesThrough: cddPatternedFiles [1]    # link: what it writes with where no practice node stands behind a node
   - subclassedBy: cddPatternNodeSubclass [0..*]    # owns: the subclasses of node types whose verbs need more
   where:
-    - it is the node CRUD interface of every overlay node type: show, new_child, link, rename, move_to, remove, edit
+    - it is the node CRUD interface of every overlay node type: show, new_child, link, rename, move_to, remove, edit, add_to and edit_in
     - every verb checks the schema first and is refused before any line is written; each is one change in the log
     - a verb on a refining node goes through the refined practice node's own tool, which writes the scaffold, never a body
 

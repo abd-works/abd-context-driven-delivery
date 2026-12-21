@@ -15,7 +15,7 @@ import { RightPanelView } from '../../../../panel/apps/guidance_panel/right-pane
 import { FilesPage } from '../../../../panel/apps/guidance_panel/shared/files/files-page'
 import { linkTo } from '../../../../panel/apps/guidance_panel/shared/files/panel-of-files'
 import { SessionCommentsView } from '../../../../panel/apps/guidance_panel/shared/files/session-comments-view'
-import { ADD_BOOK_TO_CART, ADD_BOOK_TO_CART_ABOUT, CHECKOUT_FLOW, EMPTY_CART_COMMENT, NOT_ANSWERING, SessionCommentsServer, SPLIT_BY_PAYMENT } from '../session-comments-server'
+import { ADD_BOOK_TO_CART, ADD_BOOK_TO_CART_ABOUT, CHECKOUT_FLOW, EMPTY_CART_COMMENT, NOT_ANSWERING, SessionCommentsServer, SPLIT_BY_PAYMENT, checkoutChatChosen } from '../session-comments-server'
 
 // The right panel's list of the session's comments, each item's text as drawn.
 const listed = () => within(screen.getByRole('complementary', { name: "The session's comments" })).getAllByRole('listitem').map((item) => item.textContent)
@@ -27,7 +27,7 @@ describe('Edit And Delete Comment On Node Or Edge', () => {
     let panel: RightPanel
 
     beforeAll(() => {
-      page = new FilesPage(server, linkTo(CHECKOUT_FLOW))
+      page = new FilesPage(server, linkTo(CHECKOUT_FLOW), undefined, undefined, checkoutChatChosen(server))
       panel = new RightPanel(page)
     })
     afterAll(cleanup)
@@ -64,7 +64,7 @@ describe('Edit And Delete Comment On Node Or Edge', () => {
     const rightPanel = () => screen.getByRole('complementary', { name: "The session's comments" })
 
     beforeAll(() => {
-      page = new FilesPage(server, linkTo(CHECKOUT_FLOW))
+      page = new FilesPage(server, linkTo(CHECKOUT_FLOW), undefined, undefined, checkoutChatChosen(server))
       panel = new RightPanel(page)
     })
     afterAll(cleanup)

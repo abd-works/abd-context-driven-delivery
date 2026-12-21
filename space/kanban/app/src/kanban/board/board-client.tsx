@@ -1,4 +1,4 @@
-import { BoardClientGenerated, type BoardData, type BoardFidelityData, type SaveFailureData } from '@cdd/space/kanban/board'
+import { BoardClientGenerated, type BoardData, type BoardFidelityData, type SaveFailureData } from '../../../../web/generated/board'
 
 import type { BacklogItemClient } from '../backlog-item/backlog-item-client'
 import type { TicketClient } from '../ticket/ticket-client'

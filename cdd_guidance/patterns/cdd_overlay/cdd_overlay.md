@@ -1,11 +1,30 @@
 ## Overview
 
-A draft for the person to correct (2026-12-19). Nothing here is built yet; it says how every practice overlay is to be
-designed, the way [cdd_tool.md](../cdd_tool/cdd_tool.md) says how every CDD tool is designed. Only this document exists
-for now. Later, CDD overlays are built the way CDD tools are: their pieces typed by an overlay of their own, and their
-node tools made from their schema.
+A draft for the person to correct (2026-12-19). It says how every CDD overlay is designed, the way
+[cdd_tool.md](../cdd_tool/cdd_tool.md) says how every CDD tool is designed.
 
-**A practice overlay** is a pattern that lays node types of its own over a practice's knowledge graph, such as the
+The words this document and the patterns beside it use:
+
+- **CDD tool**: a component built on the CDD tool pattern to provide a capability, such as Session. It can be expressed
+  as a knowledge graph enhanced by the CDD tool pattern: its classes, operations and files typed by the `cdd_tool`
+  overlay.
+- **CDD tool pattern**: the guidance for building a CDD tool.
+- **CDD guidance pattern**: the guidance for building guidance, built on the CDD tool pattern.
+- **CDD practice guidance pattern**: the guidance for building a practice's guidance, built on the CDD guidance pattern.
+- **CDD overlay**: decorator guidance. It adds YAML (its schema), node tools, rules and guidance to the existing
+  practice guidance, so the practice generates content from the knowledge graph in the overlay's terms.
+- **CDD overlay pattern**: this document, the guidance for making a CDD overlay.
+
+The CDD patterns build on each other in this order, and each one's document says which it builds on:
+
+| Pattern | Builds on | What it is the guidance for | Example |
+|---|---|---|---|
+| **CDD tool pattern** ([cdd_tool.md](../cdd_tool/cdd_tool.md)) | nothing: it comes first | Building a CDD tool: a Python domain class whose agentic operations the installer publishes as MCP tools, skills, commands, rules files and hooks, and generates TypeScript from | `Session`, `space/session` |
+| **CDD guidance pattern** ([cdd_guidance_pattern.md](../cdd_guidance_pattern/cdd_guidance_pattern.md)) | the CDD tool pattern | A CDD tool whose class is a piece of guidance: its document, its instructions, its rules and their examples, its templates, and the catalogue it is registered in | the `cdd_tool` pattern itself, `CddTool` |
+| **CDD practice guidance pattern** (card c7542a53935f) | the CDD guidance pattern | Guidance that is a practice: its fidelities, its formats, its schema, its node classes and node tools, and its reading of the knowledge graph | to agree on that card |
+| **CDD overlay pattern** (this document) | sits beside all three | Making a CDD overlay; it says how any of the three is made | the `cdd_tool` overlay |
+
+**A CDD overlay** is a pattern that lays node types of its own over a practice's knowledge graph, such as the
 `cdd_tool` overlay on Clean Engineering, which types the classes, operations and files of a CDD tool as a domain class,
 an agentic operation, a generated client or a hand-written view. Each overlay node type **refines** one node the practice
 already reads, and adds the architecture's meaning to it: what it must link to, where its code must sit, and what rules
@@ -39,11 +58,16 @@ chat or app  →  overlay node tool (published from the schema)  →  PatternNod
 | **PatternNode** | the node behind every `cdd_tool` node type | Written by hand, once, in `harness/graph/` | The node CRUD interface for every overlay node type: checks the schema, finds the node, adds, loads, moves, renames and removes it, through the practice node it refines or by its pattern and template. |
 | **Hand-written subclass** | none in `cdd_tool` today | Written by hand, only when needed | A `PatternNode` subclass for a node type whose verbs need more than the generic ones. |
 | **PatternedFiles** | writes `space/session/web/guidance_panel/session-view.tsx` | Written by hand, once | Finds, writes, moves and removes the code or text of a node type by its pattern, and writes a new one from its template. |
-| **Overlay schema** | `cdd_tool/practices/clean_engineering/model/schema.yaml` | Written by hand | Every node type: `is:` (the practice type it refines), `refines:`, its fields and links with cardinality, `where:` constraints, rules, and its pattern and template. |
-| **Pattern and template** | `found: space/*/web/*/*-view.tsx`, `templates/clean_engineering/cddHandWrittenView.tsx` | Written by hand | Where a new node of the type goes, and what it is written as; the template is found by convention, `templates/<practice>/<nodeType>.<ext>`, so no schema entry names it. |
-| **Overlay reading** | `CddToolOverlay.read` (`cdd_tool/graph_overlay.py`) | Written by hand | Types the practice's nodes as the overlay's, linked by `refines`. |
-| **Pattern class** | `CddTool` (`cdd_tool/cdd_tool.py`), registered by its folder's name | Written by hand, only for extras (build plan step 2) | The overlay as a graph applies it, by name, with its reading and its rules. |
+| **Overlay schema** | `cdd_tool/practices/clean_engineering/model/schema.yaml` | Made empty by `cdd-overlay.new_cdd_practice_overlay`, then one entry per `cdd-practice-overlay.new_cdd_overlay_node_type` | Every node type: `is:` (the practice type it refines), `refines:`, its fields and links with cardinality, `where:` constraints, rules, and its pattern and template. |
+| **Pattern and template** | `found: space/*/web/*/*-view.tsx`, `templates/clean_engineering/cddHandWrittenView.tsx` | The pattern is the node type's `found`; the template file is made by `cdd-overlay-node-type.new_cdd_overlay_template` and its text written by hand | Where a new node of the type goes, and what it is written as; the template is found by convention, `templates/<practice>/<nodeType>.<ext>`, so no schema entry names it. |
+| **Overlay reading** | `CddToolOverlay.read` (`cdd_tool/graph_overlay.py`) | Written from its template (`cdd-overlay.new_cdd_overlay_reading`), then its members through Clean Engineering's node tools; only bodies by hand | Types the practice's nodes as the overlay's, linked by `refines`. |
+| **Pattern class** | `CddTool` (`cdd_tool/cdd_tool.py`), registered by its folder's name | Written from its template (`cdd-overlay.new_cdd_overlay_pattern_class`), only for extras (build plan step 2), then through Clean Engineering's node tools | The overlay as a graph applies it, by name, with its reading and its rules. |
 | **Practice** | Clean Engineering | Written by hand | The practice the overlay refines. Its node tools (`folder.new_class`, `ooad-class.rename`, …) are what a refining overlay node's verbs go through. |
+| **Overlay document and its sections** | `cdd_tool.md`, its `## Overview`, `### Participants`, `## Shared rules` | Written by the overlay's node tools: `cdd-overlay.new_cdd_overlay_document`, then `new_cdd_overlay_section` and `edit_text` | A section is named by its heading under what holds it, holds its text (the lines under its heading before its first subsection), and owns its subsections, each one heading level deeper. |
+| **Action guidance block** | in `cdd_tool.md`, the block for Clean Engineering's model under `## Action guidance` | Written by `cdd-overlay-section.new_cdd_overlay_action_guidance` under the document's Action guidance section; its prose changed with `edit_text` | Prose one action follows at one fidelity of one practice while the overlay is applied: a `###` heading, a `yaml` fence naming the practice, the fidelity and the action, then the prose. See Action guidance below. |
+| **Python domain helper module** | `cdd_tool/story_typing.py`, `cdd_tool/tool_files.py` | Written empty from its template (`cdd-overlay.new_cdd_overlay_python_helper_module`), then its classes and members through Clean Engineering's node tools | Python the reading, several rules or several story tests share. See Guidance for when one is needed. |
+| **TypeScript helper module** | none in `cdd_tool` today | Written empty from its template (`cdd-overlay.new_cdd_overlay_typescript_helper_module`), then through Clean Engineering's node tools | TypeScript the overlay's own presentations or its page and browser story tests share. Never mixed with the Python helper. |
+| **The overlay's story and its tier tests** | the story of `cdd_tool` and its `{story_snake}_story.test.md` and `{story_snake}_story.test.py` | Written by Stories' node tools (`story-map.new_epic`, `epic.new_story`, `story.new_scenario`, `scenario.new_example`, `story.make_story_test`) | The overlay's tests, typed by its Stories practice overlay (`practices/stories/model/schema.yaml`); see Testing below. |
 
 Four more participants publish the ones above, at install and when the cdd server starts:
 
@@ -227,6 +251,64 @@ of Python.
 The loop is real and harmless: the `cdd_tool` overlay checks these tools' code, and these tools edit the `cdd_tool`
 overlay's files. They only ever change files, never the code that is running, so nothing edits itself while it works.
 
+### Action guidance
+
+An overlay changes how an action is done at one stage of one practice, beside the rules it adds: when Clean
+Engineering's model is generated with the `cdd_tool` overlay applied, the agent is told to model the domain as
+resources first; when Stories' scenarios are generated, to write each scenario as a test of the domain logic called
+directly. Rules say what the result must hold; action guidance says how to get there, so it is prose the agent reads
+while it works, not a rule a validate reports.
+
+**Where it is kept.** In the overlay's own document, in one `## Action guidance` section, so it is read and reviewed with
+the rest of the overlay's guidance, and written through node tools like every other section. The section holds one block
+for each practice, fidelity and action the overlay has something to say about, and no other subsection. A block is a
+`###` heading that says what the prose asks for, then a `yaml` fence naming where it applies, then the prose:
+
+```yaml
+practice: clean_engineering    # the practice's key, its folder's name
+fidelity: model                # the fidelity's name, as the practice's document heads its block
+action: generate               # the action's name; a list, such as [generate, validate], for several
+```
+
+The fence is read by the same parser that reads a fidelity's settings from its block in a practice's document
+(`PARSED_TEXTS.of(body).yaml_fields`, as `FidelityGuidance.from_block` reads them), so the document needs no second
+format and no reader of its own. Each block names one practice and one fidelity; prose for another stage is another
+block, because what an agent should hear at the model is not what it should hear at the code.
+
+**How an action uses it.** Every action, such as generate, validate or satisfy, is a `GuidanceAction`, which already
+hands the agent the shared rules of each overlay the work is held to (`SessionBrief.overlay_rules`). Beside those rules
+it asks each such overlay for the blocks whose practice and fidelity are the fidelity it works at on a listed practice,
+and whose action is its own name, and appends their prose under the overlay's name. When no block matches, nothing is
+added, and the instructions are what they were without the section. The overlay owns its blocks and answers which match
+(`pattern.action_guidance`); the action owns the fidelities and its own name, so neither hands the other a list of names
+to look up.
+
+```
+ActionGuidance <<Value>>
+// one block of an overlay's ## Action guidance section
++ heading: str
++ practice: str
++ fidelity: str
++ actions: tuple[str, ...]
++ text: str
++ applies_to(fidelity: FidelityGuidance, action: GuidanceAction): bool
++ instructions(): str
+
+ActionGuidanceBlocks <<Collection>>
+// the blocks one document's ## Action guidance section holds, read once from the parsed document
++ applying_to(fidelity: FidelityGuidance, action: GuidanceAction): list[ActionGuidance]
+```
+
+**Its node tool.** The block is a node type of this overlay's own schema, `cddOverlayActionGuidance`, owned by a
+section and written from its template, so `SchemaNodeTools` makes its tools with no Python:
+`cdd-overlay-section.new_cdd_overlay_action_guidance` on the overlay's Action guidance section, then `edit_practice`,
+`edit_fidelity`, `edit_action`, `edit_text`, `show` and `remove` on the block. The Action guidance section itself is made
+like any section, with `cdd-overlay-document.new_cdd_overlay_section`.
+
+**The first filled example is the `cdd_tool` overlay.** Its document's Action guidance section gives the steps of
+[Building a CDD tool](../cdd_tool/cdd_tool.md#building-a-cdd-tool) to the actions that carry them out: Clean
+Engineering's model and code, and Stories' scenarios and acceptance tests, each for generate and validate.
+
 ### Realizations
 
 The first flow shows how a node type written in a schema becomes tools. The second shows a chat adding the guidance
@@ -276,6 +358,41 @@ graph.batch([
 
 ## Guidance
 
+- **Refine through Clean Engineering.** A rule class, the reading, the pattern class and a helper module are written
+  from their templates, then their members are added and changed through Clean Engineering's own node tools
+  (`module.new_class`, `ooad-class.new_member`, `ooad-class.edit_member`), which the cdd server serves beside the
+  overlay's. Only a member's body is written by hand, because no node tool writes a body.
+- **The node tools hold the agent to the architecture; the agent writes the bodies.** Classes, members and their
+  signatures, files, sections, rules and tests are made through node tools, so the agent cannot leave the design.
+  A method body, a module-level function or constant and a story test's step bodies are code nobody can declare in
+  advance, and the agent writes them: that is the design, not a gap. When a rebuild is measured, count as written by
+  hand only architecture a tool should have written and did not (a missing node type, a template that writes
+  otherwise, a refusal), and list bodies apart as written by the agent.
+- **Start every model empty and build it only through node tools.** A new overlay is `cdd-overlay.new`; its document
+  starts with nothing under its title, each schema with no entry, and its story map with only its title. Every section,
+  node type, class, member, epic, story and scenario after that is one node tool call, alone or in `graph.batch`, the
+  first of each included: `story-map.new_epic` writes the first epic of an empty map. A tool writes every format the
+  node has and checks the practice's rules, which a seed written by hand skips.
+- **A hand edit is a node edit like any other.** What no node tool writes, such as a member's body, is written by hand,
+  and the graph reads it as the node edits a tool would have made (a rename, a field changed, a node added, removed or
+  moved), keeps them in the change log and catches up every other format switched on for that node, in every practice,
+  overlays included. It is noticed when the graph next touches the file: the chat bar's check after an agent's edit, a
+  node edit, a refresh, `graph.synch` or validate; there is no file watcher. A node renamed by hand is matched by its
+  place among its siblings, never by its words, so change one node at a time by hand, and use the node tool wherever
+  one exists. Until that catch-up is served (card 5fa31c1a5773), call `graph.synch` on the file after a hand edit,
+  before the next node tool touches it.
+- **Write every part of the document through its section's tools.** Pass each section's text when it is made and
+  change it with `edit_text`; the bullets of Shared rules are that section's text. A schema's header lines are its
+  practice overlay's `header`, and the comment lines under a node type's key, such as how a reading recognises it,
+  are its `comments`, so no line of a schema or a document is written by hand.
+- **A Python domain helper module only when two pieces share Python.** Write one when the reading and more than one
+  rule, or several story tests, need the same domain code, such as how a class is typed as a domain class, or the
+  named examples the story tests seed (`{concept}_examples.py`, where the Stories acceptance tests fidelity places
+  them). Code one class alone uses stays in that class, because a helper nobody shares is one more file to read.
+- **A TypeScript helper module only for the overlay's own TypeScript.** Write one only when the overlay ships a
+  hand-written presentation of its node types, or its page and browser story tests share examples. It holds no rule
+  and no decision, which are the Python domain's, and it is never imported by Python nor imports a Python helper, so
+  each language's helper can change without breaking the other.
 - **Declare, don't write.** A node type is its schema entry, its pattern and its template. Write a `PatternNode`
   subclass only when a verb needs more than the generic one, and say why in it.
 - **Refine before templating.** Where the practice already has a node for it, the overlay node goes through that node's
@@ -285,6 +402,27 @@ graph.batch([
   generated from.
 - **One interface.** Every overlay node type has the same verbs as a practice node, called the same way, alone or in
   `graph.batch`.
+
+## Testing
+
+An overlay's tests are its story's, laid out as the Stories practice's acceptance tests fidelity lays them, in
+`story_tests/<epic>/<sub-epic>/`, and typed by the overlay's Stories practice overlay
+(`practices/stories/model/schema.yaml`). They are made through Stories' node tools, never written by hand as plain
+`*_spec.py` files. Tier by tier, an overlay has:
+
+| Tier | File | When |
+|---|---|---|
+| Scenarios and examples | `{story_snake}_story.test.md` in the story's folder, its `### Examples` or an outline's Examples | Always: one scenario for each node type the reading types and each violation a rule reports, each on a small project named by its examples. |
+| Domain | `{story_snake}_story.test.py` in the story's folder | Always: the reading and the rules run in Python on the small project, with no server, browser or agent. Made by `story.make_story_test` with `language: python`. |
+| Server | none | The overlay's node tools are `SchemaNodeTools`', proven once in `harness/graph`; a story test that starts the cdd server to reach Python it could call directly pays the server's start-up on every run. |
+| Page | `{story}.story.ui.test.tsx` in the story's folder | Only when the overlay ships a hand-written TypeScript presentation of its node types; the api is faked. |
+| Browser | `{story}.story.ui.spec.ts` in the story's folder | Only when an app draws the overlay's node types otherwise than the generic node view. |
+| Shared TypeScript scenarios | `{story}.story.shared.ts` in the story's folder | Only with a page or browser tier, which execute it. |
+
+The story map the tests hang on is built the same way: it starts as a file holding only its title, and its first epic is
+made by `story-map.new_epic`, its sub-epics by `epic.new_epic` and its stories by `epic.new_story`, as every later one is.
+A story or scenario is renamed only by `story.rename` or `scenario.rename`, which carries the new name into every tier
+file that holds it, shared story files included, so no test keeps running a scenario by its old name.
 
 ## Build plan
 
@@ -307,6 +445,9 @@ Agreed with the person on 2026-12-19, for CDD tools and the Clean Engineering ov
 8. **Shared rules written:** each overlay node type has a schema entry, refines exactly one practice node where a
    practice reads it, declares its pattern and template, is found by its path identity, and is changed only through
    its tools.
+9. **Action guidance:** the `cddOverlayActionGuidance` node type and its template, `ActionGuidance` read from an
+   overlay's document, every action appending the blocks that match its fidelity and name, and the `cdd_tool` overlay's
+   blocks as the first example (card 3dc24bb100e7).
 
 ## Shared rules
 

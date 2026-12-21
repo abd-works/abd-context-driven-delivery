@@ -1,7 +1,7 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface } from 'claude-code'
 
-import type { LeaveChoicesData } from '@cdd/space/kanban/ticket'
+import type { LeaveChoicesData } from '../../../../../space/kanban/web/generated/ticket'
 
 import type { ChatBarViewJson, RepoRowJson } from '../../types'
 import { answerRobotSessionAsk, currentRobotSessionAsk } from './robot-session-client'

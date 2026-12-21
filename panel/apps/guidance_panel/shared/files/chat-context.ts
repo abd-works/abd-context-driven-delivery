@@ -1,5 +1,5 @@
-import type { FixSendingClientGenerated } from '@cdd/space/session/fix-sending'
-import type { SessionClientGenerated } from '@cdd/space/session/session'
+import type { FixSendingClientGenerated } from '../../../../../space/session/web/generated/fix-sending'
+import type { SessionClientGenerated } from '../../../../../space/session/web/generated/session'
 
 import type { FilesNotices } from './files-notices'
 import { chosenChatOf, NO_CHAT_CHOSEN } from './fix-sending'

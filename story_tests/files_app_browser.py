@@ -44,6 +44,7 @@ from space.session import Sessions
 from space.kanban.graph_view_rule_examples import VIOLATING_MAP_TEXT
 from space.kanban.graph_view_examples import BOARD_CODE, BOARD_TEXT, CHECKOUT_FLOW, EXAMPLES_SCENARIOS, EXAMPLES_SCENARIOS_TEXT, SCENARIOS, SCENARIOS_TEXT, STEP_STORY, STEP_STORY_TEXT, STORY_MAP, STORY_MAP_WITH_REOPEN_TEXT, TICKET_EXAMPLES, TICKET_EXAMPLES_TEXT
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
+from space.session.spec_support.guidance_presses import press
 
 _SERVER_STARTS_WITHIN_SECONDS = 60
 # A graph read builds the session's graph of the files listed on the cdd server, which takes seconds on a cold server.
@@ -397,7 +398,7 @@ class FilesStack:
     def no_practice_selected(self) -> None:
         """Stories, story-review's one practice, turned off, as its dot on the chat bar turns it off: with no practice
         selected, All files lists every file in the session's folders, those no fidelity declares among them."""
-        Sessions(self.project).named(STORY_REVIEW).toggle_guidance("practice", "stories")
+        press(Sessions(self.project).named(STORY_REVIEW), "practice", "stories")
 
     def close(self) -> None:
         self._started.close()

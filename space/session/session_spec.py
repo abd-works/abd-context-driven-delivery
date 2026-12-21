@@ -40,7 +40,10 @@ from tools.prompt_queue.prompt_queue import ARCHIVE_FOLDER, WHOLE_FILE_COPY, Que
 from space.repo.repo import Repo
 from harness.graph.open_nodes import OpenNode
 from space.session import Session, Sessions
-from space.session.practices.guidance_selection import UnknownSelectionName, UnknownSelectionPart
+from harness.guidance.formats import Formats, UnknownFormatError
+from harness.guidance.practices import UnknownPracticeError
+from harness.guidance.session_stages import UnknownStageError
+from space.session.spec_support.guidance_presses import choose, press
 from harness.agent_tools.chat_pointer import ChatPointer
 from space.session.session_log import LogLine, LoopNotFoundError
 from space.session.open_sessions import SessionNameRequiredError
@@ -129,7 +132,7 @@ with description("a session"):
                 warm_root = Path(SPEC_FOLDERS.made())
                 (warm_root / "work").mkdir()
                 warm_home.sessions(warm_root).switch("alpha", warm_root / "work", create=True)
-                HookPayload({"hook_event_name": "stop"}, warm_root).session.practice("stories").guidance
+                HookPayload({"hook_event_name": "stop"}, warm_root).session.practices["stories"].guidance
                 warm_home.close()
 
             with before.each:
@@ -141,10 +144,10 @@ with description("a session"):
                 expect(self.event().session.name).to(equal("alpha"))
 
             with it("should open that practice's guidance"):
-                expect(self.event().session.practice("stories").guidance).to(be_a(PracticeGuidance))
+                expect(self.event().session.practices["stories"].guidance).to(be_a(PracticeGuidance))
 
             with it("should open the session's graph, which holds that practice"):
-                expect(self.event().session.graph.practices.held["stories"]).to(be(self.event().session.practice("stories").guidance))
+                expect(self.event().session.graph.practices.held["stories"]).to(be(self.event().session.practices["stories"].guidance))
 
             with it("should open the same graph on the next call in that session"):
                 expect(self.event().session.graph).to(be(self.event().session.graph))
@@ -1089,13 +1092,13 @@ with description("a session"):
 
         with context("with the practice it worked on"):
             with it("should name the practice graph root"):
-                self.chat_log.action("sketch", [self.edited], [self.session.practice("bdd").fidelities["behavior"].session_output])
+                self.chat_log.action("sketch", [self.edited], [self.session.practices["bdd"].guidance.fidelities["behavior"].session_output])
                 log = (self.session.work_folder / "session.log").read_text(encoding="utf-8")
                 expect("bdd" in log).to(equal(True))
 
         with context("with rules injected from a inject rules hook"):
             with before.each:
-                rules = self.session.practice("bdd").fidelities["development"].rules
+                rules = self.session.practices["bdd"].guidance.fidelities["development"].rules
                 self.session.log.injected_rules.note(rules, str(self.edited))
 
             with it("should log that practice, fidelity, rule, and matched file"):
@@ -1253,7 +1256,7 @@ with description("an action"):
     # (S) Session --> Record Validation Run
     with context("that calls validate"):
         with before.each:
-            self.practice = self.session.practice("bdd").fidelities["behavior"].session_output
+            self.practice = self.session.practices["bdd"].guidance.fidelities["behavior"].session_output
 
         with context("with a practice and a fidelity"):
             with it("should log that practice and that fidelity"):
@@ -1370,12 +1373,12 @@ with description("a practice"):
             self.asked_work.mkdir()
             Sessions.of_project(self.asked_repo).switch("alpha", self.asked_work, create=True)
             self.asked = Sessions.of_project(self.asked_repo).current()
-            self.asked_practice = self.asked.practice("bdd")
+            self.asked_practice = self.asked.practices["bdd"]
             self.asked_graph = self.asked.graph
             self.next_call = Sessions.of_project(self.asked_repo).current()
-            self.next_practice = self.next_call.practice("bdd")
-            self.extending = self.asked.practice("ddd").guidance.working_set.extended
-            self.extended = self.asked.practice("clean_engineering").guidance
+            self.next_practice = self.next_call.practices["bdd"]
+            self.extending = self.asked.practices["ddd"].guidance.working_set.extended
+            self.extended = self.asked.practices["clean_engineering"].guidance
 
         # The process lets go of the project's sessions, and with them its graph and practices, so a run of many
         # examples does not keep them to its end.
@@ -1409,10 +1412,10 @@ with description("a practice"):
             expect(self.next_call.practices["bdd"]).to(be(self.asked_practice))
 
         with it("should return that same practice on the next ask"):
-            expect(self.asked.practice("bdd") is self.asked_practice).to(equal(True))
+            expect(self.asked.practices["bdd"] is self.asked_practice).to(equal(True))
 
         with it("should list every practice CDD has, opened or not"):
-            expect(sorted(self.asked.practices)).to(equal(["bdd", "clean_engineering", "ddd", "stories", "ux"]))
+            expect(sorted(practice.name for practice in self.asked.practices.every)).to(equal(["bdd", "clean_engineering", "ddd", "stories", "ux"]))
 
         with it("should start with the practice enabled"):
             expect(self.asked_practice.enabled).to(equal(True))
@@ -1427,7 +1430,7 @@ with description("a practice"):
             self.work.mkdir()
             Sessions.of_project(self.called).switch("alpha", self.work, create=True)
             self.session = Sessions.of_project(self.called).current()
-            self.opened = self.session.practice("bdd")
+            self.opened = self.session.practices["bdd"]
 
         # The process lets go of the project's sessions, and with them its graph and practices, so a run of many
         # examples does not keep each one's to its end.
@@ -1455,8 +1458,8 @@ with description("a practice"):
 
         with context("with a fidelity's outputs resolved for the session"):
             with before.each:
-                self.stories = self.session.practice("stories")
-                self.fidelity = self.stories.fidelities["story_map"]
+                self.stories = self.session.practices["stories"]
+                self.fidelity = self.stories.guidance.fidelities["story_map"]
                 # Written by hand, as another process would, and read by the next call, which begins an answer of its own.
                 self.write_overrides = lambda overrides: (
                     (self.session.record_folder / "session.json").write_text(
@@ -1539,7 +1542,7 @@ with description("a practice"):
                     expect(outputs["markdown"]).to(equal([(self.work / ".context" / "stories" / "story-map.md").resolve().as_posix()]))
 
                 with it("should write the scenarios in the story_tests beside that .context"):
-                    outputs = self.stories.fidelities["scenarios"].session_output.written.output_paths()
+                    outputs = self.stories.guidance.fidelities["scenarios"].session_output.written.output_paths()
                     expect(outputs["markdown"]).to(equal([
                         (self.work / "story_tests" / "{epic}/{sub-epic}/{story_snake}_story.test.md").resolve().as_posix(),
                         (self.work / "story_tests" / "{epic}/{epic_snake}_story.test.md").resolve().as_posix(),
@@ -1573,7 +1576,7 @@ with description("a practice"):
 
             with context("with session.json naming a file for a patterned output"):
                 with before.each:
-                    self.fidelity = self.stories.fidelities["scenarios"]
+                    self.fidelity = self.stories.guidance.fidelities["scenarios"]
                     self.write_overrides({"stories": {"scenarios": {"python": "one-file.py"}}})
 
                 with it("should keep the declared pattern"):
@@ -1585,7 +1588,7 @@ with description("a practice"):
                 ContextConfig(self.repo).update(practice_folders={"bdd": "."})
                 self.home.sessions(self.repo).switch("alpha", create=True)
                 self.session = self.home.sessions(self.called).current()
-                self.opened = self.session.practice("bdd")
+                self.opened = self.session.practices["bdd"]
 
             with it("should point that practice's folder at the workpath"):
                 expect(Path(self.opened.folder).resolve()).to(equal(self.work.resolve()))
@@ -1594,16 +1597,16 @@ with description("a practice"):
             with before.each:
                 ContextConfig(self.repo).update(formats={"*": {"switched_on": ["current", "diagram"], "diagram": ["drawio", "claude_artifact"]}, "stories.scenarios": {"switched_on": ["code"], "code": ["python"]}})
                 self.home.sessions(self.repo).switch("alpha", create=True)
-                self.stories = self.home.sessions(self.called).current().practice("stories")
+                self.stories = self.home.sessions(self.called).current().practices["stories"]
 
             with it("should choose a fidelity's current group and the diagram formats it writes until the session chooses"):
-                expect(self.stories.fidelities["story_map"].session_output.chosen_formats).to(equal(["markdown", "drawio", "claude_artifact"]))
+                expect(self.stories.guidance.fidelities["story_map"].session_output.chosen_formats).to(equal(["markdown", "drawio", "claude_artifact"]))
 
             with it("should choose what the project switches on for that one fidelity over what it switches on for every fidelity"):
-                expect(self.stories.fidelities["scenarios"].session_output.chosen_formats).to(equal(["python"]))
+                expect(self.stories.guidance.fidelities["scenarios"].session_output.chosen_formats).to(equal(["python"]))
 
             with it("should keep what the session chooses over what the project switches on"):
-                chosen = self.stories.fidelities["story_map"].session_output.choose_format("claude_artifact", False)
+                chosen = self.stories.guidance.fidelities["story_map"].session_output.choose_format("claude_artifact", False)
                 expect(chosen.chosen_formats).to(equal(["markdown", "drawio"]))
 
         with context("with the repository's config naming a folder for the practice"):
@@ -1613,7 +1616,7 @@ with description("a practice"):
                 ContextConfig(self.repo).update(practice_folders={"bdd": str(self.custom)})
                 self.home.sessions(self.repo).switch("alpha", create=True)
                 self.session = self.home.sessions(self.called).current()
-                self.opened = self.session.practice("bdd")
+                self.opened = self.session.practices["bdd"]
 
             with it("should point that practice's folder at that folder"):
                 expect(Path(self.opened.folder).resolve()).to(equal(self.custom.resolve()))
@@ -1627,13 +1630,13 @@ with description("a practice"):
             (self.turned_off_repo / ".git").mkdir()
             Sessions.of_project(self.turned_off_repo).switch("alpha", self.turned_off_repo, create=True)
             self.turned_off = Sessions.of_project(self.turned_off_repo).current()
-            self.turned_off.practice("ddd").enable(False)
+            self.turned_off.practices["ddd"].enable(False)
             self.saved = json.loads((self.turned_off.record_folder / "session.json").read_text(encoding="utf-8"))
-            self.later = Sessions(self.turned_off_repo).held.load(self.turned_off.record_folder).practice("ddd").enabled
-            self.working = sorted(self.turned_off.session_practices.working)
-            self.held = sorted(self.turned_off.practices)
-            self.shown = data_of(self.turned_off.show())["practices"]["ddd"]
-            self.colour = self.turned_off.practice("ddd").guidance.colour
+            self.later = Sessions(self.turned_off_repo).held.load(self.turned_off.record_folder).practices["ddd"].enabled
+            self.working = sorted(self.turned_off.practices.working)
+            self.held = sorted(self.turned_off.graph.practices.held)
+            self.shown = next(practice for practice in data_of(self.turned_off.show())["practices"]["every"] if practice["name"] == "ddd")
+            self.colour = self.turned_off.practices["ddd"].guidance.colour
 
         with after.all:
             SERVED_SESSIONS.forget_under(self.turned_off_repo)
@@ -1663,8 +1666,8 @@ with description("a practice"):
 
         with context("that is turned on again"):
             with before.all:
-                self.turned_off.practice("ddd").enable(True)
-                self.working_again = sorted(self.turned_off.session_practices.working)
+                self.turned_off.practices["ddd"].enable(True)
+                self.working_again = sorted(self.turned_off.practices.working)
 
             with it("should be among the practices switched on for the session"):
                 expect(self.working_again).to(equal(["bdd", "clean_engineering", "ddd", "stories", "ux"]))
@@ -1682,7 +1685,7 @@ with description("a practice"):
             self.home.sessions(self.repo).switch("alpha", create=True)
             self.session = self.home.sessions(self.called).current()
             started = time.perf_counter()
-            self.opened = [self.session.practice(name) for name in ("clean_engineering", "stories", "bdd")]
+            self.opened = [self.session.practices[name] for name in ("clean_engineering", "stories", "bdd")]
             self.elapsed = time.perf_counter() - started
 
         with it("should point those practices' folders at harness/guidance"):
@@ -1710,7 +1713,7 @@ with description("a session with no folder of its own, on a project inside its c
         expect(self.session.work_root).to(equal(self.repo))
 
     with it("should keep each practice's folder under its root"):
-        stories = self.session.practice("stories")
+        stories = self.session.practices["stories"]
         expect(stories.folder).to(equal(self.session.work_root / stories.guidance.default_workspace_folder))
 
 
@@ -1724,7 +1727,7 @@ with description("a session working in a folder of its own, holding an aggregate
             (self.work / "sales" / "client").mkdir(parents=True, exist_ok=True)
             (self.work / "sales" / "client" / name).write_text("export class Client {}\n", encoding="utf-8")
         self.home.sessions(self.repo).switch("alpha", self.work, create=True)
-        self.model = self.home.sessions(self.repo).current().practice("ddd").fidelities["model"]
+        self.model = self.home.sessions(self.repo).current().practices["ddd"].guidance.fidelities["model"]
 
     with after.each:
         shutil.rmtree(self.repo, ignore_errors=True)
@@ -1749,7 +1752,7 @@ with description("a session working on the whole repository, whose story map is 
         story_map.write_text("# (E) Review Work\n", encoding="utf-8")
         session = ToolCall({}, self.repo).session
         session.session_files.branch_changes.files = lambda: set()
-        self.story_map = session.practice("stories").fidelities["story_map"]
+        self.story_map = session.practices["stories"].guidance.fidelities["story_map"]
 
     with after.each:
         shutil.rmtree(self.repo, ignore_errors=True)
@@ -1771,7 +1774,7 @@ with description("a session working on the whole repository, whose story map is 
             (self.repo / ".context" / "config.json").write_text('{"practice_folders": {"stories": "."}}', encoding="utf-8")
             session = ToolCall({}, self.repo).session
             session.session_files.branch_changes.files = lambda: set()
-            self.story_map = session.practice("stories").fidelities["story_map"]
+            self.story_map = session.practices["stories"].guidance.fidelities["story_map"]
 
         with it("should still list that story map as the story map's markdown"):
             expect([entry.path for entry in self.story_map.session_output.written.files()["markdown"]]).to(equal(["harness/.context/stories/story-map.md"]))
@@ -1807,7 +1810,7 @@ with description("a session whose branch changed code in the folder it works in"
     with before.all:
         self.home = ExampleHome()
         self.repo, work, changed = _changed_code_repo()
-        self.listed = _session_changing(self.home, self.repo, work, changed).practice("clean_engineering").fidelities["code"].session_output.written.files()
+        self.listed = _session_changing(self.home, self.repo, work, changed).practices["clean_engineering"].guidance.fidelities["code"].session_output.written.files()
 
     with after.all:
         shutil.rmtree(self.repo, ignore_errors=True)
@@ -1838,7 +1841,7 @@ with description("a session whose branch changed code in the folder it works in"
             self.module_repo, work, _ = _changed_code_repo()
             for module in ("orders", "billing"):
                 (work / module / f"{module}.py").write_text("x" + chr(10), encoding="utf-8")
-            written = _session_changing(self.home, self.module_repo, work, [work / "orders" / "orders.py"]).practice("clean_engineering").fidelities["code"].session_output.written
+            written = _session_changing(self.home, self.module_repo, work, [work / "orders" / "orders.py"]).practices["clean_engineering"].guidance.fidelities["code"].session_output.written
             self.module_files = [entry.path for entry in written.files()["python"]]
             (work / "orders" / "orders.py").unlink()
             self.has_found_output = written.has_found_output()
@@ -1881,8 +1884,8 @@ with description("a session whose UX work has an information architecture, a pub
         session = self.home.sessions(self.repo).current()
         site_map = self.work / "checkout" / ".context" / "information-architecture.drawio"
         session.graph.render_stamps.stamp(site_map, _CHECKOUT_SITE_MAP, RenderedBy("ux", "ia"))
-        ux = session.practice("ux")
-        self.reviewed = ux.fidelities["front_end_code"].session_output.written.files_to_review()
+        ux = session.practices["ux"]
+        self.reviewed = ux.guidance.fidelities["front_end_code"].session_output.written.files_to_review()
         self.design_view = ux.design_view
 
     with after.all:
@@ -1922,7 +1925,7 @@ with description("a session whose story map is drawn on a whiteboard") as self:
         (self.work / ".context").mkdir(parents=True)
         (self.work / ".context" / "story-map.whiteboard").write_text(Whiteboard("Story Map").save(), encoding="utf-8")
         self.home.sessions(self.repo).switch("alpha", self.work, create=True)
-        self.story_map = self.home.sessions(self.repo).current().practice("stories").fidelities["story_map"]
+        self.story_map = self.home.sessions(self.repo).current().practices["stories"].guidance.fidelities["story_map"]
 
     with after.each:
         shutil.rmtree(self.repo, ignore_errors=True)
@@ -1970,11 +1973,12 @@ class _GuidanceProject:
         sessions = self._home.sessions(self.repo)
         sessions.switch("alpha", self.repo / "work", create=True)
         self.session = sessions.current()
-        self.session.guidance.select(["discovery"], ["stories"], None)
+        choose(self.session, ["discovery"], ["stories"])
 
     def close(self) -> None:
         shutil.rmtree(self.repo, ignore_errors=True)
         self._home.close()
+
 
 
 # The chat bar's stage buttons, practice dots, and format chips, and the Files app's toggles, are one selection the
@@ -2007,48 +2011,48 @@ with description("a session's guidance selection") as self:
             expect(self.session.guidance_selection().is_stage_chosen).to(equal(False))
 
         with it("should have every practice selected, as the session works on each until one is turned off"):
-            expect(all(practice.is_selected for practice in self.session.guidance_selection().practices)).to(equal(True))
+            expect(all(practice.enabled for practice in self.session.guidance_selection().practices)).to(equal(True))
 
     # Requested 2026-11-16: "make sure design canvas is a filter option for UX". Since CDR 0006 the design canvas is the
     # Claude artifact the UX mockup draws, filtered as a diagram.
     with context("that has Specification and UX selected"):
         with it("should offer the design canvas the UX mockup writes under the diagram filter"):
-            self.session.guidance.select(["specification"], ["ux"], None)
+            choose(self.session, ["specification"], ["ux"])
             selected = self.session.guidance
-            expect(next(format.formats for format in selected.formats if format.label == "diagram")).to(contain("claude_artifact"))
+            expect([name for format in selected.formats["diagram"] for name in format.used]).to(contain("claude_artifact"))
 
     # Reported 2026-12-06 (issue #144): pressing code on the chat bar was refused as a whole because scenarios held python
     # as its only format. The chip is a filter, so the press flips it whatever that check finds.
     with context("that has Specification and Stories selected, with scenarios holding python alone"):
         with before.each:
-            self.session.guidance.select(["specification"], ["stories"], None)
-            scenarios = self.session.practice("stories").guidance.fidelities.entries["scenarios"].session_output
+            choose(self.session, ["specification"], ["stories"])
+            scenarios = self.session.practices["stories"].guidance.fidelities.entries["scenarios"].session_output
             scenarios.choose_formats(["python"], True)
             scenarios.choose_formats(["markdown"], False)
 
         with context("that has the code chip pressed off"):
             with it("should raise nothing"):
-                expect(lambda: self.session.toggle_guidance("format", "code")).not_to(raise_error(Exception))
+                expect(lambda: press(self.session, "format", "code")).not_to(raise_error(Exception))
 
             with it("should read the code chip as not chosen"):
-                self.session.toggle_guidance("format", "code")
-                chips = {group.label: group.is_chosen for group in self.home.sessions(self.repo).current().guidance_selection().formats}
+                press(self.session, "format", "code")
+                chips = {name: name in self.home.sessions(self.repo).current().guidance_selection().formats.enabled for name in self.home.sessions(self.repo).current().guidance_selection().formats.names}
                 expect(chips["code"]).to(equal(False))
 
             with it("should read the code chip as chosen again when pressed again"):
-                self.session.toggle_guidance("format", "code")
-                self.session.toggle_guidance("format", "code")
-                chips = {group.label: group.is_chosen for group in self.home.sessions(self.repo).current().guidance_selection().formats}
+                press(self.session, "format", "code")
+                press(self.session, "format", "code")
+                chips = {name: name in self.home.sessions(self.repo).current().guidance_selection().formats.enabled for name in self.home.sessions(self.repo).current().guidance_selection().formats.names}
                 expect(chips["code"]).to(equal(True))
 
             # Reported 2026-12-07 (issue #146): the chip switches, and a fidelity whose only format is in the group keeps it.
             with it("should keep python chosen for the scenarios, its only format"):
-                self.session.toggle_guidance("format", "code")
-                expect(self.home.sessions(self.repo).current().practice("stories").guidance.fidelities.entries["scenarios"].session_output.chosen_formats).to(equal(["python"]))
+                press(self.session, "format", "code")
+                expect(self.home.sessions(self.repo).current().practices["stories"].guidance.fidelities.entries["scenarios"].session_output.chosen_formats).to(equal(["python"]))
 
             with it("should leave python out of the command the play button runs"):
-                self.session.toggle_guidance("format", "code")
-                expect(self.home.sessions(self.repo).current().guidance_selection().command("generate")).not_to(contain("python"))
+                press(self.session, "format", "code")
+                expect(self.home.sessions(self.repo).current().guidance_selection().commands["generate"]).not_to(contain("python"))
 
     # Reported 2026-12-07 (issue #146): with every stage and practice switched off the chat bar covers every fidelity, and
     # pressing the code chip off was refused because the UX mockup writes only html. Every press of a chip switches it, and
@@ -2056,21 +2060,21 @@ with description("a session's guidance selection") as self:
     # that loads the board shows the stage the session's ticket stands in until stages are chosen (card e5301884d7eb).
     with context("that has every stage and practice switched off and the code chip pressed on and off"):
         with before.each:
-            self.session.guidance.select([], [], None)
-            self.session.toggle_guidance("format", "code")
-            self.selected = self.session.toggle_guidance("format", "code")
+            choose(self.session, [], [])
+            press(self.session, "format", "code")
+            self.selected = press(self.session, "format", "code")
 
         with it("should turn the code chip off"):
-            expect({group.label: group.is_chosen for group in self.selected.formats}["code"]).to(equal(False))
+            expect({name: name in self.selected.formats.enabled for name in self.selected.formats.names}["code"]).to(equal(False))
 
         with it("should keep html chosen for the UX mockup, its only format"):
-            expect(self.home.sessions(self.repo).current().practice("ux").guidance.fidelities.entries["mockup"].session_output.chosen_formats).to(equal(["html"]))
+            expect(self.home.sessions(self.repo).current().practices["ux"].guidance.fidelities.entries["mockup"].session_output.chosen_formats).to(equal(["html"]))
 
         with it("should still switch a stage pressed next"):
-            expect([stage.name for stage in self.session.toggle_guidance("stage", "discovery").stages if stage.is_selected]).to(equal(["discovery"]))
+            expect([stage.name for stage in press(self.session, "stage", "discovery").stages if stage.enabled]).to(equal(["discovery"]))
 
         with it("should still switch a practice pressed next"):
-            expect([practice.key for practice in self.session.toggle_guidance("practice", "ux").practices if practice.is_selected]).to(equal(["ux"]))
+            expect([practice.name for practice in press(self.session, "practice", "ux").practices if practice.enabled]).to(equal(["ux"]))
 
     # Requested 2026-12-07 (issue #146): "toggles need to be independant of the filtering if the filter fails for ny
     # reason the chips still need to toggle". A press records the chip, stage or practice first; changing each fidelity's
@@ -2079,60 +2083,59 @@ with description("a session's guidance selection") as self:
     # session it was made in; the example that presses again runs last.
     with context("that has Discovery and Stories selected, with the fidelities' formats failing to change"):
         with before.all:
-            from space.session.practices.guidance_selection import GuidanceSelection
             self.pressed_project = _GuidanceProject()
             self.pressed = self.pressed_project.session
-            self.failing = patch.object(GuidanceSelection, "_format_fields", side_effect=RuntimeError("the formats did not change"))
+            self.failing = patch.object(Formats, "_chosen_by_fidelity", side_effect=RuntimeError("the formats did not change"))
             self.failing.start()
-            self.selected = self.pressed.toggle_guidance("format", "diagram")
+            self.selected = press(self.pressed, "format", "diagram")
 
         with after.all:
             self.failing.stop()
             self.pressed_project.close()
 
         with it("should turn the diagram chip on"):
-            expect({group.label: group.is_chosen for group in self.selected.formats}["diagram"]).to(equal(True))
+            expect({name: name in self.selected.formats.enabled for name in self.selected.formats.names}["diagram"]).to(equal(True))
 
         with it("should keep the story map's formats as they were"):
-            expect(self.pressed.practice("stories").guidance.fidelities.entries["story_map"].session_output.chosen_formats).to(equal(["markdown"]))
+            expect(self.pressed.practices["stories"].guidance.fidelities.entries["story_map"].session_output.chosen_formats).to(equal(["markdown"]))
 
         with it("should name the diagram's formats in the command the play button runs"):
-            expect(self.pressed.guidance_selection().command("generate")).to(contain("drawio"))
+            expect(self.pressed.guidance_selection().commands["generate"]).to(contain("drawio"))
 
         with it("should still switch a stage pressed next"):
-            expect([stage.name for stage in self.pressed.toggle_guidance("stage", "specification").stages if stage.is_selected]).to(equal(["discovery", "specification"]))
+            expect([stage.name for stage in press(self.pressed, "stage", "specification").stages if stage.enabled]).to(equal(["discovery", "specification"]))
 
     with context("that has Discovery and Stories selected"):
         with before.each:
-            self.session.guidance.select(["discovery"], ["stories"], None)
+            choose(self.session, ["discovery"], ["stories"])
             self.selected = self.session.guidance
 
         with it("should cover Stories' Discovery fidelity alone"):
             expect(self.selected.fidelities).to(equal(["stories-story-map"]))
 
         with it("should turn every other practice off for the session"):
-            expect(self.session.practice("ddd").enabled).to(equal(False))
+            expect(self.session.practices["ddd"].enabled).to(equal(False))
 
         with it("should raise the version once"):
             expect(self.selected.version).to(equal(1))
 
         with it("should keep the stages for the next read"):
-            expect([stage.name for stage in self.home.sessions(self.repo).current().guidance_selection().stages if stage.is_selected]).to(equal(["discovery"]))
+            expect([stage.name for stage in self.home.sessions(self.repo).current().guidance_selection().stages if stage.enabled]).to(equal(["discovery"]))
 
         # A press names one stage, practice, or format group; the session works out the selection it leaves.
         with context("that has Specification pressed"):
             with before.each:
-                self.selected = self.session.toggle_guidance("stage", "specification")
+                self.selected = press(self.session, "stage", "specification")
 
             with it("should select Specification beside Discovery"):
-                expect([stage.name for stage in self.selected.stages if stage.is_selected]).to(equal(["discovery", "specification"]))
+                expect([stage.name for stage in self.selected.stages if stage.enabled]).to(equal(["discovery", "specification"]))
 
             with it("should raise the version once more"):
                 expect(self.selected.version).to(equal(2))
 
         with context("that has Stories pressed"):
             with it("should turn Stories off, leaving no practice selected"):
-                expect([practice.key for practice in self.session.toggle_guidance("practice", "stories").practices if practice.is_selected]).to(equal([]))
+                expect([practice.name for practice in press(self.session, "practice", "stories").practices if practice.enabled]).to(equal([]))
 
         # Reported 2026-11-26 (pip-1): two presses at the same moment, from two chats or the chat bar and the Files app,
         # each worked out the selection from what it read before the other wrote, so the second put the first back.
@@ -2149,11 +2152,11 @@ with description("a session's guidance selection") as self:
 
                 def pressed_by_the_other_chat_first(change, said) -> None:
                     if not pressed:
-                        pressed.append(other_chat.toggle_guidance("format", "diagram"))
+                        pressed.append(press(other_chat, "format", "diagram"))
                     write(change, said)
 
                 record.update = pressed_by_the_other_chat_first
-                session.toggle_guidance("format", "markdown")
+                press(session, "format", "markdown")
                 record.update = write
                 self.read_anew = Sessions(self.pressed_project.repo).current().guidance_selection()
 
@@ -2161,87 +2164,83 @@ with description("a session's guidance selection") as self:
                 self.pressed_project.close()
 
             with it("should keep both presses, diagram on and markdown off"):
-                chips = {group.label: group.is_chosen for group in self.read_anew.formats}
+                chips = {name: name in self.read_anew.formats.enabled for name in self.read_anew.formats.names}
                 expect(chips).to(equal({"diagram": True, "markdown": False}))
 
-            # The chat bar and an action bar draw one chip, so the selection sends it as an action bar's chip is sent.
-            with it("should send each format chip in the shape of an action bar's, without what it has made"):
-                chip = data_of(self.read_anew.formats[0])
-                expect(sorted(chip)).to(equal(["behind", "failure", "formats", "is_chosen", "is_master", "label", "master_at", "offered"]))
-
-        with context("that has a part pressed there is none of"):
-            with it("should refuse it, naming the parts"):
-                expect(lambda: self.session.toggle_guidance("colour", "red")).to(raise_error(UnknownSelectionPart))
+            # Each format belongs to one fidelity; the chips are its names, those on, the master made and those leading.
+            with it("should send the session's formats with each fidelity's format"):
+                expect((sorted(data_of(self.read_anew.formats)), sorted(data_of(self.read_anew.formats.every[0])))).to(equal((
+                    ["enabled", "every", "leading", "master", "names", "session_file"], ["behind", "enabled", "failure", "fidelity", "master", "name", "used"])))
 
         # Reported 2026-12-06 (issue #144): a format chip is a filter, and pressing it always flips it. Whether a fidelity
         # still has a format chosen is a check of its own, so it never refuses the press.
         with context("that has the story map's only chosen format pressed off"):
             with before.each:
-                self.session.toggle_guidance("format", "markdown")
+                press(self.session, "format", "markdown")
 
             with it("should turn the markdown chip off"):
-                chips = {group.label: group.is_chosen for group in self.home.sessions(self.repo).current().guidance_selection().formats}
+                chips = {name: name in self.home.sessions(self.repo).current().guidance_selection().formats.enabled for name in self.home.sessions(self.repo).current().guidance_selection().formats.names}
                 expect(chips["markdown"]).to(equal(False))
 
             with it("should turn the markdown chip on again when pressed again"):
-                self.session.toggle_guidance("format", "markdown")
-                chips = {group.label: group.is_chosen for group in self.home.sessions(self.repo).current().guidance_selection().formats}
+                press(self.session, "format", "markdown")
+                chips = {name: name in self.home.sessions(self.repo).current().guidance_selection().formats.enabled for name in self.home.sessions(self.repo).current().guidance_selection().formats.names}
                 expect(chips["markdown"]).to(equal(True))
 
             # Reported 2026-12-07 (issue #146): leaving the story map no format at all is what pip-4 fixed, so it keeps it.
             with it("should keep markdown chosen for the story map"):
-                expect(self.home.sessions(self.repo).current().practice("stories").guidance.fidelities.entries["story_map"].session_output.chosen_formats).to(equal(["markdown"]))
+                expect(self.home.sessions(self.repo).current().practices["stories"].guidance.fidelities.entries["story_map"].session_output.chosen_formats).to(equal(["markdown"]))
 
             with it("should leave markdown out of the command the play button runs"):
-                expect(self.home.sessions(self.repo).current().guidance_selection().command("generate")).not_to(contain("markdown"))
+                expect(self.home.sessions(self.repo).current().guidance_selection().commands["generate"]).not_to(contain("markdown"))
 
             with it("should name markdown again in that command when pressed again"):
-                self.session.toggle_guidance("format", "markdown")
-                expect(self.home.sessions(self.repo).current().guidance_selection().command("generate")).to(contain("format=markdown"))
+                press(self.session, "format", "markdown")
+                expect(self.home.sessions(self.repo).current().guidance_selection().commands["generate"]).to(contain("format=markdown"))
 
         # Reported 2026-11-26 (pip-2): a name no chip, practice or stage has changed nothing, yet raised the version and
         # answered as if the press landed.
         with context("that has a name pressed that no chip, practice or stage has"):
             with it("should refuse a format no chip stands for, naming the chips"):
-                expect(lambda: self.session.toggle_guidance("format", "drawio")).to(raise_error(UnknownSelectionName, contain("diagram, markdown")))
+                expect(lambda: press(self.session, "format", "drawio")).to(raise_error(UnknownFormatError, contain("diagram, markdown")))
 
             with it("should refuse a practice by any name but its key"):
-                expect(lambda: self.session.toggle_guidance("practice", "Stories")).to(raise_error(UnknownSelectionName))
+                expect(lambda: self.session.practices["Stories"]).to(raise_error(UnknownPracticeError))
 
             with it("should refuse a stage by its title"):
-                expect(lambda: self.session.toggle_guidance("stage", "Discovery")).to(raise_error(UnknownSelectionName))
+                expect(lambda: self.session.stages["Discovery"]).to(raise_error(UnknownStageError))
 
             with it("should leave the version as it was"):
                 try:
-                    self.session.toggle_guidance("format", "astrology")
-                except UnknownSelectionName:
+                    press(self.session, "format", "astrology")
+                except UnknownFormatError:
                     pass
                 expect(self.home.sessions(self.repo).current().guidance_selection().version).to(equal(1))
 
         # The one place a command and its format= are written.
         with context("that writes the command an action runs on the fidelities selected"):
             with it("should name the fidelities and the session"):
-                expect(self.selected.command("validate")).to(equal(f"/actions-validate stories-story-map session={self.session.session_file_from_project}"))
+                expect(self.selected.commands["validate"]).to(equal(f"/actions-validate stories-story-map session={self.session.session_file_from_project}"))
 
             with it("should name the formats chosen for an action that takes them, the story map's markdown by default"):
-                expect(self.selected.command("generate")).to(end_with(" format=markdown"))
+                expect(self.selected.commands["generate"]).to(end_with(" format=markdown"))
 
             with it("should name the same chosen formats for sketch, iterate and document as for generate"):
-                expect([self.selected.command(action).rsplit(" ", 1)[-1] for action in ("sketch", "iterate", "document")]).to(equal(["format=markdown"] * 3))
+                expect([self.selected.commands[action].rsplit(" ", 1)[-1] for action in ("sketch", "iterate", "document")]).to(equal(["format=markdown"] * 3))
 
             with it("should name no format while no chip is chosen for every fidelity selected"):
-                self.session.toggle_guidance("practice", "ux")
-                expect(self.session.guidance.command("generate")).not_to(contain("format="))
+                press(self.session, "practice", "ux")
+                expect(self.session.guidance.commands["generate"]).not_to(contain("format="))
 
             with it("should name no format for an action that takes none"):
-                expect(self.selected.command("validate")).not_to(contain("format="))
+                expect(self.selected.commands["validate"]).not_to(contain("format="))
 
             with it("should answer a command for every action run on a fidelity"):
                 expect(list(self.selected.commands)).to(equal(["partition", "generate", "validate", "iterate", "sketch", "render", "document"]))
 
         with context("that has every stage turned off"):
             with before.each:
-                self.session.guidance.select([], None, None)
+                choose(self.session, [], None)
 
             with it("should keep the stages chosen"):
                 expect(self.selected.is_stage_chosen).to(equal(True))
@@ -2251,22 +2250,22 @@ with description("a session's guidance selection") as self:
 
         with context("that has every practice turned off"):
             with before.each:
-                self.session.guidance.select(None, [], None)
+                choose(self.session, None, [])
 
             with it("should cover every practice's Discovery fidelity, as no practice filter"):
                 expect(self.selected.fidelities).to(equal(["stories-story-map", "ddd-bounded-context", "ux-ia", "clean-engineering-modules", "bdd-behavior"]))
 
     with context("that a page waits on at version 0"):
         with it("should answer at once once the selection is past it"):
-            self.session.toggle_guidance("stage", "discovery")
+            press(self.session, "stage", "discovery")
             expect(self.session.guidance_selection_after(0).version).to(equal(1))
 
         with it("should answer as soon as another call changes the selection"):
-            changer = threading.Timer(0.01, lambda: self.home.sessions(self.repo).current().guidance.select(["specification"], None, None))
+            changer = threading.Timer(0.01, lambda: choose(self.home.sessions(self.repo).current(), ["specification"], None))
             changer.start()
             answered = self.session.guidance_selection_after(0)
             changer.join()
-            expect([stage.name for stage in answered.stages if stage.is_selected]).to(equal(["specification"]))
+            expect([stage.name for stage in answered.stages if stage.enabled]).to(equal(["specification"]))
 
 
 # (E) Open Work Session

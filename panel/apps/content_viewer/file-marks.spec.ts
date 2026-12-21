@@ -3,7 +3,7 @@
 // page marks lines, so the marks are read here as the decorations the source view is given.
 import { describe, expect, it } from 'vitest'
 
-import type { SessionFileData } from '@cdd/space/session/session'
+import type { SessionFileData } from '../../../space/session/web/generated/session'
 
 import { SELECTED_RANGE, marksOf, selectedMarks } from './file-marks'
 

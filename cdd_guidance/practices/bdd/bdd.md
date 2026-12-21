@@ -125,6 +125,7 @@ Whenever you write or reshape describe / that / with / it-should specs, or code 
 ```yaml
 current: code
 stage: discovery
+default_master: diagram
 clean_engineering: model
 outputs:
   python: "**/*_spec.py"
@@ -193,6 +194,7 @@ it('should apply a percentage discount to eligible items', () => {
 ```yaml
 current: markdown
 stage: specification
+default_master: markdown
 clean_engineering: model
 outputs:
   python: "**/*_spec.py"
@@ -276,6 +278,7 @@ If this change will not stay here, follow `practices/bdd/bdd-behavior.mdc`.
 ```yaml
 current: code
 stage: implementation
+default_master: code
 clean_engineering: code
 outputs:
   python: "**/*_spec.py"
@@ -359,6 +362,7 @@ If this change will not stay here, follow `practices/bdd/bdd-behavior.mdc`.
 
 ```yaml
 stage: hardening
+default_master: code
 ```
 
 #### Overview

@@ -24,7 +24,7 @@ from cdd_guidance.actions.validate.validate import Validate
 from harness.agent_tools.tool_call import ToolCall
 from harness.guidance_actions.guidance_actions import GuidanceCommand
 from harness.guidance_actions.spec_support.action_calls import ARCHITECTURE, FIDELITIES, answered, overlays_of, project_with_session
-from space.session.session import NotAPatternError
+from harness.graph.pattern_overlays import NotAPatternError
 from space.session.spec_support.throwaway_project import OPEN_PROJECTS
 
 
@@ -78,7 +78,7 @@ with description("an action command that names pattern overlays"):
             expect(command.formats).to(equal(()))
 
     with context("that names a pattern that is none of the project's"):
-        # The refusal is Session.choose_overlays's own; what these prove is that an overlays argument reaches it at
+        # The refusal is PatternOverlays.choose's own; what these prove is that an overlays argument reaches it at
         # all: before the argument was read, the misspelled name was dropped and the call ran with no overlay.
         with before.each:
             self.arguments = {"guidance": FIDELITIES, "session": self.session_file, "overlays": "cdd_architectur"}
@@ -166,13 +166,13 @@ with description("an action command that names pattern overlays"):
 
     with context("with no word naming them, on a session whose ticket chose the architecture"):
         # One project for the context, whose checkout's graph is read once for every action's answer; each example
-        # chooses the architecture again, so one whose call cleared it cannot pass the next.
+        # lays the architecture on again, so one whose call cleared it cannot pass the next.
         with before.all:
             self.chosen, self.chosen_session, chosen_file = project_with_session()
             self.arguments = {"guidance": FIDELITIES, "session": chosen_file}
 
         with before.each:
-            self.chosen_session.choose_overlays(["cdd_architecture"])
+            self.chosen_session.pattern_overlays["cdd_architecture"].apply()
 
         with it("should hold generate's agent to the architecture's rules"):
             expect(answered(self.chosen, Generate, Generate.generate, self.arguments)).to(contain(ARCHITECTURE))
@@ -208,3 +208,24 @@ with description("an action command that names pattern overlays"):
             with it("should keep the ticket's overlays when each listed entry's word is empty"):
                 guidance = [f"{name} overlays= session={self.arguments['session']}" for name in FIDELITIES]
                 expect(answered(self.chosen, Generate, Generate.generate, {"guidance": guidance})).to(contain(ARCHITECTURE))
+
+    # Card 3dc24bb100e7: an overlay adds prose to one action at one fidelity of one practice, from the blocks of its
+    # document's Action guidance section; the CDD tool's are the first.
+    with context("on a session whose ticket chose the CDD tool"):
+        with before.all:
+            self.tooled, self.tooled_session, tooled_file = project_with_session()
+            self.model = {"guidance": ["clean-engineering-model"], "session": tooled_file}
+            self.story_map = {"guidance": ["stories-story-map"], "session": tooled_file}
+
+        with before.each:
+            self.tooled_session.pattern_overlays["cdd_tool"].apply()
+
+        with it("should hand generate's agent at Clean Engineering's model the CDD tool's guidance for it"):
+            expect(answered(self.tooled, Generate, Generate.generate, self.model)).to(contain("### Model the domain as resources"))
+
+        with it("should hand generate's agent at the story map none of the CDD tool's action guidance"):
+            expect(answered(self.tooled, Generate, Generate.generate, self.story_map)).not_to(contain("## Action guidance: cdd_tool"))
+
+        with it("should hand validate's agent at Clean Engineering's model the CDD tool's guidance for it"):
+            action = Validate().for_call(ToolCall(self.model, self.tooled))
+            expect(action.brief.action_guidance()).to(contain("### Model the domain as resources"))

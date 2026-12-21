@@ -8,7 +8,7 @@ is small enough to turn Rules on, so the rules each pane draws under Ticket are 
 session starts with LERN chosen, as the chat bar's chip chooses it, so the first scenario opens the page on it.
 
 Add folder opens the folder chooser of the machine the server runs on, which no browser can press: its two scenarios are
-pending here, proven by the story test beside this file (ticket.add_overlay_folder) and session-patterns.test.ts.
+pending here, proven by the story test beside this file (pattern-overlays.add_from_folder) and session-patterns.test.ts.
 
 Scenarios: toggle_practices_and_patterns_story.test.md beside this file."""
 

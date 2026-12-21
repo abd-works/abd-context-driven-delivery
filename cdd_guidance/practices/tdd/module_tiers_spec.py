@@ -32,7 +32,7 @@ with description("the test tiers TDD records for a module's tests") as self:
         self.project = self.throwaway.root
         _written(self.project, f"{MODULE}/.context/module-context.md", "# shop/orders\n")
         self.session = Sessions(self.project).current()
-        self.development = self.session.practice("bdd").guidance.fidelities.called("development")
+        self.development = self.session.practices["bdd"].guidance.fidelities.called("development")
         self.session.context_config.update(practice_folders={"bdd": MODULE})
 
     with after.each:
@@ -99,7 +99,7 @@ with description("the test tiers TDD records for a module's tests") as self:
 
     with context("for Clean Engineering code, whose section of the supplement holds no tier rule"):
         with before.each:
-            code = self.session.practice("clean_engineering").guidance.fidelities.called("code")
+            code = self.session.practices["clean_engineering"].guidance.fidelities.called("code")
             self.session.context_config.update(practice_folders={"clean_engineering": MODULE})
             self.said = code.supplement_records([_written(self.project, f"{MODULE}/orders_spec.py")])
 

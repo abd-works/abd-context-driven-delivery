@@ -1,5 +1,5 @@
 import { HeldCall } from '@cdd/cdd-browser-api'
-import { BoardClientGenerated, type BoardData } from '@cdd/space/kanban/board'
+import { BoardClientGenerated, type BoardData } from '../../../../web/generated/board'
 
 import { BoardClient, changesOf } from './board-client'
 import type { TicketClient } from '../ticket/ticket-client'

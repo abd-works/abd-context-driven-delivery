@@ -846,7 +846,7 @@ class OpenedStoryMap(OpenedSections):
             raise StoryMapEditRefused(story, "write_missing_scenarios", f"no story test writes {story.name}, or a story beside it in {self.file}, so its scenarios have nowhere to go")
         not_chosen = self._tests_not_chosen_said(story, [format for format in tested_in if format not in story.formats_active])
         if not any(format in story.formats_active for format in tested_in):
-            raise StoryMapEditRefused(story, "write_missing_scenarios", f"{'; '.join(not_chosen)}, so its missing scenarios would be written nowhere: choose that language for acceptance_tests (fidelity-session-output.choose_format) and ask again")
+            raise StoryMapEditRefused(story, "write_missing_scenarios", f"{'; '.join(not_chosen)}, so its missing scenarios would be written nowhere: choose that language for acceptance_tests (fidelity.choose_format) and ask again")
         apart = [scenario for scenario in story.scenarios if any(scenario.tested_apart_from(format) for format in tested_in)]
         lacking = story.browser_tests_lacking([scenario for scenario in story.scenarios if scenario not in apart])
         self.code_left = "\n".join([*lacking, *(f"{said}, so its missing scenarios were not written there" for said in not_chosen)])

@@ -462,6 +462,11 @@ class CodeClass(OoadClass):
         """True for a ``(...)`` constructor, which leaves its parameters to the class's properties."""
         return bool(constructor.parameters) and all(parameter.name.strip() == "..." for parameter in constructor.parameters)
 
+    def decorator_names(self, stereotypes: list[str]) -> list[str]:
+        """The name each of stereotypes is read by in code that marks a class with it, which the code imports
+        (*BaseImports*); none in a language whose code writes no import yet."""
+        return []
+
     def needs_import(self, lines: list[str], name: str, file: str) -> bool:
         """Whether the code of file, of lines, needs an import to read name, such as a base given to the class (*BaseImports*);
         false in a language whose code writes no import yet."""

@@ -9,9 +9,9 @@ then renders the format that lacks from the format that holds more.
 Which format is the source when two differ:
 
 - A chosen format with no file is rendered from the fidelity's leading format, its chosen format of the master group
-  (``GuidanceSelection.leading_group``): the master a person made, the master of every fidelity, else its stage's
-  (Discovery the diagram, Specification the markdown, UX's the Claude artifact, Implementation the code), when that file
-  is there; else from the first chosen format whose file is there.
+  (``Fidelity.leading_format``): the master a person made, the master of every fidelity, else the fidelity's own
+  default master (the story map's diagram, the scenarios' markdown, UX's mockup the Claude artifact, the code's code),
+  when that file is there; else from the first chosen format whose file is there.
 - Two files that differ, where one holds every node and edge the other holds and more, are aligned from the one that
   holds more to the one that lacks, unless the one that lacks is the leading format: what another format holds and the
   source no longer holds is never written back into the source by a render. It is handed to the agent, which decides by
@@ -21,7 +21,7 @@ Which format is the source when two differ:
   file holds alone goes to the agent's decide pass, with the leading format as the source; both files are left as they
   are. So is every other format of that document: while two of its files conflict, none of its files is aligned, since
   the file a render would read from may be the one that is wrong.
-- Each fidelity keeps, in session.json, the master its formats were last drawn from (``FidelitySessionOutput.drawn_from``):
+- Each fidelity keeps, in session.json, the master its formats were last drawn from (``Fidelity.drawn_from``):
   kept once an alignment drew them, and before a person makes another format the master. When the master now is another,
   a file of the master that lacks what another format holds is the new source, not a leftover: every other format of the
   document is drawn again from it, what the old master held alone included, which the render keeps in the file as it
@@ -449,7 +449,7 @@ class _FidelityAlignment:
     @property
     def is_compared(self) -> bool:
         """Whether a diagnosis compares this fidelity's formats, as the fidelity answers it
-        (``FidelitySessionOutput.is_compared``). Only then are its formats drawn from a master."""
+        (``Fidelity.is_compared``). Only then are its formats drawn from a master."""
         return self._output.is_compared
 
     def _document_gaps(self, files: dict[str, Path]) -> list[AlignmentGap]:
@@ -581,7 +581,7 @@ class _FidelityAlignment:
     @property
     def leading_format(self) -> str:
         """The chosen format the others are rendered from: of the group the session's guidance selection leads this
-        fidelity from (``GuidanceSelection.leading_group``), the master a person made or the stage's own, so the chip
+        fidelity from (``Fidelity.leading_format``), the master a person made or the fidelity's own default, so the chip
         marked Master is the format alignment starts from. None while no format is chosen."""
         return next(iter(self._led(self._output.chosen_formats)), "")
 
@@ -592,7 +592,7 @@ class _FidelityAlignment:
 
     @property
     def _leading_group(self) -> str:
-        return self._session.guidance.leading_group(self._fidelity, [Format(name).group for name in self._output.chosen_formats])
+        return self._output.leading_format
 
     def compared_nowhere(self) -> None:
         """Let go of the master this fidelity's formats were kept as drawn from, since none of them was compared."""
@@ -614,7 +614,7 @@ class SessionAlignment:
         # A diagnosis reads the files as they are now: a search made a moment ago does not hold a file written since,
         # such as one an alignment just rendered.
         self._session.session_files.file_manager.search_again()
-        covered = self._session.guidance.covered
+        covered = self._session.stages.covered
         comparison = DocumentGraph(PRACTICE_CATALOGUE.create_all())
         try:
             alignments = [_FidelityAlignment(fidelity, self._session, comparison) for fidelity in covered]
@@ -636,10 +636,10 @@ class SessionAlignment:
         for gap in (gap for gap in self.diagnose().gaps if gap.is_alignable):
             renders.took(gap, self._rendered(gap, Render(self._session, self._call)))
         after = self.diagnose()
-        alignments = [_FidelityAlignment(fidelity, self._session, None) for fidelity in self._session.guidance.covered]
+        alignments = [_FidelityAlignment(fidelity, self._session, None) for fidelity in self._session.stages.covered]
         renders.keep_masters(after, alignments)
-        leading = LeadingNote(self._leads(alignments), self._session.guidance.leading_told)
-        note = self._session.guidance.told_once(leading.text, leading.told)
+        leading = LeadingNote(self._leads(alignments), self._session.formats.leading_told)
+        note = self._session.formats.told_once(leading.text, leading.told)
         return AlignmentResult(renders.aligned, renders.failures, after, note)
 
     def _leads(self, alignments: list[_FidelityAlignment]) -> dict[str, set[str]]:

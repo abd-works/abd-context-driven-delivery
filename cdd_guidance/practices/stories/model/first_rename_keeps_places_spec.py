@@ -66,7 +66,7 @@ class LaidOutShop:
 
     def _laid_out(self, file: str, format: str) -> str:
         stories = Stories(fidelity="story_map")
-        stories.work_in(Sessions(self._shop.root).named("shop").practice("stories"))
+        stories.work_in(Sessions(self._shop.root).named("shop").practices["stories"])
         return stories.fidelities.current.render_files(format, [str(self._shop.root / each) for each in dict.fromkeys((file, MAP))], "markdown").content
 
     def _moved(self, format: str, drawn: str) -> str:

@@ -16,7 +16,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import type { BatchEdit } from '@cdd/cdd-shared'
-import { blankExplorerEntryData, type BatchAnsweredData, type MadeInTreeData } from '@cdd/harness/graph/graph'
+import { blankExplorerEntryData, type BatchAnsweredData, type MadeInTreeData } from '../../../../harness/graph/web/generated/graph'
 import type { EpicData } from '@practices/stories/web/generated/model/epic'
 import type { IncrementData } from '@practices/stories/web/generated/model/increment'
 import type { StoryData } from '@practices/stories/web/generated/model/story'

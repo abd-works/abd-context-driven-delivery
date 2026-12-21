@@ -37,7 +37,7 @@ from cdd_guidance.practices.stories.model.opened_story_map import OpenedStoryMap
 from cdd_guidance.practices.stories.model.story_map import StoryMap, StoryNode, StoryNodeNotFound  # noqa: E402
 from cdd_guidance.practices.stories.stories import Stories  # noqa: E402
 from space.session import Sessions  # noqa: E402
-from space.session.practices.practice_session_output import FormatNotOfferedError  # noqa: E402
+from harness.guidance.practice import FormatNotOfferedError  # noqa: E402
 from space.session.session_graph import IDLE_GRAPH_SECONDS, SessionGraph  # noqa: E402
 from harness.guidance.practice_formats import RenderRequest  # noqa: E402
 from harness.installation.data_class import data_of  # noqa: E402
@@ -63,7 +63,7 @@ TOOLSETS = (
     "cdd_guidance.practices.stories.model.story_map:Step",
     "cdd_guidance.practices.stories.model.story_map:Example",
     "cdd_guidance.practices.stories.model.story_map:Increment",
-    "space.session.practices.practice_session_output:FidelitySessionOutput",
+    "harness.guidance.practice:Fidelity",
     "space.session.sessions:Sessions",
     "harness.graph.graph:Graph",
 )
@@ -406,7 +406,7 @@ class StoryMapProject:
         return answer
 
     def choose(self, format: str, is_chosen: bool) -> dict:
-        return self.call("fidelity-session-output.choose_format", session=SESSION_FILE, practice="stories", fidelity="story_map", format=format, is_chosen=is_chosen)
+        return self.call("fidelity.choose_format", session=SESSION_FILE, practice="stories", fidelity="story_map", format=format, is_chosen=is_chosen)
 
     def story_at(self, story_map: dict, name: str) -> dict:
         """The story called name, wherever it sits on story_map."""
@@ -1896,7 +1896,7 @@ with description("a story map edited through its tools") as self:
                 self.project = _sliced_project()
                 drawing = self.project.root / ".context" / "thin-slice.drawio"
                 stories = Stories(fidelity="story_map")
-                stories.work_in(Sessions(self.project.root).named("checkout-flow").practice("stories"))
+                stories.work_in(Sessions(self.project.root).named("checkout-flow").practices["stories"])
                 drawing.write_text(stories.fidelities.current.render_files("drawio", [str(self.project.root / THIN_SLICE_FILE)], "markdown").content, encoding="utf-8")
                 self.project.refreshed([drawing, self.project.root / THIN_SLICE_FILE])
                 self.by_hand = self.project.text(THIN_SLICE_FILE)
@@ -3061,7 +3061,7 @@ with description("a story map edited through its tools") as self:
                 self.shared = SHARED_STORY_TEST_FILE.replace(".py", ".ts")
                 self.project.write(SCENARIO_FILE, SHARED_SCENARIOS)
                 self.project.write(self.shared, self.head + self.moved_block + "\n" + self.kept_block)
-                self.project.call("fidelity-session-output.choose_format", session=SESSION_FILE, practice="stories", fidelity="acceptance_tests", format="typescript", is_chosen=True)
+                self.project.call("fidelity.choose_format", session=SESSION_FILE, practice="stories", fidelity="acceptance_tests", format="typescript", is_chosen=True)
                 self.project.call("story-map.new_epic", file=MAP_FILE, name="Deploy Story UI App")
                 self.project.call("epic.new_epic", **self.project.named("Deploy Story UI App"), name="Host Apps")
                 self.project.call("epic.new_story", **self.project.named("Host Apps"), name="Host The App", actor="Person")
@@ -3091,7 +3091,7 @@ with description("a story map edited through its tools") as self:
                 self.shared = SHARED_STORY_TEST_FILE.replace(".py", ".js")
                 self.project.write(SCENARIO_FILE, SHARED_SCENARIOS)
                 self.project.write(self.shared, self.head + self.moved_block + "\n" + self.kept_block)
-                self.project.call("fidelity-session-output.choose_format", session=SESSION_FILE, practice="stories", fidelity="acceptance_tests", format="javascript", is_chosen=True)
+                self.project.call("fidelity.choose_format", session=SESSION_FILE, practice="stories", fidelity="acceptance_tests", format="javascript", is_chosen=True)
                 self.project.call("story-map.new_epic", file=MAP_FILE, name="Deploy Story UI App")
                 self.project.call("epic.new_story", **self.project.named("Deploy Story UI App"), name="Host The App", actor="Person")
                 with _no_file_read_again():
@@ -3364,15 +3364,15 @@ with description("a story map edited through its tools") as self:
                 self.project.write(FIRST_SCENARIOS_FILE, "# Story: Open Story UI Side Panel From Chat Bar\n\n## Scenario: Press opens the editor\n\n*When* the Person presses the side panel button\n")
                 self.project.write(STORY_TEST_FILE, HEADED_STORY_TEST)
                 for fidelity, other in (("scenarios", "markdown"), ("acceptance_tests", "typescript")):
-                    self.project.call("fidelity-session-output.choose_format", session=SESSION_FILE, practice="stories", fidelity=fidelity, format=other, is_chosen=True)
-                    self.project.call("fidelity-session-output.choose_format", session=SESSION_FILE, practice="stories", fidelity=fidelity, format="python", is_chosen=False)
+                    self.project.call("fidelity.choose_format", session=SESSION_FILE, practice="stories", fidelity=fidelity, format=other, is_chosen=True)
+                    self.project.call("fidelity.choose_format", session=SESSION_FILE, practice="stories", fidelity=fidelity, format="python", is_chosen=False)
                 self.project.call("story.new_scenario", **self.project.named("Open Story UI Side Panel From Chat Bar", FIRST_SCENARIOS_FILE), name="Press closes the editor")
                 added = self.project.named("Press closes the editor", FIRST_SCENARIOS_FILE)
                 self.project.call("scenario.new_step", **added, step_type="when", text="the Person presses the side panel button again")
                 self.project.call("scenario.new_step", **added, step_type="then", text="the editor closes")
                 self.project.call("step.new_continuation", **self.project.named("the editor closes", FIRST_SCENARIOS_FILE), keyword="And", text="the chat bar shows the button")
                 for fidelity in ("scenarios", "acceptance_tests"):
-                    self.project.call("fidelity-session-output.choose_format", session=SESSION_FILE, practice="stories", fidelity=fidelity, format="python", is_chosen=True)
+                    self.project.call("fidelity.choose_format", session=SESSION_FILE, practice="stories", fidelity=fidelity, format="python", is_chosen=True)
                 self.project.call("graph.synch")
                 self.written = self.project.text(STORY_TEST_FILE)
 
@@ -3401,11 +3401,11 @@ with description("a story map edited through its tools") as self:
                 self.project.write(FIRST_SCENARIOS_FILE, "# Story: Open Story UI Side Panel From Chat Bar\n\n## Scenario: Press opens the editor\n\n*Given* the chat bar is open  \n*When* the Person opens the chat bar menu  \n*When* the Person presses the side panel button  \n*Then* the editor opens\n")
                 self.project.write(STORY_TEST_FILE, 'from story_test import given, scenario, story, then, when\n\n# Story: Open Story UI Side Panel From Chat Bar\nwith story("Open Story UI Side Panel From Chat Bar"):\n    with scenario("Press opens the editor"):\n        with given("the chat bar is open"):\n            pass\n        with when("the Person opens the chat bar menu"):\n            pass\n        with when("the Person presses the side panel button"):\n            pass\n        with then("the editor opens"):\n            pass\n')
                 for fidelity, other in (("scenarios", "markdown"), ("acceptance_tests", "typescript")):
-                    self.project.call("fidelity-session-output.choose_format", session=SESSION_FILE, practice="stories", fidelity=fidelity, format=other, is_chosen=True)
-                    self.project.call("fidelity-session-output.choose_format", session=SESSION_FILE, practice="stories", fidelity=fidelity, format="python", is_chosen=False)
+                    self.project.call("fidelity.choose_format", session=SESSION_FILE, practice="stories", fidelity=fidelity, format=other, is_chosen=True)
+                    self.project.call("fidelity.choose_format", session=SESSION_FILE, practice="stories", fidelity=fidelity, format="python", is_chosen=False)
                 self.project.call("step.remove", **self.project.named("the Person opens the chat bar menu", FIRST_SCENARIOS_FILE))
                 for fidelity in ("scenarios", "acceptance_tests"):
-                    self.project.call("fidelity-session-output.choose_format", session=SESSION_FILE, practice="stories", fidelity=fidelity, format="python", is_chosen=True)
+                    self.project.call("fidelity.choose_format", session=SESSION_FILE, practice="stories", fidelity=fidelity, format="python", is_chosen=True)
                 self.synched = self.project.call("graph.synch")
 
             with it("should leave no format waiting"):
@@ -3428,12 +3428,12 @@ with description("a story map edited through its tools") as self:
                 self.project.write(FIRST_SCENARIOS_FILE, "# Story: Open Story UI Side Panel From Chat Bar\n\n## Scenario: Press opens the editor\n\n*Given* the chat bar is open  \n*When* the Person opens the chat bar menu  \n*When* the Person presses the side panel button  \n*Then* the editor opens\n")
                 self.project.write(STORY_TEST_FILE, 'from story_test import given, scenario, story, then, when\n\n# Story: Open Story UI Side Panel From Chat Bar\nwith story("Open Story UI Side Panel From Chat Bar"):\n    with scenario("Press opens the editor"):\n        with given("the chat bar is open"):\n            pass\n        with when("the Person opens the chat bar menu"):\n            pass\n        with when("the Person presses the side panel button"):\n            pass\n        with then("the editor opens"):\n            pass\n')
                 for fidelity, other in (("scenarios", "markdown"), ("acceptance_tests", "typescript")):
-                    self.project.call("fidelity-session-output.choose_format", session=SESSION_FILE, practice="stories", fidelity=fidelity, format=other, is_chosen=True)
-                    self.project.call("fidelity-session-output.choose_format", session=SESSION_FILE, practice="stories", fidelity=fidelity, format="python", is_chosen=False)
+                    self.project.call("fidelity.choose_format", session=SESSION_FILE, practice="stories", fidelity=fidelity, format=other, is_chosen=True)
+                    self.project.call("fidelity.choose_format", session=SESSION_FILE, practice="stories", fidelity=fidelity, format="python", is_chosen=False)
                 self.project.call("step.rename", **self.project.named("the Person presses the side panel button", FIRST_SCENARIOS_FILE), name="the Person presses the editor button")
                 self.project.call("step.remove", **self.project.named("the Person opens the chat bar menu", FIRST_SCENARIOS_FILE))
                 for fidelity in ("scenarios", "acceptance_tests"):
-                    self.project.call("fidelity-session-output.choose_format", session=SESSION_FILE, practice="stories", fidelity=fidelity, format="python", is_chosen=True)
+                    self.project.call("fidelity.choose_format", session=SESSION_FILE, practice="stories", fidelity=fidelity, format="python", is_chosen=True)
                 self.synched = self.project.call("graph.synch")
                 self.story_test = self.project.text(STORY_TEST_FILE)
 
@@ -3452,11 +3452,11 @@ with description("a story map edited through its tools") as self:
                 self.project.write(FIRST_SCENARIOS_FILE, "# Story: Open Story UI Side Panel From Chat Bar\n\n## Scenario: Press opens the editor\n\n*Given* the chat bar is open  \n*And* the chat bar menu is open  \n*And* the side panel button shows  \n*When* the Person presses the side panel button  \n*Then* the editor opens\n")
                 self.project.write(STORY_TEST_FILE, 'from story_test import and_, given, scenario, story, then, when\n\n# Story: Open Story UI Side Panel From Chat Bar\nwith story("Open Story UI Side Panel From Chat Bar"):\n    with scenario("Press opens the editor"):\n        with given("the chat bar is open"):\n            pass\n        with and_("the chat bar menu is open"):\n            pass\n        with and_("the side panel button shows"):\n            pass\n        with when("the Person presses the side panel button"):\n            pass\n        with then("the editor opens"):\n            pass\n')
                 for fidelity, other in (("scenarios", "markdown"), ("acceptance_tests", "typescript")):
-                    self.project.call("fidelity-session-output.choose_format", session=SESSION_FILE, practice="stories", fidelity=fidelity, format=other, is_chosen=True)
-                    self.project.call("fidelity-session-output.choose_format", session=SESSION_FILE, practice="stories", fidelity=fidelity, format="python", is_chosen=False)
+                    self.project.call("fidelity.choose_format", session=SESSION_FILE, practice="stories", fidelity=fidelity, format=other, is_chosen=True)
+                    self.project.call("fidelity.choose_format", session=SESSION_FILE, practice="stories", fidelity=fidelity, format="python", is_chosen=False)
                 self.project.call("step.remove", **self.project.named("the chat bar menu is open", FIRST_SCENARIOS_FILE))
                 for fidelity in ("scenarios", "acceptance_tests"):
-                    self.project.call("fidelity-session-output.choose_format", session=SESSION_FILE, practice="stories", fidelity=fidelity, format="python", is_chosen=True)
+                    self.project.call("fidelity.choose_format", session=SESSION_FILE, practice="stories", fidelity=fidelity, format="python", is_chosen=True)
                 self.synched = self.project.call("graph.synch")
 
             with it("should leave no format waiting"):

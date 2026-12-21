@@ -21,6 +21,7 @@ from space.kanban.graph_view_examples import (
     session_of,
 )
 from story_test import and_, but_, given, scenario, story, then, when
+from space.session.spec_support.guidance_presses import press
 
 # Epic: Filter All UIs By Rules And Violations
 # Every pane of the guidance page reads a file following the session's guidance selection (session.file
@@ -67,7 +68,7 @@ def shown_callouts_of(world, path: str) -> list[tuple[int, str]]:
 
 def toggle_clean_engineering(world) -> None:
     """Turn Clean Engineering off, or on again, as a press on the guidance panel does."""
-    session_of(world).toggle_guidance(part="practice", name="clean_engineering")
+    press(session_of(world), "practice", "clean_engineering")
 
 
 def reached_by_steps(world) -> dict[int, list[str]]:
@@ -79,17 +80,17 @@ def reached_by_steps(world) -> dict[int, list[str]]:
 
 def toggle_rules(world, collection: str) -> dict:
     """Turn the collection of rules on, or off again, as its switch in the guidance panel does; the selection after."""
-    return world.data_of(session_of(world).toggle_guidance(part="rules", name=collection))
+    return world.data_of(press(session_of(world), "rules", collection))
 
 
 def toggle_rule(world, slug: str) -> dict:
     """Turn the story map's rule slug off, or on again, as its own switch in the guidance panel does."""
-    return world.data_of(session_of(world).toggle_guidance(part="rule", name=f"{STORY_MAP_RULES}/{slug}"))
+    return world.data_of(press(session_of(world), "rule", f"{STORY_MAP_RULES}/{slug}"))
 
 
 def toggle_rules_counted(world) -> dict:
     """Turn Rules off, or on again, as the guidance panel's Rules switch does; the selection after."""
-    return world.data_of(session_of(world).toggle_guidance(part="rules_counted", name=""))
+    return world.data_of(press(session_of(world), "rules_counted", ""))
 
 
 def rules_checked(world) -> None:
@@ -102,7 +103,7 @@ def rules_checked(world) -> None:
 
 def practice_counts(selection: dict) -> dict[str, int]:
     """Each practice's count of violations, as the guidance panel's practice chips show it."""
-    return {practice["key"]: practice["violation_count"] for practice in selection["practices"]}
+    return dict(selection["violation_counts"])
 
 
 def rule_switches_of(selection: dict, collection: str) -> list[str]:
@@ -241,7 +242,7 @@ with story("Toggle Rules And Violations"):
             toggle_rules(self, CODE_RULES)
             self.own = broken_rules_of(self, TICKET_CODE)
         with when("the Person turns Cross-file on in the guidance panel"):
-            self.selection = self.data_of(session_of(self).toggle_guidance(part="cross_file", name=""))
+            self.selection = self.data_of(press(session_of(self), "cross_file", ""))
             self.with_cross_file = broken_rules_of(self, TICKET_CODE, cross_file=True)
         with then("ticket code shows, beside its own broken rules, those only the rules that compare files find, such as operation-has-a-proving-test on Ticket.activate"):
             expect([self.selection["is_cross_file"], self.with_cross_file]).to(equal([True, sorted({*self.own, CROSS_FILE_RULE})]))

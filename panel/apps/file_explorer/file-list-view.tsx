@@ -1,4 +1,4 @@
-import type { FileEntryData } from '@cdd/space/session/session'
+import type { FileEntryData } from '../../../space/session/web/generated/session'
 
 import { entryClassesOf, publishedOf, type FileFolder, type PublishedFile } from '@guidance-panel/shared/files/file-bar'
 import { BoardLinkView, DrawioTabLinkView } from '@guidance-panel/shared/files/file-link-views'

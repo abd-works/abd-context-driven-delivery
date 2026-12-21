@@ -98,7 +98,7 @@ def _open(spec) -> None:
     spec.project = _project()
     Sessions(spec.project).switch("bookshop", spec.project, create=True)
     session = Sessions(spec.project).current()
-    for practice in session.own_practices.values():
+    for practice in session.practices.every:
         practice.enable(practice.name == "ddd")
     spec.alignment = SessionAlignment(session)
 

@@ -13,7 +13,8 @@ from harness.installation.repository_toolsets import RepositoryToolsets
 
 RepositoryToolsets(Path(__file__).resolve().parents[2]).ensure_import_path()
 
-from space.kanban.board_tools_examples import DISCOVERY_DONE, ProjectTools, STORY_MAP_GRAPH  # noqa: E402
+from space.kanban.board_tools_examples import DISCOVERY_DONE, ProjectTools  # noqa: E402
+from space.kanban.session_board_examples import saved_graph, saved_practice  # noqa: E402
 from space.session.spec_support.throwaway_project import OPEN_PROJECTS  # noqa: E402
 from harness.graph.location import Location  # noqa: E402
 from harness.graph.violation import FoundBy, FoundOn, Violation  # noqa: E402
@@ -28,6 +29,10 @@ _KEEP_BEHAVIOUR = (
     "where none covers the behaviour you are about to reshape and see it pass on the code as it is, and run them again after the change. "
     "A finding cleared by changing what the code does is not fixed."
 )
+# The graph validate saved beside the report: the story node-1 at line 12 of docs/map.md, at its path in the story map,
+# breaking verb-noun-format twice.
+_NODE_PATH = "pet-visits/book-a-visit"
+_GRAPH = saved_graph(saved_practice("stories", "node-1", "docs/map.md", 12, ("verb-noun-format", "Name the story with a verb"), ("verb-noun-format", "Name the epic with a verb"), node_path=_NODE_PATH))
 _ERROR = "docs/map.md:12: Name the story with a verb\n  10 | line 10\n  11 | line 11\n> 12 | line 12\n  13 | line 13\n  14 | line 14\n  15 | line 15\n  16 | line 16"
 
 
@@ -37,7 +42,7 @@ with description("a validation report's prompts on the board") as self:
         project.ticket("pet-visits", *DISCOVERY_DONE, title="Pet visits")
         (project.root / "docs").mkdir()
         (project.root / "docs" / "map.md").write_text("".join(f"line {number}\n" for number in range(1, 21)), encoding="utf-8")
-        project.report("pet-visits", "stories-story-map-20261031T041200", STORY_MAP_GRAPH)
+        project.report("pet-visits", "stories-story-map-20261031T041200", _GRAPH)
         self.report = project.call("fidelity-progress.report", ticket="pet-visits", fidelity="stories-story-map")
         self.rule = self.report["rules"][0]
         self.described = f"verb-noun-format: {self.rule['rule']['body']}"
@@ -75,6 +80,10 @@ with description("a validation report's prompts on the board") as self:
             "anchor": "stories-story-map violation verb-noun-format on node-1: Name the story with a verb",
             "about": f"A violation of the stories-story-map rule verb-noun-format, listed in the validation report {_REPORT}.\n{self.described}\n{_ERROR}",
         }))
+
+    with it("should send one violation's practice and the path of the node it was found on, which a comment on it is added at"):
+        violation = self.rule["violations"][0]
+        expect((violation["practice"], violation["node_path"])).to(equal(("stories", _NODE_PATH)))
 
 
 with description("a comment subject of a violation on a folder") as self:
@@ -126,7 +135,7 @@ with description("a report's violations counted for the board") as self:
         project.ticket("pet-visits", *DISCOVERY_DONE, title="Pet visits")
         (project.root / "docs").mkdir()
         (project.root / "docs" / "map.md").write_text("".join(f"line {number}\n" for number in range(1, 21)), encoding="utf-8")
-        project.report("pet-visits", "stories-story-map-20261031T041200", STORY_MAP_GRAPH)
+        project.report("pet-visits", "stories-story-map-20261031T041200", _GRAPH)
         with patch.object(SessionGraph, "_graph_made", side_effect=AssertionError("the session's whole graph was made")) as self.made:
             self.report = project.call("fidelity-progress.report", ticket="pet-visits", fidelity="stories-story-map")
 

@@ -4,7 +4,7 @@
 // file's text.
 import { describe, expect, it } from 'vitest'
 
-import type { SessionFileData } from '@cdd/space/session/session'
+import type { SessionFileData } from '../../../../../space/session/web/generated/session'
 import { linesToUnfold } from '../source/source-folding'
 import { unfoldedAround } from './source-of-file'
 

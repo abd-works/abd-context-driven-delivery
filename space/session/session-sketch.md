@@ -235,10 +235,10 @@ Sessions, a session, and its log
 	// `no-chat` when none is known
 ----
 + line(line: str): None
-+ validation(worked: FidelitySessionOutput, violations: list[str]): None
-+ action(action: str, paths: list[Path], worked: list[FidelitySessionOutput]): None
++ validation(worked: Fidelity, violations: list[str]): None
++ action(action: str, paths: list[Path], worked: list[Fidelity]): None
 	// names the paths and what the practices it worked on were working at, with the injected rules
-+ guidance_action(action: str, worked: list[FidelitySessionOutput]): None
++ guidance_action(action: str, worked: list[Fidelity]): None
 	// GuidanceAction logs each action this way, with the workpath and each practice's folder as its paths
 + tool(tool_name: str, tool_input: dict): None
 	// the MCP host logs each tool call this way
@@ -343,7 +343,7 @@ Sessions, a session, and its log
 + fidelities: GuidanceCollection
 + enabled: bool
 	// data field
-+ working: FidelitySessionOutput | None
++ working: Fidelity | None
 	// what the fidelity the practice was made at has in the session, the one that fidelity holds; none at no fidelity
 + folder: Path
 	// the folder config.json names, else the guidance's default folder
@@ -356,15 +356,15 @@ Sessions, a session, and its log
 	-> Session.practice
 + enable(is_enabled: bool): PracticeSessionOutput
 	// MCP `practice-session-output.enable`
-+ of_fidelity(fidelity: FidelityGuidance): FidelitySessionOutput
++ of_fidelity(fidelity: FidelityGuidance): Fidelity
 	// what PracticeGuidance.work_in gives each fidelity
 
 	// Validate logs each run this way
 	-> SessionLog.line
 
-### **FidelitySessionOutput**
+### **Fidelity**
 
-+ FidelitySessionOutput(practice: PracticeSessionOutput, fidelity: FidelityGuidance)
++ Fidelity(practice: PracticeSessionOutput, fidelity: FidelityGuidance)
 ------
 + practice: PracticeSessionOutput
 	// a log line names its name and folder
@@ -376,7 +376,7 @@ Sessions, a session, and its log
 + chosen_formats: list[str]
 	// data field: the formats chosen for the fidelity in the session, in the order chosen; its default until one is chosen
 ----
-+ choose_format(format: str, is_chosen: bool): FidelitySessionOutput
++ choose_format(format: str, is_chosen: bool): Fidelity
 	// mcp; refuses a format the fidelity does not write with FormatNotOfferedError
 + output_paths(): dict[str, list[str]]
 	// declared paths under the fidelity's root
@@ -401,7 +401,7 @@ Sessions, a session, and its log
 - `GuidanceAction.run` logs through `SessionLog.guidance_action`, and a failure through `SessionLog.failure`; the MCP host logs each tool through `SessionLog.tool` and each failure through `SessionLog.failure`.
 - `Validate.validate` calls `session.log.validation` for each practice it checked. Generate and Satisfy call Validate, so their runs log the same line.
 - `RulesCollection.inject_rules` notes the rules it injected on the call's session through `SessionLog.injected_rules`.
-- The board reads a ticket's work through its session: `Session.practices`, `PracticeSessionOutput.fidelities`, and `FidelitySessionOutput.written.files` (its *WrittenFiles*).
+- The board reads a ticket's work through its session: `Session.practices`, `PracticeSessionOutput.fidelities`, and `Fidelity.written.files` (its *WrittenFiles*).
 
 ---
 

@@ -1,4 +1,4 @@
-import type { FileEntryData } from '@cdd/space/session/session'
+import type { FileEntryData } from '../../../../../space/session/web/generated/session'
 
 import { FILE_BAR_WIDTH, type FilesStore } from './files-state'
 

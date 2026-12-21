@@ -11,7 +11,7 @@ import { afterAll, describe, expect, it, vi } from 'vitest'
 
 import type { CddApi } from '@cdd/cdd-shared'
 import { DrawnEdits } from '@cdd/harness/graph/drawn-edits'
-import { blankExplorerEntryData, type BatchAnsweredData, type ExplorerEntryData, type NodeData } from '@cdd/harness/graph/graph'
+import { blankExplorerEntryData, type BatchAnsweredData, type ExplorerEntryData, type NodeData } from '../../../../harness/graph/web/generated/graph'
 import { EntriesCaughtBy } from '@cdd/harness/graph/node-view'
 
 import { FilesPage } from '../../../../panel/apps/guidance_panel/shared/files/files-page'

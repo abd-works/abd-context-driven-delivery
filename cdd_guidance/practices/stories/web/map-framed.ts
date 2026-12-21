@@ -10,7 +10,7 @@
 // of that origin alone. The Story UI is only ever a pane of the guidance page, never opened on its own (the person,
 // 2026-12-18), so it always has its framing page.
 import type { ChangesShown, ChangesSpan, GraphChangesJoined, ShownWhole } from '@cdd/harness/graph/graph-changes-followed'
-import type { ChangedNodeData } from '@cdd/space/session/session'
+import type { ChangedNodeData } from '../../../../space/session/web/generated/session'
 
 import type { PageFraming } from './story-map-shown'
 

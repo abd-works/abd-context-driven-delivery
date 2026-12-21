@@ -704,6 +704,8 @@ section: body
 - *Edit Clean Engineering Graph*
 - *Edit BDD Graph*
 - *Fill Scaffold Nodes With AI*
+- *Scaffold Hand-Written Sub-Type Of Generated Class*
+- *Scaffold New App Around Generated Views*
 - *Generate Documents From Nodes*
 - *Generate Typescript Components From Nodes*
 - *Generate Code From Nodes*

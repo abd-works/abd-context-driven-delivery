@@ -3,8 +3,8 @@
  */
 import { afterAll, beforeEach, describe, expect, it } from 'vitest'
 
-import { BoardAdapter, type ColumnData } from '@cdd/space/kanban/board'
-import { StageAdapter } from '@cdd/space/kanban/stage'
+import { BoardAdapter, type ColumnData } from '../../../../web/generated/board'
+import { StageAdapter } from '../../../../web/generated/stage'
 import { itBehavesLike } from 'test-utils/behavior-test/behavior-test'
 import { CddProject } from 'test-utils/behavior-test/cdd-project'
 

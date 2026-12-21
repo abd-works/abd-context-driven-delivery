@@ -4,7 +4,7 @@ import { STATE_WORDS } from '@comment-box/comment-box-view'
 
 import type { SessionComments } from './session-comments'
 
-// The session's comments in the right panel, every one made in any pane, as FileComments holds them: each with what it is
+// The comments of the chat chosen for messages in the right panel, every one made in any pane, as Comments holds them: each with what it is
 // on, in the words Python gives it (FileComment.on, SubjectComment.on), its state, and its words. Opened from the
 // guidance panel's comment count, with ✕ to close it. Until the comments are read it says so, and when their read failed
 // it says they were not read, never that there are none; why they were not read is on the error icon.
@@ -25,6 +25,7 @@ export function SessionCommentsListView({ comments, onClose }: { comments: Sessi
 }
 
 function CommentsListed({ comments }: { comments: SessionComments }) {
+  if (!comments.hasChat) return <p className="files-note">No chat is chosen for messages: pick one in the chat list to see its comments.</p>
   if (comments.readFailed) return <p className="files-note">The session's comments were not read</p>
   if (!comments.client.isRead) return <p className="files-note">Reading the session's comments…</p>
   if (!comments.every.length) return <p className="files-note">No comments yet: right-click a node in any pane, or lines in the Content Viewer, to add one.</p>

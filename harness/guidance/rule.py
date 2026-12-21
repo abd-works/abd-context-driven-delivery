@@ -235,7 +235,7 @@ class RulesCollection(MarkdownCollection[Owner, "Rule | RulesCollection"]):
         session's practice."""
         practice = self.owner_practice
         session = getattr(practice, "session", None) if practice is not None else None
-        return getattr(session, "rules_chosen", None) if session is not None else None
+        return getattr(session, "rules", None) if session is not None else None
 
     @property
     @data_field

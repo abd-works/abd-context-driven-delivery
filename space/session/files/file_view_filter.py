@@ -42,7 +42,7 @@ class FileViewFilter:
     def shows_violation(self, violation: Violation) -> bool:
         """Whether a broken rule of the file shows: every one while the read does not follow the selection, as an
         agent's; else only a rule the session's panes show (*SessionRulesChosen*)."""
-        return not self._follows_selection or self._session.rules_chosen.shows(violation)
+        return not self._follows_selection or self._session.rules.shows(violation)
 
     def shows(self, connector: str, reached: Node) -> bool:
         """Whether what a step reaches by connector, such as invokes or observes, shows: the file it sits in shows."""
@@ -51,15 +51,14 @@ class FileViewFilter:
     @property
     def _selection_listing(self) -> FileListing:
         if self._listing is None:
-            guidance = self._session.guidance
-            self._listing = guidance.listing(guidance.fidelities)
+            self._listing = self._session.files_filter.listing([fidelity.slug for fidelity in self._session.stages.covered])
         return self._listing
 
     def _fidelities_holding(self, path: str) -> list[str]:
         """The fidelities of any practice, turned on for the session or not, that declare the file at path, by slug."""
         file = self._session.paths.path_named(path)
-        outputs = self._session.session_practices.every.values()
-        return [fidelity.slug for output in outputs for fidelity in output.fidelities if fidelity.session_output is not None and fidelity.session_output.written.holds(file)]
+        outputs = self._session.practices.every
+        return [fidelity.fidelity.slug for output in outputs for fidelity in output.fidelities if fidelity.written.holds(file)]
 
     def _file_of(self, node: Node) -> str:
         """The file node was read from, named from the project."""

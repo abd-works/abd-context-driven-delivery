@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 
-import type { FidelityGuidanceData, HelpData, PracticeGuidanceData } from '@cdd/space/kanban/board'
+import type { FidelityGuidanceData, HelpData, PracticeGuidanceData } from '../../../../web/generated/board'
 
 // The guidance a help panel is about: the fidelity it was opened on, else the practice. It sends its own overview,
 // guidance, and rules.

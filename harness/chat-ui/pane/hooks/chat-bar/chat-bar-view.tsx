@@ -236,9 +236,9 @@ function OverlayChipsView($: EngineInterface, elements: ElementTable, draw: Chat
         {OverlayListView($, elements, draw)}
       </Box>
       {overlays.chosen.map(choice => (
-        <Box key={`overlay-${choice.pattern}`}>
+        <Box key={`overlay-${choice.name}`}>
           <elements.Text color={BRAND.text}>{choice.icon}</elements.Text>
-          {TipView(elements, choice.pattern, '', BRAND.muted)}
+          {TipView(elements, choice.name, '', BRAND.muted)}
         </Box>
       ))}
     </Box>
@@ -252,10 +252,10 @@ function OverlayListView($: EngineInterface, { Box, Button, Text }: ElementTable
   return (
     <Box key="overlay-list-box" flexDirection="column" position="absolute" bottom={1} left={0} paddingX={1} borderStyle="round" borderColor={BRAND.border} backgroundColor={BRAND.raised}>
       {overlays.choices.map(choice => (
-        <Box key={`overlay-row-${choice.pattern}`} flexDirection="row" gap={1} alignItems="center" backgroundColor={choice.is_chosen ? BRAND.accentTint : undefined}>
-          <Text color={choice.is_chosen ? BRAND.accent : BRAND.muted}>{choice.is_chosen ? '✓' : ' '}</Text>
+        <Box key={`overlay-row-${choice.name}`} flexDirection="row" gap={1} alignItems="center" backgroundColor={choice.applied ? BRAND.accentTint : undefined}>
+          <Text color={choice.applied ? BRAND.accent : BRAND.muted}>{choice.applied ? '✓' : ' '}</Text>
           <Text color={BRAND.faint}>{choice.icon}</Text>
-          <Button key={`overlay-pick-${choice.pattern}`} plain label={choice.pattern} onPress={() => toggleOverlay($, overlays, choice.pattern)} />
+          <Button key={`overlay-pick-${choice.name}`} plain label={choice.name} onPress={() => toggleOverlay($, overlays, choice.name)} />
         </Box>
       ))}
     </Box>

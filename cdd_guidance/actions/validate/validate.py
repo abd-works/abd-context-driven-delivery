@@ -20,7 +20,7 @@ from cdd_guidance.actions.validate.checked_graph import CheckedGraph, NamedToChe
 from cdd_guidance.actions.validate.report_text import ReportText
 
 if TYPE_CHECKING:
-    from space.session.practices.practice_session_output import FidelitySessionOutput
+    from harness.guidance.practice import Fidelity
     from space.session.session import Session
 
 _VALIDATE_MARKDOWN = Path(__file__).with_name("validate.md").read_text(encoding="utf-8")
@@ -151,15 +151,16 @@ class Validate(GuidanceAction):
         return worked.checked_rules_text(self.brief.replaced_rules(self._graph.edited or self._graph.files_built_from))
 
     def _overlay_section(self) -> str:
-        """The rules of the patterns the checked content was generated with; none when it names none. A call that names
-        one rule gets that rule alone, when it is a pattern's, and no other pattern rule."""
+        """The rules of the patterns the checked content was generated with, then what their Action guidance says about
+        validating at this fidelity; none when it names none. A call that names one rule gets that rule alone, when it
+        is a pattern's, and no other pattern rule."""
         checked = self._graph.edited or self._graph.files_built_from
         if self._rule is not None:
             return self._rule.validate() if self._rule in self.brief.pattern_rules(checked) else ""
         overlay_rules = self.brief.overlay_rules(checked)
-        if not overlay_rules:
-            return ""
-        return f"Judge the work against these overlaid patterns' rules too, as you judge the practices' rules.\n\n{overlay_rules}"
+        guidance = self.brief.action_guidance(checked)
+        judged = f"Judge the work against these overlaid patterns' rules too, as you judge the practices' rules.\n\n{overlay_rules}" if overlay_rules else ""
+        return "\n\n".join(part for part in (judged, guidance) if part)
 
     def _fidelities(self) -> list[FidelityGuidance]:
         """The fidelity each listed guidance is validated at. A listed practice is the one this action's session holds,
@@ -235,7 +236,7 @@ class Validate(GuidanceAction):
         for worked in self._checked_outputs():
             self.log.validation(worked, [])
 
-    def _checked_outputs(self) -> list[FidelitySessionOutput]:
+    def _checked_outputs(self) -> list[Fidelity]:
         """What each fidelity this call checked has in the session: a fidelity the session's areas hold no file of gets no
         validate line, which would read as its files passing."""
         outside = self._graph.outside_areas if self._graph is not None else []

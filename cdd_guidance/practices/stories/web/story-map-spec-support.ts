@@ -4,7 +4,7 @@
 // story-map-client-reads.spec.ts) and the page's (panel/apps/story_ui/story-map/story-map-client.spec.tsx) import it.
 import { BrowserApi, CallingAgain, isUnanswered, type Send } from '@cdd/cdd-browser-api'
 import type { BatchEdit } from '@cdd/cdd-shared'
-import { blankExplorerEntryData, type BatchAnsweredData, type MadeInTreeData } from '@cdd/harness/graph/graph'
+import { blankExplorerEntryData, type BatchAnsweredData, type MadeInTreeData } from '../../../../harness/graph/web/generated/graph'
 import type { NodeReference } from '@cdd/harness/graph/node-view'
 import { EpicEdits, type EpicData } from '@practices/stories/web/generated/model/epic'
 import { ExampleEdits } from '@practices/stories/web/generated/model/example'

@@ -59,7 +59,7 @@ Requested (the person, 2026-11-26): "a right-click menu on the file viewer's fol
 
 *Given* the right panel lists the story map's violation of epic-has-more-than-one-child on Manage Tickets, and the guidance panel chose a chat for messages  
 *When* the Person presses Fix on that violation  
-*Then* the fix goes to the chosen chat as the session's comments go, a comment on the story map's lines of that rule sent through file-comments.fix, as the Kanban board's violations report and the Content Viewer's Fix rule send theirs, and the button says Sent to chat
+*Then* the fix goes to the chosen chat as the session's comments go, a comment on the story map's lines of that rule sent through comments.fix, as the Kanban board's violations report and the Content Viewer's Fix rule send theirs, and the button says Sent to chat
 
 #### Scenario: The right panel tells each file it reads while the report is read
 

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 
 import { CommentCardView, CommentComposerView } from '@comment-box/comment-box-view'
-import type { SessionFileData } from '@cdd/space/session/session'
+import type { SessionFileData } from '../../../space/session/web/generated/session'
 
 import type { CommentLines, FileCommentsActions } from '@guidance-panel/shared/files/file-comments-actions'
 import type { SourceEditorInstance } from '@guidance-panel/shared/source/SourceView'

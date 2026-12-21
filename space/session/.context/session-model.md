@@ -1,6 +1,6 @@
 # space/session
 
-A *Session* is one named piece of work in `.sessions/{name}/`; *Sessions* are all of a checkout's sessions; its *SessionLog* records each action, a *PracticeSessionOutput* is what one practice has in it, its *FileManager* lists and reads the files under the folder it works in and the folder the project's `.context/config.json` names for each practice, and its *SessionFilter* holds the three areas it narrows its checkout's one graph to.
+A *Session* is one named piece of work in `.sessions/{name}/`; *Sessions* are all of a checkout's sessions; its *SessionLog* records each action, a *Practice* is what one practice has in it, its *FileManager* lists and reads the files under the folder it works in and the folder the project's `.context/config.json` names for each practice, and its *SessionFilter* holds the three areas it narrows its checkout's one graph to.
 
 - **Purpose:** Keep the state of one piece of work — where it works, which practices it uses and where they write, the files it works with, the log of what was done, the handoff the next agent resumes from, and the reasons behind hard-to-reverse choices — so any chat or tool can pick the work up from its folder.
 - **Seam (terms):** Sessions, Session, CallSessions, SessionLog, ChatLog, LogLine, HookLog, SessionsRead, SessionFolderHeldError
@@ -93,7 +93,7 @@ The one knowledge graph of a checkout (CDR 0007 of harness/graph; the person, 20
 // Asking the Calling Session
 + working: list[str]
 + shown_areas: dict[str, list[str]]
-+ session_output_of(fidelity: FidelityGuidance): FidelitySessionOutput | None
++ session_output_of(fidelity: FidelityGuidance): Fidelity | None
 + asked_by(session: Session): Graph
 + overlay(): None
 
@@ -243,7 +243,7 @@ One named piece of work in a project, its record (session.json, idea file) kept 
 + work_root: Path
 + << composition >> graph: Graph
 	-> SessionGraph.graph
-+ << composition >> session_practices: SessionPractices
++ << composition >> practices: Practices
 + << composition >> session_graph: SessionGraph
 + workpath_from_checkout: str
 + title: str
@@ -251,7 +251,6 @@ One named piece of work in a project, its record (session.json, idea file) kept 
 + parent: str
 + fields: dict
 + reports_folder: Path
-+ << composition >> practices: dict[str, PracticeSessionOutput]
 + latest_handoff: str
 + << composition >> log: SessionLog
 + << composition >> session_files: SessionFiles
@@ -290,7 +289,6 @@ One named piece of work in a project, its record (session.json, idea file) kept 
 + move_to_backlog(): Session
 + reopen(): Session
 	-> Sessions.moved
-+ practice(name: str): PracticeSessionOutput
 + refuse_if_main(action: str): None
 	// raises MainStaysOpenError for main
 + close(call: ToolCall): None
@@ -301,7 +299,8 @@ One named piece of work in a project, its record (session.json, idea file) kept 
 + show(): Session
 + add_tag(word: str): None
 + keep_text(text: str): None
-+ choose_overlays(overlays: list[str]): None
++ << composition >> pattern_overlays: PatternOverlays
+	// every pattern the project works with, and those laid on the graph (harness/graph)
 + selection: SelectionPath | None
 	// the node the parent pane selected and the path taken to it (Increment 3)
 + select(path: SelectionPath): Session
@@ -320,7 +319,7 @@ One named piece of work in a project, its record (session.json, idea file) kept 
 ---<<mixes in>>--> SessionLogTools
 ---<<mixes in>>--> SessionDecisionTools
 ---<<creates all practices from>>--> PracticeCatalogue
----<<creates>>--> PracticeSessionOutput
+---<<creates>>--> Practice
 ---<<calls work_in on>>--> PracticeGuidance
 ---<<creates and opens saved>>--> Graph
 ---<<creates>>--> SessionLog
@@ -572,9 +571,9 @@ The lines one chat writes in a session's log, each pointing at that chat; `no-ch
 + << association >> chat: ChatPointer
 ----
 + line(line: str): None
-+ validation(worked: FidelitySessionOutput, violations: list[str]): None
-+ action(action: str, paths: list[Path], worked: list[FidelitySessionOutput] | None = None): None
-+ guidance_action(action: str, worked: list[FidelitySessionOutput]): None
++ validation(worked: Fidelity, violations: list[str]): None
++ action(action: str, paths: list[Path], worked: list[Fidelity] | None = None): None
++ guidance_action(action: str, worked: list[Fidelity]): None
 + tool(tool_name: str, paths: list[str] | None = None): None
 + note(message: str, paths: list[Path] | None = None): None
 + append_note(note: str, loop: int | None = None, paths: list[str] | None = None): str
@@ -583,7 +582,7 @@ The lines one chat writes in a session's log, each pointing at that chat; `no-ch
 + next_loop(): Loop
 + mark_loop(): int
 ---<<records lines in>>--> SessionLog
----<<names practice and fidelity of>>--> FidelitySessionOutput
+---<<names practice and fidelity of>>--> Fidelity
 
 ## LogLine
 

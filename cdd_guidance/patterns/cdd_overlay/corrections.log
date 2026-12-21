@@ -1,0 +1,23 @@
+2026-12-19  Agentic rebuild of cdd_tool (card 698ed55ecc93, commit 0f21ff278)
+Mistake: the rebuild reported "no node type for specs" and wrote cdd_tool's spec files by hand, as if the overlay had
+to invent a node type for its tests. The Stories practice already owns them: a story's scenarios file
+({story_snake}_story.test.md) with its Examples, and each tier's story test file in story_tests/<epic>/<sub-epic>/
+({story_snake}_story.test.py for the Python domain tier, *.story.ui.test.tsx for the page tier, *.story.ui.spec.ts for
+the browser tier), made through Stories' node tools (story-map.new_epic, epic.new_story, story.new_scenario,
+scenario.new_example, story.make_story_test), never by hand.
+Correction: cdd_overlay names exactly which of those tier files an overlay needs, in its Stories practice overlay
+(practices/stories/model/schema.yaml) and in cdd_overlay.md, and the rebuild makes them through the Stories node tools.
+Also corrected in the same pass, on the person's word: section text, the "recognised by" comments and a schema's header
+are fields of their node types, not hand edits; a Python domain helper module and a TypeScript helper module are two
+node types, never one generic helper; members and bodies of the rule, reading and pattern classes are edited through
+Clean Engineering's own node tools after the template writes the class.
+
+2026-12-19  Agentic rebuild reports (card 698ed55ecc93, commits 0f21ff278 and a1a1f2a91)
+Mistake: both rebuild reports counted method bodies, module-level code and story test step bodies as "written by hand"
+items, as if they were a gap the node tools should close (graph_overlay.py's 265 lines, story_typing.py's 161).
+Correction (the person: "It's by intent - the whole point is to constrain AI to the architecture - AI is terrible at
+this; not replace the AI"): the node tools hold the agent to the architecture (classes, members, signatures, files,
+sections, rules, tests), and the agent writes the bodies; that is the design. A rebuild counts as hand-written only
+architecture a tool should have written and did not: a missing node type, a template that writes otherwise, a refusal.
+Bodies are listed apart, as written by the agent. Said in cdd_overlay.md's Guidance; agentic-rebuild-2-result.json
+and agentic-rebuild-3-result.json are measured this way.

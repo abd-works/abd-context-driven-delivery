@@ -183,7 +183,7 @@ def nodes_read_from(session, path: str) -> list:
 
 def story_map_of(session):
     """The story map fidelity the session shows."""
-    return next(fidelity for fidelity in session.guidance.covered if fidelity.slug == "stories-story-map")
+    return next(fidelity for fidelity in session.stages.covered if fidelity.slug == "stories-story-map")
 
 
 # The person's answer (2026-11-26): the Files app's file menu validates a file or a folder, through the same check the

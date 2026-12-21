@@ -45,7 +45,7 @@ const CHAT = 'chat-1'
 // (prompt_queue_spec.py), so the mod is tested on what it does with the answer.
 const TALK = ['why is there no flush button?', 'yes']
 
-// The chats chats.list answers: this chat among them, which the picker leaves out, since the cards are already here.
+// The chats chat.every answers: this chat among them, which the picker leaves out, since the cards are already here.
 const CHATS = [
   { id: CHAT, name: 'This chat', is_busy: false, folder: 'C:/work' },
   { id: 'chat-2', name: 'Release fixes', is_busy: true, folder: 'C:/work' },
@@ -258,7 +258,7 @@ function promptQueueTools(prompts: Prompt[]) {
       prompts.splice(0, prompts.length, ...prompts.filter(prompt => !sent.includes(prompt.id)))
       return ok
     },
-    'chats.list': () => CHATS,
+    'chat.every': () => CHATS,
     'bot.new': args => {
       const name = String(args.name).trim()
       const held = prompts.find(prompt => prompt.robot?.toLowerCase() === name.toLowerCase())?.robot ?? name

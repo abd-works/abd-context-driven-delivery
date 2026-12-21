@@ -40,7 +40,7 @@ class CheckedShop:
 
     def checked(self) -> CheckedGraph:
         practice, fidelity, paths = self._checked
-        guidance = self.session.practice(practice).guidance.fidelities.entries[fidelity]
+        guidance = self.session.practices[practice].guidance.fidelities.entries[fidelity]
         return CheckedGraph(self.session, [CheckedFidelity(self.session, guidance, in_areas=False)], NamedToCheck(paths=paths))
 
     def close(self) -> None:

@@ -84,7 +84,7 @@ if TYPE_CHECKING:
     from .story_test_blocks import StoryTestBlock
     from harness.guidance.guidance import FidelityGuidance, PracticeGuidance
 
-    from space.session.practices.practice_session_output import FidelitySessionOutput
+    from harness.guidance.practice import Fidelity
 
 # The group of formats that draw a story map, such as drawio and whiteboard.
 DRAWN_GROUP = "diagram"
@@ -5006,7 +5006,7 @@ class StoryMap(StoryNode, FormatAdapter):
 
     @property
     @data_field
-    def formats(self) -> "FidelitySessionOutput":
+    def formats(self) -> "Fidelity":
         """What the fidelity declaring its file keeps in the session: the formats it offers, and the ones chosen, which
         a save renders beside its file."""
         return self.opened.fidelity.session_output
@@ -5028,7 +5028,7 @@ class StoryMap(StoryNode, FormatAdapter):
     def edits_wait(self) -> bool:
         """Whether the edits made wait in the session graph's change log, a format switched on for the map having failed
         its last write, as on a file changed by hand: a page says they wait there until a press on that format's count in
-        the guidance panel writes them (``Session.synch_format``), and never that they are saved."""
+        the guidance panel writes them (``Formats.synch``), and never that they are saved."""
         return any(state.active and state.failure for state in self.format_states)
 
     @property

@@ -22,7 +22,7 @@ from space.session.spec_support.throwaway_project import ThrowawayProject  # noq
 _NODES = "cdd_guidance.practices.stories.model.story_map"
 TOOLSETS = (
     *(f"{_NODES}:{kind}" for kind in ("StoryMap", "Epic", "Story", "Scenario", "Step", "Background", "Example", "Increment")),
-    "space.session.practices.practice_session_output:FidelitySessionOutput",
+    "harness.guidance.practice:Fidelity",
     "space.session.sessions:Sessions",
     "harness.graph.graph:Graph",
 )
@@ -276,7 +276,7 @@ class Shop:
 
     def choose(self, fidelity: str, format: str, is_chosen: bool = True) -> None:
         """Choose format for a fidelity of Stories, or leave it out, as a page's toggle does."""
-        self.call("fidelity-session-output.choose_format", session=SESSION, practice="stories", fidelity=fidelity, format=format, is_chosen=is_chosen)
+        self.call("fidelity.choose_format", session=SESSION, practice="stories", fidelity=fidelity, format=format, is_chosen=is_chosen)
 
     def _worktree(self) -> Path:
         """A worktree beside the main clone with the session's branch checked out, as a git held in memory lists it."""

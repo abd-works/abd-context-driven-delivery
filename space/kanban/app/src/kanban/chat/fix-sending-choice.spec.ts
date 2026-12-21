@@ -3,7 +3,7 @@
 // Python's (space/session/fix_sending_spec.py); chat-client.spec.ts sends through a real cdd server.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { ChatData } from '@cdd/harness/chat/chat'
+import type { ChatData } from '../../../../../../harness/chat/web/generated/chat'
 
 import { BoardApi } from '../board/board-api'
 import { BoardPage } from '../board/board-page'

@@ -1,8 +1,8 @@
 import type { CddApi } from '@cdd/cdd-shared'
 import { FailureFixWatch, FailuresShown, reasonOf, type FailureFixData, type FailureMet } from '@cdd/cdd-page-failures'
-import type { FixSendingClientGenerated } from '@cdd/space/session/fix-sending'
-import type { SessionFileData } from '@cdd/space/session/session'
-import { FailureClientGenerated, type FailureData } from '@cdd/tools/error_display/failure'
+import type { FixSendingClientGenerated } from '../../../../../space/session/web/generated/fix-sending'
+import type { SessionFileData } from '../../../../../space/session/web/generated/session'
+import { FailureClientGenerated, type FailureData } from '../../../../../tools/error_display/web/generated/failure'
 
 import type { FilesStore } from './files-state'
 

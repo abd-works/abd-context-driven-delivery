@@ -30,7 +30,7 @@ from harness.graph.violation import UNKNOWN_LOCATION
 from harness.guidance.guidance import PracticeGuidance
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
 from harness.process.background_worker import WorkerJob
-from space.session.practices.guidance_selection import ALL_FILES
+from space.session.practices.files_filter import ALL_FILES
 from space.session.validation.violation_identity import ViolationIdentity
 from space.work_state import SESSIONS_FOLDER
 
@@ -44,7 +44,7 @@ if TYPE_CHECKING:
     from harness.graph.graph_rebuilt import GraphRebuilt
     from space.session.checkout_graph import CheckoutGraph
     from space.session.session import Session
-    from space.session.practices.session_practices import SessionPractices
+    from harness.guidance.practices import Practices
 
 
 class DocumentGraph:
@@ -140,11 +140,11 @@ class SessionGraph(WriteFailuresTold):
     only narrow it (``viewed``, the filter its views keep its nodes with). The graph's own views, the Graph app's,
     show only the practices switched on too: the session's practices switch them on (``graph.practices.switched_on_by``).
     It holds the *DocumentGraph* a viewer reads one file into on its own. Calls from several chats reach the one session
-    at once; it is made under the reentrant lock its *SessionPractices* make the practices under, so a session never
+    at once; it is made under the reentrant lock its *Practices* make the practices under, so a session never
     holds two. The graph is made, a saved graph restored into it, under a turn of its own (``_making``), not under that
     lock, so a call asking only for the session's practices never waits out a restore."""
 
-    def __init__(self, session: Session, practices: SessionPractices) -> None:
+    def __init__(self, session: Session, practices: Practices) -> None:
         self._session = session
         self._practices = practices
         self._graph: Graph | None = None
@@ -214,7 +214,7 @@ class SessionGraph(WriteFailuresTold):
 
     @property
     def graph(self) -> Graph:
-        """The graph of every practice the session has (``SessionPractices.every``), opened on its root: made once, so
+        """The graph of every practice the session has (``Practices.every``), opened on its root: made once, so
         switching a practice on or off never makes it again: the checkout's one graph for a session working on the whole
         checkout."""
         checkout_graph = self.checkout_graph
@@ -294,7 +294,7 @@ class SessionGraph(WriteFailuresTold):
         from space.session.session import MAIN_SESSION_NAME
 
         session = self._session
-        graph = Graph(output.guidance for output in self._practices.every.values())
+        graph = Graph(output.guidance for output in self._practices.every)
         graph.practices.switched_on_by = self._practices
         graph.practices.narrowed_by = session.filter
         graph.kept_in = session.work_folder
@@ -399,7 +399,7 @@ class SessionGraph(WriteFailuresTold):
                 return
             graph = self.graph
             self.rules_counting = graph.reads.every_file_read.start(then=lambda: self._counts_told(graph))
-        self._session.guidance.changed()
+        self._session.guidance_version.changed()
 
     @property
     def is_counting(self) -> bool:
@@ -412,13 +412,13 @@ class SessionGraph(WriteFailuresTold):
         minutes of checking, and the next opened a graph with no count and read every file again (card f2646756f570). A
         graph let go of meanwhile writes nothing."""
         graph.reads.saving.wait_until_saved()
-        self._session.guidance.changed()
+        self._session.guidance_version.changed()
 
     def _counts_kept_current(self) -> None:
         """With Rules on, check in the background the files changed since the graph's saved check, as the session's
         graph opens from it (*WholeCheck.saved_check_held*), so its counts are right with no one turning Rules on again
         (card f2646756f570); the files the check judged as they are now are not read again."""
-        if self._session.rules_chosen.are_counted and self.graph.reads.whole_check.saved_check_held:
+        if self._session.rules.are_counted and self.graph.reads.whole_check.saved_check_held:
             self.count_rules_over_every_file()
 
     def warm(self, call: ToolCall | None = None) -> None:
@@ -533,7 +533,7 @@ class SessionGraph(WriteFailuresTold):
         filter's choices, kept to the practices switched on for the session (of those the node filter chooses, when it
         chooses any), to the files listed, each named from the project, which the filter names as the graph names its
         files, from its folder, a file above it with ``..``, to the node types and the format groups the session's
-        guidance selection shows (``node_types_shown``, ``formats_shown``), of every type for a view that follows a node
+        guidance selection shows (``node_types_shown``, ``Formats.shown``), of every type for a view that follows a node
         already chosen (every_type), and to the session's areas when it holds any (*Filter* ``areas``). None when the view keeps no node: no
         file is listed, or no practice it would show is switched on."""
         practices = self._shown_practices(node_filter or {})
@@ -543,10 +543,10 @@ class SessionGraph(WriteFailuresTold):
         folder = graph.folder
         paths = self._session.paths.named_from(folder, listed)
         chosen = {key: value for key, value in (node_filter or {}).items() if key not in ("practice", "practices", "path", "paths", "formats")}
-        guidance = self._session.guidance
-        is_narrowed = guidance.files_shown != ALL_FILES
+        files_filter = self._session.files_filter
+        is_narrowed = files_filter.value != ALL_FILES
         # The stages narrow the node types whatever files show: All files widens the files and formats alone.
-        types = [] if every_type else guidance.node_types_shown
+        types = [] if every_type else files_filter.node_types_shown
         wanted = chosen.pop("types", None) or ([chosen.pop("type")] if chosen.get("type") else [])
         if types and wanted:
             types = [node_type for node_type in types if node_type in wanted]
@@ -554,7 +554,7 @@ class SessionGraph(WriteFailuresTold):
                 return None
         areas = chosen.get("areas") or self._session.filter.shown_areas
         left_out = self._overlays_left_out
-        return {**chosen, "practices": practices, "paths": paths, "types": types or wanted, "formats": guidance.formats_shown if is_narrowed else [], **({"areas": areas} if areas else {}), **({"overlays_left_out": left_out} if left_out else {})}
+        return {**chosen, "practices": practices, "paths": paths, "types": types or wanted, "formats": self._session.formats.shown if is_narrowed else [], **({"areas": areas} if areas else {}), **({"overlays_left_out": left_out} if left_out else {})}
 
     @property
     def _overlays_left_out(self) -> list[str]:

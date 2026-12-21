@@ -1,11 +1,11 @@
 // Comment In Rendered View, as story_tests/interact-with-generated-content-using-guidance-panel/filter-all-uis-by-stage-and-fidelity/show-only-chosen-stages-and-fidelities-in-every-open-ui/
 // review_files_in_files_app_story.test.md writes it (Review Files With Comments): a selection on a rendered markdown
 // page is read as the file's lines it was drawn from, and the comments on the file show at their first lines. What a
-// comment is on, and keeping it, is Python's (FileComments); the page on its real server is proved by
+// comment is on, and keeping it, is Python's (Comments); the page on its real server is proved by
 // comment-in-rendered-view.story.ui_e2e_spec.py beside those scenarios.
 import { describe, expect, it } from 'vitest'
 
-import type { FileCommentData } from '@cdd/space/session/session'
+import type { FileCommentData } from '../../../space/session/web/generated/session'
 
 import { markdownPage } from './markdown-page'
 import { RENDERED_CALLOUT_BLOCK } from './rendered-callouts'

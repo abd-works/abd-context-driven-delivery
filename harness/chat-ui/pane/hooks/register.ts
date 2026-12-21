@@ -63,7 +63,7 @@ async function readActive($: EngineInterface): Promise<void> {
   await showStatus($)
   const chatBar = await currentChatBar($)
   if (chatBar.problem) return
-  await loadOverlayChoices($, chatBar).catch(shownAsFailure($, 'The overlay choices did not load', 'Reading the board, calling ticket.overlay_choices'))
+  await loadOverlayChoices($, chatBar).catch(shownAsFailure($, 'The overlay choices did not load', 'Reading the session, calling pattern-overlays.show'))
   // The system prompt is cached; when the active session's summary changes, it is composed again next turn.
   if (chatBar.agentContext !== shownContext) await $.ui.invalidate('prompt.section')
   shownContext = chatBar.agentContext

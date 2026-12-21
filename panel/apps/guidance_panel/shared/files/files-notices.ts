@@ -1,5 +1,5 @@
 import type { CddApi } from '@cdd/cdd-shared'
-import type { FixSendingClientGenerated } from '@cdd/space/session/fix-sending'
+import type { FixSendingClientGenerated } from '../../../../../space/session/web/generated/fix-sending'
 
 import { FailureFixes, type FailureKindName } from './failure-fixes'
 import type { FilesStore } from './files-state'

@@ -601,20 +601,20 @@ describe('A call a page lets go of', () => {
   it('should send the signal with the call, so the browser closes it', async () => {
     const sent: RequestInit[] = [];
     const letGo = new AbortController();
-    await new LetGoApi(async (_path, init) => { sent.push(init); return new Response('answered'); }).post('/file-comments/s/show-after', {}, letGo.signal);
+    await new LetGoApi(async (_path, init) => { sent.push(init); return new Response('answered'); }).post('/comments/c/show-after', {}, letGo.signal);
     expect(sent.map((init) => init.signal)).toEqual([letGo.signal]);
   });
 
   it('should fail with the signal\'s reason when it is let go of as its answer comes, keeping nothing it answered', async () => {
     const letGo = new AbortController();
-    const answered = new LetGoApi(async () => { letGo.abort(); return new Response('answered'); }).post('/file-comments/s/show-after', {}, letGo.signal);
+    const answered = new LetGoApi(async () => { letGo.abort(); return new Response('answered'); }).post('/comments/c/show-after', {}, letGo.signal);
     await expect(answered).rejects.toBe(letGo.signal.reason);
   });
 
   it('should send it no more once it is let go of, though no server answered it', async () => {
     const sent: RequestInit[] = [];
     const letGo = new AbortController();
-    const answered = new LetGoApi(async (_path, init) => { sent.push(init); letGo.abort(); throw new TypeError('Failed to fetch'); }).post('/file-comments/s/show-after', {}, letGo.signal);
+    const answered = new LetGoApi(async (_path, init) => { sent.push(init); letGo.abort(); throw new TypeError('Failed to fetch'); }).post('/comments/c/show-after', {}, letGo.signal);
     await expect(answered).rejects.toBe(letGo.signal.reason);
     expect(sent.length).toBe(1);
   });

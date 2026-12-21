@@ -27,7 +27,7 @@ from space.session.spec_support.throwaway_project import OPEN_PROJECTS, Throwawa
 from space.session.spec_support.copied_tree import copy_tree
 
 _TOOLSETS = tuple(f"cdd_guidance.practices.stories.model.story_map:{name}" for name in ("StoryMap", "Epic", "Story", "Increment")) + (
-    "space.session.practices.practice_session_output:FidelitySessionOutput",
+    "harness.guidance.practice:Fidelity",
     "space.session.sessions:Sessions",
 )
 _SNAPSHOT = Path(__file__).resolve().parent / "fixtures" / "repository-story-map"
@@ -89,7 +89,7 @@ with description("A story map edit called through a cdd server, saved through th
             self.project = _snapshot_project()
             chat = SpecChat(self.server, self.project.root)
             chat.answer("sessions.switch", name="checkout-flow", create=True)
-            chat.answer("fidelity-session-output.choose_format", session=_SESSION, practice="stories", fidelity="story_map", format="drawio", is_chosen=True)
+            chat.answer("fidelity.choose_format", session=_SESSION, practice="stories", fidelity="story_map", format="drawio", is_chosen=True)
             self.renamed, self.error = chat.call("story.rename", **_part(chat.answer("story-map.show", file=_MAP), "Trace Story Through Artifacts"), name="Follow Story Through Artifacts")
 
         with it("should answer the rename"):
@@ -133,7 +133,7 @@ with description("A story map edit called through a cdd server, saved through th
             for command in (["init", "-q"], ["add", "-A"], ["-c", "user.email=spec@cdd", "-c", "user.name=spec", "commit", "-qm", "map"]):
                 subprocess.run(["git", *command], cwd=self.project.root, check=True)
             chat = SpecChat(self.server, self.project.root)
-            chat.answer("fidelity-session-output.choose_format", session=".sessions/main/session.json", practice="stories", fidelity="story_map", format="drawio", is_chosen=True)
+            chat.answer("fidelity.choose_format", session=".sessions/main/session.json", practice="stories", fidelity="story_map", format="drawio", is_chosen=True)
             chat.answer("story-map.show", file=_MAP)
             heading = "### (S) Customer --> Cancel Order By Hand"
             written = (self.project.root / _MAP).read_text(encoding="utf-8")

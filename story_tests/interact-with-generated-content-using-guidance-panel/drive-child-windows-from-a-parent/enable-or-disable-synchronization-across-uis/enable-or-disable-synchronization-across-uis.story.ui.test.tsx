@@ -19,7 +19,7 @@ import { act, cleanup, render, screen } from '@testing-library/react'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import type { CddApi } from '@cdd/cdd-shared'
-import type { WindowMessageData } from '@cdd/harness/windows/windows'
+import type { WindowMessageData } from '../../../../harness/windows/web/generated/windows'
 
 import { FOLLOW_EVERY_MILLISECONDS, WindowSync } from '@cdd/harness/windows/window-sync'
 import { WindowSyncBar } from '@cdd/harness/windows/window-sync-bar'

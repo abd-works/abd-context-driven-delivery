@@ -32,7 +32,6 @@ from space.kanban.session_board_examples import (
     PLACE_CONTEXT_FILL,
     seed_checkout_flow,
     seed_connected_chat,
-    seed_file_comments,
 )
 from space.kanban.story_test import SharedStories, expect_refused, refusal_of
 from harness.chat.chat import CHAT_GONE_SECONDS, Chat, ChatNotConnectedError
@@ -56,18 +55,20 @@ def messages_of(world, chat: str) -> list[dict]:
 
 
 def seed_two_chats(world) -> None:
-    """Seed: checkout-flow with its empty-cart comment on order.py lines 12 to 14, not sent yet, and the chats
-    checkout-chat and billing-chat checked in."""
+    """Seed: checkout-flow open in the project, and the chats checkout-chat and billing-chat checked in from its
+    folder, so either can take a comment."""
     seed_checkout_flow(world)
-    seed_file_comments(world, EMPTY_CART_COMMENT)
-    world.Chat.load(CHECKOUT_CHAT).check_in(is_busy=False)
-    world.Chat.load(BILLING_CHAT).check_in(is_busy=False)
+    world.project.seed_active(CHECKOUT_FLOW)
+    world.Chat.load(CHECKOUT_CHAT).check_in(is_busy=False, folder=str(world.project.root))
+    world.Chat.load(BILLING_CHAT).check_in(is_busy=False, folder=str(world.project.root))
 
 
 def comment_sent_from_content_viewer(world) -> None:
-    """The Content Viewer sends the empty-cart comment to the chat chosen for messages, as it reads it from FixSending."""
+    """The Content Viewer comments on order.py lines 12 to 14 for the chat chosen for messages, as it reads it from
+    FixSending, and sends that comment."""
     chosen = world.FixSending.load().chosen_chat.id
-    world.Ticket.load(CHECKOUT_FLOW.name).session.file_comments.send(anchor=EMPTY_CART_COMMENT.anchor, chat=chosen)
+    world.Comments.load(chosen).add(practice="", path=EMPTY_CART_COMMENT.path, start_line=EMPTY_CART_COMMENT.start_line, end_line=EMPTY_CART_COMMENT.end_line, text=EMPTY_CART_COMMENT.text)
+    world.Comment.load(chosen, EMPTY_CART_COMMENT.anchor).send()
 
 
 def comment_texts_of(world, chat: str) -> list[str]:

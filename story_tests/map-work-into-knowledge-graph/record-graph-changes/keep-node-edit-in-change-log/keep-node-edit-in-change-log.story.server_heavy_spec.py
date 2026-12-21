@@ -80,7 +80,7 @@ _LEDGER_MODEL_TEXT = "# Ledger Model\n\n## Ledger\n\nEvery entry, in order.\n\n#
 _WARM_SECONDS = 120
 _TOOLSETS = (
     "space.session.sessions:Sessions",
-    "space.session.practices.practice_session_output:FidelitySessionOutput",
+    "harness.guidance.practice:Fidelity",
     "harness.graph.graph:Graph",
     "cdd_guidance.practices.stories.model.story_map:StoryMap",
     "cdd_guidance.practices.stories.model.story_map:Story",
@@ -144,7 +144,7 @@ class _SizedProject:
         for practice, fidelities in _CHOSEN.items():
             for fidelity, formats in fidelities.items():
                 for format in formats:
-                    self._server.invoke("fidelity-session-output.choose_format", {"session": _SESSION_FILE, "practice": practice, "fidelity": fidelity, "format": format, "is_chosen": True})
+                    self._server.invoke("fidelity.choose_format", {"session": _SESSION_FILE, "practice": practice, "fidelity": fidelity, "format": format, "is_chosen": True})
         ToolCall({}, self.root).session.session_graph.current()
 
     def renamed(self, tool: str, **arguments: str) -> "_Renamed":

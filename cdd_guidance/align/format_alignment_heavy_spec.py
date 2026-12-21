@@ -24,7 +24,7 @@ from cdd_guidance.align.format_alignment import SessionAlignment
 from space.session.spec_support.throwaway_project import ExampleHome
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
-TOOLSETS = ("space.session.session:Session", "space.session.practices.practice_session_output:FidelitySessionOutput", "space.session.sessions:Sessions", "cdd_guidance.actions.render.render:Render", "cdd_guidance.align.format_alignment:FormatAlignment")
+TOOLSETS = ("space.session.session:Session", "harness.guidance.practice:Fidelity", "space.session.sessions:Sessions", "cdd_guidance.actions.render.render:Render", "cdd_guidance.align.format_alignment:FormatAlignment")
 STORY_MAP = ".context/story-map.md"
 DRAWING = ".context/story-map.drawio"
 BOARD = ".context/story-map.whiteboard"
@@ -105,9 +105,9 @@ def _session(project: Path):
     markdown."""
     Sessions(project).switch("fill-cart", project, create=True)
     session = Sessions(project).current()
-    for practice in session.own_practices.values():
+    for practice in session.practices.every:
         practice.enable(practice.name == "stories")
-    story_map = session.practice("stories").guidance.fidelities.called("story_map").session_output
+    story_map = session.practices["stories"].guidance.fidelities.called("story_map").session_output
     story_map.choose_format("drawio", True)
     story_map.choose_format("claude_artifact", True)
     return session
@@ -245,7 +245,7 @@ with description("a session's story map with its markdown, drawing and whiteboar
             with before.all:
                 _open_aligned(self)
                 self.alignment.align()
-                self.session.guidance.toggle("master", "markdown")
+                self.session.formats.make_master("markdown")
                 markdown = self.project / STORY_MAP
                 markdown.write_text(markdown.read_text(encoding="utf-8").replace(REMOVE_CART_LINE, ""), encoding="utf-8")
                 self.result = self.alignment.align()
@@ -266,11 +266,11 @@ with description("a session's story map with its markdown, drawing and whiteboar
 
             with before.all:
                 _open_aligned(self)
-                self.session.guidance.toggle("format", "markdown")
-                self.session.practice("stories").guidance.fidelities.called("story_map").session_output.record_drawn_from("diagram")
+                self.session.formats.enable("markdown", "markdown" not in self.session.formats.enabled)
+                self.session.practices["stories"].guidance.fidelities.called("story_map").session_output.record_drawn_from("diagram")
                 markdown = self.project / STORY_MAP
                 markdown.write_text(markdown.read_text(encoding="utf-8").replace(REMOVE_CART_LINE, ""), encoding="utf-8")
-                self.session.guidance.toggle("master", "markdown")
+                self.session.formats.make_master("markdown")
                 self.result = self.alignment.align()
 
             with it("should not draw the drawing again from the markdown"):
@@ -389,7 +389,7 @@ with description("a session's story map with its markdown, drawing and whiteboar
 
             with before.all:
                 _open_aligned(self)
-                self.session.practice("stories").guidance.fidelities.called("scenarios").session_output.choose_format("markdown", True)
+                self.session.practices["stories"].guidance.fidelities.called("scenarios").session_output.choose_format("markdown", True)
                 (self.project / STORY_TEST).parent.mkdir(parents=True)
                 (self.project / STORY_TEST).write_text(STORY_TEST_TEXT, encoding="utf-8")
                 (self.project / ".context" / "domain-model.md").write_text("# Domain Model\n\n## Cart\n\nA cart holds books.\n", encoding="utf-8")
@@ -426,9 +426,9 @@ with description("a session's domain model with its markdown and Python chosen")
         (self.project / DOMAIN_MODEL).write_text(DOMAIN_MODEL_TEXT, encoding="utf-8")
         Sessions(self.project).switch("fill-cart", self.project, create=True)
         self.session = Sessions(self.project).current()
-        for practice in self.session.own_practices.values():
+        for practice in self.session.practices.every:
             practice.enable(practice.name == "ddd")
-        self.session.practice("ddd").guidance.fidelities.called("model").session_output.choose_format("python", True)
+        self.session.practices["ddd"].guidance.fidelities.called("model").session_output.choose_format("python", True)
         self.alignment = SessionAlignment(self.session)
 
     with after.all:
@@ -462,7 +462,7 @@ with description("a session's formats diagnosed and aligned through the cdd serv
         self.chat.answer("sessions.switch", name="fill-cart", create=True)
         self.session_file = ".sessions/fill-cart/session.json"
         for format in ("drawio", "claude_artifact"):
-            self.chat.answer("fidelity-session-output.choose_format", session=self.session_file, practice="stories", fidelity="story_map", format=format, is_chosen=True)
+            self.chat.answer("fidelity.choose_format", session=self.session_file, practice="stories", fidelity="story_map", format=format, is_chosen=True)
 
     with after.all:
         self.server.stop()

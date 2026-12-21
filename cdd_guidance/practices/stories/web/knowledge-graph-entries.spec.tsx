@@ -1,14 +1,14 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { DragEvent } from 'react';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import type { NodeData } from '@cdd/harness/graph/graph';
+import type { NodeData } from '../../../../harness/graph/web/generated/graph';
 import { STORIES_IN_THE_KNOWLEDGE_GRAPH } from '@practices/stories/web/knowledge_graph';
 import { NodeGraphView, nodeDragging, type NodeAround, type NodeDrop } from '@cdd/harness/graph/node-graph-view';
 import type { NodeEditing } from '@cdd/harness/graph/node-edits';
 import { NodeGraphViews } from '@cdd/harness/graph/node-graph-views';
 import { ExplorerTrees } from '@cdd/harness/graph/explorer-trees';
 import { DrawnEdits, NodePlaces } from '@cdd/harness/graph/drawn-edits';
-import { blankExplorerEntryData, type ExplorerEntryData } from '@cdd/harness/graph/graph';
+import { blankExplorerEntryData, type ExplorerEntryData } from '../../../../harness/graph/web/generated/graph';
 
 // node's entry of the tree, holding children.
 function entryOf(node: NodeData, children: ExplorerEntryData[] = []): ExplorerEntryData {

@@ -391,7 +391,7 @@ class OoadClass(OoadNode):
         *MemberAlreadyHeld*, *MemberInherited*, *FieldBehindPropertyUnknown*)."""
         if not self.takes_new_member:
             raise OwnLinesNotWritten(self, "add")
-        self.member_edits.refused_if_inherited(self.member_of(declaration))
+        self.member_edits.refused_if_inherited(self.member_of(declaration), declaration)
         self.member_edits.refused_if_field_unknown(self.member_of(declaration))
         self._refused_if_card_lists_none()
         return self.rendered("new_member", declaration=declaration)
@@ -1030,6 +1030,8 @@ class OoadClass(OoadNode):
         both classes (*MemberEdits*); bases given in code are written with the import each needs (*BaseImports*)."""
         if operation == "set_bases" and Format(format).is_code:
             return self._bases_written_in_code(format, place, arguments, logged)
+        if operation == "set_stereotypes" and Format(format).is_code:
+            return self._stereotypes_written_in_code(format, place, arguments, logged)
         if operation == "move_member_to":
             return self.member_edits.handed_over(format, place, arguments, logged)
         if operation in _MEMBER_EDITS and Format(format).is_code:
@@ -1046,6 +1048,15 @@ class OoadClass(OoadNode):
         imports = BaseImports(self, format, place)
         modules = imports.modules_of(list(arguments["bases"]))
         return super()._span_rendered(format, place, "set_bases", arguments, logged) and imports.written(modules)
+
+    def _stereotypes_written_in_code(self, format: str, place: Location | None, arguments: dict[str, Any], logged: bool) -> bool:
+        """Write the stereotypes on the class's declaration in format's code, then import each decorator they are
+        written as that the code does not have, from where the project imports it (*BaseImports*), as the class's bases
+        are; a decorator the project neither declares nor imports is written without one (card 0a1680370efc:
+        `@agent_toolset` was written with no import, so its package stopped importing)."""
+        imports = BaseImports(self, format, place)
+        modules = imports.modules_of(self._written_by(format).decorator_names(list(arguments["stereotypes"])))
+        return super()._span_rendered(format, place, "set_stereotypes", arguments, logged) and imports.written(modules)
 
     def names_before_edit(self, operation: str, arguments: dict[str, str]) -> dict[str, str]:
         """The name of each member a member edit names by its path, as this class holds it before the edit; refused when

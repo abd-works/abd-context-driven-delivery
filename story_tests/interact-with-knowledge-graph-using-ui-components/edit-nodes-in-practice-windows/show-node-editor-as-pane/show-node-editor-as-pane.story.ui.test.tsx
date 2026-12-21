@@ -9,7 +9,7 @@ import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import type { CddApi } from '@cdd/cdd-shared'
-import type { NodeData } from '@cdd/harness/graph/graph'
+import type { NodeData } from '../../../../harness/graph/web/generated/graph'
 
 import { FilesPage } from '../../../../panel/apps/guidance_panel/shared/files/files-page'
 import { linkTo } from '../../../../panel/apps/guidance_panel/shared/files/panel-of-files'

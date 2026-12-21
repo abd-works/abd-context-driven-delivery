@@ -1,7 +1,7 @@
 """Comments on the Files app's rendered story map, in a real browser on the Files app served for real
 (files_app_browser.FilesStack): what the browser tier of Add Comment To Node Or Edge In Any Window and Send Comments To
-Chat As Draft runs on. A selection on story-review's rendered story map is kept by the real cdd server as a file comment
-on the lines it was drawn from (file-comments.add), and sent to the chat that opened the page (file-comments.send), which
+Chat As Draft runs on. A selection on story-review's rendered story map is kept by the real cdd server as a comment of
+the chat that opened the page, on the lines it was drawn from (comments.add), and sent to that chat (comment.send), which
 a chat checking in with that server takes from its mailbox. No Claude chat runs here: what the chat takes is what its
 chat bar would put in its prompt or run."""
 
@@ -9,6 +9,8 @@ import json
 from concurrent.futures import ThreadPoolExecutor
 
 from files_app_browser import REVIEW_MAP, SHOWN_MILLISECONDS, STORY_REVIEW, FilesStack
+from harness.chat.chat import Chat
+from harness.chat.comments import COMMENTS_FILE
 from harness.mcp.spec_support import SpecChat
 
 # Seed: the chat that opened the Files app, checked in with the cdd server as its chat bar checks in.
@@ -67,7 +69,8 @@ def commented(page, start: str, end: str, words: str, keep: str) -> None:
 
 
 def held_comments(stack: FilesStack) -> list[dict]:
-    held = stack.project / ".sessions" / STORY_REVIEW / "file-comments.json"
+    """The comments lens-chat keeps in its own folder, as the cdd server wrote them."""
+    held = Chat.load(LENS_CHAT).own_folder / COMMENTS_FILE
     return json.loads(held.read_text(encoding="utf-8"))["comments"] if held.is_file() else []
 
 

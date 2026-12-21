@@ -1,4 +1,4 @@
-import type { ChatCommandData } from '@cdd/harness/chat/chat'
+import type { ChatCommandData } from '../../../../chat/web/generated/chat'
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface } from 'claude-code'
 

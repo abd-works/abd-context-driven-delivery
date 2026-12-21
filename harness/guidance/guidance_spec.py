@@ -441,6 +441,10 @@ with description("a fidelity read from its practice's document"):
         with it("should take the files its block says it writes"):
             expect(self.story_map.outputs["markdown"]).to(equal(".context/story-map.md"))
 
+        # The person, 2026-12-20: "Can we go back to per fidelity defaults?"
+        with it("should take the format its others are drawn from by default, as its block names it"):
+            expect(self.story_map.default_master).to(equal("diagram"))
+
         with it("should leave a setting it does not know to its reader"):
             from harness.guidance.guidance import FidelityGuidance
 

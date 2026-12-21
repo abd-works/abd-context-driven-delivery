@@ -2,7 +2,11 @@ from __future__ import annotations
 
 from expects import contain, equal, expect
 
-from harness.chat.chat import ChatNotConnectedError
+import time
+from unittest.mock import patch
+
+from harness.chat.chat import CHAT_GONE_SECONDS, Chat, ChatNotConnectedError
+from harness.chat.comments import NoNodeAtPathError, NoNodeOnLinesError
 from space.kanban.board_project_examples import open_board_project
 from space.kanban.session_board_examples import (
     CHECKOUT_CHAT,
@@ -17,16 +21,16 @@ from space.kanban.session_board_examples import (
     PLACE_LINES,
     seed_checkout_flow,
     seed_comment_shown_in_chat,
+    seed_commenting_chat,
     seed_connected_chat,
     seed_file_comments,
 )
 from space.kanban.story_test import expect_refused, refusal_of
-from space.session.files.file_comments import NoNodeAtPathError
 from story_test import and_, but_, given, pending, scenario, story, then, when
 
 # Sub-epic: Comment On Any Window
-# The steps make the calls the guidance page's panes make on the session's comments (session.file_comments) and on the
-# chat, on a throwaway copy of the board's fixture project; each scenario's chats are in a folder of their own
+# The steps make the calls the guidance page's panes make on the comments of the chat chosen for messages
+# (comments.load(chat), one comment by comment.load(chat, anchor)) and on the chat, on a throwaway copy of the board's fixture project; each scenario's chats are in a folder of their own
 # (story_fixtures.py beside this file). What only the page shows, such as a marker beside a line, the comment box and
 # how often the page asks, is proven by the page-tier tests in each story's folder and by
 # panel/apps/guidance_panel/shared/files/files-page.spec.ts; the walk of 2026-12-19 is done in a real browser by the
@@ -52,13 +56,23 @@ README_TEXT = f"# Checkout\n\nSells books.\n{README_LINES_4_TO_6}\n"
 SHOWN_ONLY_BY_THE_PAGE = "Shown only by the page: proven by the page-tier test of its story and files-page.spec.ts, walked live on 2026-12-19"
 # Why the scenarios that keep a comment on a node's lines wait: walked live on 2026-12-19 (card 693e8979e4f3), a node
 # comment showed in the Knowledge Graph and the right panel but on no line of the story map, and a comment on lines of
-# the story map stayed on the lines; neither is built (FileComments.on lists only comments on lines of a file).
+# the story map stayed on the lines; neither is built (Comments.on lists only comments on lines of a file).
 NODE_COMMENT_ON_ITS_LINES_NOT_BUILT = "Not built: a node comment is shown on no line of the file that writes the node, and a comment on lines of a practice's file is not kept on the node there; raised to the lead from the walk of card 693e8979e4f3"
 
 
 def comments_of(world):
-    """checkout-flow's comments, as every pane of the guidance page reads them."""
-    return world.Ticket.load(CHECKOUT_FLOW.name).session.file_comments
+    """checkout-chat's comments, the chat chosen for messages, as every pane of the guidance page reads them."""
+    return world.Comments.load(CHECKOUT_CHAT)
+
+
+def comment_at(world, anchor: str):
+    """checkout-chat's comment at anchor, as a pane edits, deletes or sends one."""
+    return world.Comment.load(CHECKOUT_CHAT, anchor)
+
+
+def every_comment(world) -> list[dict]:
+    """Every comment of checkout-chat, on lines and on nodes, as the right panel lists them."""
+    return world.data_of(comments_of(world).show())["every"]
 
 
 def seed_add_book_to_cart(world) -> None:
@@ -68,19 +82,17 @@ def seed_add_book_to_cart(world) -> None:
 
 def comment_on_add_book_to_cart(world) -> None:
     """The Person's comment split this by payment on the story Add Book To Cart, as any pane adds it on a node."""
-    comments_of(world).add_on_node(practice="stories", path=ADD_BOOK_TO_CART, text=SPLIT_BY_PAYMENT)
+    comments_of(world).add(practice="stories", path=ADD_BOOK_TO_CART, text=SPLIT_BY_PAYMENT)
 
 
 def node_comment_states(world) -> dict[str, str]:
     """The state of each comment on a node, by the node's path, as every pane marks the node with it."""
-    shown = world.data_of(comments_of(world).show())
-    return {held["anchor"]: held["state"] for held in shown["subject_comments"]}
+    return {held["anchor"]: held["state"] for held in every_comment(world) if "range" not in held}
 
 
 def comments_not_sent(world) -> int:
     """How many of the session's comments, on lines and on nodes, are not sent, as the guidance panel counts them."""
-    shown = world.data_of(comments_of(world).show())
-    return sum(1 for held in [*shown["comments"], *shown["subject_comments"]] if held["state"] == "not_sent")
+    return sum(1 for held in every_comment(world) if held["state"] == "not_sent")
 
 
 def chat_works_and_ends_its_turn(world) -> None:
@@ -125,6 +137,7 @@ def checkout_flow(world) -> None:
     """checkout-flow working in src/checkout, holding order.py, on a throwaway copy of the board's fixture project."""
     open_board_project(world)
     seed_checkout_flow(world)
+    seed_commenting_chat(world)
 
 
 # Story: Add Comment To Node Or Edge In Any Window
@@ -136,14 +149,14 @@ with story("Add Comment To Node Or Edge In Any Window"):
         with and_("the Person has selected lines 12 to 14"):
             self.selection = EMPTY_CART_COMMENT
         with when("the Person adds the file comment *an empty cart should say which cart and why* to the selection"):
-            comments_of(self).add(path=self.selection.path, start_line=self.selection.start_line, end_line=self.selection.end_line, text=self.selection.text)
+            comments_of(self).add(practice="", path=self.selection.path, start_line=self.selection.start_line, end_line=self.selection.end_line, text=self.selection.text)
         with then("a comment marker shows beside line 12, not sent"):
             expect(marker_states_on_order(self)).to(equal({EMPTY_CART_COMMENT.anchor: "not_sent"}))
         with and_("checkout-flow's file comments hold order.py:L12-L14 with that comment"):
             held = self.data_of(comments_of(self).on(path=ORDER_FILE))[0]
             expect((held["range"]["start_line"], held["range"]["end_line"], held["range"]["content"], held["text"])).to(equal((12, 14, EMPTY_CART_COMMENT.selected_text, EMPTY_CART_COMMENT.text)))
         with and_("the Person can Send File Comments To Chat with it"):
-            expect(self.data_of(comments_of(self).show())["not_sent_count"]).to(equal(1))
+            expect(comments_not_sent(self)).to(equal(1))
 
     with scenario("Comment on text selected in the rendered view"):
         with given("the Files app shows story-review's story map *review/.context/story-map.md* rendered as the page it describes"):
@@ -201,7 +214,7 @@ with story("Add Comment To Node Or Edge In Any Window"):
             checkout_flow(self)
             seed_add_book_to_cart(self)
         with when("the Person adds the comment *split this by payment* to *Remove Book From Cart*"):
-            self.refusal = refusal_of(lambda: comments_of(self).add_on_node(practice="stories", path=REMOVE_BOOK_FROM_CART, text=SPLIT_BY_PAYMENT))
+            self.refusal = refusal_of(lambda: comments_of(self).add(practice="stories", path=REMOVE_BOOK_FROM_CART, text=SPLIT_BY_PAYMENT))
         with then("the page says *no node of stories is at sell-books/fill-cart/remove-book-from-cart, so the comment was not kept*"):
             expect_refused(self.refusal, NoNodeAtPathError, f"no node of stories is at {REMOVE_BOOK_FROM_CART}, so the comment was not kept")
         with and_("checkout-flow's comments hold no comment"):
@@ -225,7 +238,7 @@ with story("Edit And Delete Comment On Node Or Edge"):
             checkout_flow(self)
             seed_file_comments(self, EMPTY_CART_COMMENT)
         with when("the Person edits that comment to read say which cart is empty and why"):
-            comments_of(self).edit(anchor=EMPTY_CART_COMMENT.anchor, text=EDITED_COMMENT)
+            comment_at(self, EMPTY_CART_COMMENT.anchor).edit(text=EDITED_COMMENT)
         with then("checkout-flow's file comments hold order.py:L12-L14 reading say which cart is empty and why, not sent"):
             held = self.data_of(comments_of(self).on(path=ORDER_FILE))
             expect([(comment["anchor"], comment["text"], comment["state"]) for comment in held]).to(equal([(EMPTY_CART_COMMENT.anchor, EDITED_COMMENT, "not_sent")]))
@@ -235,7 +248,7 @@ with story("Edit And Delete Comment On Node Or Edge"):
             checkout_flow(self)
             seed_file_comments(self, EMPTY_CART_COMMENT)
         with when("the Person deletes that comment"):
-            comments_of(self).remove(anchor=EMPTY_CART_COMMENT.anchor)
+            comment_at(self, EMPTY_CART_COMMENT.anchor).delete()
         with then("no comment marker shows beside line 12"):
             expect(marker_states_on_order(self)).to(equal({}))
         with and_("checkout-flow's file comments no longer hold order.py:L12-L14"):
@@ -247,15 +260,14 @@ with story("Edit And Delete Comment On Node Or Edge"):
             seed_connected_chat(self)
             seed_add_book_to_cart(self)
             comment_on_add_book_to_cart(self)
-            comments_of(self).send(anchor=ADD_BOOK_TO_CART, chat=CHECKOUT_CHAT)
+            comment_at(self, ADD_BOOK_TO_CART).send()
             chat_works_and_ends_its_turn(self)
             seed_file_comments(self, EMPTY_CART_COMMENT)
         with when("the Person presses the words of the guidance panel's comment count"):
-            self.listed = self.data_of(comments_of(self).show())
+            self.listed = every_comment(self)
         with then("the right panel lists checkout-flow's comments, *order.py:L12-L14* not sent and *split this by payment* on *Add Book To Cart* processed, each with what it is on and its state"):
-            on_lines = [(held["anchor"], held["text"], held["state"]) for held in self.listed["comments"]]
-            on_nodes = [(held["subject"]["about"], held["text"], held["state"]) for held in self.listed["subject_comments"]]
-            expect((on_lines, on_nodes)).to(equal(([(EMPTY_CART_COMMENT.anchor, EMPTY_CART_COMMENT.text, "not_sent")], [(f"stories Story Add Book To Cart, in {SELL_BOOKS_STORY_MAP_FILE}", SPLIT_BY_PAYMENT, "processed")])))
+            listed = [(held["on"], held["text"], held["state"]) for held in self.listed]
+            expect(listed).to(equal([(ADD_BOOK_TO_CART, SPLIT_BY_PAYMENT, "processed"), (EMPTY_CART_COMMENT.anchor, EMPTY_CART_COMMENT.text, "not_sent")]))
 
     with scenario("The right panel never says there are no comments before they are read"):
         with given("checkout-flow's comments hold *order.py:L12-L14*, not sent, and the session has not yet answered the guidance panel's ask for them"):
@@ -282,7 +294,7 @@ with story("Send Comments To Chat As Draft"):
         with and_("checkout-flow's file comments hold *order.py:L12-L14*, *an empty cart should say which cart and why*, not sent"):
             seed_file_comments(self, EMPTY_CART_COMMENT)
         with when("the Person sends that comment to the chat"):
-            comments_of(self).send(anchor=EMPTY_CART_COMMENT.anchor, chat=CHECKOUT_CHAT)
+            comment_at(self, EMPTY_CART_COMMENT.anchor).send()
         with then("the *checkout-chat* queue holds a fill that reads"):
             expect(sent_to_chat(self, "fill")).to(equal([EMPTY_CART_FILL]))
         with and_("the comment marker beside line 12 shows the comment as sent"):
@@ -300,7 +312,7 @@ with story("Send Comments To Chat As Draft"):
         with and_("*order.py:L40-L41* already sent"):
             seed_file_comments(self, LINE_40_COMMENT, sent_to=CHECKOUT_CHAT)
         with when("the Person sends checkout-flow's open comments from the guidance panel"):
-            comments_of(self).send_open(chat=CHECKOUT_CHAT)
+            comments_of(self).send_all()
         with then("the *checkout-chat* queue holds one fill naming *order.py:12-14* and *order.py:30-31*, each with its lines and comment"):
             latest = sent_to_chat(self, "fill")[-1]
             expect(latest).to(contain(f"{ORDER_FILE}:12-14: {EMPTY_CART_COMMENT.text}"))
@@ -321,7 +333,7 @@ with story("Send Comments To Chat As Draft"):
         with and_("checkout-flow's file comments hold *order.py:L12-L14*, not sent"):
             seed_file_comments(self, EMPTY_CART_COMMENT)
         with when("the Person sends that comment to the chat"):
-            comments_of(self).send(anchor=EMPTY_CART_COMMENT.anchor, chat=CHECKOUT_CHAT)
+            comment_at(self, EMPTY_CART_COMMENT.anchor).send()
         with then("the *checkout-chat* queue holds a command reading the comment's lines and words, sent to run without editing, not a fill"):
             expect((sent_to_chat(self, "command"), sent_to_chat(self, "fill"))).to(equal(([EMPTY_CART_FILL], [])))
         with and_("the comment marker beside line 12 shows the comment as sent"):
@@ -337,15 +349,17 @@ with story("Send Comments To Chat As Draft"):
             self.Ticket.load(CHECKOUT_FLOW.name).assign_chat(chat=CHECKOUT_CHAT)
         with and_("checkout-flow's file comments hold *order.py:L12-L14*, not sent"):
             seed_file_comments(self, EMPTY_CART_COMMENT)
-        with but_("*checkout-chat* has not checked in"):
-            # A chat checks in only from its own mod; this scenario's chat never did.
-            pass
+        with but_("*checkout-chat* has stopped checking in"):
+            # Its last check-in is older than a chat may go without checking in.
+            long_ago = time.time() - CHAT_GONE_SECONDS - 1
+            with patch.object(Chat, "clock", staticmethod(lambda: long_ago)):
+                self.Chat.load(CHECKOUT_CHAT).check_in(is_busy=False)
         with when("the Person sends the comment *order.py:L12-L14* to the chat"):
-            self.refusal = refusal_of(lambda: comments_of(self).send(anchor=EMPTY_CART_COMMENT.anchor, chat=CHECKOUT_CHAT))
-        with then("a toast says *chat 'checkout-chat' is not connected: it has never checked in, so its cdd-board mod is not loaded: if the chat is open, run /reload-plugins in it*"):
-            expect_refused(self.refusal, ChatNotConnectedError, "chat 'checkout-chat' is not connected: it has never checked in, so its cdd-board mod is not loaded: if the chat is open, run /reload-plugins in it")
-        with and_("the comment marker beside line 12 shows the comment as not sent"):
-            expect(marker_states_on_order(self)).to(equal({EMPTY_CART_COMMENT.anchor: "not_sent"}))
+            self.refusal = refusal_of(lambda: comment_at(self, EMPTY_CART_COMMENT.anchor).send())
+        with then("a toast says *chat 'checkout-chat' is not connected*, how long ago it last checked in, and to run /reload-plugins in it if it is still open"):
+            expect_refused(self.refusal, ChatNotConnectedError, str(ChatNotConnectedError(CHECKOUT_CHAT, CHAT_GONE_SECONDS + 1)))
+        with and_("*checkout-chat*'s comments still hold *order.py:L12-L14* as not sent"):
+            expect(states_on_order(self)).to(equal({EMPTY_CART_COMMENT.anchor: "not_sent"}))
 
     with scenario("Send the open comments of every pane from the guidance panel"):
         with given("the guidance panel was opened from *checkout-chat*, which has checked in"):
@@ -356,7 +370,7 @@ with story("Send Comments To Chat As Draft"):
             seed_file_comments(self, EMPTY_CART_COMMENT)
             comment_on_add_book_to_cart(self)
         with when("the Person sends checkout-flow's open comments from the guidance panel"):
-            comments_of(self).send_open(chat=CHECKOUT_CHAT)
+            comments_of(self).send_all()
         with then("checkout-flow's comments hold *order.py:L12-L14* and the comment on *sell-books/fill-cart/add-book-to-cart* as sent to *checkout-chat*"):
             latest = sent_to_chat(self, "fill")[-1]
             expect(latest).to(contain(f"{ORDER_FILE}:12-14: {EMPTY_CART_COMMENT.text}"))
@@ -460,7 +474,7 @@ with story("Clear Processed Comments"):
             seed_file_comments(self, LINE_30_COMMENT, sent_to=CHECKOUT_CHAT)
             seed_file_comments(self, LINE_40_COMMENT)
         with when("the Person clears checkout-flow's processed comments from the guidance panel"):
-            comments_of(self).clear_processed()
+            comments_of(self).clear()
         with then("no comment marker shows beside line 12"):
             expect(list(marker_states_on_order(self))).not_to(contain(EMPTY_CART_COMMENT.anchor))
         with and_("the markers beside lines 30 and 40 still show, sent and not sent"):
@@ -515,7 +529,7 @@ with story("Show AI Changes As Diff"):
             chat_turn_writes(self, ORDER_TEXT.replace(PLACE_LINES[2], EDITED_LINE_14))
             self.Chat.load(CHECKOUT_CHAT).check_in(is_busy=False)
         with when("the Person clears checkout-flow's processed file comments"):
-            comments_of(self).clear_processed()
+            comments_of(self).clear()
         with then("the source view marks no line of order.py as changed"):
             expect(changes_on_order(self)).to(equal([]))
         with and_('line 14 still reads raise EmptyCartError(cart.id, "a cart needs one item to be placed")'):
@@ -564,15 +578,16 @@ with story("Keep A Node Comment When Its Lines Move"):
 # Story: Comment On Lines Of A Plain File
 # Actor: Person
 with story("Comment On Lines Of A Plain File"):
-    with scenario("A file no practice reads takes a comment on its lines"):
+    with scenario("A comment on lines of a file no practice reads is refused"):
         with given("*README.md*, which no practice reads"):
             checkout_flow(self)
             self.project.seed_file(README_FILE, README_TEXT)
         with when("the Person comments *say how to install* on lines 4 to 6"):
-            comments_of(self).add(path=README_FILE, start_line=4, end_line=6, text="say how to install")
-        with then("the comment sits on lines 4 to 6 of *README.md*, not sent"):
-            held = self.data_of(comments_of(self).on(path=README_FILE))
-            expect([(comment["anchor"], comment["range"]["content"], comment["state"]) for comment in held]).to(equal([(f"{README_FILE}:L4-L6", README_LINES_4_TO_6, "not_sent")]))
+            self.refusal = refusal_of(lambda: comments_of(self).add(practice="", path=README_FILE, start_line=4, end_line=6, text="say how to install"))
+        with then("the page says *no node of any practice is on README.md:L4-L6, so the comment was not kept*"):
+            expect_refused(self.refusal, NoNodeOnLinesError, f"no node of any practice is on {README_FILE}:L4-L6, so the comment was not kept")
+        with and_("*checkout-chat*'s comments hold none on *README.md*"):
+            expect(self.data_of(comments_of(self).on(path=README_FILE))).to(equal([]))
 
     with scenario("A comment on the lines of a file a practice reads is kept on the node there"):
         with given("*.context/story-map.md*, which the Stories practice reads, writes the story *Add Book To Cart* on line 120"):

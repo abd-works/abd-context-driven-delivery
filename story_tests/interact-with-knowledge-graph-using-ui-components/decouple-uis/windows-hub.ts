@@ -5,7 +5,7 @@
  * null unless a test says otherwise.
  */
 import type { CddApi } from '@cdd/cdd-shared'
-import type { OpenWindowData, WindowMessageData, WindowsData } from '@cdd/harness/windows/windows'
+import type { OpenWindowData, WindowMessageData, WindowsData } from '../../../harness/windows/web/generated/windows'
 
 import type { SyncedSelection } from '@cdd/harness/windows/window-sync'
 

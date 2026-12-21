@@ -1,5 +1,5 @@
 import { HeldCall } from '@cdd/cdd-browser-api';
-import { FixSendingClientGenerated } from '@cdd/space/session/fix-sending';
+import { FixSendingClientGenerated } from '../../../space/session/web/generated/fix-sending';
 
 import type { PageApi } from '@cdd/cdd-page-api';
 import type { PanelCalls } from './panel-calls';

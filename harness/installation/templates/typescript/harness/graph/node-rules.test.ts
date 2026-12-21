@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { RuleOnNodeData } from '@cdd/harness/graph/graph';
+import type { RuleOnNodeData } from '../../../../../graph/web/generated/graph';
 import { ChosenRules, isBroken, isFailing, ruleTitleOf, type RulesChoice } from '@cdd/harness/graph/node-rules';
 
 // Card b4ff53a63098, step 5 (a): which rules a node shows, and how a rule is titled and shown as failing, were decided

@@ -75,8 +75,8 @@ def _session_of_code_files():
         (code / f"module_{number}.py").write_text(_code_of(number), encoding="utf-8")
     Sessions(repo).switch("code-files", repo / "work", create=True)
     session = Sessions(repo).current()
-    for key, practice in session.own_practices.items():
-        if key != "clean_engineering":
+    for practice in session.practices.every:
+        if practice.name != "clean_engineering":
             practice.enable(False)
     return session
 

@@ -2,7 +2,7 @@
 // through. The page tests of Toggle Pane On Or Off prove the row drawn; these prove the calls the panel makes for one press.
 import { describe, expect, it, vi } from 'vitest';
 
-import type { PaneData } from '@cdd/harness/panes/pane';
+import type { PaneData } from '../../../harness/panes/web/generated/pane';
 
 import type { PageApi } from '@cdd/cdd-page-api';
 import { PanelCalls } from './panel-calls';

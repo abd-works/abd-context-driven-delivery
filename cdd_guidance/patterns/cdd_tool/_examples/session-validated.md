@@ -14,7 +14,7 @@ serve these commits until the next install. That call is still to run.
 
 **What the overlay typed:** 3 domain modules (`space.session`, `space.session.files`, `space.session.practices`), 7
 domain classes (`Session`, `Sessions`, `FixSending`, `FileComments`, `FileManager`, `PracticeSessionOutput`,
-`FidelitySessionOutput`), 7 shared bases, 79 agentic operations, 4 agentic instructions, 37 data fields, 83 MCP tools,
+`Fidelity`), 7 shared bases, 79 agentic operations, 4 agentic instructions, 37 data fields, 83 MCP tools,
 9 skills, 6 commands and 12 CDD annotations, linked by 337 `annotations` links. Clean Engineering read 26 annotation
 nodes, linked by 1,095 `annotatedWith` edges. Reading the whole folder brings in `SessionExplorer`, so difference 1 is
 gone.

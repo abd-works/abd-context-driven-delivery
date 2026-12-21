@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type MutableRefObject } from 'react';
 import type { Held } from './held';
-import type { ChangedNodeData, SessionClientGenerated } from '@cdd/space/session/session';
+import type { ChangedNodeData, SessionClientGenerated } from '../../../../space/session/web/generated/session';
 import { failures } from '@guidance-panel/shared/page-failures';
 import { TreesKept, type ExplorerTrees } from '@cdd/harness/graph/explorer-trees';
 import type { DrawnEdits, Saving } from '@cdd/harness/graph/drawn-edits';

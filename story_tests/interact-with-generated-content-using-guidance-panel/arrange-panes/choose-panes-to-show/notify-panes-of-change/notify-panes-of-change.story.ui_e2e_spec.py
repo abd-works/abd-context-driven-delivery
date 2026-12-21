@@ -113,7 +113,7 @@ with description("Story: Notify Panes Of Change") as self:
             expect(self.discovery_only).to(equal((False, [])))
 
         with it("should send the filter once, and have the Knowledge Graph read its trees once and the Story UI not at all"):
-            told = [call for call in self.calls if "toggle-guidance" in call or "toggle_guidance" in call]
+            told = [call for call in self.calls if "session-stage" in call and call.endswith("enable")]
             trees = [call for call in self.calls if "graph-trees" in call or "graph_trees" in call]
             story_map = [call for call in self.calls if "story-map" in call or "open-in-session" in call]
             # The calls named by their last part, so a failure lists what was read: the walk saw one of each.

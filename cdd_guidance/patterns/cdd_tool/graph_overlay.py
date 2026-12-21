@@ -23,10 +23,12 @@ from harness.graph.graph import Graph, Node, PracticeNodes
 from harness.graph.location import Location
 from harness.graph.pattern_overlays import GraphOverlay
 from harness.graph.saved_graph import NodeIdentity
+from harness.mcp.cdd_home import CddHome
 
 from cdd_guidance.patterns.cdd_tool.app_typing import AppTyping
 from cdd_guidance.patterns.cdd_tool.generated_typing import GeneratedTyping
 from cdd_guidance.patterns.cdd_tool.installer_typing import InstallerTyping
+from cdd_guidance.patterns.cdd_tool.measured_calls import Measured, MeasuredCalls
 from cdd_guidance.patterns.cdd_tool.story_typing import PLACES, StoryTyping
 from cdd_guidance.patterns.cdd_tool.tool_files import AnnotationFiles, ToolFiles
 from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngineering
@@ -58,6 +60,8 @@ _TYPESCRIPT = "typescript"
 # module that declares it is in that package.
 _ANNOTATION_CLASS = "clean_engineering:OoadClass:harness/annotations/annotation.py:Annotation"
 _CDD_PACKAGE = "harness"
+# What no measure says of an operation, before any of its tools is found measured.
+_UNMEASURED = Measured(0.0, "")
 
 
 class CddToolOverlay(GraphOverlay):
@@ -83,6 +87,24 @@ class CddToolOverlay(GraphOverlay):
         the top of Clean Engineering's tree before any file is read."""
         return (_CDD_ANNOTATION,) if isinstance(practice, CleanEngineering) and area == _ANNOTATIONS_AREA else ()
 
+    def __init__(self, pattern: PracticeGuidance) -> None:
+        super().__init__(pattern)
+        # How long each tool was measured to take, by the working copy it is read for.
+        self._measured_calls: dict[str, MeasuredCalls] = {}
+
+    def measured_calls(self, graph: Graph) -> MeasuredCalls:
+        """How long each tool of graph's working copy was measured to take, kept for the working copy so its sources are
+        read again only when they change: its measured facts, and the logs of the cdd server serving this process."""
+        root = str(graph.folder or ".")
+        if root not in self._measured_calls:
+            log = CddHome().log_path
+            self.measure_with(graph, MeasuredCalls(root, (log, log.with_name(f"{log.name}.1"))))
+        return self._measured_calls[root]
+
+    def measure_with(self, graph: Graph, calls: MeasuredCalls) -> None:
+        """Read how long graph's tools took from calls, such as a spec's own log, in place of the cdd server's."""
+        self._measured_calls[str(graph.folder or ".")] = calls
+
     def read(self, graph: Graph) -> None:
         """Type the Python side of each CDD tool among the classes Clean Engineering read, then the tests of each story
         the Stories practice read (*StoryTyping*)."""
@@ -103,6 +125,7 @@ class CddToolOverlay(GraphOverlay):
         for node in dict.fromkeys([*read_now, *typing.held_refined("CddDomainClass")]):
             if typing.is_domain_class(node):
                 typing.domain_class(node)
+        typing.link_returns()
         typing.declared_annotations(read_now)
         typing.apps.read()
 
@@ -117,6 +140,12 @@ class ToolTyping:
         self.installers = InstallerTyping(self)
         self.generated = GeneratedTyping(self)
         self.apps = AppTyping(self)
+        self.measured = overlay.measured_calls(graph)
+        # Each operation typed in this read, with the Clean Engineering operation it refines, whose answer is linked
+        # once every domain class of the read is typed (``link_returns``).
+        self._answering: dict[int, tuple[Node, Node]] = {}
+        # The slowest measure of each operation typed in this read, over every tool published from it.
+        self._measured: dict[int, Measured] = {}
 
     def held_refined(self, node_type: str) -> list[Node]:
         """The Clean Engineering node each node of node_type typed before refines, for a read of other files to type
@@ -152,13 +181,13 @@ class ToolTyping:
             if _HOSTED_ONLY in (base.get_fact("stereotypes") or []) and any(each.get_fact("published_as_tool") for each in self.edges_to("owns", base)):
                 shared = self.typed("CddSharedBase", base, {})
                 self._own("baseClass", typed, shared)
-                self._operations(base, shared, toolset)
+                self._operations(base, shared, toolset, read)
             else:
                 # The schema narrows a domain class's base classes to shared bases, so a base that is none is linked
                 # as Clean Engineering read it, for the schema check to report, and placed nowhere: it keeps its own path.
                 self.link("baseClass", typed, base, "relationship")
         self._data_fields(read, typed)
-        self._operations(read, typed, toolset)
+        self._operations(read, typed, toolset, read)
         if typed.get_fact("languageAdapter") == _TYPESCRIPT:
             self.generated.domain_class(read, typed)
 
@@ -185,19 +214,23 @@ class ToolTyping:
             self._own("dataFields", typed, field)
             self._annotations(member, field)
 
-    def _operations(self, read: Node, typed: Node, toolset: str) -> None:
-        """Each operation of read published as a tool, under typed, with what it publishes under toolset."""
-        for member in self.edges_to("owns", read):
-            if member.type != "Operation" or not member.get_fact("published_as_tool"):
+    def _operations(self, read: Node, typed: Node, toolset: str, domain: Node) -> None:
+        """Each operation of read published as a tool, under typed, with what it publishes under toolset, the toolset of
+        the domain class domain: a property published as one, such as Guidance's instructions, is an operation of the
+        tool too."""
+        for member in dict.fromkeys([*self.edges_to("owns", read), *self.edges_to("properties", read)]):
+            if member.type not in ("Operation", "Property") or not member.get_fact("published_as_tool"):
                 continue
             annotated = _names(member)
             kind = "CddAgenticInstructions" if "agent_instructions" in annotated else "CddAgenticOperation"
-            facts = {"longCall": "long_call" in annotated} if kind == "CddAgenticOperation" else {}
+            facts = {"longCall": "long_call" in annotated, "waitsForNews": "waits_for_news" in annotated} if kind == "CddAgenticOperation" else {}
             operation = self.typed(kind, member, facts)
             self._own("operations", typed, operation)
             self._annotations(member, operation)
-            self._returns(member, operation)
-            self._published(member, operation, toolset, annotated)
+            self._answering[id(operation)] = (member, operation)
+            if id(operation) not in self._measured:
+                self._measure(operation, _UNMEASURED)
+            self._published(member, operation, toolset, annotated, domain)
 
     def _annotations(self, member: Node, typed: Node) -> None:
         """Link typed to the CDD annotation of each annotation Clean Engineering linked member to (``annotatedWith``),
@@ -238,14 +271,33 @@ class ToolTyping:
         seen.add(id(cls))
         return any(self._derives_from_annotation(base, seen) for base in self.edges_to("baseClass", cls) if id(base) not in seen)
 
+    def link_returns(self) -> None:
+        """Link each operation typed in this read to what it answers, once every domain class of the read is typed: a
+        shared base's operation is typed with the first class extending it, which may come before the domain class it
+        answers, as StoryNode's rename answering StoryMap does."""
+        for member, operation in self._answering.values():
+            self._returns(member, operation)
+
     def _returns(self, member: Node, operation: Node) -> None:
-        """The domain class operation answers, else the class Clean Engineering joined its return type to."""
+        """The domain class operation answers, else the class Clean Engineering joined its return type to, each joined
+        by the class's identity, in place of what an earlier read linked."""
+        index = self.nodes.edge_index
+        index.drop_edges(list(index.from_parent("returns", operation)))
         for answered in self.edges_to("returns", member):
             domain = self.nodes.node(_id_of("CddDomainClass", answered))
             self.link("returns", operation, domain if domain is not None else answered)
 
-    def _published(self, member: Node, operation: Node, toolset: str, annotated: list[str]) -> None:
-        """The MCP tool, command and skill the installer publishes from member, each under operation, and the installer's
+    def _measure(self, operation: Node, measured: Measured) -> None:
+        """Keep measured on operation when it is the slowest of its tools so far (``measuredSeconds``, ``measuredBy``),
+        which the rules on long calls read."""
+        if id(operation) in self._measured and measured.seconds <= self._measured[id(operation)].seconds:
+            return
+        self._measured[id(operation)] = measured
+        operation.set_fact("measuredSeconds", measured.seconds)
+        operation.set_fact("measuredBy", measured.by)
+
+    def _published(self, member: Node, operation: Node, toolset: str, annotated: list[str], domain: Node) -> None:
+        """The MCP tool, command, skill and rules file the installer publishes from member, each under operation, and the installer's
         link to each, read from its side: no published node names its installer."""
         published = []
         if "mcp" in annotated:
@@ -254,11 +306,16 @@ class ToolTyping:
             published.append(("CddCommand", f"/{_keyword(member, 'command', 'name') or Name(member.name).kebab}", "@command"))
         if "skill" in annotated:
             published.append(("CddSkill", _keyword(member, "skill", "name") or Name(member.name).kebab, "@skill"))
+        if "rules" in annotated:
+            published.append(("CddRulesFile", toolset, "@rules"))
         # The installer that publishes with each annotation of member, found through the annotation's class.
         publishers = {_spelled(each): self.installers.publisher(each) for each in self.edges_to("annotatedWith", member)}
         for node_type, name, spelled in published:
             made = self.held(node_type, f"{_id_of(node_type, member)}:{toolset}", name, member)
             made.set_fact("name", name)
+            if node_type == "CddMcpTool":
+                measured = self.measured.slowest(f"{domain.path}/{Name(member.name).kebab}", name)
+                self._measure(operation, measured or _UNMEASURED)
             self._own("publishes", operation, made)
             self.link("publishedFrom", made, operation)
             installer = publishers.get(spelled)

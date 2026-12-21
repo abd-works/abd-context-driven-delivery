@@ -1,93 +1,114 @@
-import { FileCommentsClientGenerated, type CommentSubjectData } from '@cdd/space/session/files/file-comments'
+import { CommentClientGenerated } from '../../../../../../harness/chat/web/generated/comment'
+import { CommentsClientGenerated, type CommentSubjectData, type SubjectCommentData } from '../../../../../../harness/chat/web/generated/comments'
 import type { CommentComposing, CommentHandling, CommentTarget } from '@comment-box/comment-box-view'
 
 import type { BoardPage } from '../board/board-page'
 import type { TicketClient } from './ticket-client'
 
-// The comments of each ticket's session, one client for each session the page has shown, made once: the board reads
-// its tickets anew every few seconds, so a client kept on a ticket would forget the comments it read.
+// The node a comment is on, by its practice and path, as a violation names it; a ticket's own comment is on none.
+export type CommentedNode = { practice: string; path: string }
+const ON_NO_NODE: CommentedNode = { practice: '', path: '' }
+
+// The comments of each chat the board sends a ticket's work to, one client for each chat the page has shown, made once:
+// the board reads its tickets anew every few seconds, so a client kept on a ticket would forget the comments it read.
 export class BoardComments {
-  private readonly sessions = new Map<string, FileCommentsClientGenerated>()
+  private readonly chats = new Map<string, CommentsClientGenerated>()
   private readonly asked = new Set<string>()
-  // The sessions whose comments Python has answered, which a client holds once its first operation returns.
+  // The chats whose comments Python has answered, which a client holds once its first operation returns.
   private readonly answered = new Set<string>()
 
   constructor(private readonly page: BoardPage) {}
 
-  of(sessionFile: string): FileCommentsClientGenerated {
-    const known = this.sessions.get(sessionFile)
+  of(chat: string): CommentsClientGenerated {
+    const known = this.chats.get(chat)
     if (known) return known
-    const made = FileCommentsClientGenerated.named(this.page.api, sessionFile)
-    made.onChanged(() => this.answered.add(sessionFile))
-    this.sessions.set(sessionFile, made)
+    const made = CommentsClientGenerated.named(this.page.api, chat)
+    made.onChanged(() => this.answered.add(chat))
+    this.chats.set(chat, made)
     return made
   }
 
-  // Reads the session's comments once, the first time a view shows them; every operation answers them again after that.
-  readOnce(sessionFile: string): void {
-    if (this.asked.has(sessionFile)) return
-    this.asked.add(sessionFile)
-    void this.of(sessionFile).show()
+  // Reads the chat's comments once, the first time a view shows them; every operation answers them again after that. A
+  // ticket with no chat has none to read.
+  readOnce(chat: string): void {
+    if (!chat || this.asked.has(chat)) return
+    this.asked.add(chat)
+    void this.of(chat).show()
   }
 
-  // Whether the session's comments have been answered, so a view can show each subject's comment.
-  isRead(sessionFile: string): boolean {
-    return this.answered.has(sessionFile)
+  // Whether the chat's comments have been answered, so a view can show each subject's comment.
+  isRead(chat: string): boolean {
+    return this.answered.has(chat)
   }
 }
 
-// A ticket's comments on what the board shows of it, the ticket itself and each violation its reports list, kept in its
-// session with its file comments (file-comments), so the board and the guidance page keep, send, edit and clear them alike.
-// Python names each subject and says what it is (comment_subject); a comment goes to the ticket's own chat.
+// A ticket's comments on what the board shows of it, the ticket itself and each violation its reports list, kept with the
+// comments of the chat the ticket's work goes to (Comments), so the board and the guidance page keep, send, edit and
+// clear them alike. Python names each subject and says what it is (comment_subject); a violation's comment is on the node
+// the violation was found on, and the ticket's own on none.
 export class TicketComments implements CommentHandling {
   constructor(
     private readonly ticket: TicketClient,
     private readonly page: BoardPage,
   ) {}
 
-  get client(): FileCommentsClientGenerated {
-    return this.page.comments.of(this.sessionFile)
+  get client(): CommentsClientGenerated {
+    return this.page.comments.of(this.chat)
   }
 
   readOnce(): void {
-    this.page.comments.readOnce(this.sessionFile)
+    this.page.comments.readOnce(this.chat)
   }
 
   // What a Comment button on subject shows: the box's heading, and the comment already on subject once it is read.
   targetOn(subject: CommentSubjectData): CommentTarget {
     const heading = `Comment on ${subject.anchor}`
-    if (!this.page.comments.isRead(this.sessionFile)) return { heading }
-    return { heading, comment: this.client.subjectComments.find(comment => comment.anchor === subject.anchor) }
+    if (!this.page.comments.isRead(this.chat)) return { heading }
+    const onSubjects = this.client.every.filter((comment): comment is SubjectCommentData => !('range' in comment))
+    return { heading, comment: onSubjects.find(comment => comment.anchor === subject.anchor) }
   }
 
-  composingOn(subject: CommentSubjectData): CommentComposing {
+  // Add keeps the comment about subject on node; with no chat for the ticket, the person is asked for one and nothing is
+  // kept, since a comment belongs to the chat it goes to.
+  composingOn(subject: CommentSubjectData, node: CommentedNode = ON_NO_NODE): CommentComposing {
+    const added = (text: string) => this.ticket.chat.sendComment(() => this.client.add(node.practice, node.path, text.trim(), undefined, undefined, subject.anchor, subject.about))
     return {
-      add: text => this.client.addAbout(subject.anchor, subject.about, text.trim()),
+      add: added,
       addAndSend: async text => {
-        if (await this.client.addAbout(subject.anchor, subject.about, text.trim())) await this.send(subject.anchor)
+        if (await added(text)) await this.send(subject.anchor)
       },
     }
   }
 
   edit(anchor: string, text: string): Promise<unknown> {
-    return this.client.edit(anchor, text.trim())
+    return this.onComment(anchor, comment => comment.edit(text.trim()))
   }
 
   async editAndSend(anchor: string, text: string): Promise<void> {
-    if (await this.client.edit(anchor, text.trim())) await this.send(anchor)
+    if (await this.edit(anchor, text)) await this.send(anchor)
   }
 
   // A comment goes to the chat working on the ticket, else the one a person picked, as every command for the ticket does;
   // with neither the person is asked for one. Python refuses a chat that is not connected, and the page shows why.
   send(anchor: string): Promise<unknown> {
-    return this.ticket.chat.sendComment(chat => this.client.send(anchor, chat))
+    return this.onComment(anchor, comment => comment.send())
   }
 
   remove(anchor: string): Promise<unknown> {
-    return this.client.remove(anchor)
+    return this.onComment(anchor, comment => comment.delete())
   }
 
-  private get sessionFile(): string {
-    return this.ticket.client.session.session_file
+  // Asks the comment at anchor of the ticket's chat for what operation does, then reads that chat's comments again, so
+  // the board shows the comment as Python answered it.
+  private onComment(anchor: string, operation: (comment: CommentClientGenerated) => Promise<unknown>): Promise<unknown> {
+    return this.ticket.chat.sendComment(async chat => {
+      const answer = await operation(CommentClientGenerated.named(this.page.api, chat, anchor))
+      await this.client.show()
+      return answer
+    })
+  }
+
+  private get chat(): string {
+    return this.ticket.chat.id
   }
 }

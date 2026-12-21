@@ -14,7 +14,7 @@ from story_test import and_, but_, given, scenario, story, then, when
 # The page decides what the File Explorer and the Content Viewer show, so each scenario of theirs is pending here and
 # names the page's test that proves it; each was walked by hand on the live page
 # (.sessions/graph-fixes/walks/interact-with-generated-content-using-guidance-panel/show-file-explorer-and-content-viewer-as-panes/).
-# The session decides from the parent whether a format pressed is chosen alone (Session.toggle_guidance), so a press on
+# The session decides from the parent whether a format pressed is chosen alone (Formats.enable), so a press on
 # the panel and on the chat bar is the same call with nothing else sent.
 
 FILE_EXPLORER = "file-explorer"

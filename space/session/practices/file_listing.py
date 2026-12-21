@@ -1,4 +1,5 @@
-"""FileListing - which of a session's files a page lists for the guidance selection and the fidelities its link names."""
+"""FileListing - which of a session's files a page lists for the stages, practices and formats chosen and the fidelities
+its link names."""
 
 from __future__ import annotations
 
@@ -12,7 +13,7 @@ from space.session.files.file_manager import FileEntry
 if TYPE_CHECKING:
     from space.session.area_files import AreaFiles
     from space.session.files.session_files import UncommittedFiles
-    from space.session.practices.guidance_selection import GuidanceSelection
+    from space.session.session import Session
     from space.session.session_filter import SessionFilter
     from space.session.session_paths import SessionPaths
 
@@ -21,8 +22,7 @@ class FileListing:
     """*FileListing* is what a page, such as the Files app, lists of a session's files for the session's guidance
     selection and the fidelities the page's link names, and which of them Changes lists. The fidelities
     listed are those the selection covers once stages were chosen, else the ones the link names of the practices
-    selected, in any stage, so a practice turned off hides its files then too, while the stage the selection shows
-    for the ticket until someone chooses hides none a link names. A file is listed in the formats its own fidelity
+    selected, in any stage, so a practice turned off hides its files then too. A file is listed in the formats its own fidelity
     chose, as that fidelity's chips show them, whatever the stage's other fidelities chose, but for those whose chip a
     person pressed off in the panel or on the chat bar. Once the session has areas,
     a file none of them holds is left out; All files alone goes on listing every file. Each file it answers says ``is_listed`` and
@@ -30,8 +30,8 @@ class FileListing:
 
     _CODE = Format("python").group
 
-    def __init__(self, selection: GuidanceSelection, linked: list[str], uncommitted: UncommittedFiles | None, paths: SessionPaths, session_filter: SessionFilter) -> None:
-        self._selection = selection
+    def __init__(self, session: Session, linked: list[str], uncommitted: UncommittedFiles | None, paths: SessionPaths, session_filter: SessionFilter) -> None:
+        self._session = session
         self._linked = list(linked)
         # The files changed since the last commit; none for a project in no git repository.
         self._uncommitted = uncommitted
@@ -45,9 +45,10 @@ class FileListing:
         then covers every practice's fidelities for the actions and the trees, so no file of a practice is listed."""
         if self._is_no_practice_selected:
             return []
-        if self._selection.is_stage_chosen:
-            return self._selection.fidelities
-        of_practices = self._selection.fidelities_of_practices
+        stages = self._session.stages
+        if stages.is_chosen:
+            return [fidelity.slug for fidelity in stages.covered]
+        of_practices = [fidelity.slug for fidelity in stages.of_practices]
         return [slug for slug in self._linked if slug in of_practices]
 
     @cached_property
@@ -104,7 +105,7 @@ class FileListing:
         list the formats emptied from one with no files yet."""
         if not is_hidden_by_formats:
             return []
-        chosen = list(dict.fromkeys(group.label for slug in slugs for group in self._chosen_groups_of(slug)))
+        chosen = list(dict.fromkeys(format.name for slug in slugs for format in self._chosen_formats_of(slug)))
         shown = self._formats_shown
         return [label for label in chosen if not shown or label in shown] or shown
 
@@ -113,19 +114,19 @@ class FileListing:
         them declares it in, such as the UX mockup's Claude artifact for a design canvas's canvas.json, else the one its
         extension names; a code file is in the code format whatever language its project writes it in, and a file of no
         fidelity listed has no formats chosen for it, so no format leaves it out."""
-        groups = [group for slug in slugs for group in self._chosen_groups_of(slug)]
+        groups = [format for slug in slugs for format in self._chosen_formats_of(slug)]
         if not groups:
             return True
         shown = self._formats_shown
-        chosen = [group for group in groups if not shown or group.label in shown]
-        formats = [declared for slug in slugs for declared in self._selection.formats_declaring(slug, entry.path)] or [entry.format]
-        return any(format in group.formats or group.label == self._CODE == Format(format).group for group in chosen for format in formats)
+        chosen = [format for format in groups if not shown or format.name in shown]
+        formats = [declared for slug in slugs for declared in self._session.stages.formats_declaring(slug, entry.path)] or [entry.format]
+        return any(format in chosen_format.used or chosen_format.name == self._CODE == Format(format).group for chosen_format in chosen for format in formats)
 
-    def _chosen_groups_of(self, slug: str) -> list:
-        """The format groups the fidelity called slug chose in the session, each read once for the listing: a fidelity's
-        own choice, as its chips show it, whatever the stage's other fidelities chose."""
+    def _chosen_formats_of(self, slug: str) -> list:
+        """The formats the fidelity called slug enabled in the session (*Format*), each read once for the listing: a
+        fidelity's own choice, as its chips show it, whatever the stage's other fidelities chose."""
         if slug not in self._chosen_by_fidelity:
-            self._chosen_by_fidelity[slug] = [group for group in self._selection.format_groups_of(slug) if group.is_chosen]
+            self._chosen_by_fidelity[slug] = [format for format in self._session.stages.formats_of(slug) if format.enabled]
         return self._chosen_by_fidelity[slug]
 
     def _is_in_changes(self, entry: FileEntry, is_declared: bool) -> bool:
@@ -140,9 +141,9 @@ class FileListing:
 
     @cached_property
     def _formats_shown(self) -> list[str]:
-        """The format groups no chip left out, asked once for the listing: each ask works out the ticket's stage."""
-        return self._selection.formats_shown
+        """The formats no chip left out, asked once for the listing."""
+        return self._session.formats.shown
 
     @cached_property
     def _is_no_practice_selected(self) -> bool:
-        return not any(practice.is_selected for practice in self._selection.practices)
+        return not any(practice.enabled for practice in self._session.practices.every)

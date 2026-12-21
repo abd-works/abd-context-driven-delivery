@@ -25,7 +25,7 @@ if TYPE_CHECKING:
     from harness.graph.edits_taken_out import EditsTakenOutTold
     from harness.graph.graph_rebuilt import GraphRebuilt
     from harness.guidance.guidance import FidelityGuidance, PracticeGuidance
-    from space.session.practices.practice_session_output import FidelitySessionOutput, PracticeSessionOutput
+    from harness.guidance.practice import Fidelity, Practice
     from space.session.sessions import Sessions
 
 
@@ -47,7 +47,7 @@ class CheckoutGraph(WriteFailuresTold):
         self._graph: Graph | None = None
         # The main session's practices the graph was made with: made again on its new root or work folder, they hold
         # none of the graph, so it is made again with them (``_is_of_its_practices``).
-        self._made_with: dict | None = None
+        self._made_with: list[Practice] | None = None
         # The main session, loaded once: the practices the graph is made with are its own.
         self._main: Session | None = None
         # Taken around the graph held, forgotten and let go of; the graph itself is made under a turn of its own
@@ -103,15 +103,15 @@ class CheckoutGraph(WriteFailuresTold):
     def _is_of_its_practices(self) -> bool:
         """Whether the main session still has the practices the graph was made with: a move of its root or work folder
         makes them again (``Session._forget_practices``), and the graph's are then nobody's."""
-        return self.main.session_practices.every is self._made_with
+        return self.main.practices.every is self._made_with
 
     @property
-    def shared_practices(self) -> dict[str, PracticeSessionOutput]:
+    def shared_practices(self) -> list[Practice]:
         """The main session's practices, which the graph is made with and every other session holding it shares, each
         asking this graph for what the calling session has of it (*SessionOutputs*) from the moment it is shared, before
         the graph is made too: a session's rules switched on before its first graph went to the main session's record."""
-        practices = self.main.session_practices.every
-        for output in practices.values():
+        practices = self.main.practices.every
+        for output in practices:
             if output.guidance.outputs_asked_of is not self:
                 output.guidance.outputs_asked_of = self
         return practices
@@ -140,12 +140,12 @@ class CheckoutGraph(WriteFailuresTold):
             self._logs_taken_in()
         return ChangeLog(self.folder / CHANGE_LOG_FILE_NAME)
 
-    def _graph_made(self, practices: dict) -> Graph:
+    def _graph_made(self, practices: list[Practice]) -> Graph:
         """The checkout's graph, made with practices, the main session's, kept and saved in ``.sessions/main``, asking the
         calling session for what differs by session."""
         main = self.main
         self._logs_taken_in()
-        graph = Graph(output.guidance for output in practices.values())
+        graph = Graph(output.guidance for output in practices)
         graph.practices.switched_on_by = self
         graph.practices.narrowed_by = self
         graph.kept_in = graph.saved_in = self.folder
@@ -175,24 +175,23 @@ class CheckoutGraph(WriteFailuresTold):
     @property
     def working(self) -> list[str]:
         """The keys of the practices the calling session switches on (*SwitchedOn*)."""
-        return self._calling.session_practices.working
+        return self._calling.practices.working
 
     @property
     def shown_areas(self) -> dict[str, list[str]]:
         """The node paths of every area the calling session holds, by practice key (*NarrowedBy*)."""
         return self._calling.filter.shown_areas
 
-    def practice_output_of(self, practice: PracticeGuidance) -> PracticeSessionOutput | None:
+    def practice_output_of(self, practice: PracticeGuidance) -> Practice | None:
         """What practice, one of the graph's, has in the calling session (*SessionOutputs*): that session, its folder and
         its log. None for the main session, whose output the practice works in, and for a session holding another
         instance of the practice."""
         calling = self._calling
         if calling is self.main:
             return None
-        output = calling.session_practices.every.get(practice.key)
-        return output if output is not None and output.guidance is practice else None
+        return next((output for output in calling.practices.every if output.guidance is practice), None)
 
-    def session_output_of(self, fidelity: FidelityGuidance) -> FidelitySessionOutput | None:
+    def session_output_of(self, fidelity: FidelityGuidance) -> Fidelity | None:
         """What fidelity, of one of the graph's practices, has in the calling session (*SessionOutputs*): the formats it
         chose, its folders and its reports. None where its practice has no output of the calling session's own
         (``practice_output_of``)."""

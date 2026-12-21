@@ -231,10 +231,10 @@ with description("a scenario moved to another story") as self:
         with before.all:
             self.shop = Shop({**FILES, **WRITTEN})
             chosen = {"session": SESSION, "practice": "stories", "fidelity": "acceptance_tests", "format": "python"}
-            self.shop.call("fidelity-session-output.choose_format", **chosen, is_chosen=False)
+            self.shop.call("fidelity.choose_format", **chosen, is_chosen=False)
             self.shop.answer(UNDER, file=SCENARIOS, read_path=ONE_BOOK, parent={"file": MAP, "read_path": PAYING})
             self.shop.answer("scenario.rename", file=PAYING_SCENARIOS, read_path=f"{PAYING}/add-one-book", name="Buy one book")
-            self.shop.call("fidelity-session-output.choose_format", **chosen, is_chosen=True)
+            self.shop.call("fidelity.choose_format", **chosen, is_chosen=True)
             self.synched = self.shop.call("graph.synch")
 
         with it("should stand in the story test of the story it moved to, by the name it has now"):

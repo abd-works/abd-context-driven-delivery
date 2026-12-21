@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { ChangedNodeData } from '@cdd/space/session/session';
+import type { ChangedNodeData } from '../../../../../../space/session/web/generated/session';
 import { MISSED_NODES_KEPT } from '@cdd/harness/graph/missed-edits';
 import type { TreeReadWith } from '@cdd/harness/graph/tree-reading';
 import { FakeReads, HeldReads, ROOTS, STORIES, changed, entry, settled, treeWanting } from './node-tree-fixtures';

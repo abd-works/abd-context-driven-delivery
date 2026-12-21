@@ -1,6 +1,6 @@
-import type { BatchAnsweredData } from '@cdd/harness/graph/graph'
+import type { BatchAnsweredData } from '../../../../../harness/graph/web/generated/graph'
 import { ChangesMadeHere, type PaneReadAgain, type ShownWhole } from '@cdd/harness/graph/graph-changes-followed'
-import type { ChangedNodeData, SessionFileData } from '@cdd/space/session/session'
+import type { ChangedNodeData, SessionFileData } from '../../../../../space/session/web/generated/session'
 
 import type { FilesPage } from './files-page'
 

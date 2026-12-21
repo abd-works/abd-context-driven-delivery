@@ -71,8 +71,8 @@ def _session_of_stories(repo: Path):
     """A session working on the whole project with only Stories on."""
     Sessions(repo).switch("boards", repo, create=True)
     session = Sessions(repo).current()
-    for key, practice in session.own_practices.items():
-        if key != "stories":
+    for practice in session.practices.every:
+        if practice.name != "stories":
             practice.enable(False)
     return session
 

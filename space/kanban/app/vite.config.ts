@@ -11,7 +11,7 @@ export const aliases = {
   // The Story UI's routes the board serves import the Stories web package by this name, as the Story UI's own config does.
   '@practices': resolved('../../../cdd_guidance/practices'),
   // The comment box the Files app comments with too, kept beside the chat it sends to.
-  '@comment-box': resolved('../../../harness/chat/app/comment-box'),
+  '@comment-box': resolved('../../../harness/chat/web/comment-box'),
   // The generated views sit outside this package, so they reach React through this application's own copy.
   react: resolved('./node_modules/react'),
   'test-utils': resolved('./test-utils'),

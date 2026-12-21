@@ -1,9 +1,9 @@
-import type { ColumnData, StageScopeData } from '@cdd/space/kanban/board'
+import type { ColumnData, StageScopeData } from '../../../../web/generated/board'
 
 // A fidelity a stage requires, as the board names it: by its slug, since its guidance is read through its help.
 export type RequiredFidelity = NonNullable<ColumnData['work_required']>[number]
-import { StageClientGenerated, type StageData } from '@cdd/space/kanban/stage'
-import type { TicketData } from '@cdd/space/kanban/ticket'
+import { StageClientGenerated, type StageData } from '../../../../web/generated/stage'
+import type { TicketData } from '../../../../web/generated/ticket'
 
 import type { BacklogItemClient } from '../backlog-item/backlog-item-client'
 import type { TicketClient } from '../ticket/ticket-client'

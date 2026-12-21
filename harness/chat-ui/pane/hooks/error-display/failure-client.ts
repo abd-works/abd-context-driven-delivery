@@ -1,8 +1,8 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface } from 'claude-code'
 
-import type { FailureData } from '@cdd/tools/error_display/failure'
-import type { FailureFixData } from '@cdd/tools/error_display/failure-fix'
+import type { FailureData } from '../../../../../tools/error_display/web/generated/failure'
+import type { FailureFixData } from '../../../../../tools/error_display/web/generated/failure-fix'
 
 import type { FailureJson, QueueFailureFixJson, QueueFailureJson } from '../../types'
 import { callTool } from '../shared/cdd-tool'

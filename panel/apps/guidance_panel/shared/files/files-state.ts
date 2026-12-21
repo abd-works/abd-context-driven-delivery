@@ -1,8 +1,8 @@
 import type { ChosenNode, EditedNode, PressedPlace } from '@cdd/harness/graph/chosen-nodes'
 import type { Saving } from '@cdd/harness/graph/drawn-edits'
-import type { NodeData, NodeSourceData, RuleOnNodeData } from '@cdd/harness/graph/graph'
-import type { ReportData } from '@cdd/space/kanban/ticket'
-import type { ExplorerEntryData, FileEntryData, GuidanceSelectionData, RangeData, SessionFileData } from '@cdd/space/session/session'
+import type { NodeData, NodeSourceData, RuleOnNodeData } from '../../../../../harness/graph/web/generated/graph'
+import type { ReportData } from '../../../../../space/kanban/web/generated/ticket'
+import type { ExplorerEntryData, FileEntryData, GuidanceSelectionData, RangeData, SessionFileData } from '../../../../../space/session/web/generated/session'
 
 import type { ShownFailure } from './failure-fixes'
 

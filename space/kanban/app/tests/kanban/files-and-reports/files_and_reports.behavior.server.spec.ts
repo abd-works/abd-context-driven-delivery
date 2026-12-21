@@ -3,8 +3,8 @@
  */
 import { afterAll, beforeEach, describe, expect, it } from 'vitest'
 
-import { FidelityProgressAdapter } from '@cdd/space/kanban/fidelity-progress'
-import { SessionAdapter } from '@cdd/space/session/session'
+import { FidelityProgressAdapter } from '../../../../web/generated/fidelity-progress'
+import { SessionAdapter } from '../../../../../session/web/generated/session'
 import { itBehavesLike } from 'test-utils/behavior-test/behavior-test'
 import { CddProject } from 'test-utils/behavior-test/cdd-project'
 

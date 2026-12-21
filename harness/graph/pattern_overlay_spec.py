@@ -89,6 +89,33 @@ with description("pattern overlays") as self:
             expect("account-credentials-client" in child_names).to(equal(True))
 
 
+def _pattern_building_on(base: str, folder: str) -> type:
+    """A pattern class kept in the shipped pattern folder named folder that builds on the pattern named base."""
+    from harness.annotations.class_folder import _HELD_AS
+    from cdd_guidance.patterns.pattern import Pattern
+
+    built = type("BuildingPattern", (Pattern,), {"pattern": folder, "builds_on": (base,)})
+    setattr(built, _HELD_AS, _HERE.parents[1] / "cdd_guidance" / "patterns" / folder)
+    return built
+
+
+with description("pattern overlays of a pattern that builds on another") as self:
+    with before.all:
+        from harness.annotations.class_registry import ClassRegistry
+        from harness.graph.pattern_overlays import REGISTERED_PATTERNS
+
+        self.registry = ClassRegistry(lambda pattern: pattern.pattern)
+        self.registry.register(REGISTERED_PATTERNS.named("cdd_tool"), _pattern_building_on("cdd_tool", "cdd_architecture"))
+
+    with it("should apply the pattern it builds on before it, so the schema of each is read for the practice"):
+        applied = PatternOverlays(["cdd_architecture"], self.registry)
+        expect([pattern.pattern for pattern in applied.patterns]).to(equal(["cdd_tool", "cdd_architecture"]))
+
+    with it("should apply the pattern it builds on once when both are named"):
+        applied = PatternOverlays(["cdd_architecture", "cdd_tool"], self.registry)
+        expect([pattern.pattern for pattern in applied.patterns]).to(equal(["cdd_tool", "cdd_architecture"]))
+
+
 with description("pattern overlays recording what content is generated with") as self:
     with it("should give each pattern's roles from its layer table"):
         overlay = PatternOverlays(["cdd_architecture"]).patterns[0].graph_overlay

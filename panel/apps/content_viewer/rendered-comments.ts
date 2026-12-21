@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react'
 
-import type { FileCommentData } from '@cdd/space/session/session'
+import type { FileCommentData } from '../../../space/session/web/generated/session'
 import { STATE_WORDS } from '@comment-box/comment-box-view'
 
 import { BOX_INDENT } from './editor-comments'
@@ -11,7 +11,7 @@ import { RENDERED_CALLOUT_BLOCK } from './rendered-callouts'
 // Comments on a markdown file's rendered page, as the source view keeps them on its lines: a selection on the page reads
 // as the file's lines it was drawn from, by the element that ends each line drawn (markdownPage with numbersLines), and
 // each comment shows as a marker by its state at its first line. What a comment is on, and every rule about it, stays
-// Python's (FileComments); this only reads the page and draws on it.
+// Python's (Comments); this only reads the page and draws on it.
 
 export const RENDERED_COMMENT_MARKER = 'rendered-comment-marker'
 // The room between a line and the comment box under it.

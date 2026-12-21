@@ -14,6 +14,7 @@ from harness.process.lock_file import LockFile
 from space.session import Sessions
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 from space.session.spec_support.throwaway_project import ExampleHome
+from space.session.spec_support.guidance_presses import choose
 
 DESK_FILE = "work/kanban/desk.py"
 DESK_TEXT = "class Desk:\n    def open(self) -> None:\n        self.close()\n\n    def close(self) -> None:\n        return None\n"
@@ -31,10 +32,10 @@ def _session_with_desk():
     (repo / DESK_FILE).write_text(DESK_TEXT, encoding="utf-8")
     Sessions(repo).switch("page-reads", repo / "work", create=True)
     session = Sessions(repo).current()
-    for key, practice in session.own_practices.items():
-        if key != "clean_engineering":
+    for practice in session.practices.every:
+        if practice.name != "clean_engineering":
             practice.enable(False)
-    session.guidance.select(["implementation"], None, None)
+    choose(session, ["implementation"], None)
     return session
 
 with description("the reads the Graph app's page sends again when they get no answer") as self:

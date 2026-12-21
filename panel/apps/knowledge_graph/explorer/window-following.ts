@@ -1,7 +1,7 @@
 import { pressedOf } from '@cdd/harness/graph/chosen-nodes';
 import { useEffect, useRef, useState } from 'react';
 
-import type { SessionClientGenerated } from '@cdd/space/session/session';
+import type { SessionClientGenerated } from '../../../../space/session/web/generated/session';
 import { SessionGraphReads } from '@cdd/harness/graph/session-graph-reads';
 
 import type { ChosenInPanes } from '@guidance-panel/shared/files/chosen-nodes';

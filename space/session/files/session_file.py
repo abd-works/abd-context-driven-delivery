@@ -24,8 +24,8 @@ from harness.graph.violation_correction import ViolationCorrection
 from harness.graph.whole_check import files_left_said
 from harness.installation.data_class import SourceFile, data_field
 
-from space.session.files.file_comments import PROCESSED, FileComment
-from space.session.files.file_range import LineSpan, Range
+from harness.chat.comments import CommentState, FileComment
+from harness.chat.file_range import LineSpan, Range
 from space.session.files.file_steps import FileStep, StepCallout
 from space.session.files.file_view_filter import FileViewFilter
 from space.session.files.session_files import NamedPathNotFoundError
@@ -264,7 +264,10 @@ class SessionFile:
     @property
     @data_field
     def comments(self) -> list[FileComment]:
-        return self._session.file_comments.on(self._path)
+        """The comments on lines of this file of the chat chosen for messages, whose comments a page shows; none while no
+        chat is chosen or the one chosen is not checking in."""
+        chat = self._session.sessions.fix_sending.chat
+        return chat.comments.on(self._path) if chat is not None else []
 
     @property
     @data_field
@@ -273,7 +276,7 @@ class SessionFile:
         read when the first of them was sent against the file now, a change made by hand meanwhile not told apart from
         the chat's; else what is not committed, the file as its branch last committed it against the file now. None for
         a file its branch never committed or has not changed."""
-        sent = next((comment.sent_text for comment in self.comments if comment.state == PROCESSED and comment.sent_text), None)
+        sent = next((comment.sent_text for comment in self.comments if comment.state == CommentState.PROCESSED and comment.sent_text), None)
         before = sent if sent is not None else self._committed_text
         if before is None:
             return []
@@ -338,7 +341,7 @@ class SessionFile:
     def _fold_kinds(self) -> dict[str, FoldKind]:
         """The node types a file folds on, as each practice's reading names them: its classes fold whole, its operations
         and properties as a block."""
-        readings = [output.guidance.reading for output in self._session.session_practices.every.values()]
+        readings = [output.guidance.reading for output in self._session.practices.every]
         members: dict[str, FoldKind] = {kind: "block" for reading in readings for kind in reading.member_types}
         return {**members, **{kind: "class" for reading in readings for kind in reading.class_types}}
 
@@ -480,7 +483,7 @@ class SessionFile:
     def _guidance_stating(self, violation: Violation) -> str:
         """The slug of the guidance that states the rule violation breaks, of the session's practice that checks it;
         none for a practice the session does not hold."""
-        output = self._session.session_practices.every.get(violation.practice)
+        output = next((practice for practice in self._session.practices.every if practice.name == violation.practice), None)
         return output.guidance.guidance_stating(violation.rule).slug if output is not None else ""
 
     def range(self, start_line: int, end_line: int) -> Range:
@@ -502,6 +505,13 @@ class SessionFile:
         never make one."""
         self._graph_holds_this_file
         return [SavedNode.from_node(node) for node in self._held_here()]
+
+    def node_holding(self, lines: Range) -> Node | None:
+        """The innermost node the session's graph reads from this file whose lines hold lines, the graph made to hold
+        this file as it is now; none when no node of any practice does, such as on plain notes."""
+        self._graph_holds_this_file
+        holding = [node for node in self._held_here() if node.source.start_line <= lines.start_line and lines.end_line <= node.source.end_line]
+        return min(holding, key=lambda node: node.source.end_line - node.source.start_line, default=None)
 
     def _held_here(self) -> list[Node]:
         """Each node the session's graph holds that is read from this file, found by the files each practice's nodes
@@ -534,7 +544,7 @@ class SessionFile:
     def _latest_judged_reports(self) -> list:
         """The latest report each fidelity of the session's practices holds a judgment in; a newer one not judged yet
         leaves the judgment before it standing."""
-        outputs = (output for practice in self._session.session_practices.every.values() for output in practice.fidelity_outputs)
+        outputs = (output for practice in self._session.practices.every for output in practice.fidelities)
         latest = (next((report for report in reversed(output.validation_reports.listed()) if report.is_judged), None) for output in outputs)
         return [report for report in latest if report is not None]
 

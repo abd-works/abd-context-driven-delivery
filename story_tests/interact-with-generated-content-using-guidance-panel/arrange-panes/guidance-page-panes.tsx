@@ -9,10 +9,10 @@ import { useEffect, useReducer, type ReactNode } from 'react'
 import { render } from '@testing-library/react'
 
 import type { CddApi } from '@cdd/cdd-shared'
-import type { PaneData } from '@cdd/harness/panes/pane'
-import type { SessionData } from '@cdd/space/session/session'
-import { PanesView } from '@panes-app/panes-view'
-import { PaneTogglesView } from '@panes-app/pane-toggles-view'
+import type { PaneData } from '../../../harness/panes/web/generated/pane'
+import type { SessionData } from '../../../space/session/web/generated/session'
+import { PanesView } from '@panes-web/panes-view'
+import { PaneTogglesView } from '@panes-web/pane-toggles-view'
 
 import { FailureIconView } from '../../../panel/apps/guidance_panel/failure-icon-view'
 import { GuidancePanel } from '../../../panel/apps/guidance_panel/guidance-panel'
@@ -26,7 +26,7 @@ export const WORKTREE = 'C:/dev/abd-c-graph-fixes'
 
 // The session graph-fixes of the repo abd-cdd, at the Specification stage with Stories and Clean Engineering on, as the
 // scenarios' example graph-fixes gives it, working in a worktree of its own.
-export const GRAPH_FIXES = { name: 'graph-fixes', session_file: '.sessions/graph-fixes/session.json', title: 'graph-fixes', repo_name: 'abd-cdd', branch: 'graph-fixes', is_repository: false, root: WORKTREE, scope: '', parent: '', workpath: '', practices: {}, handoff: '' } as unknown as SessionData
+export const GRAPH_FIXES = { name: 'graph-fixes', session_file: '.sessions/graph-fixes/session.json', title: 'graph-fixes', repo_name: 'abd-cdd', branch: 'graph-fixes', is_repository: false, root: WORKTREE, scope: '', parent: '', workpath: '', practices: { every: [] }, handoff: '' } as unknown as SessionData
 
 // Every pane of the page in the layout's one order, as PaneLayout._PANES lists them, each off; a test turns on those its
 // Given names. A pane's kept width is the share of the row the scenarios say the layout keeps for it, none until panes

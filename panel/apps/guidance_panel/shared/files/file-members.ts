@@ -1,6 +1,6 @@
-import type { NodeSourceData } from '@cdd/harness/graph/graph'
+import type { NodeSourceData } from '../../../../../harness/graph/web/generated/graph'
 import { SessionGraphReads } from '@cdd/harness/graph/session-graph-reads'
-import type { SessionClientGenerated } from '@cdd/space/session/session'
+import type { SessionClientGenerated } from '../../../../../space/session/web/generated/session'
 
 import type { FilesNotices } from './files-notices'
 import type { FilesStore } from './files-state'

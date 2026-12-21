@@ -13,14 +13,14 @@ from harness.graph.violation import FoundBy, Violation
 from harness.guidance.guidance import FidelityGuidance, PracticeGuidance
 from harness.guidance.rule import Rule
 from harness.installation.data_class import data_field
-from space.session.files.file_comments import CommentSubject
+from harness.chat.comments import CommentSubject
 from space.session.validation.judged_findings import JudgedFindings
 from space.session.validation.validation_report import ValidationReport
 
 if TYPE_CHECKING:
     from space.repo.repo import Repo
     from space.session import Session
-    from space.session.practices.practice_session_output import FidelitySessionOutput
+    from harness.guidance.practice import Fidelity
     from space.session.validation.accepted_violations import AcceptedViolations
 
 
@@ -81,10 +81,12 @@ class ReportedViolation:
     in the report's own words, so the agent needs no second validate to find out what failed, and what a comment on it
     is on."""
 
-    def __init__(self, fidelity: FidelityGuidance, rule: Rule, violation: Violation, report_path: str, session_file: str) -> None:
+    def __init__(self, fidelity: FidelityGuidance, rule: Rule, violation: Violation, report_path: str, session_file: str, node_path: str = "") -> None:
         self._fidelity = fidelity
         self._rule = rule
         self._violation = violation
+        # The path, in its practice, of the node the violation was found on, as the checked graph kept it.
+        self._node_path = node_path
         # The report, as a path from the project, that lists the violation, which a comment on it names.
         self._report_path = report_path
         # The session.json, as a path from the project, of the session the report was kept in, which its prompts name.
@@ -95,6 +97,20 @@ class ReportedViolation:
     def violation(self) -> Violation:
         """The violation, at its file and lines, with the lines around it."""
         return self._violation
+
+    @property
+    @data_field
+    def practice(self) -> str:
+        """The practice of the node the violation was found on, which a comment on it is added to; empty for a finding
+        on no node."""
+        return self._violation.practice
+
+    @property
+    @data_field
+    def node_path(self) -> str:
+        """The path of the node the violation was found on in its practice, as the graph validate checked held it, which
+        a comment on it is added at; empty for a finding on no node, or a report saved before paths were kept."""
+        return self._node_path
 
     @property
     @data_field
@@ -151,10 +167,12 @@ class ReportRule:
     """One rule a report finds broken, in the one shape the board reads for graph hits and judged findings alike, with
     the prompts its Fix buttons send."""
 
-    def __init__(self, fidelity: FidelityGuidance, rule: Rule, violations: list[Violation], report_path: str, session_file: str) -> None:
+    def __init__(self, fidelity: FidelityGuidance, rule: Rule, violations: list[Violation], report_path: str, session_file: str, node_paths: dict[str, str] | None = None) -> None:
         self._fidelity = fidelity
         self._rule = rule
         self._violations = list(violations)
+        # The path of each node the checked graph kept, by its id, which each violation's comment is added at.
+        self._node_paths = dict(node_paths or {})
         # The report, as a path from the project, that found the rule broken, which a fix of the whole rule reads.
         self._report_path = report_path
         # The session.json, as a path from the project, of the session the report was kept in, which its prompts name.
@@ -195,7 +213,7 @@ class ReportRule:
     @data_field
     def violations(self) -> list[ReportedViolation]:
         """Each violation of the rule, with what its Fix and False send."""
-        return [ReportedViolation(self._fidelity, self._rule, violation, self._report_path, self._session_file) for violation in self._violations]
+        return [ReportedViolation(self._fidelity, self._rule, violation, self._report_path, self._session_file, self._node_paths.get(violation.node_id, "")) for violation in self._violations]
 
     @property
     @data_field
@@ -207,7 +225,7 @@ class ReportRule:
         """This rule holding only its violations in place, a file or a folder named from the project: each on one of
         nodes, the nodes the graph places there, or naming a file there."""
         inside = [violation for violation in self._violations if (violation.node_id and violation.node_id in nodes) or PurePosixPath(violation.location) == place or place in PurePosixPath(violation.location).parents]
-        return ReportRule(self._fidelity, self._rule, inside, self._report_path, self._session_file)
+        return ReportRule(self._fidelity, self._rule, inside, self._report_path, self._session_file, self._node_paths)
 
     @property
     def identity(self) -> tuple:
@@ -362,14 +380,14 @@ class ReportFile:
     # its top. The sessions of one checkout share the fidelity, so a board reading every ticket's reports in one call
     # reads each from its ticket's own output.
 
-    def __init__(self, report: ValidationReport, output: FidelitySessionOutput) -> None:
+    def __init__(self, report: ValidationReport, output: Fidelity) -> None:
         self._report = report
         self._file = report.file
         self._fidelity = report.fidelity
         self._output = output
 
     @classmethod
-    def from_output(cls, output: FidelitySessionOutput) -> ReportFile | None:
+    def from_output(cls, output: Fidelity) -> ReportFile | None:
         """The latest report of output's fidelity in output's session when its validate never finished, so the board says
         so; else the latest that has its result, else its latest; none when it has none. Validate saves a report before
         the agent judges it, so a report with no judgment and no saved graph yet does not hide an earlier one that has
@@ -507,7 +525,7 @@ class ReportFile:
             for rules, wanted in ((still_open, False), (accepted, True)):
                 shown = [violation.shown for violation, out in zip(listed, is_left_out) if out is wanted]
                 if shown:
-                    rules.append(ReportRule(self._fidelity, self._rule_named(name), shown, self._source.path, self._output.session_file))
+                    rules.append(ReportRule(self._fidelity, self._rule_named(name), shown, self._source.path, self._output.session_file, self._node_paths))
         return still_open, accepted
 
     @cached_property
@@ -589,6 +607,14 @@ class ReportFile:
         return {name: [ListedViolation(hit, self._violation_of(hit)) for hit in hits] for name, hits in self._hits_by_rule().items()}
 
     @cached_property
+    def _node_paths(self) -> dict[str, str]:
+        """The path of each node the graph saved beside the report keeps, by its id: the nodes its violations and its
+        judgment's findings were found on. None while no graph is saved there, or it is in a shape no longer read."""
+        if not self._graph.is_file() or self._is_out_of_date:
+            return {}
+        return {node.node_id: node.path for practice in self._checked_graph.practices.values() for node in practice.nodes if node.path}
+
+    @cached_property
     def _checked_graph(self) -> SavedGraph:
         """The violations of the graph the validation checked, and the overlays it was loaded with, read from beside the
         report once: all a report reads of it, so that is all Validate keeps there. SavedGraphOutdated when it was saved
@@ -608,7 +634,7 @@ class ReportFile:
         """The rules a scanner checks now, with the overlays the graph was saved with; a saved graph keeps the hits of a
         scanner deleted since it was saved. The patterns the session's project works with answer, as its graph would,
         without making the session's whole graph, which a board read of every ticket would otherwise make for each."""
-        return set(self._session.pattern_overlays(self._checked_graph.overlays).checks_of(self._practice))
+        return set(self._session.pattern_overlays.checks_of(self._practice, self._checked_graph.overlays))
 
     def _judged(self) -> dict[str, list[ListedViolation]]:
         """Each rule the judgment fails, once however many judged files fail it, with its findings on the nodes they

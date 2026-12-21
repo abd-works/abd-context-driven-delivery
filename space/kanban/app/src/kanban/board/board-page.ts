@@ -1,8 +1,8 @@
 import { chatOfPage, projectOfPage } from '@cdd/cdd-shared'
-import type { BacklogItemData } from '@cdd/space/kanban/backlog-item'
-import type { BoardData } from '@cdd/space/kanban/board'
-import { TicketClientGenerated, type TicketData } from '@cdd/space/kanban/ticket'
-import type { ChatData } from '@cdd/harness/chat/chat'
+import type { BacklogItemData } from '../../../../web/generated/backlog-item'
+import type { BoardData } from '../../../../web/generated/board'
+import { TicketClientGenerated, type TicketData } from '../../../../web/generated/ticket'
+import type { ChatData } from '../../../../../../harness/chat/web/generated/chat'
 
 import { BacklogDraftClient, BacklogItemClient } from '../backlog-item/backlog-item-client'
 import { ChatClient } from '../chat/chat-client'

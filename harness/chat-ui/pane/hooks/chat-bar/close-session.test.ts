@@ -20,7 +20,7 @@ const FOLDER = 'C:/work/shop-checkout-flow'
 // Seed: the ticket checkout-flow, active in its own worktree, as board.overview sends it in active.
 const CHECKOUT_FLOW = {
   title: 'Checkout flow', last_activity: '', name: 'checkout-flow', is_main: false, text: '', tags: [], children: [], is_pulled_out: false, is_stacked: false,
-  session: { name: 'checkout-flow', session_file: `C:/work/shop/.sessions/checkout-flow/session.json`, title: 'Checkout flow', repo_name: 'shop', branch: 'checkout-flow', is_repository: true, root: FOLDER, scope: '', parent: '', workpath: '', practices: {}, handoff: '' },
+  session: { name: 'checkout-flow', session_file: `C:/work/shop/.sessions/checkout-flow/session.json`, title: 'Checkout flow', repo_name: 'shop', branch: 'checkout-flow', is_repository: true, root: FOLDER, scope: '', parent: '', workpath: '', practices: { every: [] }, handoff: '' },
   progress: [], column: { name: 'Discovery' }, is_closed: false, is_active: true, is_open: true, parent_choices: [], drop_targets: [], is_done: false,
   next: null, agent_context: '', worktree: FOLDER, new_chat_link: '', session_path: '', working_chat: null, stage_work: [], next_place: null, previous_place: null, dropped_work: [],
 }

@@ -2,7 +2,7 @@ import { createElement } from 'react'
 import { renderToString } from 'react-dom/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { BoardData } from '@cdd/space/kanban/board'
+import type { BoardData } from '../../../../web/generated/board'
 
 import { BoardPage } from './board-page'
 import { BoardPageView, UnreadableBandView } from './board-page-view'

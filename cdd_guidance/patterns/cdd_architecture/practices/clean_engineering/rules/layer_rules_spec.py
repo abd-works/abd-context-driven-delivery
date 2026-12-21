@@ -151,8 +151,8 @@ with description("the cdd_architecture pattern's layer rules"):
                 "panel/apps/story_ui/story-page.ts": _APP_WITH_NODE_LOGIC,
                 "panel/apps/story_ui/nodes-held.ts": _APP_HOLDING_NODES,
                 "panel/apps/story_ui/page-state.ts": _APP_STATE_HOLDING_NODES,
-                ".claude/language-adapters/typescript/harness/graph/graph.ts": _GENERATED_MODELS,
-                ".claude/language-adapters/typescript/space/session/session.ts": _SESSION_MODEL,
+                "harness/graph/web/generated/graph.ts": _GENERATED_MODELS,
+                "space/session/web/generated/session.ts": _SESSION_MODEL,
                 "panel/apps/story_ui/file-opened.ts": _APP_READING_NODES,
                 "cdd_guidance/practices/stories/web/model/maps-held.ts": _BASE_IN_A_SUB_FOLDER,
                 "cdd_guidance/practices/stories/web/story-map-client.ts": _SUB_TYPE,
@@ -222,16 +222,54 @@ with description("the cdd_architecture pattern's layer rules"):
                 "panel/apps/story_ui/server.ts": _APP_SERVER,
                 "cdd_guidance/practices/stories/web/story-map-client.ts": _SUB_TYPE,
                 "panel/apps/story_ui/story-page.test.ts": "import { page } from './story-page'\nit('calls session.graph_trees', () => page.graphTrees())\n",
-                ".claude/language-adapters/typescript/harness/graph/graph.ts": _GENERATED_MODELS,
-                ".claude/language-adapters/typescript/space/session/session.ts": _SESSION_MODEL,
+                "harness/graph/web/generated/graph.ts": _GENERATED_MODELS,
+                "space/session/web/generated/session.ts": _SESSION_MODEL,
             })
 
         with it("should report no layer rule"):
             layers = {"generated-is-never-edited", "base-components-own-node-behaviour", "logic-is-sub-typed-once", "presentation-holds-no-logic", "app-holds-page-and-layout-only", "app-imports-the-presentation"}
             expect(layers & set(self.found)).to(equal(set()))
 
+    # Domain-oriented packaging (card d9edae1ce023): the person, 2026-12-20, "put them where they should go in the domain
+    # folders according to where i said they should go in the architecture pattern ... DOMAIN ORIENTED PACKAGING IS A
+    # MUST". A package's TypeScript sits in its web package, what the install generates in web/generated/.
+    with context("with TypeScript beside and outside each package's web package"):
+        with before.all:
+            self.found = _violations({
+                "space/session/__init__.py": "",
+                "space/session/session.py": "class Session:\n    pass\n",
+                "space/session/web/session-client.ts": _BASE,
+                "space/session/web/generated/session.ts": _SESSION_MODEL,
+                "space/session/web/generated/session-named.ts": _GENERATED_BY_HAND,
+                "space/session/web/story_ui/session-shown.ts": _PRESENTATION,
+                "space/session/app/session-page.ts": _PRESENTATION,
+                "space/session/session-helper.ts": _PRESENTATION,
+                "space/session/stray-generated.ts": _GENERATED,
+                "space/kanban/__init__.py": "",
+                "space/kanban/app/package.json": "{}",
+                "space/kanban/app/src/board.ts": _PRESENTATION,
+                "space/session/_examples/sample.ts": _PRESENTATION,
+            })
+            self.misplaced = sorted(message.split(":", 1)[0] for message in self.found.get("typescript-in-its-web-package", []))
+
+        with it("should report hand-written TypeScript in a Python package or a folder of one that is not its web package"):
+            expect(self.misplaced[:2]).to(equal(["space/session/app/session-page.ts", "space/session/session-helper.ts"]))
+
+        with it("should report a generated file outside a web package's generated folder"):
+            expect(self.misplaced[2:]).to(equal(["space/session/stray-generated.ts"]))
+
+        with it("should say where hand-written TypeScript belongs"):
+            expect([message for message in self.found["typescript-in-its-web-package"] if "session-helper" in message]).to(equal([
+                "space/session/session-helper.ts: hand-written TypeScript of space/session belongs in its web package, space/session/web/, and an app's presentation in space/session/web/<app>/."
+            ]))
+
+        with it("should report a domain package's generated file written by hand"):
+            expect(self.found.get("generated-is-never-edited", [])).to(equal([
+                "space/session/web/generated/session-named.ts: sits among the generated files without the installer's header; put it in the practice's web package, or change the Python and install again."
+            ]))
+
     # The second judge of card 48669ed1404d, theme 6: with no generated model, as on a fresh checkout before an install
-    # (the install writes them under .claude/, which git ignores), the check knew fewer node types and said nothing.
+    # (the install writes them in each package's web/generated/, which git ignores), the check knew fewer node types and said nothing.
     with context("with no generated model, as on a fresh checkout before an install"):
         with before.all:
             self.found = _violations({
@@ -241,18 +279,18 @@ with description("the cdd_architecture pattern's layer rules"):
 
         with it("should report once that the apps cannot be checked, and how to make the models"):
             expect([message.split(": ", 1)[1] for message in self.found.get("app-holds-page-and-layout-only", [])]).to(equal([
-                "no generated model found (*/language-adapters/typescript/**/*.ts, cdd_guidance/practices/*/web/generated/**/*.ts), so which data types carry nodes, and so the apps' stores and reads, cannot be checked; install CDD (python scripts/install.py --ide Claude) and validate again."
+                "no generated model found (*/language-adapters/typescript/**/*.ts, */web/generated/**/*.ts, */*/web/generated/**/*.ts, */*/*/web/generated/**/*.ts), so which data types carry nodes, and so the apps' stores and reads, cannot be checked; install CDD (python scripts/install.py --ide Claude) and validate again."
             ]))
 
     with context("with generated models written after the first read"):
         with before.all:
             root = Path(SPEC_FOLDERS.made(prefix="layer-models-"))
-            _write(root, {".claude/language-adapters/typescript/harness/graph/graph.ts": _GENERATED_MODELS})
+            _write(root, {"harness/graph/web/generated/graph.ts": _GENERATED_MODELS})
             self.first = GeneratedModels.at(root)
             self.before = node_data_types(self.first)
             self.again = GeneratedModels.at(root)
-            later = root / ".claude/language-adapters/typescript/harness/held.ts"
-            _write(root, {".claude/language-adapters/typescript/harness/held.ts": "export type HeldData = {\n  held: NodeData\n}\n"})
+            later = root / "harness/web/generated/held.ts"
+            _write(root, {"harness/web/generated/held.ts": "export type HeldData = {\n  held: NodeData\n}\n"})
             os.utime(later, ns=(later.stat().st_atime_ns, later.stat().st_mtime_ns + 10_000_000_000))
             self.after = node_data_types(GeneratedModels.at(root))
 

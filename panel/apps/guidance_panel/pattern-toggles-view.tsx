@@ -1,4 +1,4 @@
-import type { OverlayChoiceData } from '@cdd/space/kanban/ticket';
+import type { PatternOverlayData } from '../../../harness/graph/web/generated/pattern-overlay';
 
 // A pattern's name read as words: lern_domain_driven is Lern domain driven.
 const wordsOf = (pattern: string): string => {
@@ -8,10 +8,10 @@ const wordsOf = (pattern: string): string => {
 
 // The session's patterns, at the right of the panes' switches: each pressed while it lies over the graph every pane
 // shows, and Add folder, which turns on the pattern kept in a folder.
-export function PatternTogglesView({ patterns, onToggle, onAddFolder }: { patterns: OverlayChoiceData[]; onToggle: (pattern: string) => void; onAddFolder: () => void }) {
+export function PatternTogglesView({ patterns, onToggle, onAddFolder }: { patterns: PatternOverlayData[]; onToggle: (pattern: string) => void; onAddFolder: () => void }) {
   return (
     <div className="pattern-toggles" role="group" aria-label="Patterns">
-      {patterns.map(({ pattern, is_chosen }) => (
+      {patterns.map(({ name: pattern, applied: is_chosen }) => (
         <button key={pattern} type="button" className={`pattern-toggle ${is_chosen ? 'is-on' : 'is-off'}`} aria-pressed={is_chosen} title={`${wordsOf(pattern)}: ${is_chosen ? 'on, press to take it off the graph of every pane' : 'off, press to lay it over the graph of every pane'}`} onClick={() => onToggle(pattern)}>
           {wordsOf(pattern)}
         </button>

@@ -3,7 +3,7 @@
 // shows it: the session answers the same files whether they show whole or collapsed.
 import { beforeEach, describe, expect, it } from 'vitest'
 
-import type { SessionFileData } from '@cdd/space/session/session'
+import type { SessionFileData } from '../../../../../space/session/web/generated/session'
 
 import { FilesStore } from './files-state'
 import { OpenFiles } from './open-files'

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { ExplorerEntryData, NodeData } from '@cdd/harness/graph/graph';
+import type { ExplorerEntryData, NodeData } from '../../../../../graph/web/generated/graph';
 import { DrawnEdits, EDIT_ANSWER_WAIT_MS, EditNotAnswered, PageSending, type Saving } from '@cdd/harness/graph/drawn-edits';
 import { ExplorerTrees } from '@cdd/harness/graph/explorer-trees';
 

@@ -12,7 +12,7 @@ from harness.agent_tools.tool_call import ToolCall
 from harness.annotations.annotation import hosted_only
 from harness.chat.chat import Chat
 from harness.graph.graph import Graph
-from harness.graph.pattern_overlays import PatternOverlays
+from harness.graph.pattern_overlays import NotAPatternError, PatternOverlays
 from harness.installation.data_class import data_field, identity, language_adapter
 from harness.installation.files import command, skill
 from harness.mcp.mcp_annotations import idempotent, long_call, mcp, waits_for_news
@@ -29,10 +29,15 @@ from space.session.files.session_file import RuleReads, SessionFile
 from space.session.files.session_files import SessionFiles
 from space.session.handoffs import HANDOFF_FORMAT_FILE, Handoffs
 from space.session.idea_file import IdeaFile
-from space.session.practices.guidance_selection import GuidanceSelection, SelectionPart, ViolationsReport
+from harness.guidance.formats import Formats
+from harness.guidance.guidance_version import GuidanceVersion
+from harness.guidance.session_stages import Stages
+from space.session.practices.files_filter import FilesFilter
+from space.session.practices.guidance_selection import GuidanceSelection
+from space.session.practices.violations import Violations, ViolationsReport
 from space.session.practices.rules_chosen import SessionRulesChosen
-from space.session.practices.practice_session_output import PracticeSessionOutput
-from space.session.practices.session_practices import SessionPractices
+from harness.guidance.practices import Practices
+from space.session.practices.written_files import WrittenFiles
 from space.session.session_checkout import SessionCheckout
 from harness.panes.panes import PaneLayout
 from space.session.session_folder import SessionFolder
@@ -45,11 +50,13 @@ from space.session.session_filter import Area, AreaFileAdded, AreaNode, SessionF
 from space.session.test_tiers import TestTiers
 from space.session.validation.accepted_violations import ACCEPTED_VIOLATIONS_FILE, AcceptedViolations
 from space.session.validation.changed_artifact import AfterEditChecks, ChangedArtifact
+from space.session.validation.validation_report import ValidationReports
 from space.work_state import COMPLETE_FOLDER, SESSIONS_FOLDER
 
 if TYPE_CHECKING:
     # Named only for typing: a toolset the module holds at run time would be published again as this toolset's tools.
-    from space.session.files.file_comments import FileComments
+    from harness.guidance.practice import Fidelity, Practice
+    from harness.guidance.rule import RulesCollection
     from space.session.sessions import Sessions
 
 MAIN_SESSION_NAME = "main"
@@ -83,23 +90,6 @@ class NoSessionWorksInError(PermissionError):
         self.folder = folder
 
 
-class NotAPatternError(ValueError):
-    """An overlay was asked for by a name that is no registered pattern."""
-
-    def __init__(self, names: list[str], patterns: list[str]) -> None:
-        self.names = names
-        super().__init__(f"{', '.join(names)} is no pattern; the patterns are {', '.join(patterns)}")
-
-
-class UnknownPracticeError(ValueError):
-    """A session was asked for a practice it does not know, such as astrology. It names the practice, so a caller can
-    say which request was refused."""
-
-    def __init__(self, practice: str) -> None:
-        self.practice = practice
-        super().__init__(f"Unknown practice {practice}")
-
-
 @hosted_only
 class SessionFileTools:
     """The tools that list, read, and write a session's files, and put a file into a chat's context: each asks the
@@ -115,14 +105,14 @@ class SessionFileTools:
     def all_files(self) -> list[FileEntry]:
         """List every file in this session's folders, the folder it works in and the folder each of its practices writes in, each once with its path from the project, its format and where it is published: what the guidance panel's All files shows. Every one is listed (is_listed) whatever stages, practices, fidelities and formats are selected: those filters apply to Session files (ticket.files_under_workpath) and Changes, never to All files, so no file names its fidelities here and the listing never waits on the session's knowledge graph. Each says too whether the branch changed it, and whether it changed since the last commit (is_in_changes). What git ignores, such as node_modules, is left out."""
         files = self.session_files
-        return files.every_one_by(self.guidance.listing(self.guidance.fidelities_of_practices), files.in_roots())
+        return files.every_one_by(self.files_filter.listing([fidelity.slug for fidelity in self.stages.of_practices]), files.in_roots())
 
     @idempotent
     @mcp
     @agent_tool
     @noSessionLog
     def read_file(self, path: str = "") -> FileText:
-        """Return the text of path, a file in this repository or under a folder this session's practices write to, such as its ticket's worktree, with its version, which write_file takes back; no text and no version when the file is gone, such as one deleted since the board listed it. A path inside a .git folder is refused."""
+        """Return the text of path, a file in this repository or under a folder this session's practices write to, such as its own worktree, with its version, which write_file takes back; no text and no version when the file is gone, such as one deleted since the board listed it. A path inside a .git folder is refused."""
         return self.session_files.read(path)
 
     @mcp
@@ -155,7 +145,7 @@ class SessionFileTools:
         """Why the agent's Edit or Write of path, named from the project or absolute, is refused: the project refuses hand edits (``refuse_hand_edits`` in its `.context/config.json`, off unless set) and path is a model file of a practice the session works on, such as the story map, changed only through that practice's node tools, which the answer lists (``PracticeGuidance.hand_edit_refusal``). Empty for any other file, which the agent may edit. Opens no graph, so it answers at once; the chat bar asks it before every Edit and Write the agent makes."""
         if not self.context_config.refuses_hand_edits:
             return ""
-        reasons = (output.guidance.hand_edit_refusal(path) for output in self.own_practices.values())
+        reasons = (output.guidance.hand_edit_refusal(path) for output in self.practices.every)
         return next((reason for reason in reasons if reason), "")
 
     @idempotent
@@ -221,8 +211,8 @@ class SessionFileTools:
     @noSessionLog
     def listed_files(self, fidelities: list[str]) -> ListedFiles:
         """List the files the Files app shows for Session files and Changes: those a person reviews for each of fidelities, slugs such as stories-story-map that the page's link or the guidance selection names, then every other file under the folder the session works in, each once, keeping only those a page lists (is_listed) for the stages, practices and formats selected and those fidelities, each saying whether it changed since the last commit (is_in_changes); with the formats that left out a file it would list, when the formats chosen did, so the page says why its list is empty."""
-        listing = self.guidance.listing(fidelities)
-        outputs = {output.fidelity.slug: output for practice in self.own_practices.values() for output in practice.fidelity_outputs}
+        listing = self.files_filter.listing(fidelities)
+        outputs = {output.fidelity.slug: output for practice in self.practices.every for output in practice.fidelities}
         of_fidelities = [listing.of_fidelity(slug, entry) for slug in fidelities if slug in outputs for entries in outputs[slug].written.files_to_review().values() for entry in entries]
         return ListedFiles([*of_fidelities, *self.session_files.listed_by(listing, self.session_files.under_root())])
 
@@ -273,33 +263,18 @@ class SessionGuidanceTools:
     @noSessionLog
     def graph_filter(self) -> dict[str, list[str]] | None:
         """Return what the session's guidance selection narrows every view of the knowledge graph to, as graph.explorer_trees takes it as its filter: the node types the chosen stages and practices write, the format groups shown, and, while a stage is off or only the changes show, the files a node must be written in, named from the folder the session works in. Empty while nothing narrows it, as with All files; none when no file shows, so no node does. A page reads it again whenever the guidance selection changes."""
-        return self.guidance.graph_filter
-
-    @mcp
-    @agent_tool
-    @noSessionLog
-    def toggle_guidance(self, part: SelectionPart, name: str) -> GuidanceSelection:
-        """Select the stage (such as discovery), practice (such as stories), or format group (such as markdown) called name beside those selected, or no longer, as a press on the chat bar or the guidance panel asks; part is stage, practice, format, or files. Which rules every pane shows is the session's too: part rules turns the collection whose key is name on or off, a practice's shared rules (stories) or one fidelity's (stories/story_map); part rule turns one rule of it on or off alone (stories/story_map/verb-noun-format); part cross_file, with name empty, turns on or off the rules only the whole working copy finds. Which files every pane shows is one choice, all, session or changes: the one pressed takes the place of the one before, and pressed again leaves session. Save it in session.json, raise the version once, and return the selection. Before anyone chose stages, a stage toggles beside the one the session's ticket stands in. A practice selected is one the session works on; a format group selected is chosen for every selected fidelity offering it. A format group pressed while a pane other than the File Explorer is the parent (*PaneLayout.chooses_one_format*) takes the place of the others in the same change, whichever page it was pressed on, the guidance panel or the chat bar. Part master makes the format group called name the master, the one chosen format the others follow, choosing it as well when it was left out; the former master stays chosen, and a master left out is the master no longer."""
-        return self.guidance.toggle(part, name, part == "format" and PaneLayout.load(project=self.checkout.root).chooses_one_format)
-
-    @long_call
-    @mcp
-    @agent_tool
-    @noSessionLog
-    def synch_format(self, name: str, call: ToolCall | None = None) -> GuidanceSelection:
-        """Write every change the format group called name (such as markdown or diagram) has not written, as a press on its count in the guidance panel asks: a group switched off is switched on first, as toggle_guidance chooses it, then every format switched on writes what it has not (graph.synch). A file changed by hand that a waiting edit cannot be written over keeps the group failed, saying why. Raise the version and return the selection, each group with how many changes it is behind and what failed on its last write."""
-        return self.guidance.synch(name, call, PaneLayout.load(project=self.checkout.root).chooses_one_format)
+        return self.files_filter.graph_filter
 
     @mcp
     @skill
     @agent_instructions
     def set_up_areas(self, ticket: str = "") -> str:
         """Set up the three areas this session narrows its checkout's knowledge graph to, for its ticket {{ticket}}, from the repository's graph, never from a guess: the primary area of change (the nodes the work adds to and changes), the areas impacted (the nodes that use them, which may change a little and are tested again) and the areas depended on (the nodes they use), in every practice the session has on, then confirm them with the person. Run it when a session opens with no primary area of change, and again when the work turns out to reach further. Pass the same session argument to every session tool this calls."""
-        """Step 1 - Read what the ticket works on: its text (session.show, and the title and description its session.json keeps) and the names it uses: epics, sub-epics, stories and scenarios, bounded contexts, aggregates, modules, classes and screens. Write them down as the names to look for."""
+        """Step 1 - Read what the session works on: its text (session.show, and the title and description its session.json keeps) and the names it uses: epics, sub-epics, stories and scenarios, bounded contexts, aggregates, modules, classes and screens. Write them down as the names to look for."""
         """Step 2 - Read what the branch changed: `git diff --name-only <default branch>...HEAD` plus the uncommitted files in the session's worktree. Each changed file is evidence of a node the work changes."""
         """Step 3 - Read the repository's knowledge graph before assuming anything: for each name, find its node with graph.return_nodes (filter name, practice, type) or session.graph_trees, and for each changed file the nodes read from it; take each node's path, as the explorer's row ends with it (id:<path>), never its name. Look in every practice the session has on (session.guidance_selection): the story map's epics, sub-epics, stories and scenarios, the domain model, the modules, packages and classes of the code, and the screens. In a large repository the work almost always changes nodes that are already there: find them, even when the ticket asks for something new."""
         """Step 4 - Work the areas out: session.work_out_areas with the primary area of change, the node paths by practice key that Step 3 found the work adds to and changes, such as {"stories": ["sell-books/fill-cart"], "clean_engineering": ["shop/cart"]}. It sets the primary area and works out from the graph's links the areas impacted and the areas depended on."""
-        """Step 5 - Show the person the three areas: for each, the nodes by practice, each by its path with its name, and the evidence for each node of the primary area (the name the ticket uses, or the file the branch changed). Ask them to confirm or correct them, and correct them as they say with session.set_area, session.add_to_area and session.remove_from_area; generate nothing before they answer."""
+        """Step 5 - Show the person the three areas: for each, the nodes by practice, each by its path with its name, and the evidence for each node of the primary area (the name the session's work uses, or the file the branch changed). Ask them to confirm or correct them, and correct them as they say with session.set_area, session.add_to_area and session.remove_from_area; generate nothing before they answer."""
         """Step 6 - Add new work to the models that are already there, under the nodes of the primary area of change: a new story under its sub-epic on the story map, a new class in its module, a new screen in the UX map. Never start a new, empty story map, model or module beside the ones the repository keeps. Whenever a later step reaches a node outside the areas, add it with session.add_to_area and tell the person."""
         return "Session areas worked out from the graph and confirmed."
 
@@ -311,7 +286,7 @@ class SessionGuidanceTools:
     @noSessionLog
     def guidance_selection_after(self, version: int, changes_mark: str = "", changes_at: int = -1) -> GuidanceSelection:
         """Return the session's guidance selection once its version is past version, or, with changes_mark as the page last read it, once other files are changed since the last commit, or, with changes_at as the page last read it, once the session graph's change log holds a change past it, so each format's count of changes behind is drawn after every edit: at once when it already is, else as soon as a change raises it, else after GUIDANCE_WAIT_SECONDS with it unchanged. A page holds one such call open, so a selection made anywhere reaches it in a fraction of a second."""
-        self.guidance.wait_past(version, changes_mark, changes_at)
+        self.guidance_version.wait_past(version, changes_mark, changes_at)
         return self.guidance
 
     @idempotent
@@ -473,7 +448,7 @@ class SessionLogTools:
         Do not edit ``session.log`` by hand.
 
         **Session artifacts:** write large or temporary outputs (MCP ``graph_return_nodes`` JSON, diagnostics dumps,
-        probe results) under the session's work folder (``.sessions/{name}/``, in its ticket's worktree when it has one),
+        probe results) under the session's work folder (``.sessions/{name}/``, in its own worktree when it has one),
         not only under Cursor
         ``.cursor/projects/.../agent-tools``. Reference those files in ``paths`` on this call."""
         return self.log.by(call.request.chat).append_note(note, loop, paths)
@@ -482,7 +457,7 @@ class SessionLogTools:
     @skill
     @agent_tool
     def write_handoff(self, content: str = "", paths: list[str] | str | None = None, call: ToolCall | None = None) -> str:
-        """Write a handoff into this session's work folder, .sessions/{session}/handoff-{timestamp}.md in its ticket's worktree when it has one, else in the main checkout (.sessions/main/ for the main session).
+        """Write a handoff into this session's work folder, .sessions/{session}/handoff-{timestamp}.md in its own worktree when it has one, else in the main checkout (.sessions/main/ for the main session).
         The calling chat's prompt queue, when it holds cards, is saved beside it without being asked, as handoff-{timestamp}.prompt-queue.json, so a chat that opens this session takes the queue up exactly.
         Returns the absolute path of the written file.
         paths: a file, a list of files, or a folder. Pass paths. This action reads them locally. Do not pass the handoff body in content.
@@ -525,8 +500,8 @@ class SessionLogTools:
         """Step 3 - Always log the defect, whatever happens next, so it is never lost: open an issue on the CDD repository on GitHub with `gh issue create --repo <owner>/<repo>`, the repository read from `git -C ~/.cdd/runtime remote get-url origin`, its title "CDD defect: " and the summary, its body the summary, {{details}}, the steps that led to it, the first stack trace in a fence, each theme with its one fix, the suggested fix, "Status: raised", and the report's path, written so a person or an agent can fix it from the issue alone. Tell the person the issue's link. When gh cannot create it, say why and how to fix gh (gh auth login), and keep the report as the log."""
         """Step 4 - Unless {{choice}} is fix, log, later, or fix on a named branch, ask the person with AskUserQuestion, one question: what to do, with the options "Fix the bug" (a sub-agent fixes it on this branch and serves it on the dev lane; on main, it pushes to main and serves it on the stable lane; with no permission to push, it opens a pull request; it links the fix in the issue), "Fix on another branch" (the fix goes to the chat that works that branch, such as a release branch's chat, on its prompt queue; the person names the branch in Other or its notes), "Log a defect" (the issue stays open, raised, for a person or an agent to fix), and "Fix later" (the issue stays open with the status to come later). Its notes and Other take more detail: add what the person writes to the report with session.write_file and to the issue with `gh issue comment` before going on."""
         """Step 5 - Log a defect: the issue is the log, its status raised; tell the person its link and stop. Fix later: set the status to come later in the report with session.write_file and in the issue with `gh issue comment` ("Status: to come later"); tell the person its link and stop."""
-        """Step 5b - Fix on another branch: find the chat that works that branch with chats.list (its worktree's branch), and put the fix on its prompt queue with queue.new_item, chat set to that chat, its text and steps in one call: the report's path, the issue's link, the suggested fix, and Step 6's steps (b) to (f) to follow in its own worktree on its own branch, ending with "Status: resolved" in the report and the issue and `gh issue close`. Comment on the issue that the fix is queued on that branch, its status still raised. When no chat works that branch, say so and treat it as Fix the bug in that branch's worktree. Tell the person where it was queued and stop."""
-        """Step 6 - Fix the bug: start a background sub-agent with the Agent tool and run_in_background, so this chat stays free, and tell the person it is running. Hand it the report's path, the issue's link, and these steps: (a) Find where to work: when this project is the CDD checkout and the chat works in a ticket's worktree (any branch but main), work in that worktree on that branch; when it is the CDD checkout's main, work in the main checkout on main; else CDD is installed in another project, so work on a new branch in a worktree of the clone at the origin of `git -C ~/.cdd/runtime remote get-url origin`. (b) Fix the cause with the diagnose action's discipline: a failing spec first, then the fix, then the unit tier. (c) Check whether the person may push to the CDD repository: `gh repo view <owner>/<repo> --json viewerPermission` answers WRITE, MAINTAIN or ADMIN. (d) With permission, send it where it goes live. On a ticket's branch: commit and push to that branch with repo.push_commit, then repin the dev lane with `python scripts/install.py --ide Claude --pin-runtime` from the worktree, and run `app.open` for each app the fix changed (Files, Kanban, Story UI) so it rebuilds on the dev lane; never merge it to main unless the person asked for that in their own words. On main: commit and push to main with repo.push_commit, message the chats that use the stable lane, then repin the stable lane with the same command from the main checkout. (e) With no permission to push, or with CDD installed in another project: never push to its main; fork with `gh repo fork --remote`, push the branch, and open a pull request with `gh pr create --repo <owner>/<repo>`, its body the report's summary, what was changed, and "Fixes #<issue>". (f) Link the fix in the issue with `gh issue comment`: the commit pushed and the lane it was served on, or the pull request's link. Once pushed and served, set the status to resolved: "Status: resolved" in the report with session.write_file and in the comment, then `gh issue close`; a pull request leaves it raised until merged, and a fix that could not be finished leaves it raised with what is left. (g) When the failure came from a page, report its last stage with failure-fix.report as Step 1b says: fixed, reload or reinstall, with the root cause. (h) Report the cause, the change, where it went, and the status."""
+        """Step 5b - Fix on another branch: find the chat that works that branch with chat.every (its worktree's branch), and put the fix on its prompt queue with queue.new_item, chat set to that chat, its text and steps in one call: the report's path, the issue's link, the suggested fix, and Step 6's steps (b) to (f) to follow in its own worktree on its own branch, ending with "Status: resolved" in the report and the issue and `gh issue close`. Comment on the issue that the fix is queued on that branch, its status still raised. When no chat works that branch, say so and treat it as Fix the bug in that branch's worktree. Tell the person where it was queued and stop."""
+        """Step 6 - Fix the bug: start a background sub-agent with the Agent tool and run_in_background, so this chat stays free, and tell the person it is running. Hand it the report's path, the issue's link, and these steps: (a) Find where to work: when this project is the CDD checkout and the chat works in a session's own worktree (any branch but main), work in that worktree on that branch; when it is the CDD checkout's main, work in the main checkout on main; else CDD is installed in another project, so work on a new branch in a worktree of the clone at the origin of `git -C ~/.cdd/runtime remote get-url origin`. (b) Fix the cause with the diagnose action's discipline: a failing spec first, then the fix, then the unit tier. (c) Check whether the person may push to the CDD repository: `gh repo view <owner>/<repo> --json viewerPermission` answers WRITE, MAINTAIN or ADMIN. (d) With permission, send it where it goes live. On a session's own branch: commit and push to that branch with repo.push_commit, then repin the dev lane with `python scripts/install.py --ide Claude --pin-runtime` from the worktree, and run `app.open` for each app the fix changed (Files, Kanban, Story UI) so it rebuilds on the dev lane; never merge it to main unless the person asked for that in their own words. On main: commit and push to main with repo.push_commit, message the chats that use the stable lane, then repin the stable lane with the same command from the main checkout. (e) With no permission to push, or with CDD installed in another project: never push to its main; fork with `gh repo fork --remote`, push the branch, and open a pull request with `gh pr create --repo <owner>/<repo>`, its body the report's summary, what was changed, and "Fixes #<issue>". (f) Link the fix in the issue with `gh issue comment`: the commit pushed and the lane it was served on, or the pull request's link. Once pushed and served, set the status to resolved: "Status: resolved" in the report with session.write_file and in the comment, then `gh issue close`; a pull request leaves it raised until merged, and a fix that could not be finished leaves it raised with what is left. (g) When the failure came from a page, report its last stage with failure-fix.report as Step 1b says: fixed, reload or reinstall, with the root cause. (h) Report the cause, the change, where it went, and the status."""
         """Step 7 - When the sub-agent reports, pass its result on to the person: the cause, the change, where it went, the status (raised, resolved, or to come later), and the issue's link."""
         return "Debug report written and logged as an issue; fix under way or left logged."
 
@@ -626,8 +601,12 @@ class Session(SessionFileTools, SessionExplorer, SessionGuidanceTools, SessionTe
         self.checkout = SessionCheckout(self)
         self.folder = SessionFolder(self)
         self.hierarchy = SessionHierarchy(self)
+        self.guidance_version = GuidanceVersion(self)
+        self.stages = Stages(self)
+        self.rules = SessionRulesChosen(self)
+        self.files_filter = FilesFilter(self)
+        # The one read the chat bar and the guidance panel follow, over the resources above (decision 51).
         self.guidance = GuidanceSelection(self)
-        self.rules_chosen = SessionRulesChosen(self)
         self.test_tiers = TestTiers(self)
         self.filter = SessionFilter(self)
         self.decision_records = DecisionRecords(self.work_root / CONTEXT_FOLDER / _DECISION_RECORDS_FOLDER)
@@ -638,14 +617,15 @@ class Session(SessionFileTools, SessionExplorer, SessionGuidanceTools, SessionTe
         # The session's after-edit worker, which runs every after-edit check one after the other.
         self.after_edit_checks = AfterEditChecks(self)
         # The practices and graph this session keeps between calls, made when first asked for.
-        self.session_practices = SessionPractices(self)
-        self.session_graph = SessionGraph(self, self.session_practices)
+        self._practices = Practices(self)
+        self._formats = Formats(self)
+        self.session_graph = SessionGraph(self, self._practices)
 
     @classmethod
     @tool_subject
     def from_file(cls, session: str, *, call: ToolCall) -> Session:
         """The session whose session.json is session, a path from the call's project or an absolute one, read without
-        opening it, from the sessions this process holds for that project. A board command names its ticket's session
+        opening it, from the sessions this process holds for that project. A command names its session
         this way, because it runs in whichever chat it is sent to, and that chat's open session can be another. A tool
         is handed the call it answers."""
         return call.session_named(session)
@@ -684,7 +664,7 @@ class Session(SessionFileTools, SessionExplorer, SessionGuidanceTools, SessionTe
 
     def _work_folder_in(self, checkout: Path, is_its_own: bool) -> Path:
         """Where the session working in checkout writes its work: ``<checkout>/.sessions/{name}/`` when checkout is a
-        worktree, its ticket's own (is_its_own) or one a server serves, such as a scratch worktree whose main session
+        worktree, its own (is_its_own) or one a server serves, such as a scratch worktree whose main session
         reads that worktree's files; else its record folder in the main clone. A closed session works beside its
         record, where its work was brought when it closed, unless the worktree it kept is still its own. Kept in the
         main clone, the graph and progress cache of a session working in another checkout were written over the main
@@ -746,8 +726,7 @@ class Session(SessionFileTools, SessionExplorer, SessionGuidanceTools, SessionTe
     @property
     def record_folder(self) -> Path:
         """The folder of the session's record on main, ``<main clone>/.sessions/{name}/`` (``_complete``, ``_archive``
-        or ``_backlog`` once it moves there): its session.json, from which the board lists its ticket and tracks where it
-        stands, and its idea file. Every checkout of the repository reads the same record. None for a session not yet
+        or ``_backlog`` once it moves there): its session.json and its idea file. Every checkout of the repository reads the same record. None for a session not yet
         kept in one."""
         return self._record_folder
 
@@ -761,7 +740,7 @@ class Session(SessionFileTools, SessionExplorer, SessionGuidanceTools, SessionTe
     def work_folder(self) -> Path | None:
         """The folder everything else the session writes goes to: its log, hook logs, handoffs, validation reports,
         graph, progress cache, violation history, comments, and chat injections. For a session working in a worktree,
-        its ticket's own or one a server serves, it is ``<worktree>/.sessions/{name}/``, so the work stays with that
+        its own or one a server serves, it is ``<worktree>/.sessions/{name}/``, so the work stays with that
         checkout; in the main clone it is the record folder. None for a session not yet kept in one."""
         return self._work_folder
 
@@ -778,7 +757,7 @@ class Session(SessionFileTools, SessionExplorer, SessionGuidanceTools, SessionTe
     def _forget_practices(self) -> None:
         """The practices and graph were made on the session's old root or work folder, so both are made again when next
         asked for."""
-        self.session_practices.forget()
+        self._practices.forget()
         self.session_graph.forget()
 
     @property
@@ -809,7 +788,7 @@ class Session(SessionFileTools, SessionExplorer, SessionGuidanceTools, SessionTe
         """The knowledge graph this session works with, opened on its root, holding the session's one instance of each
         practice, made once on its root, so every call in the session works on the same graph and the same practices
         and none rebuilds them; an action that writes files refreshes the graph with exactly those files. It reads back
-        the graph saved on its root, so a session opened again, such as a ticket just activated, shows what was loaded
+        the graph saved on its root, so a session opened again shows what was loaded
         in it before. A session whose root has moved gets a new graph, with new practices, on the new root. It holds
         every practice the session has, switched on or off, so turning one on or off changes only what a view of it
         keeps (``SessionGraph.viewed``) and never makes it again."""
@@ -829,13 +808,13 @@ class Session(SessionFileTools, SessionExplorer, SessionGuidanceTools, SessionTe
     @property
     @data_field
     def title(self) -> str:
-        """The title a person gave the session's ticket; empty when it has none."""
+        """The title a person gave the session; empty when it has none."""
         return self.record.fields.title
 
     @property
     @data_field
     def repo_name(self) -> str:
-        """The repository the session works in, by the name of its main clone's folder, as a page heads it: a ticket's own
+        """The repository the session works in, by the name of its main clone's folder, as a page heads it: a session's own
         worktree is a folder of the same repository."""
         return self.repo.main_clone.root.name
 
@@ -891,7 +870,7 @@ class Session(SessionFileTools, SessionExplorer, SessionGuidanceTools, SessionTe
     @property
     def idea_file(self) -> IdeaFile:
         """``<name>.md`` in this session's record folder: what its work is about, the backlog item's file when it was
-        started from one. The board shows its text on the ticket's card, so it stays with the record on main."""
+        started from one. It stays with the record on main, so every checkout reads the same words."""
         return IdeaFile(self.record_folder / f"{self.name}.md")
 
     @property
@@ -917,32 +896,23 @@ class Session(SessionFileTools, SessionExplorer, SessionGuidanceTools, SessionTe
         person chooses some."""
         return list(self.record.fields.overlays)
 
-    def pattern_overlays(self, overlays: list[str] | None = None) -> PatternOverlays:
-        """The overlays named, this session's own when none are, chosen among the patterns its checkout's project works
-        with: those CDD ships and those the project keeps in its own guidelines folder, less each it disables."""
-        return PatternOverlays.from_project(self.context_config.root, self.overlays if overlays is None else overlays)
-
-    def choose_overlays(self, overlays: list[str]) -> None:
-        """Overlay the patterns named on this session's graph from now on, in place of those chosen before: kept in its
-        session.json, and applied to its graph at once when it has one. A name that is no registered pattern is refused
-        with NotAPatternError, and nothing changes."""
-        self._refuse_unknown_patterns(overlays)
-        self.record.update(lambda fields: setattr(fields, "overlays", list(overlays)), f"overlays {', '.join(overlays)}")
-        self.session_graph.overlay(overlays)
+    @property
+    def pattern_overlays(self) -> PatternOverlays:
+        """The pattern overlays this session can lay on its graph: every pattern its checkout's project works with, those
+        CDD ships and those the project keeps in its own guidelines folder, less each it disables, with those it applies;
+        each choice is kept in its session.json and laid on its graph at once."""
+        return PatternOverlays.from_project(self.context_config.root, self.overlays, self)
 
     def overlay_for_call(self, overlays: list[str]) -> None:
         """Overlay the patterns named on this session's graph for one call that only reads, such as validate, and leave
         them out of session.json: every change there is committed on main and pushed, and a check must change nothing
         in the project it checks. The graph keeps them laid while it lives, as it keeps every overlay laid on it. A name
-        that is no registered pattern is refused with NotAPatternError, and nothing changes."""
-        self._refuse_unknown_patterns(overlays)
-        self.session_graph.lay(overlays)
-
-    def _refuse_unknown_patterns(self, overlays: list[str]) -> None:
-        patterns = self.pattern_overlays([]).names
+        that is no pattern of its project is refused with NotAPatternError, and nothing changes."""
+        patterns = self.pattern_overlays.names
         unknown = [name for name in overlays if name not in patterns]
         if unknown:
             raise NotAPatternError(unknown, patterns)
+        self.session_graph.lay(overlays)
 
     def log_tool(self, call: ToolCall, tool: str) -> None:
         """Log that call ran tool, with the paths it named, pointing at the call's chat (*CallSession*)."""
@@ -966,7 +936,7 @@ class Session(SessionFileTools, SessionExplorer, SessionGuidanceTools, SessionTe
     @data_field(key="workpath")
     def workpath_from_checkout(self) -> str:
         """The folder the session works in, as its session.json saves it and the board shows it: from its checkout's
-        top, so a ticket working in its own worktree shows the folder it chose there, and it can never name a folder in
+        top, so a session working in its own worktree shows the folder it chose there, and it can never name a folder in
         another checkout of the repository; empty for the whole checkout, and absolute when it lies outside it."""
         root = self.work_root
         checkout = self.paths.resolved(self.checkout.root)
@@ -989,32 +959,44 @@ class Session(SessionFileTools, SessionExplorer, SessionGuidanceTools, SessionTe
         """Where Validate saves its reports in this session, each with the graph it checked beside it."""
         return self.work_folder / VALIDATION_REPORTS_FOLDER
 
-    def practice(self, name: str) -> PracticeSessionOutput:
-        """The practice called name in this session, on or off for it: the session's one instance of it, so a practice
-        turned off can be turned on again. It is opened in the session's graph first, which holds every practice; a
-        name the session has no practice of is refused before the graph is opened, since no graph holds it."""
-        if name not in self.session_practices.every:
-            raise UnknownPracticeError(name)
-        found = self.practices.get(name)
-        if found is None:
-            raise UnknownPracticeError(name)
-        return found
+    def validation_reports_of(self, fidelity: Fidelity) -> ValidationReports:
+        """The validation reports of fidelity, one of its practices' fidelities, in this session."""
+        return ValidationReports(fidelity)
+
+    def written_files_of(self, fidelity: Fidelity) -> WrittenFiles:
+        """The files fidelity, one of its practices' fidelities, writes in this session, read through its file manager.
+        The fidelity asks once and holds them."""
+        return WrittenFiles(fidelity)
 
     @property
-    def practices(self) -> dict[str, PracticeSessionOutput]:
-        """The practices the session works on, by practice key, each the session's one instance of it: every one its
-        graph holds, switched on or off, since switching a practice off changes only what the board and chat show.
-        Opening the graph here gives each practice the graph to work in."""
-        outputs = self.session_practices.every
-        return {key: outputs[key] for key in self.graph.practices.held}
+    @data_field
+    def practices(self) -> Practices:
+        """The session's one instance of each practice: ``every`` reads them all without opening the session's graph, so
+        a board listing every session reads no saved graph, and ``practices["stories"]`` opens the graph first, so the
+        practice works in it."""
+        return self._practices
 
     @property
-    @data_field(key="practices")
-    def own_practices(self) -> dict[str, PracticeSessionOutput]:
-        """The same practices, without opening the graph, for reading what each one declares, its folder and fidelities:
-        a board listing every session would otherwise read every session's saved graph. A practice that runs is reached
-        through ``practices``, so it works in the graph."""
-        return dict(self.session_practices.every)
+    def formats(self) -> Formats:
+        """The session's formats, grouped by name over the fidelities it covers (``formats["markdown"]``), with the one
+        master a person made for the whole session. No data field: reading how far each has written reads the change
+        log, so only the guidance selection sends them."""
+        return self._formats
+
+    @property
+    def chooses_one_format(self) -> bool:
+        """Whether a format chip turned on takes the place of the others: while a pane other than the File Explorer is
+        the parent (*PaneLayout.chooses_one_format*), whichever page it was pressed on."""
+        return PaneLayout.load(project=self.checkout.root).chooses_one_format
+
+    @property
+    def changed(self) -> int:
+        """How many files of the session's folders changed since the last commit, whatever is chosen."""
+        return len(self.session_files.uncommitted.files())
+
+    def violations_of(self, owner: Practice | RulesCollection) -> Violations:
+        """The violations of owner, one of its practices or a collection of their rules, that the session counts."""
+        return Violations(self, owner)
 
     @property
     @data_field(key="handoff")
@@ -1051,10 +1033,3 @@ class Session(SessionFileTools, SessionExplorer, SessionGuidanceTools, SessionTe
     def show(self) -> Session:
         """This session as it stands, changing nothing: its title, workpath, and each practice with whether it is on and its colour."""
         return self
-
-    @property
-    def file_comments(self) -> FileComments:
-        """The comments a person wrote on this session's files, kept in its folder."""
-        from space.session.files.file_comments import FileComments
-
-        return FileComments(self)

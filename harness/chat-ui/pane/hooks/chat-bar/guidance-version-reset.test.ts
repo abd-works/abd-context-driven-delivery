@@ -1,6 +1,7 @@
 // Found 2026-12-09: a press on a practice dot or a format chip changed the session but not the bar. The bar had drawn a
 // selection whose version was above the one session.json holds now, as after the chat switched sessions or the file was
-// written over, so it threw away every answer as older than what it showed. The bar now draws a press's own answer, and
+// written over, so it threw away every answer as older than what it showed. The bar now draws a press's own answer, the
+// resource it changed (formats.enable answers the session's formats), and
 // the waiting read's answer below the version it asked about, which comes when the read's wait ends: each is the session
 // as it stands, not a stale one.
 import { expect, test } from 'claude-code/testing'
@@ -23,7 +24,7 @@ const SESSION_FILE = `${FOLDER}/.sessions/main/session.json`
 // Seed: the main ticket, open in the chat's folder.
 const MAIN = {
   title: 'main', last_activity: '', name: 'main', is_main: true, text: '', tags: [], children: [], is_pulled_out: false, is_stacked: false,
-  session: { name: 'main', session_file: SESSION_FILE, title: 'main', repo_name: 'shop', branch: 'main', is_repository: true, root: FOLDER, scope: '', parent: '', workpath: '', practices: {}, handoff: '' },
+  session: { name: 'main', session_file: SESSION_FILE, title: 'main', repo_name: 'shop', branch: 'main', is_repository: true, root: FOLDER, scope: '', parent: '', workpath: '', practices: { every: [] }, handoff: '' },
   progress: [], column: { name: 'Discovery' }, is_closed: false, is_active: true, is_open: true, parent_choices: [], drop_targets: [], is_done: false,
   next: null, agent_context: '', worktree: FOLDER, new_chat_link: '', session_path: '', working_chat: null, stage_work: [], next_place: null, previous_place: null, dropped_work: [],
 }
@@ -31,9 +32,11 @@ const MAIN = {
 const OVERVIEW = { project: 'shop', is_clone: true, folder: FOLDER, practices: [], fidelities: [], columns: [{ name: 'Discovery', tickets: [{ name: 'main' }] }], active: MAIN }
 
 // Seed: the session's guidance selection, offering the markdown group, as session.guidance_selection answers it.
+const formats = (isChosen: boolean) => ({
+  session_file: SESSION_FILE, every: [{ name: 'markdown', fidelity: 'stories-scenarios', enabled: isChosen, used: ['markdown'], master: false, behind: 0, failure: '' }], names: ['markdown'], enabled: isChosen ? ['markdown'] : [], master: '', leading: [],
+})
 const selection = (version: number, isChosen: boolean) => ({
-  version, is_stage_chosen: false, stages: [], covered_stages: [], practices: [], fidelities: [], commands: {},
-  formats: [{ label: 'markdown', offered: 1, formats: ['markdown'], is_chosen: isChosen }],
+  version, is_stage_chosen: false, stages: [], covered_stages: [], practices: [], fidelities: [], commands: {}, formats: formats(isChosen),
 })
 
 /** A chat in FOLDER whose bar last drew the selection at version 9 with markdown off, while session.json now holds
@@ -64,7 +67,7 @@ function chatDrawnPastItsSession(on: TestOn, isReadAnswering = true) {
       isAnswered = true
       return answer(selection(5, true))
     }
-    if (tool === 'session.toggle_guidance') return answer(selection(6, true))
+    if (tool === 'formats.enable') return answer(formats(true))
     return { value: { content: [{ type: 'text', text: 'not stubbed' }], isError: true } }
   })
   on('process.run', () => ({ value: { exitCode: 0, stdout: '', stderr: '' } }))

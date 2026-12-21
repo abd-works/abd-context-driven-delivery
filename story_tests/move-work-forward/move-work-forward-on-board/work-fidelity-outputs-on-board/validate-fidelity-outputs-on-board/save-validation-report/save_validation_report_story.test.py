@@ -19,7 +19,7 @@ with story("Save Validation Report"):
             # Validate -> Graph.load_files(folder, ['ddd'], [file], [])
             # Graph -> Ddd.reading.in_graph.rule_run.check()
             # Validate -> Graph.refreshed(files, <report>.json), whose build writes the files' nodes there
-            # Validate -> ChatLog.validation(FidelitySessionOutput(Ddd tactics), ['private-method-naming ...'])
+            # Validate -> ChatLog.validation(Fidelity(Ddd tactics), ['private-method-naming ...'])
             pass
         with then("the validation report is saved as validation-reports/ddd-tactics-20261101T100000.md naming private-method-naming"):
             pass

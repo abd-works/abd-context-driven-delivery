@@ -33,6 +33,7 @@ from space.kanban.graph_view_examples import (
 
 from space.kanban.board_project_examples import open_board_project
 from story_test import and_, background, but_, given, pending, scenario, story, then, when
+from space.session.spec_support.guidance_presses import choose
 
 NOT_RUN_IN_PYTHON = "no Python step code yet: no Python story test ran this scenario before card 6166bf84557f"
 # What the Knowledge Graph pane shows while it waits is drawn by the page alone, where the pane waits on a server that
@@ -316,7 +317,7 @@ with story("Render Practice Graph In Practice Explorer"):
         with given("the session's format filter chooses only the markdown formats, and the session reads checkout-flow's story map and Delete Ticket's scenarios"):
             open_board_project(self)
             seed_checkout_flow_with_graph_files(self)
-            session_of(self).guidance.select(None, None, ["markdown"])
+            choose(session_of(self), None, None, ["markdown"])
         with when("the Person opens the Knowledge Graph app"):
             self.names = names_in(self, [STORY_MAP, SCENARIOS])
         with then("Delete Ticket holds the scenario its markdown holds"):
@@ -329,7 +330,7 @@ with story("Render Practice Graph In Practice Explorer"):
             seed_checkout_flow_with_graph_files(self)
             seed_story_map_drawing(self)
         with and_("the session's format filter chooses only the diagram formats, and the session reads the story map's drawio"):
-            session_of(self).guidance.select(None, None, ["diagram"])
+            choose(session_of(self), None, None, ["diagram"])
         with when("the Person opens the Knowledge Graph app"):
             self.names = names_in(self, [STORY_MAP_DRAWIO])
         with then("the Stories tree holds Manage Tickets, Remove Tickets and Delete Ticket"):
@@ -341,7 +342,7 @@ with story("Render Practice Graph In Practice Explorer"):
             open_board_project(self)
             seed_checkout_flow_with_graph_files(self)
             # The scenarios and the story tests are the Specification and Implementation stages' fidelities, which offer code.
-            session_of(self).guidance.select(["specification", "implementation"], None, ["markdown", "code"])
+            choose(session_of(self), ["specification", "implementation"], None, ["markdown", "code"])
             self.listed = [STORY_MAP, SCENARIOS, STORY_TEST, SHARED_STORY, STEP_STORY]
         with when("the Person opens the Knowledge Graph app"):
             self.names = names_in(self, self.listed)

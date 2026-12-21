@@ -1,4 +1,4 @@
-import type { FileCommentData, FileCommentsClientGenerated } from '@cdd/space/session/files/file-comments'
+import type { FileCommentData } from '../../../../../harness/chat/web/generated/comments'
 import { NOT_SENT, SENT_TO_CHAT, type FixOne, type FixOutcome, type FixRule } from '../source/violation-prompt'
 import type { CommentComposing, CommentHandling } from '@comment-box/comment-box-view'
 
@@ -8,7 +8,7 @@ export type CommentLines = { start: number; end: number }
 
 
 // What a person does with comments on lines of a file the page shows, the open file or the one a link opened beside it,
-// each one file-comments operation on the session's one comments client (SessionComments), after which the open file is
+// each one operation on the comments of the chat chosen for messages (SessionComments), after which the open file is
 // read again, so its markers show the state Python answered, and the guidance panel counts them with every other pane's.
 // Sending goes to the chat the guidance panel chose; a chat that cannot take it leaves the comment not sent, and the
 // toast says why. Send all and Clear processed are the guidance panel's (SessionCommentsView).
@@ -18,10 +18,6 @@ export class FileCommentsActions implements CommentHandling {
     private readonly page: FilesPage,
     private readonly shownPath: () => string,
   ) {}
-
-  private get comments(): FileCommentsClientGenerated {
-    return this.page.sessionComments.client
-  }
 
   private get path(): string {
     return this.shownPath()
@@ -39,8 +35,8 @@ export class FileCommentsActions implements CommentHandling {
     if (!path || !text.trim()) return false
     let added: FileCommentData | undefined
     const kept = await this.page.attempt(`The comment on ${path} was not kept`, async () => {
-      const answered = await this.comments.add(path, lines.start, lines.end, text.trim())
-      added = answered?.comments.at(-1)
+      const answered = await this.page.sessionComments.chosen(client => client.add('', path, text.trim(), lines.start, lines.end))
+      added = answered?.every.filter((comment): comment is FileCommentData => 'range' in comment).at(-1)
     })
     return kept && added ? this.send(added.anchor) : false
   }
@@ -62,7 +58,7 @@ export class FileCommentsActions implements CommentHandling {
   }
 
   // Python comments on each broken place of rule, or of every rule, as the file view reads them, and sends them together
-  // through the session's comments, as the right panel's Fix does (SessionComments.fix).
+  // through the chat's comments, as the right panel's Fix does (SessionComments.fix).
   private async fixPlaces(rule: string): Promise<FixOutcome> {
     const path = this.path
     if (!path) return NOT_SENT
@@ -72,7 +68,7 @@ export class FileCommentsActions implements CommentHandling {
   async add(lines: CommentLines, text: string): Promise<void> {
     const path = this.path
     if (!path || !text.trim()) return
-    await this.page.attempt(`The comment on ${path} was not kept`, () => this.comments.add(path, lines.start, lines.end, text.trim()))
+    await this.page.attempt(`The comment on ${path} was not kept`, () => this.page.sessionComments.chosen(client => client.add('', path, text.trim(), lines.start, lines.end)))
   }
 
   edit(anchor: string, text: string): Promise<boolean> {

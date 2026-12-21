@@ -43,9 +43,8 @@ from space.repo.repo import Branch
 from space.session import Session
 from space.kanban.progress_cache import ACCEPTED_COUNT, HAS_OUTPUT, JUDGED_COUNT, NAMED_FILES, PROGRESS_CACHES, VIOLATION_COUNT, FidelityAnswers
 from space.session.session_log import LogLine, LogReading
-from space.session.practices.guidance_selection import GuidanceSelection
 from space.session.session_record import OwnedFields, RecordChange, RecordChanges, SessionFields
-from space.session.files.file_comments import CommentSubject
+from harness.chat.comments import CommentSubject
 from space.session.files.file_manager import FileEntry
 
 if TYPE_CHECKING:
@@ -87,18 +86,6 @@ def _needing_output() -> list[str]:
     """The actions that check or convert a fidelity's output, so they wait until there is some."""
     return [action.name for action in ACTION_CATALOGUE.needing_output]
 
-
-def _ticket_stage_of(session: Session) -> str:
-    """The stage a session's ticket stands in on the board of the project whose sessions hold it, such as `Discovery`;
-    empty for one that is closed. The board is made on the session's own sessions, inside the answer being given:
-    loaded as a call loads it, it began another, so what was read for this one, this stage among it, was read again for
-    every file of a list."""
-    column = Board(session.sessions).placement.make_ticket(session).column
-    return column.name if isinstance(column, Stage) else ""
-
-
-# Before anyone chose stages for a session, its guidance selection shows its ticket's stage selected.
-GuidanceSelection.start_on_ticket_stage_with(_ticket_stage_of)
 
 # What the lines a comment's subject tells the chat are joined with.
 _LINE = "\n"
@@ -166,7 +153,7 @@ class TicketPrompts:
         about = [f"Ticket {ticket.name}, titled {ticket.title}, in {ticket.column.name}."]
         if ticket.text.strip():
             about.append(f"Its text: {ticket.text.strip()}")
-        return CommentSubject(f"ticket {ticket.name}", _LINE.join(about))
+        return CommentSubject.of_ticket(ticket.name, _LINE.join(about))
 
 
 class StagePlace:
@@ -939,7 +926,7 @@ class PracticeProgress:
         """The progress of each practice with a fidelity in the stages selection shows, in the order progress names
         them."""
         shown = set(selection.covered_stages)
-        on = {practice.key for practice in selection.practices if practice.is_selected}
+        on = {practice.name for practice in selection.practices if practice.enabled}
         by_practice: dict[PracticeGuidance, list[FidelityProgress]] = {}
         for each in progress:
             if each.stage.name in shown:
@@ -1217,7 +1204,7 @@ class TicketWork:
     def _required(self) -> list[RequiredFidelity]:
         """Each fidelity a stage requires, as this ticket's session holds it, with its stage: one object per fidelity in
         a session, which finds its own files and reports there and is the one an action on it works with."""
-        outputs = [practice.of_fidelity(fidelity) for practice in self._ticket.session.own_practices.values() for fidelity in practice.fidelities]
+        outputs = [fidelity for practice in self._ticket.session.practices.every for fidelity in practice.fidelities]
         return [RequiredFidelity(stage, output.fidelity, output) for stage in self._ticket.board.stages for output in outputs if stage.requires(output.fidelity)]
 
     @property
@@ -1432,7 +1419,7 @@ class Work(ABC):
     def commands(self) -> dict[str, str]:
         """The command a chat runs for each action its stage offers on its fidelities, such as
         ``/actions-generate ux-mockup session=.sessions/checkout-flow/session.json format=html``."""
-        return self._ticket.session.guidance.commands_on(self.fidelities)
+        return self._ticket.session.stages.commands_on(self.fidelities)
 
     def command(self, action: str) -> str:
         """The command that runs action on its fidelities in its ticket's session, with the formats chosen there for an
@@ -1614,7 +1601,7 @@ class FidelityProgress(Work):
         which no graph holds: what the chat bar's dot and the board's tile show."""
         rules = self._required.fidelity.rules
         broken = self._ticket.rules_broken(rules.practice_key)
-        return rules.violation_count_among(broken, self._required.output.practice.session.rules_chosen) + self._judged_count
+        return rules.violation_count_among(broken, self._required.output.practice.session.rules) + self._judged_count
 
     @cached_property
     def _violation_count(self) -> int:

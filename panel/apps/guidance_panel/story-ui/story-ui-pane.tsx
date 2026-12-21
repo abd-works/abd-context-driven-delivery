@@ -1,9 +1,9 @@
 import { useEffect, useRef } from 'react';
 
 import { useGraphChangesFollowed, type GraphChangesJoined, type ShownWhole } from '@cdd/harness/graph/graph-changes-followed';
-import type { ChangedNodeData } from '@cdd/space/session/session';
+import type { ChangedNodeData } from '../../../../space/session/web/generated/session';
 
-import { PaneSync, usePaneParent } from '@panes-app/pane-actions';
+import { PaneSync, usePaneParent } from '@panes-web/pane-actions';
 
 import { STORY_MAP_PAGE } from '../../story_ui/story-map-page';
 import { FRAMED_CHOSEN, FRAMED_DISMISSED, FRAMED_FAILURE, FRAMED_FILES_CHANGED, FRAMED_OPENED, FRAMED_GRAPH_CHANGES, FRAMED_LOOK, FRAMED_READY, FRAMED_SAID, FRAMED_SCENARIOS_SHOWN, FRAMED_SHOWN_WHOLE, type FramedMessage } from '@practices/stories/web';

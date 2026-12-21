@@ -10,11 +10,17 @@ applies it or reads its schemas, so the patterns depend on the graph and never t
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Callable, Protocol
 
+from harness.agent_tools import agent_tool, agent_toolset
+from harness.agent_tools.agent_tools import noSessionLog, tool_subject
+from harness.agent_tools.tool_call import ToolCall
 from harness.annotations.class_folder import class_folder
 from harness.annotations.class_registry import ClassRegistry
+from harness.installation.data_class import data_field, identity, language_adapter
+from harness.mcp.mcp_annotations import idempotent, mcp
 from harness.graph.practice_rule import PracticeGraphRule, SharedPracticeGraphRule
 from harness.graph.schema_conformance import FRAMEWORK_RULES
 from harness.graph.practice_reading import rules_in
@@ -164,16 +170,69 @@ def project_patterns(project: Path | str) -> ClassRegistry[PracticeGuidance]:
     return registry
 
 
+class NotAPatternError(ValueError):
+    """An overlay was asked for by a name, or a folder, that is no pattern the project works with. It names what was
+    asked for and the patterns there are."""
+
+    def __init__(self, names: list[str], patterns: list[str]) -> None:
+        self.names = names
+        super().__init__(f"{', '.join(names)} is no pattern; the patterns are {', '.join(patterns)}")
+
+
+class _OverlaidRecord(Protocol):
+    def update(self, change: Callable[[object], object], said: str) -> None: ...
+
+
+class _OverlaidGraph(Protocol):
+    def overlay(self, overlays: list[str]) -> None: ...
+
+
+class _GuidanceVersion(Protocol):
+    def changed(self) -> None: ...
+
+
+class OverlaidSession(Protocol):
+    """The session whose overlays a *PatternOverlays* chooses: its session.json, which keeps the names applied, what
+    keeps its graph, which lays them on, and the version its pages wait on, which a choice raises."""
+
+    @property
+    def session_file_from_project(self) -> str: ...
+
+    @property
+    def record(self) -> _OverlaidRecord: ...
+
+    @property
+    def session_graph(self) -> _OverlaidGraph: ...
+
+    @property
+    def guidance_version(self) -> _GuidanceVersion: ...
+
+
+class NoSessionOverlaysError(RuntimeError):
+    """A graph's own overlays were asked to choose for a session: only the overlays a session holds keep a choice."""
+
+    def __init__(self) -> None:
+        super().__init__("these overlays are a graph's own, kept by no session, so they choose nothing")
+
+
+@identity("session_file")
+@language_adapter(language="typescript")
+@agent_toolset
 class PatternOverlays:
-    """The pattern overlays one graph applies. Each is a registered pattern holding ``practices/``, named by its name or
+    """The pattern overlays one graph applies, or one session lays on its graph (``session.pattern_overlays``): every
+    pattern its project works with, each a *PatternOverlay* found by index or name, and which of them are applied, so
+    the Knowledge Graph shows the code through them. Several may be applied at once. The overlays a session holds keep
+    its choice in its session.json; a graph's own, made with no session, publish nothing and choose nothing. Each is a registered pattern holding ``practices/``, named by its name or
     by its folder's path; a pattern is its folder's name. One named that is no such pattern of the registry, such as a
     pattern the project does not list, a name that is no pattern, or another project's pattern folder, is not applied
     and is kept in ``refused``, so the answer can say so. It is made with the registry of pattern classes, the
     process's ``REGISTERED_PATTERNS`` unless a caller hands it another, such as a project's (``from_project``); the
     pattern objects are this object's own, each made the first time it is wanted."""
 
-    def __init__(self, overlays: list[str] | tuple[str, ...] = (), registered: ClassRegistry[PracticeGuidance] = REGISTERED_PATTERNS) -> None:
+    def __init__(self, overlays: list[str] | tuple[str, ...] = (), registered: ClassRegistry[PracticeGuidance] = REGISTERED_PATTERNS, session: OverlaidSession | None = None, project: Path | None = None) -> None:
         self._registered = registered
+        self._session = session
+        self._project = project
         self._made: dict[str, PracticeGuidance] = {}
         self.paths: list[str] = []
         self.patterns: list[PracticeGuidance] = []
@@ -184,10 +243,94 @@ class PatternOverlays:
         self.apply(overlays)
 
     @classmethod
-    def from_project(cls, project: Path | str, overlays: list[str] | tuple[str, ...] = ()) -> PatternOverlays:
+    def from_project(cls, project: Path | str, overlays: list[str] | tuple[str, ...] = (), session: OverlaidSession | None = None) -> PatternOverlays:
         """The overlays named, chosen among the patterns the project at project works with (``project_patterns``): a
-        pattern it does not list is neither listed nor applied, and one it keeps in its own folder is both."""
-        return cls(overlays, project_patterns(project))
+        pattern it does not list is neither listed nor applied, and one it keeps in its own folder is both. With
+        session, they are that session's, which keeps what is chosen."""
+        return cls(overlays, project_patterns(project), session, Path(project))
+
+    @classmethod
+    @tool_subject
+    def load(cls, session: str, *, call: ToolCall) -> PatternOverlays:
+        """The pattern overlays of the session whose session.json is session, a path from the project the call names."""
+        return call.session_named(session).pattern_overlays
+
+    @property
+    @data_field
+    def session_file(self) -> str:
+        """Its session's session.json as a path from the project; empty for a graph's own overlays."""
+        return self._session.session_file_from_project if self._session is not None else ""
+
+    @property
+    @data_field
+    def every(self) -> list[PatternOverlay]:
+        """Every pattern the project works with, in name order, applied or not: the patterns a person can lay on the
+        session's graph."""
+        return [PatternOverlay(self, name) for name in self.names]
+
+    def __getitem__(self, key: int | str) -> PatternOverlay:
+        """The pattern at index key of every, or the one named key; a name that is no pattern of the project is refused
+        with NotAPatternError."""
+        if isinstance(key, int):
+            return self.every[key]
+        if key not in self.names:
+            raise NotAPatternError([key], self.names)
+        return PatternOverlay(self, key)
+
+    @property
+    def applied_names(self) -> list[str]:
+        """The name of each pattern applied, in the order they were chosen."""
+        return [Path(path).name for path in self.paths]
+
+    def folder_of(self, name: str) -> str:
+        """The folder the pattern name is defined in, from the project when it lies inside it, else absolute."""
+        folder = self._folder_of(name).resolve()
+        if self._project is not None and folder.is_relative_to(self._project.resolve()):
+            return Path(os.path.relpath(folder, self._project.resolve())).as_posix()
+        return str(folder)
+
+    @idempotent
+    @mcp
+    @agent_tool
+    @noSessionLog
+    def show(self) -> PatternOverlays:
+        """Answer the pattern overlays as they stand: every pattern the project works with, and which are applied, as
+        the chat bar's + list and the guidance panel's chooser draw them."""
+        return self
+
+    @mcp
+    @agent_tool
+    @noSessionLog
+    def add_from_folder(self, folder: str) -> PatternOverlay:
+        """Lay the pattern kept in folder, a folder the person picked, named from the project or absolute, on the
+        session's graph beside those applied, as the guidance panel's Add folder asks, and answer it. One already applied
+        stays applied once; a folder that keeps no pattern of the project is refused with NotAPatternError naming the
+        patterns there are, and nothing changes."""
+        root = Path(folder) if self._project is None else self._project / folder
+        return self[self.root_of(str(root)).name].apply(True)
+
+    @mcp
+    @agent_tool
+    @noSessionLog
+    def choose(self, names: list[str]) -> PatternOverlays:
+        """Lay exactly the patterns named on the session's graph, in place of those applied before: kept in its
+        session.json, laid on its graph at once when it has one, and every page waiting on its guidance hears it. A name
+        that is no pattern of the project is refused with NotAPatternError, and nothing changes."""
+        session = self._kept_by()
+        unknown = [name for name in names if name not in self.names]
+        if unknown:
+            raise NotAPatternError(unknown, self.names)
+        chosen = list(dict.fromkeys(names))
+        session.record.update(lambda fields: setattr(fields, "overlays", list(chosen)), f"overlays {', '.join(chosen)}")
+        self.apply(chosen)
+        session.session_graph.overlay(chosen)
+        session.guidance_version.changed()
+        return self
+
+    def _kept_by(self) -> OverlaidSession:
+        if self._session is None:
+            raise NoSessionOverlaysError()
+        return self._session
 
     def apply(self, overlays: list[str] | tuple[str, ...]) -> None:
         """Apply the overlays named, each a folder or a pattern's name, in place of those applied before. The patterns
@@ -231,14 +374,12 @@ class PatternOverlays:
         return next((name for name in self.available if self._folder_of(name).resolve() == resolved), None)
 
     def _patterns_at(self, paths: list[str]) -> list[PracticeGuidance]:
-        """The registered pattern each overlay root is, each made once by this object."""
+        """The registered pattern each overlay root is, each made once by this object, each after the patterns it builds
+        on (builds_on), which are applied with it whether named or not: a pattern's schema refines their node types by
+        key and its reading refines the nodes theirs typed, so neither holds without them."""
         patterns: list[PracticeGuidance] = []
         for path in paths:
-            name = Path(path).name
-            if self._registered.has(name) and self._holds_practices(self._folder_of(name)):
-                pattern = self.pattern_named(name)
-                if pattern not in patterns:
-                    patterns.append(pattern)
+            self._with_bases(Path(path).name, patterns, ())
         return patterns
 
     @property
@@ -326,3 +467,72 @@ class PatternOverlays:
         if not entry.is_dir() or entry.name.startswith(".") or not practices.is_dir():
             return False
         return any(child.is_dir() and not child.name.startswith(".") for child in practices.iterdir())
+
+    def _with_bases(self, name: str, patterns: list[PracticeGuidance], seen: tuple[str, ...]) -> None:
+        """Put the pattern called name on patterns after each pattern it builds on, each once; seen are the patterns
+        that build on it, so a pattern that builds on itself through others stops there."""
+        if name in seen or not self._registered.has(name) or not self._holds_practices(self._folder_of(name)):
+            return
+        for base in getattr(self._registered.named(name), "builds_on", ()):
+            self._with_bases(base, patterns, (*seen, name))
+        pattern = self.pattern_named(name)
+        if pattern not in patterns:
+            patterns.append(pattern)
+
+
+@identity("session_file", "name")
+@language_adapter(language="typescript")
+@agent_toolset
+class PatternOverlay:
+    """One pattern a session can lay on its graph, such as cdd_tool: its name, the icon the chat bar shows for it, the
+    folder it is defined in, and whether the session applies it."""
+
+    def __init__(self, overlays: PatternOverlays, name: str) -> None:
+        self._overlays = overlays
+        self._name = name
+
+    @classmethod
+    @tool_subject
+    def load(cls, session: str, name: str, *, call: ToolCall) -> PatternOverlay:
+        """The pattern called name among the overlays of the session whose session.json is session."""
+        return call.session_named(session).pattern_overlays[name]
+
+    @property
+    @data_field
+    def session_file(self) -> str:
+        """Its session's session.json as a path from the project."""
+        return self._overlays.session_file
+
+    @property
+    @data_field
+    def name(self) -> str:
+        """The pattern's name, its folder's name, such as lern_domain_driven."""
+        return self._name
+
+    @property
+    @data_field
+    def icon(self) -> str:
+        """The pattern's first and last letter in capitals: LN for lern_domain_driven."""
+        return f"{self._name[:1]}{self._name[-1:]}".upper()
+
+    @property
+    @data_field
+    def folder(self) -> str:
+        """The folder the pattern is defined in, from the project when it lies inside it."""
+        return self._overlays.folder_of(self._name)
+
+    @property
+    @data_field
+    def applied(self) -> bool:
+        """Whether the session lays this pattern on its graph."""
+        return self._name in self._overlays.applied_names
+
+    @mcp
+    @agent_tool
+    @noSessionLog
+    def apply(self, is_applied: bool = True) -> PatternOverlay:
+        """Lay this pattern on the session's graph beside those applied, or take it off, as a press on its chip in the
+        guidance panel or the chat bar asks; a press in one window never undoes another window's choice."""
+        others = [name for name in self._overlays.applied_names if name != self._name]
+        self._overlays.choose([*others, self._name] if is_applied else others)
+        return self

@@ -226,7 +226,7 @@ class CheckedGraph:
         """The practices whose violations the call reports: those of the fidelities it checks, else every practice of
         the session, as a call that names only graph files reports every practice's violations."""
         checked = list({id(practice): practice for practice in (each.fidelity.practice_guidance for each in self._checked_fidelities)}.values())
-        return checked or [output.guidance for output in self._session.session_practices.every.values()]
+        return checked or [output.guidance for output in self._session.practices.every]
 
     @property
     def unread(self) -> list[str]:
@@ -269,10 +269,11 @@ class CheckedGraph:
     def save_at(self, destination: Path) -> None:
         """Keep the violations of the graph this call checked at destination, beside a report, each with the node it
         was found on, so the board shows the report's violations on their nodes. Only those, since the whole graph of a
-        repository runs to a hundred megabytes and the board reads none of the rest."""
+        repository runs to a hundred megabytes and the board reads none of the rest. Each of those nodes is kept at its
+        path in the session's graph, which a comment on the violation names its node by."""
         if destination in self._files or self._checked is None:
             return
-        destination.write_text(self._checked.violated.text, encoding="utf-8")
+        destination.write_text(self._checked.violated.with_paths_from(self._session.graph).text, encoding="utf-8")
 
     def found_by(self, fidelity: FidelityGuidance) -> list[Violation]:
         """The violations fidelity's practice found in the graph this call checks, accepted or not: what the session's
@@ -316,7 +317,7 @@ class CheckedGraph:
         2026-12-16), so the check begins the read of every file in the background (*EveryFileRead*)."""
         if any(checked.fidelity.stage == HARDENING for checked in self._checked_fidelities):
             return True
-        return any(stage.name == HARDENING and stage.is_selected for stage in self._session.guidance.stages)
+        return any(stage.name == HARDENING and stage.enabled for stage in self._session.stages.every)
 
     @property
     def every_file_said(self) -> str:

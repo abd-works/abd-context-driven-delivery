@@ -14,6 +14,7 @@ from cdd_guidance.patterns.cdd_architecture.practices.clean_engineering.rules.la
     GeneratedIsNeverEdited,
     LogicIsSubTypedOnce,
     PresentationHoldsNoLogic,
+    TypeScriptInItsWebPackage,
 )
 from cdd_guidance.patterns.cdd_architecture.practices.clean_engineering.rules.architecture_rules import (
     ModelComesFromTheReading,
@@ -33,6 +34,7 @@ RULES: tuple = (
     PresentationHoldsNoLogic(),
     AppHoldsPageAndLayoutOnly(),
     AppImportsThePresentation(),
+    TypeScriptInItsWebPackage(),
 )
 
 BY_SLUG = {rule.slug: rule for rule in RULES}

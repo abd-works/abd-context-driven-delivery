@@ -4,9 +4,9 @@
  */
 import { afterAll, beforeEach, describe, expect, it } from 'vitest'
 
-import { BacklogItemAdapter } from '@cdd/space/kanban/backlog-item'
-import { BoardAdapter } from '@cdd/space/kanban/board'
-import { TicketAdapter, type TicketData } from '@cdd/space/kanban/ticket'
+import { BacklogItemAdapter } from '../../../../web/generated/backlog-item'
+import { BoardAdapter } from '../../../../web/generated/board'
+import { TicketAdapter, type TicketData } from '../../../../web/generated/ticket'
 import { itBehavesLike } from 'test-utils/behavior-test/behavior-test'
 import { CddProject } from 'test-utils/behavior-test/cdd-project'
 

@@ -1,4 +1,4 @@
-import type { SessionFileData } from '@cdd/space/session/session'
+import type { SessionFileData } from '../../../../../space/session/web/generated/session'
 import type { SourceCallout } from '../source/source-callouts'
 import { ChosenRules } from '@cdd/harness/graph/node-rules'
 

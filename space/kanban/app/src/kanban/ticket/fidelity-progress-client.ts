@@ -1,4 +1,4 @@
-import { FidelityProgressClientGenerated, type FidelityProgressData } from '@cdd/space/kanban/fidelity-progress'
+import { FidelityProgressClientGenerated, type FidelityProgressData } from '../../../../web/generated/fidelity-progress'
 
 import { STATES, WORK_LIGHT } from '../shared/board-brand'
 import type { TicketClient } from './ticket-client'

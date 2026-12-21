@@ -1,6 +1,6 @@
 import { useEffect, type CSSProperties, type RefObject } from 'react'
 
-import type { SessionFileData } from '@cdd/space/session/session'
+import type { SessionFileData } from '../../../space/session/web/generated/session'
 import type { SourceEditorInstance } from '@guidance-panel/shared/source/SourceView'
 
 import type { CommentLines } from '@guidance-panel/shared/files/file-comments-actions'

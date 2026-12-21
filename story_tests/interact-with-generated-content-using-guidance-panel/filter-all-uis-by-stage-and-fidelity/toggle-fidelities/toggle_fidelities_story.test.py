@@ -8,7 +8,7 @@ sys.path.insert(0, str(next(folder for folder in Path(__file__).resolve().parent
 from expects import contain, equal, expect, raise_error
 
 from guidance_page_project import GuidancePageProject, write_checkout_flow
-from space.session.practices.guidance_selection import UnknownSelectionPart
+from harness.mcp.mcp_server import ToolNotEnrolled
 from story_test import and_, but_, given, pending, scenario, story, then, when
 
 # checkout-flow's fidelities by slug, of Stories and DDD, the practices it has on, in stage order: those the chat bar's
@@ -53,10 +53,10 @@ def open_on_discovery() -> GuidancePageProject:
 # | | `.context/story-map.md`, Toggle Fidelities | replaces Select Fidelity and Select Several Fidelities, whose scenarios move here |
 # | | `.context/story-map.md` before 5a3313a68, Select Fidelity | Observed: pressing a dot selects that fidelity; nothing is sent to the chat |
 # | | `.context/story-map.md` before 5a3313a68, Select Several Fidelities | Observed (commit a585473e3): a press adds a fidelity to the selection or takes it out, and an action runs one command on every selected fidelity |
-# | | `space/session/practices/.context/practices-model.md`, FidelitySessionOutput | `fidelity-session-output.select`: the fidelity shown in every window; selecting a fidelity of a stage not chosen chooses its stage too |
+# | | `space/session/practices/.context/practices-model.md`, Fidelity | `fidelity.select`: the fidelity shown in every window; selecting a fidelity of a stage not chosen chooses its stage too |
 # | | `space/session/practices/guidance_selection.py` `commands_on` | one command for every fidelity selected, naming the session, so the chat works on them in one turn |
 # |
-# | Intended: the guidance selection derives its fidelities from the stages and practices today; selecting a fidelity of its own is `FidelitySessionOutput.select`, which the panel model adds.
+# | Intended: the guidance selection derives its fidelities from the stages and practices today; selecting a fidelity of its own is `Fidelity.select`, which the panel model adds.
 with story("Toggle Fidelities"):
     with scenario("Every open pane shows only the stages and fidelities chosen"):
         # examples: example-1, example-2, example-3, example-4
@@ -88,9 +88,9 @@ with story("Toggle Fidelities"):
         with when("the **Person** opens the guidance page on checkout-flow"):
             self.drawn = self.page.guidance()
         with then("the guidance panel draws a switch for each stage, Discovery, Specification, Implementation and Hardening, and one for each practice"):
-            expect(([stage["title"] for stage in self.drawn["stages"]], [practice["key"] for practice in self.drawn["practices"]])).to(equal((["Discovery", "Specification", "Implementation", "Hardening"], ["stories", "ddd", "ux", "clean_engineering", "bdd"])))
+            expect(([stage["title"] for stage in self.drawn["stages"]], [practice["name"] for practice in self.drawn["practices"]])).to(equal((["Discovery", "Specification", "Implementation", "Hardening"], ["stories", "ddd", "ux", "clean_engineering", "bdd"])))
         with but_("no switch for a fidelity, since a stage and a practice together name each fidelity"):
-            expect(lambda: self.page.press("fidelity", "stories-story-map")).to(raise_error(UnknownSelectionPart))
+            expect(lambda: self.page.ask(self.page.repository, "fidelity.enable", {"session": "checkout-flow", "practice": "stories", "fidelity": "story_map", "is_enabled": True})).to(raise_error(ToolNotEnrolled))
         with and_("the fidelities that count are ++story map++ and ++bounded context++, those Discovery names of Stories and DDD"):
             expect(fidelities_counted(self.drawn)).to(equal(DISCOVERY))
     with scenario("Choosing a stage adds its fidelities to every action"):
@@ -117,9 +117,9 @@ with story("Toggle Fidelities"):
             self.page = open_on_discovery()
             self.before = self.page.guidance()
         with when("the **Person** has a chat choose the fidelity ++story map++ on its own in checkout-flow's guidance selection"):
-            self.refused = lambda: self.page.press("fidelity", "stories-story-map")
-        with then("the guidance selection refuses it, naming the parts it takes: stage, practice, format, master, files, rules, rule, cross_file and rules_counted"):
-            expect(self.refused).to(raise_error(UnknownSelectionPart, contain("the parts are stage, practice, format, master, files, rules, rule, cross_file, rules_counted")))
+            self.refused = lambda: self.page.ask(self.page.repository, "fidelity.enable", {"session": "checkout-flow", "practice": "stories", "fidelity": "story_map", "is_enabled": True})
+        with then("the cdd server refuses it, since no tool turns a fidelity on alone: a stage and a practice each have their own"):
+            expect(self.refused).to(raise_error(ToolNotEnrolled))
         with and_("it still counts ++story map++ and ++bounded context++, its version unchanged"):
             self.after = self.page.guidance()
             expect((fidelities_counted(self.after), self.after["version"])).to(equal((DISCOVERY, self.before["version"])))

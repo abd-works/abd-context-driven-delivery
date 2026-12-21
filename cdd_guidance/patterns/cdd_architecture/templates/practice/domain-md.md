@@ -26,6 +26,7 @@ Whenever you create or change artifacts this practice owns. Follow these rules.
 ```yaml
 current: markdown
 stage: discovery
+default_master: diagram
 ```
 
 #### Guidance

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { ExplorerEntryData, RuleOnNodeData } from '@cdd/harness/graph/graph';
+import type { ExplorerEntryData, RuleOnNodeData } from '../../../../../graph/web/generated/graph';
 
 import { ExplorerTrees, labelOf, rowsBelow, TreesKept } from '@cdd/harness/graph/explorer-trees';
 

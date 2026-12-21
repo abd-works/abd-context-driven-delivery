@@ -1,6 +1,6 @@
 import type { EngineInterface } from 'claude-code'
 
-import type { LeaveChoicesData, TicketData } from '@cdd/space/kanban/ticket'
+import type { LeaveChoicesData, TicketData } from '../../../../../space/kanban/web/generated/ticket'
 
 import { shownAsFailure } from '../error-display/failure-client'
 import { reasonOf } from '../shared/reason'

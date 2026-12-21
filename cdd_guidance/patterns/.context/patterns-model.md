@@ -17,6 +17,8 @@ A pattern's guidance, written in TypeScript unless the pattern names another lan
 	// its folder's name; a class only patterns share names itself none
 + << composition >> graph_overlay: GraphOverlay
 	// the base overlay, which gives the pattern's rules; a pattern that reads nodes makes its own
++ builds_on: tuple[str, ...] = ()
+	// The patterns it builds on, by name, such as ("cdd_tool",) for the CDD guidance pattern: a graph applies each before it, so its schema's is: names one of their node types by its key (is: cddDomainClass) and its reading refines the nodes theirs typed.
 ----
 
 ## FactFile

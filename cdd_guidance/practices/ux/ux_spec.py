@@ -299,7 +299,7 @@ with description("Ux ensure_javascript tool"):
                 expect((self.session.practices["ux"].folder / "design-canvas" / "version-1" / "project" / "canvas.json").exists()).to(equal(False))
 
             with it("should stop with the pattern's runtime check when the project's step library lacks the story runtime"):
-                self.session.choose_overlays(["lern_domain_driven"])
+                self.session.pattern_overlays["lern_domain_driven"].apply()
                 expect(lambda: self.ux.render_story_canvas()).to(raise_error(FixturesNotBuilt, contain("story-test.ts")))
 
             with it("should stop before it makes the session's graph current, so a render that stops reads no graph"):
@@ -328,7 +328,7 @@ with description("Ux ensure_javascript tool"):
 
                 # Card 3ea25f483991: a fidelity lists a page in a render format only when a UX render stamped it.
                 with it("should list the screen page it wrote at mockup, stamped as mockup's render drew it"):
-                    written = self.session.practice("ux").fidelities["mockup"].session_output.written
+                    written = self.session.practices["ux"].guidance.fidelities["mockup"].session_output.written
                     expect(written.holds(self.page)).to(be_true)
 
 

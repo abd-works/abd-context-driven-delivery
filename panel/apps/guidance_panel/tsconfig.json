@@ -23,19 +23,19 @@
         "../../../cdd_guidance/practices/*"
       ],
       "@comment-box/*": [
-        "../../../harness/chat/app/comment-box/*"
+        "../../../harness/chat/web/comment-box/*"
       ],
-      "@guidance-app/*": [
-        "../../../harness/guidance/app/*"
+      "@guidance-web/*": [
+        "../../../harness/guidance/web/*"
       ],
-      "@panes-app/*": [
-        "../../../harness/panes/app/*"
+      "@panes-web/*": [
+        "../../../harness/panes/web/*"
       ],
-      "@session-app/*": [
-        "../../../space/session/app/*"
+      "@session-web/*": [
+        "../../../space/session/web/*"
       ],
-      "@session-practices/*": [
-        "../../../space/session/practices/app/*"
+      "@session-practices-web/*": [
+        "../../../space/session/practices/web/*"
       ],
       "react": [
         "./node_modules/@types/react"
@@ -79,8 +79,8 @@
     "../content_viewer",
     "../file_explorer",
     "../knowledge_graph",
-    "../../../harness/panes/app",
-    "../../../harness/guidance/app",
-    "../../../space/session/app"
+    "../../../harness/panes/web",
+    "../../../harness/guidance/web",
+    "../../../space/session/web"
   ]
 }

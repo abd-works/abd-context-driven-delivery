@@ -7,7 +7,7 @@ import type { CddApi } from '@cdd/cdd-shared';
 import { ChosenNodes, pressedOf, type ChosenNodeReads, type ChosenNodesPage, type ChosenState, type LinesOfFile } from '@cdd/harness/graph/chosen-nodes';
 import { PageSending } from '@cdd/harness/graph/drawn-edits';
 import type { ExplorerTrees } from '@cdd/harness/graph/explorer-trees';
-import type { BatchAnsweredData, NodeSourceData } from '@cdd/harness/graph/graph';
+import type { BatchAnsweredData, NodeSourceData } from '../../../../../graph/web/generated/graph';
 
 // The session works in review/, so the graph names the story map from its practice's folder and the page from the project.
 const LISTED = 'review/.context/story-map.md';

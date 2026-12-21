@@ -348,7 +348,7 @@ with description("Render"):
             story_test.mkdir(parents=True)
             (story_test / "browse_product_catalog_story.test.py").write_text(_STORY_TEST, encoding="utf-8")
             stories = Stories(fidelity="scenarios")
-            stories.work_in(Sessions(folder).named("main").practice("stories"))
+            stories.work_in(Sessions(folder).named("main").practices["stories"])
             self.story_tests_rendered = stories.fidelities.current.render_files("markdown", "story_tests", "python")
 
         with after.all:

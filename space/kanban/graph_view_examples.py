@@ -254,7 +254,7 @@ def seed_story_map_drawing(world) -> None:
     the map the session's knowledge graph holds of the markdown."""
     from harness.guidance.practice_formats import RenderRequest
 
-    stories = session_of(world).practice("stories").guidance
+    stories = session_of(world).practices["stories"].guidance
     story_map = next(fidelity for fidelity in stories.fidelities if fidelity.name == "story_map")
     world.project.seed_file(STORY_MAP_DRAWIO, RenderRequest.from_files(story_map, "drawio", [STORY_MAP], "markdown").render().content)
 
@@ -270,7 +270,7 @@ def opened_entries(world, paths: list[str], node_filter: dict | None = None) -> 
     the guidance panel chose (``Session.graph_filter``) and to node_filter by what each entry names of itself
     (``shown_by_page``), and every entry is opened on the way, as a person opening the trees reads the files below each."""
     session = session_of(world)
-    panel = session.guidance.graph_filter
+    panel = world.data_of(session.graph_filter())
     if panel is None:
         # No file shows, so no node does.
         return

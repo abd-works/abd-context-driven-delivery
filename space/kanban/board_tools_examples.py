@@ -40,8 +40,10 @@ TOOLSETS = (
     "space.kanban.backlog_item:BacklogItem",
     "space.session.session:Session",
     "space.session.sessions:Sessions",
-    "space.session.practices.practice_session_output:PracticeSessionOutput",
-    "space.session.practices.practice_session_output:FidelitySessionOutput",
+    "harness.guidance.practice:Practice",
+    "harness.guidance.practice:Fidelity",
+    "harness.graph.pattern_overlays:PatternOverlays",
+    "harness.graph.pattern_overlays:PatternOverlay",
 )
 
 

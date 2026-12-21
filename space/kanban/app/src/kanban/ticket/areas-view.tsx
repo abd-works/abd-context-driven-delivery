@@ -1,6 +1,6 @@
 import type { FormEvent } from 'react'
 
-import type { AreaNodeData } from '@cdd/space/session/session'
+import type { AreaNodeData } from '../../../../../session/web/generated/session'
 
 import { useBoard } from '../shared/board-context'
 import type { FindingNode, ShownAreas } from '../shared/board-store'

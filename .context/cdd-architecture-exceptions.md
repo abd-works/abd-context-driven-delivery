@@ -91,7 +91,7 @@ The panel reaches every object through its generated client (`app/guidance-panel
 
 | # | Exception in plain words | File and line | Architecture rule | Move | Sure |
 |---|---|---|---|---|---|
-| a1 | The panel's views are written by hand and none is built from `{Object}ViewGenerated`; the model does not say which each started from | `app/guidance-panel-view.tsx`, `pattern-toggles-view.tsx`, `right-panel-view.tsx`; `harness/panes/app/pane-toggles-view.tsx` | `views-are-kept-source` | small (a model note) | guess |
+| a1 | The panel's views are written by hand and none is built from `{Object}ViewGenerated`; the model does not say which each started from | `app/guidance-panel-view.tsx`, `pattern-toggles-view.tsx`, `right-panel-view.tsx`; `harness/panes/web/pane-toggles-view.tsx` | `views-are-kept-source` | small (a model note) | guess |
 | b1 | Each part keeps a copy of the last answer (`PanelPanes.shown`, `GuidancePanel.openSession`) instead of reading the client through `use{Object}` | `app/panel-panes.ts` 12; `app/guidance-panel.ts` 34 | `views-share-the-client-state` | small | likely |
 | c1 | Reads where fixes are sent every 2 s | `app/panel-fix-sending.ts` 8 | gap G1; `app-holds-page-and-layout-only` (a read on a timer) | small | certain |
 | c2 | Window sync asks the hub once a second for every window, and keeps the window's id in session storage | `harness/installation/templates/typescript/harness/windows/window-sync.ts` 34, 123, 320 | gap G1 | medium | certain |

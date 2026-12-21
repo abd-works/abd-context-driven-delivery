@@ -110,8 +110,8 @@ export type RepoRowJson = { name: string; path: string; branch: string; is_publi
 // Whether the action picker's menu is open.
 // chosenAction: the action picked from the menu, which the action button shows and runs in place of the next one.
 export type ActionPickerJson = { isOpen: boolean; chosenAction: string | null }
-// The pattern overlays ticket.overlay_choices answers for the session the bar shows, and whether the + list box is open.
-// choices are the language adapter's OverlayChoiceData, which overlay-choices-client.ts reads them as.
+// The pattern overlays pattern-overlays.show answers for the session the bar shows, and whether the + list box is open.
+// choices are the language adapter's PatternOverlayData, which overlay-choices-client.ts reads them as.
 export type OverlayChoicesJson = { ticket: string; choices: object[]; isOpen: boolean }
 
 // The help pane's fidelity and its help as one markdown page, as fidelity-progress.help answers it; null when closed.

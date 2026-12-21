@@ -1,4 +1,4 @@
-import { ChatsClientGenerated } from '@cdd/harness/chat/chats'
+import { ChatsClientGenerated } from '../../../../../../harness/chat/web/generated/chats'
 
 import type { BoardApi } from '../board/board-api'
 import type { BoardStore } from '../shared/board-store'

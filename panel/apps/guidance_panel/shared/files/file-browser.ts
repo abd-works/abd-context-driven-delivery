@@ -1,4 +1,4 @@
-import type { SessionClientGenerated } from '@cdd/space/session/session'
+import type { SessionClientGenerated } from '../../../../../space/session/web/generated/session'
 
 import type { FilesNotices } from './files-notices'
 import { reasonOf } from '@cdd/cdd-page-failures'

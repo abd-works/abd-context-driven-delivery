@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { ExplorerEntryData, NodeData, NodeSourceData } from '@cdd/harness/graph/graph';
+import type { ExplorerEntryData, NodeData, NodeSourceData } from '../../../../../graph/web/generated/graph';
 import { ReadFailed } from '@cdd/cdd-browser-api';
-import type { ChangedNodeData, GraphChangesData, SessionClientGenerated } from '@cdd/space/session/session';
+import type { ChangedNodeData, GraphChangesData, SessionClientGenerated } from '../../../../../../space/session/web/generated/session';
 import { NodePlaces } from '@cdd/harness/graph/drawn-edits';
 import { ExplorerTrees } from '@cdd/harness/graph/explorer-trees';
 import { ChangesMadeHere, EditsMadeElsewhere, GraphChangesFollowed, ShownNodesFollowed, pathAfter, type ChangesShown, type ChangesSpan, type PaneReadAgain, type ShownNode } from '@cdd/harness/graph/graph-changes-followed';

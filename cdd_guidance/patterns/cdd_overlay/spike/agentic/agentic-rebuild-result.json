@@ -1,0 +1,950 @@
+{
+ "server_start_s": 7.99,
+ "timing": {
+  "calls": 17,
+  "call_ms": 1297,
+  "client_overhead_ms": 31647,
+  "thinking_s": 158,
+  "gaps_s": [
+   16.5,
+   6.5,
+   3.2,
+   3.0,
+   14.5,
+   13.5,
+   4.3,
+   4.0,
+   3.3,
+   3.4,
+   8.8,
+   4.8,
+   4.9,
+   57.9,
+   6.1,
+   2.8
+  ]
+ },
+ "calls": [
+  {
+   "tool": "overlay-node-tools.node_types",
+   "ms": 76,
+   "failed": false,
+   "arguments": {},
+   "answer": "{\"cddOverlay\": [\"cdd-overlay.new\", \"cdd-overlay.show\", \"cdd-overlay.rename (not built)\", \"cdd-overlay.move_to (not built)\", \"cdd-overlay.remove (not built)\", \"cdd-overlay.edit_name (not built)\", \"cdd-overlay.new_cdd_overlay_document\", \"cdd-overlay.new_cdd_overlay_pattern_class\", \"cdd-overlay.new_cdd"
+  },
+  {
+   "tool": "cdd-overlay.new",
+   "ms": 19,
+   "failed": false,
+   "arguments": {
+    "name": "cdd_tool"
+   },
+   "answer": "{\"type\": \"cddOverlay\", \"node\": \"cdd_tool\", \"folder\": \"cdd_guidance/patterns/cdd_tool\", \"file\": \"\"}"
+  },
+  {
+   "tool": "cdd-overlay.new_cdd_overlay_document",
+   "ms": 20,
+   "failed": false,
+   "arguments": {
+    "node": "cdd_tool"
+   },
+   "answer": "{\"type\": \"cddOverlayDocument\", \"node\": \"cdd_tool/cddOverlayDocument\", \"folder\": \"\", \"file\": \"cdd_guidance/patterns/cdd_tool/cdd_tool.md\"}"
+  },
+  {
+   "tool": "cdd-overlay.new_cdd_overlay_pattern_class",
+   "ms": 21,
+   "failed": false,
+   "arguments": {
+    "node": "cdd_tool",
+    "name": "CddTool"
+   },
+   "answer": "{\"type\": \"cddOverlayPatternClass\", \"node\": \"cdd_tool/CddTool\", \"folder\": \"\", \"file\": \"cdd_guidance/patterns/cdd_tool/cdd_tool.py\"}"
+  },
+  {
+   "tool": "cdd-overlay.new_cdd_overlay_reading",
+   "ms": 17,
+   "failed": false,
+   "arguments": {
+    "node": "cdd_tool",
+    "name": "CddToolOverlay"
+   },
+   "answer": "{\"type\": \"cddOverlayReading\", \"node\": \"cdd_tool/CddToolOverlay\", \"folder\": \"\", \"file\": \"cdd_guidance/patterns/cdd_tool/graph_overlay.py\"}"
+  },
+  {
+   "tool": "cdd-overlay.new_cdd_practice_overlay",
+   "ms": 24,
+   "failed": false,
+   "arguments": {
+    "node": "cdd_tool",
+    "practice": "clean_engineering",
+    "schema": "model/schema.yaml"
+   },
+   "answer": "{\"type\": \"cddPracticeOverlay\", \"node\": \"cdd_tool/clean_engineering\", \"folder\": \"cdd_guidance/patterns/cdd_tool/practices/clean_engineering\", \"file\": \"cdd_guidance/patterns/cdd_tool/practices/clean_engineering/model/schema.yaml\"}"
+  },
+  {
+   "tool": "graph.batch",
+   "ms": 811,
+   "failed": false,
+   "arguments": {
+    "edits": 28
+   },
+   "answer": "{\"edits\": [{\"tool\": \"cdd-practice-overlay.new_cdd_overlay_node_type\", \"position\": 0, \"failure\": \"\", \"refusal\": \"\", \"told\": {}, \"made\": [], \"changed\": []}, {\"tool\": \"cdd-practice-overlay.new_cdd_overlay_node_type\", \"position\": 0, \"failure\": \"\", \"refusal\": \"\", \"told\": {}, \"made\": [], \"changed\": []}, {"
+  },
+  {
+   "tool": "cdd-overlay.new_cdd_practice_overlay",
+   "ms": 22,
+   "failed": false,
+   "arguments": {
+    "node": "cdd_tool",
+    "practice": "stories",
+    "schema": "model/schema.yaml"
+   },
+   "answer": "{\"type\": \"cddPracticeOverlay\", \"node\": \"cdd_tool/stories\", \"folder\": \"cdd_guidance/patterns/cdd_tool/practices/stories\", \"file\": \"cdd_guidance/patterns/cdd_tool/practices/stories/model/schema.yaml\"}"
+  },
+  {
+   "tool": "graph.batch",
+   "ms": 62,
+   "failed": false,
+   "arguments": {
+    "edits": 10
+   },
+   "answer": "{\"edits\": [{\"tool\": \"cdd-practice-overlay.new_cdd_overlay_node_type\", \"position\": 0, \"failure\": \"\", \"refusal\": \"\", \"told\": {}, \"made\": [], \"changed\": []}, {\"tool\": \"cdd-practice-overlay.new_cdd_overlay_node_type\", \"position\": 0, \"failure\": \"\", \"refusal\": \"\", \"told\": {}, \"made\": [], \"changed\": []}, {"
+  },
+  {
+   "tool": "cdd-overlay.new_cdd_practice_overlay",
+   "ms": 21,
+   "failed": false,
+   "arguments": {
+    "node": "cdd_tool",
+    "practice": "ux",
+    "schema": "model/schema.yaml"
+   },
+   "answer": "{\"type\": \"cddPracticeOverlay\", \"node\": \"cdd_tool/ux\", \"folder\": \"cdd_guidance/patterns/cdd_tool/practices/ux\", \"file\": \"cdd_guidance/patterns/cdd_tool/practices/ux/model/schema.yaml\"}"
+  },
+  {
+   "tool": "graph.batch",
+   "ms": 40,
+   "failed": false,
+   "arguments": {
+    "edits": 5
+   },
+   "answer": "{\"edits\": [{\"tool\": \"cdd-practice-overlay.new_cdd_overlay_node_type\", \"position\": 0, \"failure\": \"\", \"refusal\": \"\", \"told\": {}, \"made\": [], \"changed\": []}, {\"tool\": \"cdd-practice-overlay.new_cdd_overlay_node_type\", \"position\": 0, \"failure\": \"\", \"refusal\": \"\", \"told\": {}, \"made\": [], \"changed\": []}, {"
+  },
+  {
+   "tool": "graph.batch",
+   "ms": 60,
+   "failed": false,
+   "arguments": {
+    "edits": 9
+   },
+   "answer": "{\"edits\": [{\"tool\": \"cdd-practice-overlay.new_cdd_overlay_rule\", \"position\": 0, \"failure\": \"\", \"refusal\": \"\", \"told\": {}, \"made\": [], \"changed\": []}, {\"tool\": \"cdd-practice-overlay.new_cdd_overlay_rule\", \"position\": 0, \"failure\": \"\", \"refusal\": \"\", \"told\": {}, \"made\": [], \"changed\": []}, {\"tool\": \"c"
+  },
+  {
+   "tool": "graph.batch",
+   "ms": 26,
+   "failed": false,
+   "arguments": {
+    "edits": 2
+   },
+   "answer": "{\"edits\": [{\"tool\": \"cdd-practice-overlay.new_cdd_overlay_rule\", \"position\": 0, \"failure\": \"\", \"refusal\": \"\", \"told\": {}, \"made\": [], \"changed\": []}, {\"tool\": \"cdd-practice-overlay.new_cdd_overlay_rule\", \"position\": 0, \"failure\": \"\", \"refusal\": \"\", \"told\": {}, \"made\": [], \"changed\": []}], \"answer\": "
+  },
+  {
+   "tool": "cdd-overlay-document.new_cdd_overlay_section",
+   "ms": 19,
+   "failed": true,
+   "arguments": {
+    "node": "cdd_tool/cddOverlayDocument",
+    "heading": "Worked example: Session"
+   },
+   "answer": "NodeAlreadyHeld: the project already holds the cddOverlaySection 'cdd_tool/cddOverlayDocument/cddOverlaySection'"
+  },
+  {
+   "tool": "cdd-overlay.show",
+   "ms": 19,
+   "failed": false,
+   "arguments": {
+    "node": "cdd_tool"
+   },
+   "answer": "{\"type\": \"cddOverlay\", \"node\": \"cdd_tool\", \"folder\": \"cdd_guidance/patterns/cdd_tool\", \"file\": \"\"}"
+  },
+  {
+   "tool": "cdd-overlay-node-type.show",
+   "ms": 20,
+   "failed": false,
+   "arguments": {
+    "node": "cdd_tool/clean_engineering/cddHandWrittenView"
+   },
+   "answer": "{\"type\": \"cddOverlayNodeType\", \"node\": \"cdd_tool/clean_engineering/cddHandWrittenView\", \"folder\": \"\", \"file\": \"cdd_guidance/patterns/cdd_tool/practices/clean_engineering/model/schema.yaml\"}"
+  },
+  {
+   "tool": "cdd-overlay-rule.show",
+   "ms": 20,
+   "failed": false,
+   "arguments": {
+    "node": "cdd_tool/clean_engineering/ToolStaysThin"
+   },
+   "answer": "{\"type\": \"cddOverlayRule\", \"node\": \"cdd_tool/clean_engineering/ToolStaysThin\", \"folder\": \"\", \"file\": \"cdd_guidance/patterns/cdd_tool/practices/clean_engineering/rules/__init__.py\"}"
+  }
+ ],
+ "comparison": {
+  "tools only": {
+   "files": {
+    "matched": 8,
+    "missing": 19
+   },
+   "templates": {},
+   "sections": {
+    "missing": 40
+   },
+   "schema types": {
+    "different": 43
+   },
+   "rule classes": {
+    "matched": 11
+   },
+   "document rules": {
+    "missing": 11
+   }
+  },
+  "agentic, with hand edits": {
+   "files": {
+    "matched": 27
+   },
+   "templates": {},
+   "sections": {
+    "matched": 40
+   },
+   "schema types": {
+    "different": 43
+   },
+   "rule classes": {
+    "matched": 11
+   },
+   "document rules": {
+    "matched": 11
+   }
+  }
+ },
+ "hand_written": [
+  {
+   "kind": "schema header comment",
+   "where": "practices/clean_engineering/model/schema.yaml",
+   "lines": 44,
+   "why": "no tool edits a practice overlay's header"
+  },
+  {
+   "kind": "node type comment",
+   "where": "practices/clean_engineering/model/schema.yaml cddDomainModule",
+   "lines": 1,
+   "why": "cddOverlayNodeType declares no comments"
+  },
+  {
+   "kind": "node type comment",
+   "where": "practices/clean_engineering/model/schema.yaml cddDomainClass",
+   "lines": 1,
+   "why": "cddOverlayNodeType declares no comments"
+  },
+  {
+   "kind": "node type comment",
+   "where": "practices/clean_engineering/model/schema.yaml cddSharedBase",
+   "lines": 1,
+   "why": "cddOverlayNodeType declares no comments"
+  },
+  {
+   "kind": "node type comment",
+   "where": "practices/clean_engineering/model/schema.yaml cddDataField",
+   "lines": 1,
+   "why": "cddOverlayNodeType declares no comments"
+  },
+  {
+   "kind": "node type comment",
+   "where": "practices/clean_engineering/model/schema.yaml cddAgenticOperation",
+   "lines": 2,
+   "why": "cddOverlayNodeType declares no comments"
+  },
+  {
+   "kind": "node type comment",
+   "where": "practices/clean_engineering/model/schema.yaml cddAgenticInstructions",
+   "lines": 2,
+   "why": "cddOverlayNodeType declares no comments"
+  },
+  {
+   "kind": "node type comment",
+   "where": "practices/clean_engineering/model/schema.yaml cddMcpTool",
+   "lines": 2,
+   "why": "cddOverlayNodeType declares no comments"
+  },
+  {
+   "kind": "node type comment",
+   "where": "practices/clean_engineering/model/schema.yaml cddSkill",
+   "lines": 1,
+   "why": "cddOverlayNodeType declares no comments"
+  },
+  {
+   "kind": "node type comment",
+   "where": "practices/clean_engineering/model/schema.yaml cddCommand",
+   "lines": 1,
+   "why": "cddOverlayNodeType declares no comments"
+  },
+  {
+   "kind": "node type comment",
+   "where": "practices/clean_engineering/model/schema.yaml cddRulesFile",
+   "lines": 1,
+   "why": "cddOverlayNodeType declares no comments"
+  },
+  {
+   "kind": "node type comment",
+   "where": "practices/clean_engineering/model/schema.yaml cddHook",
+   "lines": 7,
+   "why": "cddOverlayNodeType declares no comments"
+  },
+  {
+   "kind": "node type comment",
+   "where": "practices/clean_engineering/model/schema.yaml cddGeneratedModel",
+   "lines": 1,
+   "why": "cddOverlayNodeType declares no comments"
+  },
+  {
+   "kind": "node type comment",
+   "where": "practices/clean_engineering/model/schema.yaml cddGeneratedAdapter",
+   "lines": 1,
+   "why": "cddOverlayNodeType declares no comments"
+  },
+  {
+   "kind": "node type comment",
+   "where": "practices/clean_engineering/model/schema.yaml cddGeneratedRoutes",
+   "lines": 1,
+   "why": "cddOverlayNodeType declares no comments"
+  },
+  {
+   "kind": "node type comment",
+   "where": "practices/clean_engineering/model/schema.yaml cddGeneratedClient",
+   "lines": 1,
+   "why": "cddOverlayNodeType declares no comments"
+  },
+  {
+   "kind": "node type comment",
+   "where": "practices/clean_engineering/model/schema.yaml cddGeneratedEdits",
+   "lines": 1,
+   "why": "cddOverlayNodeType declares no comments"
+  },
+  {
+   "kind": "node type comment",
+   "where": "practices/clean_engineering/model/schema.yaml cddGeneratedViewState",
+   "lines": 1,
+   "why": "cddOverlayNodeType declares no comments"
+  },
+  {
+   "kind": "node type comment",
+   "where": "practices/clean_engineering/model/schema.yaml cddGeneratedView",
+   "lines": 3,
+   "why": "cddOverlayNodeType declares no comments"
+  },
+  {
+   "kind": "node type comment",
+   "where": "practices/clean_engineering/model/schema.yaml cddHandWrittenAdapter",
+   "lines": 2,
+   "why": "cddOverlayNodeType declares no comments"
+  },
+  {
+   "kind": "node type comment",
+   "where": "practices/clean_engineering/model/schema.yaml cddHandWrittenClient",
+   "lines": 2,
+   "why": "cddOverlayNodeType declares no comments"
+  },
+  {
+   "kind": "node type comment",
+   "where": "practices/clean_engineering/model/schema.yaml cddHandWrittenView",
+   "lines": 4,
+   "why": "cddOverlayNodeType declares no comments"
+  },
+  {
+   "kind": "node type comment",
+   "where": "practices/clean_engineering/model/schema.yaml cddBaseComponent",
+   "lines": 4,
+   "why": "cddOverlayNodeType declares no comments"
+  },
+  {
+   "kind": "node type comment",
+   "where": "practices/clean_engineering/model/schema.yaml cddApp",
+   "lines": 1,
+   "why": "cddOverlayNodeType declares no comments"
+  },
+  {
+   "kind": "node type comment",
+   "where": "practices/clean_engineering/model/schema.yaml cddAppRoot",
+   "lines": 2,
+   "why": "cddOverlayNodeType declares no comments"
+  },
+  {
+   "kind": "node type comment",
+   "where": "practices/clean_engineering/model/schema.yaml cddAppPage",
+   "lines": 2,
+   "why": "cddOverlayNodeType declares no comments"
+  },
+  {
+   "kind": "node type comment",
+   "where": "practices/clean_engineering/model/schema.yaml cddAppServer",
+   "lines": 3,
+   "why": "cddOverlayNodeType declares no comments"
+  },
+  {
+   "kind": "node type comment",
+   "where": "practices/clean_engineering/model/schema.yaml cddAnnotation",
+   "lines": 5,
+   "why": "cddOverlayNodeType declares no comments"
+  },
+  {
+   "kind": "node type comment",
+   "where": "practices/clean_engineering/model/schema.yaml cddInstaller",
+   "lines": 3,
+   "why": "cddOverlayNodeType declares no comments"
+  },
+  {
+   "kind": "schema header comment",
+   "where": "practices/stories/model/schema.yaml",
+   "lines": 27,
+   "why": "no tool edits a practice overlay's header"
+  },
+  {
+   "kind": "node type comment",
+   "where": "practices/stories/model/schema.yaml cddToolStory",
+   "lines": 1,
+   "why": "cddOverlayNodeType declares no comments"
+  },
+  {
+   "kind": "node type comment",
+   "where": "practices/stories/model/schema.yaml cddSharedStory",
+   "lines": 1,
+   "why": "cddOverlayNodeType declares no comments"
+  },
+  {
+   "kind": "node type comment",
+   "where": "practices/stories/model/schema.yaml cddDomainStory",
+   "lines": 1,
+   "why": "cddOverlayNodeType declares no comments"
+  },
+  {
+   "kind": "node type comment",
+   "where": "practices/stories/model/schema.yaml cddHeavyStory",
+   "lines": 1,
+   "why": "cddOverlayNodeType declares no comments"
+  },
+  {
+   "kind": "node type comment",
+   "where": "practices/stories/model/schema.yaml cddClientStory",
+   "lines": 1,
+   "why": "cddOverlayNodeType declares no comments"
+  },
+  {
+   "kind": "node type comment",
+   "where": "practices/stories/model/schema.yaml cddServerStory",
+   "lines": 2,
+   "why": "cddOverlayNodeType declares no comments"
+  },
+  {
+   "kind": "node type comment",
+   "where": "practices/stories/model/schema.yaml cddE2eStory",
+   "lines": 1,
+   "why": "cddOverlayNodeType declares no comments"
+  },
+  {
+   "kind": "node type comment",
+   "where": "practices/stories/model/schema.yaml cddPythonScenario",
+   "lines": 1,
+   "why": "cddOverlayNodeType declares no comments"
+  },
+  {
+   "kind": "node type comment",
+   "where": "practices/stories/model/schema.yaml cddTierScenario",
+   "lines": 1,
+   "why": "cddOverlayNodeType declares no comments"
+  },
+  {
+   "kind": "schema header comment",
+   "where": "practices/ux/model/schema.yaml",
+   "lines": 14,
+   "why": "no tool edits a practice overlay's header"
+  },
+  {
+   "kind": "node type comment",
+   "where": "practices/ux/model/schema.yaml cddAppScreen",
+   "lines": 1,
+   "why": "cddOverlayNodeType declares no comments"
+  },
+  {
+   "kind": "node type comment",
+   "where": "practices/ux/model/schema.yaml cddViewRegion",
+   "lines": 1,
+   "why": "cddOverlayNodeType declares no comments"
+  },
+  {
+   "kind": "node type comment",
+   "where": "practices/ux/model/schema.yaml cddFieldControl",
+   "lines": 1,
+   "why": "cddOverlayNodeType declares no comments"
+  },
+  {
+   "kind": "node type comment",
+   "where": "practices/ux/model/schema.yaml cddOperationControl",
+   "lines": 1,
+   "why": "cddOverlayNodeType declares no comments"
+  },
+  {
+   "kind": "node type comment",
+   "where": "practices/ux/model/schema.yaml cddOperationInteraction",
+   "lines": 1,
+   "why": "cddOverlayNodeType declares no comments"
+  },
+  {
+   "kind": "document section",
+   "where": "cdd_tool.md ## Overview",
+   "lines": 3,
+   "why": "the section tool refuses a second section and takes no text"
+  },
+  {
+   "kind": "document section",
+   "where": "cdd_tool.md ## Participants",
+   "lines": 38,
+   "why": "the section tool refuses a second section and takes no text"
+  },
+  {
+   "kind": "document section",
+   "where": "cdd_tool.md ## Worked example: Session",
+   "lines": 5,
+   "why": "the section tool refuses a second section and takes no text"
+  },
+  {
+   "kind": "document section",
+   "where": "cdd_tool.md ## The example, in the browser: the app's page and what it draws",
+   "lines": 3,
+   "why": "the section tool refuses a second section and takes no text"
+  },
+  {
+   "kind": "document section",
+   "where": "cdd_tool.md ## GuidancePage",
+   "lines": 13,
+   "why": "the section tool refuses a second section and takes no text"
+  },
+  {
+   "kind": "document section",
+   "where": "cdd_tool.md ## Hand-written sub-type",
+   "lines": 8,
+   "why": "the section tool refuses a second section and takes no text"
+  },
+  {
+   "kind": "document section",
+   "where": "cdd_tool.md ## SessionViewGenerated",
+   "lines": 8,
+   "why": "the section tool refuses a second section and takes no text"
+  },
+  {
+   "kind": "document section",
+   "where": "cdd_tool.md ## SessionClientGenerated",
+   "lines": 12,
+   "why": "the section tool refuses a second section and takes no text"
+  },
+  {
+   "kind": "document section",
+   "where": "cdd_tool.md ## Session",
+   "lines": 9,
+   "why": "the section tool refuses a second section and takes no text"
+  },
+  {
+   "kind": "document section",
+   "where": "cdd_tool.md ## SessionEdits",
+   "lines": 5,
+   "why": "the section tool refuses a second section and takes no text"
+  },
+  {
+   "kind": "document section",
+   "where": "cdd_tool.md ## The example, on the app's server",
+   "lines": 1,
+   "why": "the section tool refuses a second section and takes no text"
+  },
+  {
+   "kind": "document section",
+   "where": "cdd_tool.md ## filesRoutes",
+   "lines": 8,
+   "why": "the section tool refuses a second section and takes no text"
+  },
+  {
+   "kind": "document section",
+   "where": "cdd_tool.md ## The app's server",
+   "lines": 9,
+   "why": "the section tool refuses a second section and takes no text"
+  },
+  {
+   "kind": "document section",
+   "where": "cdd_tool.md ## sessionRoutes",
+   "lines": 7,
+   "why": "the section tool refuses a second section and takes no text"
+  },
+  {
+   "kind": "document section",
+   "where": "cdd_tool.md ## SessionAdapter",
+   "lines": 12,
+   "why": "the section tool refuses a second section and takes no text"
+  },
+  {
+   "kind": "document section",
+   "where": "cdd_tool.md ## The example, in the cdd server: the Python domain class, written by hand",
+   "lines": 1,
+   "why": "the section tool refuses a second section and takes no text"
+  },
+  {
+   "kind": "document section",
+   "where": "cdd_tool.md ## Session",
+   "lines": 20,
+   "why": "the section tool refuses a second section and takes no text"
+  },
+  {
+   "kind": "document section",
+   "where": "cdd_tool.md ## SessionLogTools",
+   "lines": 8,
+   "why": "the section tool refuses a second section and takes no text"
+  },
+  {
+   "kind": "document section",
+   "where": "cdd_tool.md ## The fixed pieces: the same for every domain class",
+   "lines": 0,
+   "why": "the section tool refuses a second section and takes no text"
+  },
+  {
+   "kind": "document section",
+   "where": "cdd_tool.md ## Annotations",
+   "lines": 5,
+   "why": "the section tool refuses a second section and takes no text"
+  },
+  {
+   "kind": "document section",
+   "where": "cdd_tool.md ## Installer",
+   "lines": 7,
+   "why": "the section tool refuses a second section and takes no text"
+  },
+  {
+   "kind": "document section",
+   "where": "cdd_tool.md ## McpInstallation",
+   "lines": 6,
+   "why": "the section tool refuses a second section and takes no text"
+  },
+  {
+   "kind": "document section",
+   "where": "cdd_tool.md ## SkillInstallation, CommandInstallation, RulesInstallation",
+   "lines": 5,
+   "why": "the section tool refuses a second section and takes no text"
+  },
+  {
+   "kind": "document section",
+   "where": "cdd_tool.md ## LanguageAdapters",
+   "lines": 13,
+   "why": "the section tool refuses a second section and takes no text"
+  },
+  {
+   "kind": "document section",
+   "where": "cdd_tool.md ## Base components",
+   "lines": 11,
+   "why": "the section tool refuses a second section and takes no text"
+  },
+  {
+   "kind": "document section",
+   "where": "cdd_tool.md ## Realizations",
+   "lines": 1,
+   "why": "the section tool refuses a second section and takes no text"
+  },
+  {
+   "kind": "document section",
+   "where": "cdd_tool.md ## 1. A domain class is written, annotated, generated and published",
+   "lines": 27,
+   "why": "the section tool refuses a second section and takes no text"
+  },
+  {
+   "kind": "document section",
+   "where": "cdd_tool.md ## 2. An app loads a session and changes it",
+   "lines": 33,
+   "why": "the section tool refuses a second section and takes no text"
+  },
+  {
+   "kind": "document section",
+   "where": "cdd_tool.md ## Guidance",
+   "lines": 0,
+   "why": "the section tool refuses a second section and takes no text"
+  },
+  {
+   "kind": "document section",
+   "where": "cdd_tool.md ## How the installer publishes an operation",
+   "lines": 16,
+   "why": "the section tool refuses a second section and takes no text"
+  },
+  {
+   "kind": "document section",
+   "where": "cdd_tool.md ## One operation, followed from the app to Python",
+   "lines": 11,
+   "why": "the section tool refuses a second section and takes no text"
+  },
+  {
+   "kind": "document section",
+   "where": "cdd_tool.md ## Python states what the generated TypeScript holds",
+   "lines": 9,
+   "why": "the section tool refuses a second section and takes no text"
+  },
+  {
+   "kind": "document section",
+   "where": "cdd_tool.md ## Long calls, progress and failure",
+   "lines": 5,
+   "why": "the section tool refuses a second section and takes no text"
+  },
+  {
+   "kind": "document section",
+   "where": "cdd_tool.md ## Overlay node tools",
+   "lines": 4,
+   "why": "the section tool refuses a second section and takes no text"
+  },
+  {
+   "kind": "document section",
+   "where": "cdd_tool.md ## Shared rules",
+   "lines": 8,
+   "why": "the section tool refuses a second section and takes no text"
+  },
+  {
+   "kind": "document section",
+   "where": "cdd_tool.md ## The domain class",
+   "lines": 1,
+   "why": "the section tool refuses a second section and takes no text"
+  },
+  {
+   "kind": "document section",
+   "where": "cdd_tool.md ## Publishing",
+   "lines": 1,
+   "why": "the section tool refuses a second section and takes no text"
+  },
+  {
+   "kind": "document section",
+   "where": "cdd_tool.md ## The generated TypeScript",
+   "lines": 2,
+   "why": "the section tool refuses a second section and takes no text"
+  },
+  {
+   "kind": "document section",
+   "where": "cdd_tool.md ## State and edits",
+   "lines": 2,
+   "why": "the section tool refuses a second section and takes no text"
+  },
+  {
+   "kind": "document section",
+   "where": "cdd_tool.md ## Calls and failure",
+   "lines": 3,
+   "why": "the section tool refuses a second section and takes no text"
+  },
+  {
+   "kind": "document section",
+   "where": "cdd_tool.md ## Testing",
+   "lines": 2,
+   "why": "the section tool refuses a second section and takes no text"
+  },
+  {
+   "kind": "document rule bullet",
+   "where": "cdd_tool.md domain-lives-in-python",
+   "lines": 1,
+   "why": "no node type owns a Shared rules bullet's text"
+  },
+  {
+   "kind": "document rule bullet",
+   "where": "cdd_tool.md tool-stays-thin",
+   "lines": 1,
+   "why": "no node type owns a Shared rules bullet's text"
+  },
+  {
+   "kind": "document rule bullet",
+   "where": "cdd_tool.md one-class-per-object",
+   "lines": 1,
+   "why": "no node type owns a Shared rules bullet's text"
+  },
+  {
+   "kind": "document rule bullet",
+   "where": "cdd_tool.md views-start-from-the-generated-view",
+   "lines": 1,
+   "why": "no node type owns a Shared rules bullet's text"
+  },
+  {
+   "kind": "document rule bullet",
+   "where": "cdd_tool.md state-lives-behind-the-tool",
+   "lines": 1,
+   "why": "no node type owns a Shared rules bullet's text"
+  },
+  {
+   "kind": "document rule bullet",
+   "where": "cdd_tool.md edits-go-through-operations",
+   "lines": 1,
+   "why": "no node type owns a Shared rules bullet's text"
+  },
+  {
+   "kind": "document rule bullet",
+   "where": "cdd_tool.md calls-answer-in-ten-seconds",
+   "lines": 1,
+   "why": "no node type owns a Shared rules bullet's text"
+  },
+  {
+   "kind": "document rule bullet",
+   "where": "cdd_tool.md report-progress-on-long-calls",
+   "lines": 1,
+   "why": "no node type owns a Shared rules bullet's text"
+  },
+  {
+   "kind": "document rule bullet",
+   "where": "cdd_tool.md fail-loud-on-mcp",
+   "lines": 1,
+   "why": "no node type owns a Shared rules bullet's text"
+  },
+  {
+   "kind": "document rule bullet",
+   "where": "cdd_tool.md test-the-adapter-against-real-cdd",
+   "lines": 1,
+   "why": "no node type owns a Shared rules bullet's text"
+  },
+  {
+   "kind": "document rule bullet",
+   "where": "cdd_tool.md act-on-a-throwaway-project",
+   "lines": 1,
+   "why": "no node type owns a Shared rules bullet's text"
+  },
+  {
+   "kind": "python members and bodies",
+   "where": "cdd_tool.py",
+   "lines": 24,
+   "why": "the template wrote 5 lines, 3 kept as written"
+  },
+  {
+   "kind": "python members and bodies",
+   "where": "graph_overlay.py",
+   "lines": 289,
+   "why": "the template wrote 5 lines, 3 kept as written"
+  },
+  {
+   "kind": "python members and bodies",
+   "where": "practices/clean_engineering/rules/tool_rules.py",
+   "lines": 168,
+   "why": "the template wrote 36 lines, 22 kept as written"
+  },
+  {
+   "kind": "python members and bodies",
+   "where": "practices/stories/rules/__init__.py",
+   "lines": 24,
+   "why": "the template wrote 8 lines, 5 kept as written"
+  },
+  {
+   "kind": "file no node type covers",
+   "where": "__init__.py",
+   "lines": 0,
+   "why": "the cdd_overlay schema has no node type for it"
+  },
+  {
+   "kind": "file no node type covers",
+   "where": "_examples/session-as-loaded-tree.md",
+   "lines": 111,
+   "why": "the cdd_overlay schema has no node type for it"
+  },
+  {
+   "kind": "file no node type covers",
+   "where": "_examples/session-as-loaded.md",
+   "lines": 387,
+   "why": "the cdd_overlay schema has no node type for it"
+  },
+  {
+   "kind": "file no node type covers",
+   "where": "_examples/session-in-explorer-tree.md",
+   "lines": 149,
+   "why": "the cdd_overlay schema has no node type for it"
+  },
+  {
+   "kind": "file no node type covers",
+   "where": "_examples/session-tree.md",
+   "lines": 129,
+   "why": "the cdd_overlay schema has no node type for it"
+  },
+  {
+   "kind": "file no node type covers",
+   "where": "_examples/session-validated.md",
+   "lines": 259,
+   "why": "the cdd_overlay schema has no node type for it"
+  },
+  {
+   "kind": "file no node type covers",
+   "where": "_examples/session.yaml",
+   "lines": 304,
+   "why": "the cdd_overlay schema has no node type for it"
+  },
+  {
+   "kind": "file no node type covers",
+   "where": "_examples/tool-areas-validated.md",
+   "lines": 142,
+   "why": "the cdd_overlay schema has no node type for it"
+  },
+  {
+   "kind": "file no node type covers",
+   "where": "app_typing.py",
+   "lines": 164,
+   "why": "the cdd_overlay schema has no node type for it"
+  },
+  {
+   "kind": "file no node type covers",
+   "where": "cdd_tool_spec.py",
+   "lines": 34,
+   "why": "the cdd_overlay schema has no node type for it"
+  },
+  {
+   "kind": "file no node type covers",
+   "where": "generated_typing.py",
+   "lines": 130,
+   "why": "the cdd_overlay schema has no node type for it"
+  },
+  {
+   "kind": "file no node type covers",
+   "where": "graph_overlay_spec.py",
+   "lines": 622,
+   "why": "the cdd_overlay schema has no node type for it"
+  },
+  {
+   "kind": "file no node type covers",
+   "where": "installer_typing.py",
+   "lines": 87,
+   "why": "the cdd_overlay schema has no node type for it"
+  },
+  {
+   "kind": "file no node type covers",
+   "where": "practices/clean_engineering/rules/__init__.py",
+   "lines": 7,
+   "why": "the cdd_overlay schema has no node type for it"
+  },
+  {
+   "kind": "file no node type covers",
+   "where": "practices/clean_engineering/rules/tool_rules_spec.py",
+   "lines": 190,
+   "why": "the cdd_overlay schema has no node type for it"
+  },
+  {
+   "kind": "file no node type covers",
+   "where": "practices/stories/rules/story_rules_spec.py",
+   "lines": 52,
+   "why": "the cdd_overlay schema has no node type for it"
+  },
+  {
+   "kind": "file no node type covers",
+   "where": "story_typing.py",
+   "lines": 200,
+   "why": "the cdd_overlay schema has no node type for it"
+  },
+  {
+   "kind": "file no node type covers",
+   "where": "story_typing_spec.py",
+   "lines": 164,
+   "why": "the cdd_overlay schema has no node type for it"
+  },
+  {
+   "kind": "file no node type covers",
+   "where": "tool_files.py",
+   "lines": 97,
+   "why": "the cdd_overlay schema has no node type for it"
+  }
+ ]
+}

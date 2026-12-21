@@ -419,11 +419,11 @@ with description("a Background") as self:
                 ("scenario.rename", ONE_BOOK, {"name": "Put one book in"}),
             ]
             shop = Shop(_with_backgrounds())
-            shop.call("fidelity-session-output.choose_format", session=SESSION, practice="stories", fidelity="acceptance_tests", format="typescript", is_chosen=False)
+            shop.call("fidelity.choose_format", session=SESSION, practice="stories", fidelity="acceptance_tests", format="typescript", is_chosen=False)
             for tool, path, arguments in edits:
                 shop.call(tool, file=SCENARIOS, read_path=path, **arguments)
             self.left = shop.text(TYPESCRIPT)
-            shop.call("fidelity-session-output.choose_format", session=SESSION, practice="stories", fidelity="acceptance_tests", format="typescript", is_chosen=True)
+            shop.call("fidelity.choose_format", session=SESSION, practice="stories", fidelity="acceptance_tests", format="typescript", is_chosen=True)
             shop.call("graph.synch")
             self.late, self.at_once = shop.text(TYPESCRIPT), GivensChanged(*edits).text[TYPESCRIPT]
 
