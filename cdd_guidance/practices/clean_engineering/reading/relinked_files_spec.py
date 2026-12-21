@@ -99,3 +99,40 @@ with description("the reads of a graph's code since a reader last weighed one (R
 
         with it("should still answer the refreshes since a read it keeps"):
             expect(self.reads[-1].since(self.reads[-3])).to(equal(self.reads[-2:]))
+
+
+def _forgotten_then_read():
+    """A cart and a till that calls its total, read whole; then the cart changed by a comment, forgotten as a graph opened
+    from its saved file forgets a changed file that holds no part of the hierarchy (``GraphBuild.forget``), and read
+    again as a node of it is opened: the read and the till's calls after it."""
+    from cdd_guidance.practices.clean_engineering.rules.rule_examples import practice_from_files
+
+    fixture = practice_from_files({
+        "shop/cart.py": "class Cart:\n    def total(self) -> int:\n        return 1\n",
+        "shop/till.py": "from shop.cart import Cart\n\n\nclass Till:\n    def ring(self, cart: Cart) -> int:\n        return cart.total()\n",
+    })
+    reading = fixture.practice.reading
+    cart = fixture.root / "shop/cart.py"
+    cart.write_text(cart.read_text(encoding="utf-8") + "\n# changed since saved\n", encoding="utf-8")
+    reading.graph.build.forget([cart])
+    reading.graph.reads.refresh([str(cart)], checks=False)
+    ring = next(node for node in reading.in_graph.nodes("Operation") if node.name == "ring")
+    called = [edge.child.name for edge in reading.graph.edges.from_parent("invokes", ring)]
+    return reading.relinked_files, called
+
+
+# Card bdf717056bba: a graph opened from its saved file forgets a changed file and reads it when a node of it is opened;
+# read with no names forgotten, every class and function it declares counted as new, and each of the 63 files importing
+# harness/graph/graph_manifest.py was linked again whole, 10,118 members, 11 s for a comment appended to it.
+with description("a file forgotten as changed since saved, read again when a node of it is opened"):
+    with before.all:
+        self.relinked, self.called = _forgotten_then_read()
+
+    with it("should count no name as declared a different number of times"):
+        expect(self.relinked.changed_names).to(equal(set()))
+
+    with it("should link again only the file it read"):
+        expect(self.relinked.files).to(equal({"shop/cart.py"}))
+
+    with it("should keep the calls into it of a file that imports it"):
+        expect(self.called).to(equal(["total"]))

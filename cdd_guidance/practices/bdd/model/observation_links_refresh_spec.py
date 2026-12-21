@@ -115,6 +115,32 @@ with description("the specs a refresh of one code file links"):
             expect(_invoked_by(self.graph)).to(equal(self.whole_invoked_by))
 
 
+# Card bdf717056bba: a refresh that changed no name asked the text of every spec the graph held, to find those naming a
+# changed name: 1,561 texts and most of a second of a refresh of graph_manifest.py.
+with description("the specs a refresh of one spec that changes no name asks the text of"):
+    with before.all:
+        from unittest.mock import patch
+
+        from cdd_guidance.practices.clean_engineering.reading.code_file import MemberAnswers
+
+        fixture = RuleFixture(Bdd, _FILES, beside=(CleanEngineering,))
+        graph = fixture.practice.reading.graph
+        shelf_spec = fixture.root / "src/shop/shelf_spec.py"
+        shelf_spec.write_text(_SHELF_SPEC + "\n# a comment\n", encoding="utf-8")
+        self.asked: list[str] = []
+        asked, original = self.asked, MemberAnswers.text_of
+
+        def counting(answers, relative):
+            asked.append(relative)
+            return original(answers, relative)
+
+        with patch.object(MemberAnswers, "text_of", counting):
+            graph.refresh([str(shelf_spec)])
+
+    with it("should ask the text of no other spec"):
+        expect(sorted({file for file in self.asked if file.endswith("_spec.py") and file != "src/shop/shelf_spec.py"})).to(equal([]))
+
+
 with description("the specs a refresh of test support links"):
     with before.all:
         self.fixture = RuleFixture(Bdd, _FILES, beside=(CleanEngineering,))

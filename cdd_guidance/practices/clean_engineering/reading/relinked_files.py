@@ -72,24 +72,6 @@ RELINKING_EDGE_KINDS = frozenset({_INVOKES, *_LINEAGE_EDGES})
 ANSWER_NOT_KNOWN = "not known"
 
 
-def _files_naming(reading: "GraphReading", declared: "ChangedDeclarations", files: "set[str]") -> set[str]:
-    """Those of files, each named from the source root, whose code may mean another class or module function than before
-    by a name the read declares a different number of times (``ChangedDeclarations.are_named_in``). Only the files whose
-    code uses one of those names, as the practice keeps the names each file uses (*NamesInText*), have their text asked:
-    asking every code file the graph held read 5,346 texts, 2.2 s of a refresh adding a file of one function to this
-    repository's graph (card bdf717056bba)."""
-    root = Path(reading.in_graph.source_root)
-    by_path = {root / file: file for file in files}
-    names_in_text, text_of = reading.names_in_text, reading.code_index.answers.text_of
-    # A file searched for no name yet is searched in the text the code index holds, as a refresh asked it before.
-    for path, file in by_path.items():
-        if not names_in_text.is_kept(path):
-            names_in_text.search_held(path, text_of(file))
-    asked = declared.names_found_by_word
-    using = names_in_text.files_using(*asked, *(f"{IMPORTED}{name}" for name in asked), f"{IMPORTED}*")
-    return {file for file in (by_path[path] for path in using if path in by_path) if declared.are_named_in(file, text_of(file))}
-
-
 def own_fact(node: "Node", key: str) -> object:
     """The fact key node records itself, none when it records none: a fact read here is never one of the node above."""
     return node.get_fact(key) if node.has_fact(key) else None
@@ -151,7 +133,7 @@ class RelinkedFiles:
         declared = self.declarations = ChangedDeclarations(reading, read_now)
         self.changed_names = declared.changed_names
         held = in_graph.files_read(*_LINKED_TYPES) - {"", None}
-        naming = _files_naming(reading, declared, held - files) if declared.names_found_by_word else set()
+        naming = declared.files_naming(held - files)
         looking_up = (declared.files_looking_up() | declared.files_calling_retyped()) & held
         past_read = [node for node in added if node.source.file and node.source.file not in files]
         self._added_past_read = {id(node) for node in past_read}
@@ -314,6 +296,27 @@ class ChangedDeclarations:
         gone = Counter(name for kind, name, _owner in before if kind == _CLASS_TYPE)
         held = {name: len(self._index.classes_named(name)) for name in added.keys() | gone.keys()}
         return {name for name, count in held.items() if count and (earlier := count - added[name] + gone[name]) > 0 and (count == 1) != (earlier == 1)}
+
+    def files_naming(self, files: "set[str]") -> set[str]:
+        """Those of files, each named from the source root, whose code may mean another class or module function than
+        before by a name the read declares a different number of times (``are_named_in``); none when it declares no such
+        name. Only the files whose code uses one of those names, as the practice keeps the names each file uses
+        (*NamesInText*), have their text asked: asking every code file the graph held read 5,346 texts, 2.2 s of a
+        refresh adding a file of one function to this repository's graph, and asking every spec 1,561 texts of a
+        refresh that changed no name (card bdf717056bba)."""
+        if not self.names_found_by_word:
+            return set()
+        reading = self._reading
+        root = Path(reading.in_graph.source_root)
+        by_path = {root / file: file for file in files}
+        names_in_text, text_of = reading.names_in_text, reading.code_index.answers.text_of
+        # A file searched for no name yet is searched in the text the code index holds, as a refresh asked it before.
+        for path, file in by_path.items():
+            if not names_in_text.is_kept(path):
+                names_in_text.search_held(path, text_of(file))
+        asked = self.names_found_by_word
+        using = names_in_text.files_using(*asked, *(f"{IMPORTED}{name}" for name in asked), f"{IMPORTED}*")
+        return {file for file in (by_path[path] for path in using if path in by_path) if self.are_named_in(file, text_of(file))}
 
     def are_named_in(self, file: str, text: str) -> bool:
         """Whether the code of file, text, may mean another class or module function by a name it writes than before the

@@ -36,8 +36,7 @@ class RelinkedSpecs:
         support = self._support_reached(bdd, clean)
         declared = relinked.declarations
         apart = [node for node in support if node.source.file not in specs]
-        text_of = clean.code_index.answers.text_of
-        named = {file for file in specs - read if declared is not None and declared.are_named_in(file, text_of(file))}
+        named = declared.files_naming(specs - read) if declared is not None else set()
         self._files = (
             read | (in_graph.loading.unlinked_files & specs) | ({node.source.file for node in support} & specs) | named
             | self._reaching_other_code(bdd, relinked) | self._naming(clean, apart, specs - read) | self._looking_up(bdd, clean, apart)
@@ -98,6 +97,8 @@ class RelinkedSpecs:
         f872a04f3ef5)."""
         is_support = bdd.test_code.is_test_code
         members = [node for node in clean.calls_changed or [] if is_support(node.source.file)]
+        if not members:
+            return []
         callers: dict[int, list[Node]] = {}
         for edge in clean.in_graph.edge_index.of("invokes"):
             if edge.parent.source.file and is_support(edge.parent.source.file):
