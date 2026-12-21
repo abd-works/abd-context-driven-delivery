@@ -613,6 +613,35 @@ with description("a session's graph"):
         with it("should leave a session working in a folder of its own saving in its own folder"):
             expect(self.session.session_graph.saved_file).to(equal(Path(self.session.work_folder) / "graph.json"))
 
+    # Card bdf717056bba: a restore that found a class gone from a file changed since saved, as a merge that deletes
+    # space/kanban/overlay_choice.py leaves it, made the removal as a hand edit, which loads the class through the
+    # session's graph; asked by the thread making that graph, it waited for the turn that thread held, for ever.
+    with context("asked for again by the thread making it, as a hand edit a restore finds loads its node through the session"):
+        with before.all:
+            _session_of_its_own(self)
+            root = self.session.checkout.root
+            sessions = Sessions(root)
+            sessions.switch("desk", root, create=True)
+            desk = sessions.current()
+            opened, asked = GraphReads.open_names, []
+
+            def open_names(reads, *arguments, **keywords):
+                asked.append(desk.session_graph.graph)
+                return opened(reads, *arguments, **keywords)
+
+            made = []
+            with patch.object(GraphReads, "open_names", open_names):
+                making = threading.Thread(target=lambda: made.append(desk.session_graph.graph), daemon=True)
+                making.start()
+                making.join(10)
+            self.made, self.asked = made, asked
+
+        with after.all:
+            self.home.close()
+
+        with it("should be given the graph it is making"):
+            expect((len(self.made), self.asked == self.made)).to(equal((1, True)))
+
     # Card 9b39e3b56078: the live server threw the saved graph away after each restart ("the saved graph applied
     # cdd_architecture, not cdd_architecture, cdd_tool, ..."), since the checkout's one graph took the overlays of the
     # sessions loaded at that moment, fewer just after a restart, and read the whole working copy for about 54 s.

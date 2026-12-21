@@ -119,6 +119,28 @@ with description("a test file TDD checks in the graph") as self:
         with it("should not search the spec kept again"):
             expect(self.searched).to(equal([]))
 
+    # Card bdf717056bba, B: each refresh recorded again the tier, resources and stand-ins of every spec and story the graph
+    # holds, 1,579 of them on this repository, whatever file changed; a node is recorded when the refresh read it or one
+    # of its test files again.
+    with context("that is a BDD spec kept by a refresh of another spec, recorded by the TDD overlay"):
+        with before.all:
+            from unittest.mock import patch
+
+            from cdd_guidance.practices.tdd.graph_overlay import TddOverlay
+
+            fixture = RuleFixture(Bdd, {"widget_spec.py": _SPEC_OPENING_WITH_A_DEEPER_EXAMPLE.strip() + "\n", "gadget_spec.py": "with description(\"a gadget\"):\n    with it(\"should hum\"):\n        pass\n"})
+            (fixture.root / "gadget_spec.py").write_text("import subprocess\n\nwith description(\"a gadget\"):\n    with it(\"should hum\"):\n        pass\n", encoding="utf-8")
+            record, self.recorded = TddOverlay._record, []
+            with patch.object(TddOverlay, "_record", lambda overlay, node, files, texts: (self.recorded.extend(files), record(overlay, node, files, texts))[1]):
+                fixture.practice.reading.graph.refresh([str(fixture.root / "gadget_spec.py")])
+            self.widget = next(spec for spec in fixture.practice.reading.in_graph.nodes("Spec") if spec.source.file == "widget_spec.py")
+
+        with it("should record only the spec the refresh read again"):
+            expect(self.recorded).to(equal(["gadget_spec.py"]))
+
+        with it("should keep the tier it recorded before on the spec kept"):
+            expect(self.widget.get_fact("tier")).to(equal("unit"))
+
     # Card 055a899e26f5: what a test file imports and stubs is kept by its text, so a spec whose text changed is searched
     # again and holds what it imports and stubs now.
     with context("that is a BDD unit spec whose text changes, then is refreshed"):

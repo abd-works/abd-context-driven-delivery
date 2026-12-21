@@ -54,6 +54,10 @@ class CheckoutGraph(WriteFailuresTold):
         # (``_making``), so a call asking only whether it is made never waits out a restore.
         self._lock = threading.RLock()
         self._making = WaitedTurn()
+        # The graph this thread is making, given to it when what the making does asks for the graph again, as a hand edit
+        # a restore finds loads its node through the session: waiting for the turn it held, it waited for ever (card
+        # bdf717056bba).
+        self._being_made = threading.local()
         # How many times the graph was forgotten, so a graph made on practices forgotten meanwhile is not kept.
         self._forgotten = 0
         # When any session last asked for the graph, so one nobody asks for is let go (``let_go_when_idle``).
@@ -75,6 +79,9 @@ class CheckoutGraph(WriteFailuresTold):
         graph = self._graph
         if graph is not None and self._is_of_its_practices:
             return graph
+        being_made = getattr(self._being_made, "graph", None)
+        if being_made is not None:
+            return being_made
         if graph is not None:
             self.forget()
         with self._making:
@@ -156,7 +163,11 @@ class CheckoutGraph(WriteFailuresTold):
         # Laid before the graph opens, so it opens with them: laid after, they let go of the manifest of the files the
         # graph read by names (card a4f1ebb9cc14).
         graph.overlays = self._overlays_chosen
-        self._dropped = graph.reads.open_names(main.work_root)
+        self._being_made.graph = graph
+        try:
+            self._dropped = graph.reads.open_names(main.work_root)
+        finally:
+            self._being_made.graph = None
         graph.render_stamps.opened_on(DrawingsInGit(main.work_root))
         graph.render_stamps.places.opened_on(main.checkout.root, main.repo.main_clone.root, Path(SESSIONS_FOLDER) / MAIN_SESSION_NAME)
         return graph

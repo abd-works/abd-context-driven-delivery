@@ -104,15 +104,18 @@ class TddOverlay(GraphOverlay):
             return
         root = Path(graph.folder)
         texts = TestFileTexts(KeptCodeFiles.of(graph), root)
+        named = self._named_files(graph)
+        holds_tests = False
         for practice_class, node_type in self.TEST_FILE_NODES:
             practice = graph.practices.loaded(practice_class)
             if practice is None or practice.reading.in_graph is None:
                 continue
             for node in practice.reading.in_graph.nodes(node_type):
                 files = self._test_files_of(node)
-                if files:
+                holds_tests = holds_tests or bool(files)
+                if files and self._is_to_record(node, files, named):
                     self._record(node, files, texts)
-        if texts:
+        if holds_tests:
             HeavyExamples(graph).record()
         clean = graph.practices.loaded(CleanEngineering)
         if clean is None or clean.reading.in_graph is None:
@@ -121,10 +124,19 @@ class TddOverlay(GraphOverlay):
         if not texts:
             return
         change = self._code_unchanged(graph, clean)
-        if change is not None and self._test_file_calls.kept_through(clean.reading, texts.read) and self._reaches_as_before(graph, clean, change):
+        if change is not None and self._test_file_calls.kept_through(clean.reading, texts.read, self._named_files(graph)) and self._reaches_as_before(graph, clean, change):
             _CODE_UNDER_TEST_READS.carry(change.pairs)
             return
         CodeUnderTest(graph, clean, texts.read, self._test_file_calls).record()
+
+    def _named_files(self, graph: Graph) -> set[str] | None:
+        """Each file the read under way names, from the graph's folder; none on a read of the whole working copy, which
+        names none."""
+        named = graph.scope.named
+        if named is None:
+            return None
+        root = Path(graph.folder)
+        return {path.relative_to(root).as_posix() for path in named if path.is_relative_to(root)}
 
     def _code_unchanged(self, graph: Graph, clean: CleanEngineering) -> ChangeSoFar | None:
         """What the refresh under way changed in Clean Engineering, when it changed nothing the code under test reads
@@ -214,6 +226,13 @@ class TddOverlay(GraphOverlay):
         if is_code_file(own or ""):
             return [own]
         return list(dict.fromkeys(file for file, _line in node.get_fact(HEADED_IN_FACT, None) or [] if is_code_file(file)))
+
+    def _is_to_record(self, node: Node, files: list[str], named: set[str] | None) -> bool:
+        """Whether node's tier, resources and stand-ins are recorded by this read: on a read of the whole working copy
+        (named none), and else when the read made node, which holds no tier yet, or named one of its test files, whose
+        text may have changed. A node kept keeps what was recorded of it: recording every spec and story again took
+        each refresh through 1,579 of them on this repository, whatever file changed (card bdf717056bba)."""
+        return named is None or node.get_fact("tier") is None or not named.isdisjoint(files)
 
     def _record(self, node: Node, files: list[str], texts: TestFileTexts) -> None:
         """The tier node's first file is in, and what the unit tests among files show: the real resources each imports,
@@ -506,6 +525,9 @@ class TestFileCalls:
         self._relinked: object | None = None
         # Each test file's walk, by the file's path.
         self._calls: dict[str, WalkedTestFile] = {}
+        # Each test file weighed beside those walks whose words named none of the graph's classes and module functions,
+        # so it was not walked (``kept_through``).
+        self._naming_none: set[str] = set()
 
     def called(self, clean_reading, texts: dict[str, str]) -> list[Node]:
         """The members the code of each test file in texts calls, by its path, walked again only when it may call others
@@ -517,11 +539,13 @@ class TestFileCalls:
         named = self._names_held(clean_reading)
         operations = OperationLines(clean_reading)
         walked: dict[str, WalkedTestFile] = {}
+        naming_none: set[str] = set()
         for file, text in texts.items():
             if not is_code_file(file):
                 continue
             kept = self._calls.get(file)
             if kept is None and _KEPT_WORDS(text).isdisjoint(named):
+                naming_none.add(file)
                 continue
             if kept is not None:
                 kept = kept.found_again(in_graph, held)
@@ -530,7 +554,7 @@ class TestFileCalls:
                 members = list(dict.fromkeys(reach.members))
                 kept = WalkedTestFile.from_walk(text, members, reach.looked_up_unreached(members))
             walked[file] = kept
-        self._calls = walked
+        self._calls, self._naming_none = walked, naming_none
         self._kept_with_graph(in_graph)
         return [member for walk in walked.values() for member in walk.members]
 
@@ -538,23 +562,34 @@ class TestFileCalls:
         """Whether the walks kept are of graph's Clean Engineering nodes."""
         return getattr(self._in_graph, "graph", None) is graph
 
-    def kept_through(self, clean_reading, texts: dict[str, str]) -> bool:
+    def kept_through(self, clean_reading, texts: dict[str, str], named_files: set[str] | None) -> bool:
         """Whether every test file in texts calls what it called when last walked, through a refresh that read nodes
         again in place of those of the same identity: each member a file called moves to the node read again in its place
         (``WalkedTestFile.found_again``, as in ``called``), and no file need be walked again (``_may_call_others``). A
-        file not walked before, or one that may call others now, answers no; ``called`` walks it."""
+        file not walked before, or one that may call others now, answers no; ``called`` walks it. It is asked only of a
+        refresh that changed no name (``TddOverlay._code_unchanged``), so a file weighed beside the walks kept that named
+        none of the graph's classes and module functions names none still unless the refresh read it again: it is
+        weighed by its words again only when it is among named_files, those the refresh names (none on a whole read),
+        and the names held are worked out only for the files weighed. Working them out on every refresh, to weigh every test file that names no class,
+        took 0.27 s of the overlay's 0.43 s on this repository (card bdf717056bba)."""
         relinked = self._reads_since(clean_reading)
         in_graph = clean_reading.in_graph
         held = {id(member) for kind in _CALLED_TYPES for member in in_graph.nodes(kind)}
         self._calls = {file: walk.found_again(in_graph, held) for file, walk in self._calls.items()}
-        named = self._names_held(clean_reading)
+        named: set[str] | None = None
         for file, text in texts.items():
             if not is_code_file(file):
                 continue
             kept = self._calls.get(file)
-            if kept is None and _KEPT_WORDS(text).isdisjoint(named):
-                continue
-            if kept is None or self._may_call_others(file, text, kept, relinked, held):
+            if kept is None:
+                if named_files is not None and file not in named_files and file in self._naming_none:
+                    continue
+                named = self._names_held(clean_reading) if named is None else named
+                if _KEPT_WORDS(text).isdisjoint(named):
+                    self._naming_none.add(file)
+                    continue
+                return False
+            if self._may_call_others(file, text, kept, relinked, held):
                 return False
         self._seen(clean_reading)
         return True
@@ -568,6 +603,8 @@ class TestFileCalls:
         relinked = clean_reading.relinked_files
         fresh = clean_reading.in_graph is not self._in_graph
         reads = [] if relinked is None else relinked.since(None if fresh else self._relinked)
+        if fresh or reads is None:
+            self._naming_none = set()
         if fresh:
             self._in_graph = clean_reading.in_graph
             self._calls = {} if reads is None else self._taken_back(clean_reading.in_graph)

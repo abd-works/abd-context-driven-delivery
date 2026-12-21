@@ -154,6 +154,10 @@ class SessionGraph(WriteFailuresTold):
         # takes seconds, and made under the practices' lock it held every call asking for the session's practices, as
         # board.overview does for each ticket's column, for the whole restore, read as running Python (#214).
         self._making = WaitedTurn()
+        # The graph this thread is making, given to it when what the making does asks for the graph again, as a hand edit
+        # a restore finds loads its node through the session: waiting for the turn it held, it waited for ever (card
+        # bdf717056bba).
+        self._being_made = threading.local()
         # How many times the graph was forgotten (``forget``), so a graph made on the old root while it was is not kept.
         self._forgotten = 0
         # When the graph was last asked for, so one nobody asks for is let go (``let_go_when_idle``).
@@ -221,7 +225,7 @@ class SessionGraph(WriteFailuresTold):
         if checkout_graph is not None:
             return checkout_graph.asked_by(self._session)
         self._asked_at = time.monotonic()
-        graph = self._graph
+        graph = self._graph if self._graph is not None else getattr(self._being_made, "graph", None)
         if graph is not None:
             return graph
         with self._making:
@@ -306,7 +310,11 @@ class SessionGraph(WriteFailuresTold):
         # graph read by names, and a graph opened by names with no manifest takes every file for read, so no filter read
         # one and graph.return_nodes answered [] for every class (card a4f1ebb9cc14).
         graph.overlays = session.overlays
-        graph.reads.open_names(session.work_root)
+        self._being_made.graph = graph
+        try:
+            graph.reads.open_names(session.work_root)
+        finally:
+            self._being_made.graph = None
         graph.render_stamps.opened_on(DrawingsInGit(session.work_root))
         graph.render_stamps.places.opened_on(session.checkout.root, session.repo.main_clone.root, Path(SESSIONS_FOLDER) / MAIN_SESSION_NAME)
         return graph

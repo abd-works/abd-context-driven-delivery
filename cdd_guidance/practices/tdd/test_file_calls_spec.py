@@ -446,3 +446,35 @@ with description("the calls of test files kept across a refresh that changes the
         with it("should keep the member the test file calls among the nodes read again"):
             total = next(member for member in self.cart_called if member.name == "total")
             expect(self.cart_reading.in_graph.node(total.node_id)).to(be(total))
+
+
+# Card bdf717056bba, B: a refresh that only rewrote a body worked out the name of every class and module function the
+# graph holds, 0.27 s of the TDD overlay's 0.43 s on this repository, to weigh the test files no walk was kept for, though
+# no name came or went and none of those files was read again. Only a test file the refresh named is weighed by its words.
+_NOTE_SPEC = "print('no class named')\n"
+
+with description("the calls of test files kept through a refresh that rewrites the body of a member they call, beside a test file naming no class") as self:
+    with before.all:
+        self.fixture = practice_from_files({"shop/cart.py": _CART_WITH_COUNT, "tests/cart_spec.py": _CART_SPEC, "tests/note_spec.py": _NOTE_SPEC})
+        self.reading = self.fixture.practice.reading
+        self.calls = TestFileCalls()
+        self.calls.called(self.reading, {"tests/cart_spec.py": _CART_SPEC, "tests/note_spec.py": _NOTE_SPEC})
+        cart = self.fixture.root / "shop/cart.py"
+        cart.write_text(_CART_TOTAL_CHANGED, encoding="utf-8")
+        self.reading.graph.refresh([str(cart)])
+
+    def kept_through(self, tests: dict[str, str], named: set[str]) -> tuple[bool, int]:
+        asked: list[int] = []
+        names_held = TestFileCalls._names_held
+        with patch.object(TestFileCalls, "_names_held", lambda calls, clean: (asked.append(1), names_held(calls, clean))[1]):
+            kept = self.calls.kept_through(self.reading, tests, named)
+        return kept, len(asked)
+
+    with context("that named only the code file"):
+        with it("should keep every walk without working out the names the graph holds"):
+            expect(self.kept_through({"tests/cart_spec.py": _CART_SPEC, "tests/note_spec.py": _NOTE_SPEC}, {"shop/cart.py"})).to(equal((True, 0)))
+
+    with context("that named the test file, which now names the class"):
+        with it("should walk it"):
+            named = {"tests/note_spec.py": "from shop.cart import Cart\n\nCart().total()\n"}
+            expect(self.kept_through({"tests/cart_spec.py": _CART_SPEC, **named}, {"tests/note_spec.py"})[0]).to(be(False))
