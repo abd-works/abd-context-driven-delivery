@@ -27795,3 +27795,66 @@ Traceback (most recent call last):
   File "C:\Users\jeffa\.cdd\dev\runtime-1a20c9a77e07\space\session\fix_sending.py", line 181, in chosen_chat
     raise ChatNotChosenRefused(self._chosen)
 space.session.fix_sending.ChatNotChosenRefused: Pick the chat to send to in the chat list first.
+2026-12-21T23:20:10Z repo.push_to_main RepoConnectError: Cannot connect git: git push -u origin graph-fixes failed in C:\dev\abd-cdd-graph-fixes: remote: error: Trace: 78d7712250928e1b305180fdbee95fe1381a2c5ebe23fae3c0dc8e1f39ad597f        
+remote: error: See https://gh.io/lfs for more information.        
+remote: error: File .sessions/main/graph.json.overwritten-by-fix-robot-20261220 is 342.44 MB; this exceeds GitHub's file size limit of 100.00 MB        
+remote: error: GH001: Large files detected. You may want to try Git Large File Storage - https://git-lfs.github.com.        
+remote: pre-receive hook declined
+To https://github.com/abd-works/abd-context-driven-delivery
+ ! [remote rejected]     graph-fixes -> graph-fixes (pre-receive hook declined)
+error: failed to push some refs to 'https://github.com/abd-works/abd-context-driven-delivery'.
+Traceback (most recent call last):
+  File "C:\Users\jeffa\.cdd\dev\runtime-1a20c9a77e07\space\repo\origin.py", line 30, in push_upstream
+    git.run("push", "-u", "origin", branch)
+    ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\dev\runtime-1a20c9a77e07\harness\git\git.py", line 38, in run
+    return self._output(args, env, timeout).strip()
+           ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\dev\runtime-1a20c9a77e07\harness\git\git.py", line 78, in _output
+    raise RepoConnectError(f"Cannot connect git: {command} failed in {self.folder}: {(stderr or stdout or '').strip()}.")
+harness.git.git.RepoConnectError: Cannot connect git: git push -u origin graph-fixes failed in C:\dev\abd-cdd-graph-fixes: remote: error: Trace: bd1a8afd2dee0756b2fcf27aa48b9ca59d7c861dc205e340e6d2a10affc2a79f        
+remote: error: See https://gh.io/lfs for more information.        
+remote: error: File .sessions/main/graph.json.overwritten-by-fix-robot-20261220 is 342.44 MB; this exceeds GitHub's file size limit of 100.00 MB        
+remote: error: GH001: Large files detected. You may want to try Git Large File Storage - https://git-lfs.github.com.        
+remote: pre-receive hook declined
+To https://github.com/abd-works/abd-context-driven-delivery
+ ! [remote rejected]     graph-fixes -> graph-fixes (pre-receive hook declined)
+error: failed to push some refs to 'https://github.com/abd-works/abd-context-driven-delivery'.
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "C:\Users\jeffa\.cdd\dev\runtime-1a20c9a77e07\harness\mcp\mcp_server.py", line 1063, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\dev\runtime-1a20c9a77e07\harness\mcp\mcp_server.py", line 632, in answer
+    return published.answer(call)
+           ~~~~~~~~~~~~~~~~^^^^^^
+  File "C:\Users\jeffa\.cdd\dev\runtime-1a20c9a77e07\harness\agent_tools\agent_tools.py", line 1114, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\dev\runtime-1a20c9a77e07\harness\agent_tools\agent_tools.py", line 931, in on_subject
+    return self._operation(found, **arguments, **({SERVED_CALL: call} if self._takes_call else {}))
+           ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\dev\runtime-1a20c9a77e07\space\repo\repo.py", line 314, in push_to_main
+    return self.publishing.take_work_to_main(push=True)
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\dev\runtime-1a20c9a77e07\space\repo\repo.py", line 474, in take_work_to_main
+    repo.origin.push_upstream()
+    ~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "C:\Users\jeffa\.cdd\dev\runtime-1a20c9a77e07\space\repo\origin.py", line 33, in push_upstream
+    git.run("push", "-u", "origin", branch)
+    ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\dev\runtime-1a20c9a77e07\harness\git\git.py", line 38, in run
+    return self._output(args, env, timeout).strip()
+           ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\dev\runtime-1a20c9a77e07\harness\git\git.py", line 78, in _output
+    raise RepoConnectError(f"Cannot connect git: {command} failed in {self.folder}: {(stderr or stdout or '').strip()}.")
+harness.git.git.RepoConnectError: Cannot connect git: git push -u origin graph-fixes failed in C:\dev\abd-cdd-graph-fixes: remote: error: Trace: 78d7712250928e1b305180fdbee95fe1381a2c5ebe23fae3c0dc8e1f39ad597f        
+remote: error: See https://gh.io/lfs for more information.        
+remote: error: File .sessions/main/graph.json.overwritten-by-fix-robot-20261220 is 342.44 MB; this exceeds GitHub's file size limit of 100.00 MB        
+remote: error: GH001: Large files detected. You may want to try Git Large File Storage - https://git-lfs.github.com.        
+remote: pre-receive hook declined
+To https://github.com/abd-works/abd-context-driven-delivery
+ ! [remote rejected]     graph-fixes -> graph-fixes (pre-receive hook declined)
+error: failed to push some refs to 'https://github.com/abd-works/abd-context-driven-delivery'.
