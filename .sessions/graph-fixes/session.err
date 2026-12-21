@@ -28039,3 +28039,54 @@ Traceback (most recent call last):
   File "C:\Users\jeffa\.cdd\dev\runtime-75421859b958\space\session\fix_sending.py", line 181, in chosen_chat
     raise ChatNotChosenRefused(self._chosen)
 space.session.fix_sending.ChatNotChosenRefused: Pick the chat to send to in the chat list first.
+2026-12-21T23:24:22Z repo.push_to_main MergeRefusedError: graph-fixes does not merge into main; the merge was undone and nothing changed. Merge main into graph-fixes where graph-fixes is checked out, settle what they disagree on there, and try again. git said: Cannot connect git: git merge graph-fixes -m merge graph-fixes into main failed in C:\dev\abd-context-driven-delivery: Auto-merging harness/chat/.context/module-context.md
+CONFLICT (content): Merge conflict in harness/chat/.context/module-context.md
+Auto-merging tools/.context/module-context.md
+Automatic merge failed; fix conflicts and then commit the result..
+Traceback (most recent call last):
+  File "C:\Users\jeffa\.cdd\dev\runtime-75421859b958\space\repo\origin.py", line 96, in merge
+    repo.git.run("merge", ref, *(["-m", message] if message else ["--no-edit"]))
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\dev\runtime-75421859b958\harness\git\git.py", line 38, in run
+    return self._output(args, env, timeout).strip()
+           ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\dev\runtime-75421859b958\harness\git\git.py", line 78, in _output
+    raise RepoConnectError(f"Cannot connect git: {command} failed in {self.folder}: {(stderr or stdout or '').strip()}.")
+harness.git.git.RepoConnectError: Cannot connect git: git merge graph-fixes -m merge graph-fixes into main failed in C:\dev\abd-context-driven-delivery: Auto-merging harness/chat/.context/module-context.md
+CONFLICT (content): Merge conflict in harness/chat/.context/module-context.md
+Auto-merging tools/.context/module-context.md
+Automatic merge failed; fix conflicts and then commit the result..
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "C:\Users\jeffa\.cdd\dev\runtime-75421859b958\harness\mcp\mcp_server.py", line 1063, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\dev\runtime-75421859b958\harness\mcp\mcp_server.py", line 632, in answer
+    return published.answer(call)
+           ~~~~~~~~~~~~~~~~^^^^^^
+  File "C:\Users\jeffa\.cdd\dev\runtime-75421859b958\harness\agent_tools\agent_tools.py", line 1114, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\dev\runtime-75421859b958\harness\agent_tools\agent_tools.py", line 931, in on_subject
+    return self._operation(found, **arguments, **({SERVED_CALL: call} if self._takes_call else {}))
+           ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\dev\runtime-75421859b958\space\repo\repo.py", line 314, in push_to_main
+    return self.publishing.take_work_to_main(push=True)
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\dev\runtime-75421859b958\space\repo\repo.py", line 480, in take_work_to_main
+    branch.merge_into_default()
+    ~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "C:\Users\jeffa\.cdd\dev\runtime-75421859b958\space\repo\repo.py", line 629, in merge_into_default
+    repository.merges.merge_from(self, message=f"merge {self.name} into {default.name}")
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\dev\runtime-75421859b958\space\repo\origin.py", line 86, in merge_from
+    self.merge(other.name, message)
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\dev\runtime-75421859b958\space\repo\origin.py", line 99, in merge
+    raise MergeRefusedError(ref, repo.current_branch.name, str(refused)) from refused
+space.repo.origin.MergeRefusedError: graph-fixes does not merge into main; the merge was undone and nothing changed. Merge main into graph-fixes where graph-fixes is checked out, settle what they disagree on there, and try again. git said: Cannot connect git: git merge graph-fixes -m merge graph-fixes into main failed in C:\dev\abd-context-driven-delivery: Auto-merging harness/chat/.context/module-context.md
+CONFLICT (content): Merge conflict in harness/chat/.context/module-context.md
+Auto-merging tools/.context/module-context.md
+Automatic merge failed; fix conflicts and then commit the result..

@@ -4916,3 +4916,7 @@ n_session
 2026-12-21T23:23:52Z tool queue.show_segment 49d062d3-07fc-49a1-925d-de7b4e5a55f8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\49d062d3-07fc-49a1-925d-de7b4e5a55f8.jsonl
 2026-12-21T23:23:52Z tool queue.show_segment 49d062d3-07fc-49a1-925d-de7b4e5a55f8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\49d062d3-07fc-49a1-925d-de7b4e5a55f8.jsonl
 2026-12-21T23:24:02Z tool repo.push_to_main 49d062d3-07fc-49a1-925d-de7b4e5a55f8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\49d062d3-07fc-49a1-925d-de7b4e5a55f8.jsonl
+2026-12-21T23:24:13Z tool failure-fix.of 49d062d3-07fc-49a1-925d-de7b4e5a55f8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\49d062d3-07fc-49a1-925d-de7b4e5a55f8.jsonl
+2026-12-21T23:24:22Z error repo.push_to_main C:\dev\abd-cdd-graph-fixes\.sessions\graph-fixes\session.err 28042 49d062d3-07fc-49a1-925d-de7b4e5a55f8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\49d062d3-07fc-49a1-925d-de7b4e5a55f8.jsonl
+2026-12-21T23:24:44Z tool failure-fix.of 49d062d3-07fc-49a1-925d-de7b4e5a55f8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\49d062d3-07fc-49a1-925d-de7b4e5a55f8.jsonl
+2026-12-21T23:25:04Z tool repo.push_to_main 49d062d3-07fc-49a1-925d-de7b4e5a55f8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\49d062d3-07fc-49a1-925d-de7b4e5a55f8.jsonl
