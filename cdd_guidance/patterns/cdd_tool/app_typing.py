@@ -128,9 +128,9 @@ class AppTyping:
     def _functions_imported(self, references: list, members: dict[str, list[Node]]) -> list[Node]:
         """The function each of references imports: the one of its name the file the import names declares."""
         found = []
-        for reference in references:
+        for source, name in references:
             for extension in _SCRIPTS:
-                declared = [node for node in members.get(f"{reference.source}{extension}", []) if node.type == "Operation" and node.name == reference.name and self._is_function(node)]
+                declared = [node for node in members.get(f"{source}{extension}", []) if node.type == "Operation" and node.name == name and self._is_function(node)]
                 if declared:
                     found.extend(declared)
                     break

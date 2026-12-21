@@ -725,3 +725,21 @@ with description("the CDD tool overlay reading the pages of the apps of panel/ap
     with it("should find no fault of the schema in a page that draws no generated view"):
         gaps = [finding.message for finding in ConformsToSchema().check_practice(RuleCheckContext(self.pages.practice)) if "CddAppPage" in finding.message]
         expect(gaps).to(equal([]))
+
+    with context("with each file's imports kept as a saved graph restores them, as lists"):
+        with before.all:
+            self.restored = RuleFixture(CleanEngineering, _PAGES)
+            graph = self.restored.practice.reading.graph
+            held = self.restored.practice.reading.in_graph
+            for folder in (*held.nodes("Package"), *held.nodes("Module")):
+                if folder.has_fact("imported_classes_by_file"):
+                    kept = folder.get_fact("imported_classes_by_file")
+                    folder.set_fact("imported_classes_by_file", {file: [list(reference) for reference in references] for file, references in kept.items()})
+            graph.applied_patterns.apply(["cdd_tool"])
+            graph.applied_patterns.graph_overlays[0].read(graph)
+
+        with after.all:
+            self.restored = None
+
+        with it("should type the same pages"):
+            expect(sorted(page.name for page in _typed(self.restored, "CddAppPage"))).to(equal(["ShelfPane", "ShopPage"]))
