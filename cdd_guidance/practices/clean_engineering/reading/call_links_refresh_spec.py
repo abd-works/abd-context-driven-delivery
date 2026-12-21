@@ -10,7 +10,7 @@ from expects import be_true, contain, equal, expect
 from mamba import after, before, context, description, it
 
 from cdd_guidance.practices.clean_engineering.reading import call_links
-from cdd_guidance.practices.clean_engineering.reading.code_file import CodeFile
+from cdd_guidance.practices.clean_engineering.reading.code_file import CodeFile, MemberAnswers
 from cdd_guidance.practices.clean_engineering.reading.receiver_causes import UNRESOLVED_CALLS_FACTS
 from cdd_guidance.practices.clean_engineering.rules.rule_examples import practice_from_files
 from harness.graph.graph import Graph
@@ -645,3 +645,39 @@ with description("the calls on an object of a class no file read so far declares
 
     with it("should be those a fresh build of the files joins"):
         expect(_invokes(self.fixture.practice)).to(equal(_invokes(self.fresh.practice)))
+
+
+# Seed: a till that calls a module function of a file not written yet, and shelves that never name it.
+_PRICING_CALLED = {
+    "shop/till.py": "from shop.pricing import price\n\n\nclass Till:\n    def charge(self) -> int:\n        return price()\n",
+    **_UNRELATED,
+}
+_PRICING = "def price() -> int:\n    return 1\n"
+_PRICING_WITH_REBATE = f"{_PRICING}\n\ndef rebate() -> int:\n    return 2\n"
+
+# The first refresh of a process searches each code file the graph holds for the names it uses, in the text the code
+# index holds; a later one asks the text of only the files using a name it changed.
+with description("the files a refresh adding a module function asks the text of, after a refresh before it"):
+    with before.all:
+        self.fixture = practice_from_files(_PRICING_CALLED)
+        pricing = self.fixture.root / "shop/pricing.py"
+        pricing.write_text(_PRICING, encoding="utf-8")
+        self.fixture.practice.reading.graph.refresh([str(pricing)])
+        pricing.write_text(_PRICING_WITH_REBATE, encoding="utf-8")
+        self.asked: list[str] = []
+        asked, original = self.asked, MemberAnswers.text_of
+
+        def counting(answers, relative):
+            asked.append(relative)
+            return original(answers, relative)
+
+        with patch.object(MemberAnswers, "text_of", counting):
+            self.fixture.practice.reading.graph.refresh([str(pricing)])
+        self.fresh = practice_from_files({**_PRICING_CALLED, "shop/pricing.py": _PRICING_WITH_REBATE})
+
+    with context("in a graph of files that never use its name"):
+        with it("should ask the text of none of them"):
+            expect([file for file in self.asked if file.startswith("shop/shelf_")]).to(equal([]))
+
+        with it("should link the calls as a fresh build of every file links them"):
+            expect(_invokes(self.fixture.practice)).to(equal(_invokes(self.fresh.practice)))

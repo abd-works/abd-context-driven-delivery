@@ -438,7 +438,8 @@ def _card_compared_after(field: str, text: str) -> tuple[list, list]:
     shop = ShopOnGraph()
     shop.edited(Module, "shop", SHOP_MODULE, "edit_field", {"field": field, "text": text})
     graph = shop.practice.reading.graph
-    graph.reads.refresh([str(shop.root / SHOP_MODULE)], checks=False)
+    # The drift of a card is read by the rules alone, so a refresh that runs none leaves it to the next one that does.
+    graph.reads.refresh([str(shop.root / SHOP_MODULE)])
     held, fresh = (
         next(node for node in practice.reading.in_graph.nodes("Module") if node.path == "shop").get_fact("card_drift")
         for practice in (graph.practices.named("clean_engineering"), shop.read())

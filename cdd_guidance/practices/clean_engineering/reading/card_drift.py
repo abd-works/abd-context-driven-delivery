@@ -40,6 +40,7 @@ class CardDrift:
         (CARD_DRIFT,),
         types=frozenset({"Module", "Package", "OoadClass", "Operation"}),
         facts=frozenset({"card_dependencies", "card_seam_terms", "described_by_model_document", "has_module_context", "imported_modules", "owner"}),
+        for_rules=True,
     )
 
     def __init__(self, in_graph: "PracticeNodes") -> None:
