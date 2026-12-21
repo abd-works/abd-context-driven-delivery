@@ -1637,7 +1637,9 @@ class GraphExplorer:
         self.reads.list_every_name()
         self.reads.open_files(UncheckedFiles(wanted).files_to_read()[:FILES_OPENED_AT_ONCE])
         self.reads.whole_check.look_again()
-        opened = self.practices.opened.values()
+        # Only the practices the filter names are walked: walking every practice's tree for a filter of one was most of
+        # a 7-11 s answer for harness/chat (card bdf717056bba).
+        opened = [practice for key, practice in self.practices.opened.items() if not wanted.practices or key in wanted.practices]
         unchecked = UncheckedFiles(wanted)
         roots = [(practice.reading.in_graph.root, unchecked.said(practice), "" if wanted.violations else unchecked.not_read(practice)) for practice in opened]
         return [*wanted.collect(root for root, *_said in roots), *(FilteredNode(root, [], [], unchecked=said, not_read=not_read) for root, said, not_read in roots if said or not_read)]

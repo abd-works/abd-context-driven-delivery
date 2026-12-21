@@ -350,11 +350,30 @@ class Filter:
 
     def collect(self, roots: Iterable[Node]) -> list[FilteredNode]:
         """Every node under roots, the roots included, that this filter matches, each once, with its ancestors' names
-        and the rules this filter shows."""
+        and the rules this filter shows. With paths named, the walk goes down only the way to the nodes read from a file
+        under them and through everything below those (*_FilterWalk.toward*): walking every node of every practice to
+        answer the 600 under harness/chat took 7-11 s (card bdf717056bba)."""
         walk = _FilterWalk(self)
         for root in roots:
-            walk.visit(root)
+            walk.visit(root, self._ways_to_listed(root) if self.paths else None)
         return walk.found
+
+    def _ways_to_listed(self, root: Node) -> tuple[set[int], set[int]] | None:
+        """The nodes of root's practice read from, or written in, a file under the chosen paths, and every node the tree
+        places one of them under, each by its id; none for a root of no practice, whose walk goes everywhere."""
+        if root.practice is None:
+            return None
+        in_graph = root.practice.reading.in_graph
+        source_root = in_graph.source_root
+        listed = in_graph.naming_lines_where(lambda file: self._file_listed(source_root, file))
+        ways: set[int] = set()
+        for node in listed:
+            above = node.parent
+            while above is not None and id(above) not in ways:
+                ways.add(id(above))
+                above = above.parent
+        return {id(node) for node in listed}, ways
+
 
     def _listed_or_below_listed(self, node: Node) -> bool:
         """True when node's file is listed, or a node above it was read from a listed file: a story listed by its story
@@ -393,7 +412,7 @@ class Filter:
         """Whether node was read from, or is written in, one of the files ``written_in`` names."""
         named = self._written_in_files
         source = node.source
-        if self._posix(source.file) in named or self._posix(self._named_from_folder(source)) in named:
+        if self._posix(source.file) in named or self._posix(self._named_from_folder(source.root, source.file)) in named:
             return True
         return self._other_place_passes(node, lambda file: self._posix(file) in named)
 
@@ -421,29 +440,33 @@ class Filter:
         return group
 
     def _source_listed(self, source: Source) -> bool:
-        key = (source.root, source.file)
+        return self._file_listed(source.root, source.file)
+
+    def _file_listed(self, root: str, file: str) -> bool:
+        """Whether file, a path from root, the folder a practice reads its source from, is listed."""
+        key = (root, file)
         listed = self._sources_listed.get(key)
         if listed is None:
-            listed = self._sources_listed[key] = self._under_paths(source.file) or self._under_paths(self._named_from_folder(source))
+            listed = self._sources_listed[key] = self._under_paths(file) or self._under_paths(self._named_from_folder(root, file))
         return listed
 
-    def _named_from_folder(self, source: Source) -> str | None:
-        """source's file named from the graph's folder, as a viewer listing the folder names it: a practice that reads from
+    def _named_from_folder(self, root: str, file: str) -> str | None:
+        """file, a path from root, named from the graph's folder, as a viewer listing the folder names it: a practice that reads from
         a folder of its own, such as Stories from the project's .context, names its files from there; a file above the
         folder is named with `..`, as Session names the paths it filters by."""
         folder = self.graph.folder
-        if not folder or not source.root or not source.file:
+        if not folder or not root or not file:
             return None
-        directory, _, name = posixpath.normpath(source.file.replace("\\", "/")).rpartition("/")
+        directory, _, name = posixpath.normpath(file.replace("\\", "/")).rpartition("/")
         if name in (".", ".."):
             directory, name = posixpath.join(directory, name), ""
-        key = (source.root, directory)
+        key = (root, directory)
         named = self._folders_named.get(key)
         if named is None:
-            named = self._folders_named[key] = self._from_folder(Path(source.root, directory), folder)
+            named = self._folders_named[key] = self._from_folder(Path(root, directory), folder)
         if named == "..":
             # The file may be the graph's folder itself, which only the whole path names as ".".
-            return self._from_folder(Path(source.root, source.file), folder)
+            return self._from_folder(Path(root, file), folder)
         return posixpath.normpath(f"{named}/{name}")
 
     def _from_folder(self, path: Path, folder: str) -> str:
@@ -514,10 +537,14 @@ class _FilterWalk:
         # The slugs of the rules whose text a node found before has sent, so each text is sent once.
         self._texts_sent: set[str] = set()
 
-    def visit(self, node: Node) -> None:
+    def visit(self, node: Node, toward: tuple[set[int], set[int]] | None = None) -> None:
         """Collect node, when the filter matches it, and then each node under it, depth first in the order the tree
-        holds them. The walk keeps its own stack: a chain of relationship edges, such as operations each invoking the
-        next, runs deeper in a whole repository's graph than Python's call stack would let a visit call itself."""
+        holds them. With toward, the ids of the nodes read from a listed file and of every node above one, the walk goes
+        only down the way to those and then through the nodes placed at home below them, since a node is kept only for
+        its own file or a node its tree places it under (``Filter._listed_or_below_listed``): through the relationship
+        groups below harness/chat's module it reached about 220,000 nodes to keep 600 (card bdf717056bba). The walk
+        keeps its own stack: a chain of relationship edges, such as operations each invoking the next, runs deeper in a
+        whole repository's graph than Python's call stack would let a visit call itself."""
         pending: list[Iterator[Node]] = [iter([node])]
         while pending:
             step = next(pending[-1], None)
@@ -528,13 +555,12 @@ class _FilterWalk:
                 continue
             self._seen.add(id(step))
             self._collect(step)
-            pending.append(iter(step.children))
-
+            pending.append(iter(step.children) if toward is None else _toward(step, toward))
     def _collect(self, node: Node) -> None:
         """Keep node, with the nodes above it, when the filter matches it."""
         wanted = self._wanted
         if wanted.matches(node):
-            rules = answered_rules(node).chosen(wanted.violations, list(wanted.rules))
+            rules = [rule for rule in answered_rules(node).chosen(wanted.violations, list(wanted.rules)) if _says_something(rule)]
             self.found.append(FilteredNode(node, _placed_above(node), rules, node.practice.reading.metrics_of(node), rule_texts=self._texts_first_sent(rules)))
 
     def _texts_first_sent(self, rules: list[GraphRule]) -> dict[str, str]:
@@ -542,6 +568,22 @@ class _FilterWalk:
         texts = {rule.slug: rule.body for rule in rules if rule.slug not in self._texts_sent}
         self._texts_sent.update(texts)
         return texts
+
+
+def _toward(node: Node, toward: tuple[set[int], set[int]]) -> Iterator[Node]:
+    """The children of node a walk toward the listed nodes goes into: those the tree places at home under node when node
+    is listed or lies below a listed node, else those on the way to one."""
+    listed, ways = toward
+    if id(node) in listed:
+        # A child of another practice is never asked where it is placed: that places its practice's whole tree.
+        listed.update(id(child) for child in node.children if child.practice is node.practice and child.parent is node)
+    return (child for child in node.children if id(child) in listed or id(child) in ways)
+
+
+def _says_something(rule: GraphRule) -> bool:
+    """Whether rule tells a node's answer anything: one no check has run here and that names no violation says nothing,
+    and every such rule of 1,089 nodes made 1.5 MB of a 3.3 MB answer (card bdf717056bba)."""
+    return rule.status != "unchecked" or bool(rule.violations)
 
 
 def _placed_above(node: Node) -> list[Node]:

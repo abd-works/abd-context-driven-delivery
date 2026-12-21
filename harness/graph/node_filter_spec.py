@@ -5,7 +5,7 @@ and the filter still walks it to the end (Ledger-5, card d81edcc29f06)."""
 import json
 import sys
 
-from expects import be_below, equal, expect
+from expects import be_below, contain, equal, expect
 from mamba import before, description, it
 
 from harness.graph.graph import Graph
@@ -220,3 +220,60 @@ with description("a filter naming its practice and node type as a person writes 
 
         with it("should find the class, and no node of another practice"):
             expect(self.found).to(equal(["Cart"]))
+
+
+class _AskedFilter(Filter):
+    """A filter that keeps the name of each node it is asked whether it keeps."""
+
+    def __init__(self, graph: Graph, request: dict) -> None:
+        super().__init__(graph, request)
+        self.asked: list[str] = []
+
+    def matches(self, node) -> bool:
+        self.asked.append(node.name)
+        return super().matches(node)
+
+
+# graph.return_nodes for harness/chat walked every node of every practice's tree, about 250,000, to answer the 600 under
+# that folder, and sent every rule no check had run with no violation: 3.3 MB, 7-11 s (card bdf717056bba).
+with description("a filter naming one file of a practice's tree"):
+    with before.all:
+        self.graph, self.root, self.cart = _shop()
+        # Opened by names, as a session's graph is, a node whose rules no check has run holds them unchecked.
+        self.graph.reads.opened_by_names = True
+        self.kept = _AskedFilter(self.graph, {"paths": ["shop/cart.py"]})
+        self.found = self.kept.collect([self.root])
+
+    with it("should keep the cart and the total it holds"):
+        expect([found.node.name for found in self.found]).to(equal(["Cart", "total"]))
+
+    with it("should ask about no node of a file it does not name, nor below one"):
+        expect(self.kept.asked).not_to(contain("Till"))
+
+    with it("should send no rule that no check has run and that names no violation"):
+        sent = [rule for found in self.found for rule in data_of(found)["rules"]]
+        expect([rule["slug"] for rule in sent if rule["status"] == "unchecked" and not rule["violations"]]).to(equal([]))
+
+
+with description("graph.return_nodes naming one practice"):
+    with before.all:
+        self.graph, self.root, _ = _shop()
+        stories = self.graph.practices.named("stories").reading.in_graph
+        epic = stories.add_file("Epic", "story-map.md", "Sell Books")
+        self.graph.edges.link("owns", stories.root, epic)
+        stories.root.tree.rebuild()
+        self.asked: list[str] = []
+        matches = Filter.matches
+
+        def asked(filter: Filter, node) -> bool:
+            self.asked.append(node.practice.key)
+            return matches(filter, node)
+
+        Filter.matches = asked
+        try:
+            self.graph.return_nodes({"practice": "clean_engineering", "paths": ["shop/cart.py"]})
+        finally:
+            Filter.matches = matches
+
+    with it("should ask about no node of another practice"):
+        expect(self.asked).not_to(contain("stories"))
