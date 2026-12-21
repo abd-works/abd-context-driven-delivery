@@ -104,14 +104,13 @@ section: body
 - *Display Server Health Mark*
 - *Open Server Health Panel*
 - *Reinstall CDD Tools*
-- *Display Session Fidelity Dots*
+- *Display Fidelity Chips for Selected Stages*
 - *Show Active Session On Status Line*
 - *Add Active Ticket To System Prompt*
 - *Close Session From Chat Bar*
 - *Move Session To Next Stage*
 - *Choose Action*
 - *Generate Session Fidelity Output*
-- *Resolve Session Fidelity Output Paths*
 - *View Session Files*
 - *Review Session Fidelity*
 - *Browse Story Hierarchy*
@@ -193,7 +192,6 @@ section: body
 - *Name Rules By Practice Node And Rule*
 - *See Rules Under Node*
 - *Hover Violating Rule For Message*
-- *Open Violation In Source*
 - *Copy Correct Prompt*
 - *Build Graph From Edited Files*
 - *Report Own Practice Violations*
@@ -203,8 +201,6 @@ section: body
 - *Save Checked Graph Beside Report*
 - *Count Graph Hits From Report*
 - *Open Ticket Chat On Session Open*
-- *Display Report Without Header Noise*
-- *Display Report Errors In Code Fences*
 - *Refactor Knowledge Graph App To Web Domain Access*
 - *Attach Violations To Latest Graph*
 - *Work Out Session Areas From Graph*
@@ -242,7 +238,6 @@ section: body
 - *Check Ticket Branches Once Per Board Build*
 - *Cache Practice Guidance By File And Change Time*
 - *Read Session File Once Per Board Build*
-- *Resize File Bar*
 - *List Only The Files The Branch Changed*
 - *Fold Classes And Operations*
 - *Mark Lines A Broken Rule Names*
@@ -251,7 +246,6 @@ section: body
 - *Judge A Step's Screen Against Its Step Text*
 - *Write The Walk Report*
 - *Accept A Walk As The Reference*
-- *Screenshot Each Step Of An E2E Run*
 - *Compare An E2E Run With The Accepted Walk*
 - *Walk A Disputed Step Again*
 - *Accept An E2E Run As The First Baseline*
@@ -261,8 +255,6 @@ section: body
 - *Add A Failing Test For A Missed Change*
 - *Accept A Reviewed Run As The Baseline*
 - *Review The Daily E2E Run*
-- *Run Test Tier*
-- *Record Test Run*
 - *Open A Sub-Epic's Step Report*
 - *Filter A Report To Changed Or Missed Steps*
 - *Open The E2E Story Map Report*
@@ -271,7 +263,6 @@ section: body
 - *Judge Rules During Generate*
 - *Fix Graph Violations*
 - *Validate Fidelity On Demand*
-- *Open Board Side Panel From Chat Bar* (partly built: the chat bar opens the whole board, not the ticket's card and tiles)
 - *Record Packaged Files In Sources Manifest*
 - *Fail Check When A Packaged File Drifts*
 - *Report Version Traceability Percentage*
@@ -300,11 +291,6 @@ section: body
 - *Run A Scenario's Thens On The Canvas*
 - *Play A Story's UI Steps On A Screen*
 - *Check Screen Logic Against Scenarios From A Command*
-- *Give Each Map Card A Stable Node Id*
-- *Change Story Code From A Canvas Comment*
-- *Refresh Map Artboard From A Data File*
-- *Save Story Map To Story Files*
-- *Rearrange Stories Inside The Canvas*
 - *Test Story Explorer On Session Story Map* (partly built: the explorer runs only on the design canvas, and its specs are scenario files with no tests)
 - *Play The Next Story* (built in the design canvas explorer only, not in the Story UI)
 - *Hide And Show The Story Panel* (built in the design canvas explorer only, not in the Story UI)
@@ -323,12 +309,6 @@ section: body
 - *Write Column Policies*
 - *Collapse Column Policies*
 - *Configure Todo List*
-- *Display Work Type Flows On Board*
-- *Display Board From Customized Workflow*
-- *Move Ticket Along Customized Workflow*
-- *Approve Ticket Out Of Human Review Column*
-- *Track Ticket Status Through Workflow*
-- *Show Stage Practices From Customized Workflow*
 - *Choose Testing Strategy*
 - *Toggle Sub Agents*
 - *Draw Arrows From Drawio Waypoints*
@@ -384,7 +364,6 @@ section: body
 - *Choose Graph Overlays*
 - *Display Overlay Icons*
 - *Apply Chosen Overlays To Fidelity Action*
-- *List Session Files, View Session Files*
 - *Queue Draft Prompt*
 - *Place Draft Into Plan*
 - *Plan Queue From Conversation*
@@ -459,16 +438,6 @@ section: body
 - *Join Domain Blocks Across Documents And Code*
 - *Join UX Controls To The Steps They Serve*
 - *Report Story Files The Map Does Not Hold*
-- *Lay Out Story Map On Whiteboard*
-- *Draw Module Dependencies On Whiteboard*
-- *Show Class Members And Relationships On Whiteboard*
-- *Group Aggregates In Bounded Context Sections*
-- *Create Whiteboard Artifact For Fidelity File*
-- *Write Board Elements To Artifact Store*
-- *Update Changed Elements On Existing Board*
-- *Link Board From Fidelity Outputs*
-- *Read Board Into Whiteboard File*
-- *Generate Fidelity Into Whiteboard*
 - *Decorate Practice Fidelity With Overlay Guidance*
 - *Open Node Source*
 - *Switch The Served Feature After Other Chats Agree*
@@ -497,7 +466,7 @@ section: body
 - *Open Ticket Session From Its Worktree*
 - *Choose Close Steps For Ticket Worktree*
 - *Clear Merged Worktrees*
-- *Fix Violations From Chat Bar*
+- *View Violations From Chat Bar*
 
 **Backlog items fixed in this increment** (moved to `.sessions/_complete/` or removed from the backlog on 2026-11-23):
 
@@ -578,13 +547,11 @@ section: body
 - *Render File As A Page*
 - *Save Edited File*
 - *Send A Dev-Lane Chat's Calls To The Dev Lane*
-- *Open Stage Files From Chat Bar*
-- *Open Session Folder From Chat Bar*
+- *Open Session Folder*
 - *Open File From Another Page*
-- *List Files The Link Names*
+- *List Files*
 - *Open Diagram In Files App*
-- *Open File In File Browser*
-- *Switch File Bar Between Folders And List*
+- *Show Files In File Explorer*
 - *Write Node Edit To Drawio*
 - *Open Failure From Its Icon*
 - *Show Failure Icon In Status Row*
@@ -660,10 +627,6 @@ section: body
 
 **Sketched on 2026-12-09** (`.context/main-sketch.md`): the stories from *Generate Base UI Components For Knowledge Graph Nodes* down were added to the map from the Increment 3 sketch: the panes keep their open nodes and follow the parent through the session's selection path, the Content Viewer navigates along every edge of the graph, comments become their own module kept on nodes, the Knowledge Graph gains the generic node editor, and the design canvas joins the panes as the UX Mockup pane. *Open Any Edge In Place* covers the Content Viewer's callouts of every kind; the stories that open calls, classes and linked sections in place stay as its cases, since the refactor keeps what works.
 
-**Stories this increment retires:**
-
-- *Offer Correction Log Entry*
-
 ### Increment 4: Deferred
 
 **Stories in this increment:**
@@ -672,22 +635,7 @@ section: body
 - *Mark Session Done In Stage*
 - *Choose Session Folders From Chat Bar*
 - *Test A Scenario's Thens On The Canvas*
-- *Refuse Forbidden Edits*
-- *Warn When Work Outruns Fidelity*
-- *Catch Banned Words In Markdown*
-- *Warn On Branch Mismatch*
-- *Place Element From Diagram Geometry*
-- *Write Node As Board Element*
-- *Order Board Elements Back To Front*
-- *Join Elements With Arrows*
-- *Keep Element Ids Across Renders*
-- *Connect Screens By Navigation Moves*
-- *Parse Story Map From Board*
-- *Parse Classes And Modules From Board*
-- *Load Whiteboard File Into Graph*
-- *Scan Whiteboard Layout Rules*
 - *Read Earlier E2E Runs*
-- *Round Trip Story Map Through Whiteboard*
 ### Increment 5: Edit And Search Context Using Graph Tools
 
 **Outcome:** every action edits, searches and checks its output through the graph tools instead of templates, for every practice.
@@ -785,13 +733,10 @@ section: body
 
 - *Autocomplete CDD Commands*
 - *Show Command Argument Hints*
-- *Display Action Before Fidelity Dots*
 - *Add Comment To Sent Command*
 - *Announce CDD Tool Calls*
 - *Suggest Next Command*
 - *Write Handoff When Session Ends*
-- *Offer Correction Log Entry*
-- *Offer Decision Record*
 
 ### Increment 10: Author Story Maps
 
