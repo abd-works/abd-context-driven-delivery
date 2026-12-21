@@ -514,26 +514,24 @@ class EntriesBelow:
         below._types.update(dict.fromkeys(types))
         return below
 
-    def holding(self, node: Node) -> None:
-        """Counts node as below. A walk asks it of every node below each entry of the trees, 606,645 times for one answer
-        on this repository's graph, so a node written only in its own file, as most are, has its file's format group
-        looked up by the file's name (card bdf717056bba)."""
-        if node.is_group:
+    def holding(self, node: Node, known: dict[int, _HeldBelow] | None = None) -> None:
+        """Counts node as below. A walk asks it of every node below each entry of the trees, 572,000 times for the
+        263,000 entries of one answer on this repository's graph, so what each node adds is worked out once a walk, in
+        known, by the node's id (card bdf717056bba)."""
+        held = known.get(id(node)) if known is not None else None
+        if held is None:
+            held = _HeldBelow(node)
+            if known is not None:
+                known[id(node)] = held
+        if held.type is None:
             return
-        self._types[node.type] = None
-        practice = node.practice
-        if practice is not None:
-            self._practices[practice.key] = None
-        source = node.source
-        if node.type == "Practice" or source is None or not source.file:
-            return
-        if node.data.get(WRITTEN_IN_FACT):
-            for group in _NodeFiles(node).suffix_groups:
-                self._format_groups[group] = None
-        elif group := _group_of_file(str(source.file)):
+        self._types[held.type] = None
+        if held.practice:
+            self._practices[held.practice] = None
+        for group in held.groups:
             self._format_groups[group] = None
-        if len(self._files) <= self.FILES_NAMED_AT_MOST:
-            self._files.update(dict.fromkeys(_NodeFiles(node).named))
+        if held.groups is not _NO_GROUPS and len(self._files) <= self.FILES_NAMED_AT_MOST:
+            self._files.update(held.files)
 
     def unread_under(self, node: Node) -> None:
         """Counts what files the graph has not read yet may hold under node: any node type of its practice, in no known
@@ -592,6 +590,36 @@ class EntriesBelow:
     def is_whole(self) -> bool:
         """Whether these are all that lies below, every file there read; false while a file below is not read yet."""
         return self._is_whole
+
+
+_NO_GROUPS: tuple[str, ...] = ()
+
+
+class _HeldBelow:
+    """What one node adds to what lies below an entry (*EntriesBelow*): its type, its practice's key, the format groups of
+    its files and, asked only while an entry names its files, those files. None as its type for a group, which adds
+    nothing; no format group, and no file, for a practice's root or a node read from no file."""
+
+    __slots__ = ("type", "practice", "groups", "_node", "_files")
+
+    def __init__(self, node: Node) -> None:
+        self._node = node
+        self._files: dict[str, None] | None = None
+        self.type: str | None = None if node.is_group else node.type
+        self.practice = node.practice.key if node.practice is not None else ""
+        source = node.source
+        if node.is_group or node.type == "Practice" or source is None or not source.file:
+            self.groups = _NO_GROUPS
+        elif node.data.get(WRITTEN_IN_FACT):
+            self.groups = tuple(_NodeFiles(node).suffix_groups)
+        else:
+            self.groups = (group,) if (group := _group_of_file(str(source.file))) else ()
+
+    @property
+    def files(self) -> dict[str, None]:
+        if self._files is None:
+            self._files = dict.fromkeys(_NodeFiles(self._node).named)
+        return self._files
 
 
 class _NodeFiles:
@@ -727,6 +755,8 @@ class _KeptWalk:
         # Whether the filter keeps each node itself, by its id, asked once: a node an edge leads to from many others,
         # such as an operation many invoke, sits at as many places.
         self._matched: dict[int, bool] = {}
+        # What each node adds to what lies below an entry, by its id, worked out once for the walk (*_HeldBelow*).
+        self._held: dict[int, _HeldBelow] = {}
         self.first_level: list[_Placed] = []
         self.top_matched = self._keeps(top)
         self.top_kept_below = self._walked(top)
@@ -765,10 +795,10 @@ class _KeptWalk:
             if placed is not None:
                 placed.kept_below, placed.may_hold, placed.below = below, may_hold, lies_below
                 if is_kept and above[4] is not None:
-                    above[4].holding(node)
+                    above[4].holding(node, self._held)
                     above[4].joined(lies_below)
             elif is_kept:
-                lies_below.holding(node)
+                lies_below.holding(node, self._held)
             above[2] += is_kept
 
     def _entered(self, frame: list, seen: set[str], on_the_way: set[str], at_top: bool) -> list | None:
@@ -793,7 +823,7 @@ class _KeptWalk:
                     placed.first_level = []
                 return [child, _written_at_home(child), 0, placed, EntriesBelow(), placed.first_level]
             if not at_top and keeps(child):
-                frame[4].holding(child)
+                frame[4].holding(child, self._held)
             frame[2] += keeps(child)
         return None
 

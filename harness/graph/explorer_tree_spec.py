@@ -498,7 +498,12 @@ with description("a story map of epics holding sub-epics, answered as one tree")
         graph.edges.link("owns", epic, outer)
         graph.edges.link("owns", outer, inner)
         graph.edges.link("owns", inner, story)
-        graph.edges.link("scenarios", story, part.add_file("Scenario", "story_tests/sell-books/add-book.md", "Add one book"))
+        scenario = part.add_file("Scenario", "story_tests/sell-books/add-book.md", "Add one book")
+        graph.edges.link("scenarios", story, scenario)
+        # A second story naming the same scenario places it twice, once away from its home.
+        other = part.add_file("Story", ".context/remove-book.md", "Remove Book")
+        graph.edges.link("owns", inner, other)
+        graph.edges.link("scenarios", other, scenario)
         part.root.tree.rebuild()
         asked: dict[str, int] = {}
         matches = Filter.matches
@@ -507,18 +512,34 @@ with description("a story map of epics holding sub-epics, answered as one tree")
             asked[node.node_id] = asked.get(node.node_id, 0) + 1
             return matches(wanted, node)
 
-        with patch.object(Filter, "matches", counted):
-            self.trees = data_of(graph.explorer_trees({"practices": ["stories"]}))
+        from harness.graph import explorer
+
+        named: dict[str, int] = {}
+        files_of = explorer._NodeFiles.named.fget
+
+        def files_counted(node_files) -> list[str]:
+            named[node_files._node.node_id] = named.get(node_files._node.node_id, 0) + 1
+            return files_of(node_files)
+
+        with patch.object(Filter, "matches", counted), patch.object(explorer._NodeFiles, "named", property(files_counted)):
+            trees = graph.explorer_trees({"practices": ["stories"]})
+        self.trees = data_of(trees)
         self.asked = asked
+        self.named = named
 
     with it("should ask the filter of each node once, walking the tree once, however deep its sub-epics nest"):
         # Each epic and sub-epic the tree comes holding open walked its own nodes again: 185 walks of 346,117 entries
         # for one answer on this repository, 3.9-13 s (card bdf717056bba).
         expect(max(self.asked.values())).to(equal(1))
 
+    with it("should name the files of each node once, however many entries above it gather what lies below"):
+        # Each entry gathering what lies below it asked every node below for its files again: 572,000 times for the
+        # 263,000 entries of one answer on this repository (card bdf717056bba).
+        expect(max(self.named.values())).to(equal(1))
+
     with it("should come holding each epic and sub-epic open, down to the story"):
         inner = _entry_labelled(self.trees, "Add Items")
-        expect([child["label"] for child in inner["children"]]).to(equal(["Add Book"]))
+        expect([child["label"] for child in inner["children"]]).to(equal(["Remove Book", "Add Book"]))
 
     with it("should leave the story closed, with what lies below it named"):
         story = _entry_labelled(self.trees, "Add Book")
