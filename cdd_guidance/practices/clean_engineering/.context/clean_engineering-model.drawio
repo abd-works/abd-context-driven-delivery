@@ -1,6 +1,6 @@
-<mxfile cddDrawn="ce3f2b6d3408a8b8bbdeb800dd8dd0ce" host="CleanEngineering.diagram.drawio">
+<mxfile cddDrawn="cf9674b85b87c703734da7a246e2e61b" host="CleanEngineering.diagram.drawio">
   <diagram name="cdd_guidance/practices/clean_engineering" id="page-cdd-guidance-practices-clean-engineering">
-    <mxGraphModel dx="1200" dy="800" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="5480" pageHeight="3592" math="0" shadow="0">
+    <mxGraphModel dx="1200" dy="800" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="5480" pageHeight="3608" math="0" shadow="0">
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
@@ -119,9 +119,9 @@
             <mxGeometry x="4000" y="570" width="400" height="142" as="geometry" />
           </mxCell>
         </UserObject>
-        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;AnnotationLinks&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ AnnotationLinks(reading: GraphReading)&lt;br/&gt;+ link(): None&lt;br/&gt;+ link_again(class_node: Node): None&lt;br/&gt;&lt;/p&gt;" link="clean_engineering-model.md#annotationlinks" id="cdd-guidance-practices-clean-engineering--annotationlinks">
+        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;AnnotationLinks&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ AnnotationLinks(reading: GraphReading)&lt;br/&gt;+ link(): None&lt;br/&gt;+ link_again(class_node: Node): None&lt;br/&gt;+ declared_as(class_node: Node): list[Node]&lt;br/&gt;&lt;/p&gt;" link="clean_engineering-model.md#annotationlinks" id="cdd-guidance-practices-clean-engineering--annotationlinks">
           <mxCell style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;module=cdd_guidance/practices/clean_engineering;" vertex="1" parent="1">
-            <mxGeometry x="60" y="3298" width="240" height="94" as="geometry" />
+            <mxGeometry x="60" y="3298" width="260" height="110" as="geometry" />
           </mxCell>
         </UserObject>
         <mxCell id="2" value="drawio «renders» «creates»" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;startArrow=diamondThin;startFill=1;startSize=14;endArrow=open;endSize=12;exitX=0.5;exitY=1.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5;entryY=0.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" source="cdd-guidance-practices-clean-engineering--cleanengineering" target="cdd-guidance-practices-clean-engineering--drawio" parent="1">

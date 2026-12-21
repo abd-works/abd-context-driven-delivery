@@ -1,0 +1,128 @@
+{
+  "chat": "b06d42de-a8fd-4d2b-aa9e-8a37d989e0bf",
+  "taken_off": "2026-12-19T09:39:05.057777+00:00",
+  "prompts": [
+    {
+      "id": "4138b2f1a9cb",
+      "text": "Strategy: bug-fix\nLevel 1 (a removed sub-epic still shows and blocks a rename). Issues 301 and 302.\n301: removing an epic or sub-epic whose stories were moved out first leaves its own scenarios files and folder (heading, domain terms, examples). The graph keeps drawing the removed sub-epic from those files at a path of its name alone, so a second remove fails with StoryNodeNotFound, and the rename of Open Files In Files Explorer to \"Explore Files and Folders\" is refused because the folder story_tests/explore-files-and-folders is still there. Leftovers: story_tests/explore-files-and-folders (4 files), story_tests/edit-files-in-content-viewer/show-callouts-beside-content.\n302: moving the top epic perform-end-to-end-testing failed with \"AttributeError: 'dict' object has no attribute 'read_path'\", nothing saved, no traceback logged.",
+      "steps": [
+        {
+          "text": "301: an epic or sub-epic removed takes away its own scenarios files and emptied folders, and every leftover file heading an epic the map no longer holds.\nFailing spec first, then LeftoverScenariosFiles and OpenedStoryMap._save_removed_from_map.\nReferences: epic_removed_everywhere_spec.py, leftover_scenarios_files.py, opened_story_map.py",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "bdd"
+            ],
+            "fidelities": [
+              "bdd-development"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "302: find where a {file, read_path} argument reaches code reading .read_path in an epic move; failing spec first, then fix; a failed graph.batch edit logs its traceback.",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "bdd"
+            ],
+            "fidelities": [
+              "bdd-development"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Run the touched specs, commit, push, cherry-pick onto the live checkout; ask Lock about a restart to batch, then restart.",
+          "state": "done"
+        },
+        {
+          "text": "On the served fix: clear the person's leftovers through it, epic.rename open-files-in-files-explorer to Explore Files and Folders, comment and close 301 and 302, failure-fix.report each.",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Fix",
+      "title": "A removed epic or sub-epic takes its emptied files with it, and an epic moves"
+    },
+    {
+      "id": "b5e8985490a3",
+      "text": "Strategy: bug-fix\nLevel 1 (moves and removes fail). Issue 296. After an epic rename or moving a sub-epic's last story out, a pane sends a node's path as its slug alone, so the next move or remove fails with StoryNodeNotFound \"...at its top the map holds...\". The server answers whole paths in every replayed sequence; the fault is in page code. Notes and harness: scratchpad page-296.",
+      "steps": [
+        {
+          "text": "Find where each slug-path failure came from: the page or the server's answer.\n- Read ~/.cdd/failure-fixes.json, .sessions/main/change-log.jsonl (5300-5569) and the lead's debug contexts.\n- The page cannot shorten a path: NodePlaces only moves paths under a node an answer moved, and an empty target would give '/slug', but every failure names the bare slug.\n- walk-scenarios-by-hand and screenshot-each-step: no edit touched their epic before them, so the server's tree entry held the slug.\n- count-and-fix (after 5e3a72a7b): the Knowledge Graph's trees and branch answer for an emptied sub-epic, not fixed by GraphStoryMap.\n- show-board-quickly: a move that changes a node's level answers no changed node (GraphBatch._made by the old id).\n- align-formats, show-callouts: issue 301.\nReferences: drawn-edits.ts NodePlaces; node-edits.ts moved/removed; node-graph-view.tsx:27,229; node_batch.py:358",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "actions": [
+              "validate"
+            ]
+          }
+        },
+        {
+          "text": "Hand the server-side causes to Fix, and tell issue 296.\n- Interruption on Fix's card d0a4d2f67de2 with each case.\n- Comment on issue 296: no page fix; server side with Fix. Issue left open.\nReferences: issues/296#issuecomment-7864737797",
+          "state": "done"
+        },
+        {
+          "text": "Check the log after the 301 deploy restart.\n- Live checkout at 83ad224b2 (301 served); server restarted 09:33:46Z.\n- server.log since then: no StoryNodeNotFound; failure-fixes.json: no new slug-path failure after 09:28Z.\n- Scratch folder page-296 removed.",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Page",
+      "title": "Panes send a node's whole path after renames, moves and removes nearby"
+    },
+    {
+      "id": "0e747122864a",
+      "text": "Do you accept how the cdd_tool overlay loads Session's Python side, with its 15 differences from the example, so the Overlay robot can go on to validate?\n- Accept and go on (recommended): the differences become the first violations validate reports.\n- Change the schema or the example first: say which of the three schema points or 15 differences to correct.\nWhat was built: loading the graph with the cdd_tool overlay shows Session's Python side as CDD tool nodes: domain module, domain class, agentic operations, data fields, MCP tools. Strategy: new-thin-slice, Level 4.\nReferences: cdd_guidance/patterns/cdd_tool/_examples/session-as-loaded.md; cdd_guidance/patterns/cdd_tool/graph_overlay.py; commits 7beb8c81c, 09f0d3c05.",
+      "steps": [
+        {
+          "text": "cdd_tool has its pattern class and is offered as an overlay (9f44c9593)",
+          "state": "done"
+        },
+        {
+          "text": "The schema reader keeps cardinality and the comment after an attribute apart from its value (67a114d04)",
+          "state": "done"
+        },
+        {
+          "text": "The overlay types the Python-side nodes of space/session: domain module, domain class, agentic operation, data field, MCP tool; failing examples first",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Load space/session with the overlay and write the result beside the Session example, with every difference listed for the person",
+          "state": "done"
+        },
+        {
+          "text": "[answered] Do you accept how the cdd_tool overlay loads Session's Python side, with its 15 differences from the example, so the Overlay robot can go on to validate?\n- Accept and go on (recommended): the differences become the first violations validate reports.\n- Change the schema or the example first: say which of the three schema points or 15 differences to correct.\nWhat was built: loading the graph with the cdd_tool overlay shows Session's Python side as CDD tool nodes: domain module, domain class, agentic operations, data fields, MCP tools. Strategy: new-thin-slice, Level 4.\nReferences: cdd_guidance/patterns/cdd_tool/_examples/session-as-loaded.md; cdd_guidance/patterns/cdd_tool/graph_overlay.py; commits 7beb8c81c, 09f0d3c05. \u2014 answered 2026-12-19: \"yes\"",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Overlay",
+      "title": "cdd_tool is offered as an overlay and names the Python-side nodes of Session"
+    }
+  ]
+}

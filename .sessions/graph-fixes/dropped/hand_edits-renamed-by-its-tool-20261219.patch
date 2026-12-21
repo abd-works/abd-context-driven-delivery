@@ -1,0 +1,35 @@
+diff --git a/harness/graph/hand_edits.py b/harness/graph/hand_edits.py
+index 16fd8620f..e84a2d4d3 100644
+--- a/harness/graph/hand_edits.py
++++ b/harness/graph/hand_edits.py
+@@ -418,7 +418,29 @@ class HandEdits:
+                 if kind is None:
+                     found.unmatched.append(HandEditUnmatched(rename.file, rename.was.type, rename.was.parent_path, (rename.was.name,), (rename.now.name,)))
+                     continue
+-                self._renamed(kind, rename)
++                if not self._renamed_by_its_tool(kind, rename):
++                    self._renamed(kind, rename)
++
++    def _renamed_by_its_tool(self, kind: type[PersistentNode], rename: HandRename) -> bool:
++        """Make the rename as a call of kind's rename tool makes it: the node the file the person changed holds at its
++        new path called by its old name again, in the graph alone (*MovedInGraph* ``renamed``), loaded there with every
++        other file that holds it, then renamed by its tool, which writes its own lines as the person left them, every
++        other file that names it, and its folder, and has the graph call each of its nodes by the new name in place.
++        Whether it was: not for a kind whose path its name does not give, such as a step's, nor when the graph holds
++        another node at the old path. Writing the rename as graph.synch writes a format behind read each file it wrote
++        again, each linking every step of a story test to the code again: 6.6 s of a story renamed by hand on this
++        repository's map, against 2 s for its tool."""
++        # The moved-in-graph module's imports lead to the graph's, which imports this one.
++        from harness.graph.moved_in_graph import MovedInGraph
++
++        was, now = rename.was, rename.now
++        if not kind.path_names_it or was.path == now.path or not hasattr(kind, "rename"):
++            return False
++        in_graph = self._graph.practices.named(was.practice).reading.in_graph
++        if not MovedInGraph(in_graph, rename.file).renamed({now.path: was.name}):
++            return False
++        kind.load(rename.file, was.path, call=self._call).rename(_renamed_to(kind, now))
++        return True
+ 
+     def _renamed(self, kind: type[PersistentNode], rename: HandRename) -> None:
+         """Keep the rename as kind's rename tool keeps one, held already by the fidelity whose file the person changed,

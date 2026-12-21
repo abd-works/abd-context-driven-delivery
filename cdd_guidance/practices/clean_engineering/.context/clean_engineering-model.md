@@ -38,6 +38,7 @@ How Clean Engineering takes part in the graph: it reads the code, then the model
 + read_working_copy(): None
 + types_before_refresh(): dict[str, str]
 + parsed_digest(relative: str): str | None
++ file_in_path(node: Node): str
 ---<<creates>>--> CodeIndex
 ---<<creates>>--> ModelDocuments
 

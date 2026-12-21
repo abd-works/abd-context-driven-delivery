@@ -2,47 +2,15 @@
   "open_nodes": [
     {
       "practice": "stories",
-      "path": ""
+      "path": "manage-cdd-through-guidance-panel/arrange-panes/choose-panes-to-show"
     },
     {
       "practice": "stories",
-      "path": "move-work-forward"
-    },
-    {
-      "practice": "stories",
-      "path": "/@story-map"
-    },
-    {
-      "practice": "stories",
-      "path": "interact-with-generated-content-using-guidance-panel/arrange-panes"
-    },
-    {
-      "practice": "stories",
-      "path": "interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show"
-    },
-    {
-      "practice": "stories",
-      "path": "interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/toggle-pane-on-or-off"
-    },
-    {
-      "practice": "stories",
-      "path": "interact-with-generated-content-using-guidance-panel/filter-all-uis-by-format"
-    },
-    {
-      "practice": "stories",
-      "path": "interact-with-generated-content-using-guidance-panel/track-and-sync-changes-in-git"
-    },
-    {
-      "practice": "ux",
-      "path": ""
+      "path": "manage-cdd-through-guidance-panel/arrange-panes/choose-panes-to-show/toggle-pane-on-or-off"
     },
     {
       "practice": "ux",
       "path": "guidance-page"
-    },
-    {
-      "practice": "clean_engineering",
-      "path": ""
     },
     {
       "practice": "clean_engineering",
@@ -54,61 +22,161 @@
     },
     {
       "practice": "stories",
-      "path": "interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/turn-on-practice-with-its-pane"
+      "path": "manage-cdd-through-guidance-panel/arrange-panes/choose-panes-to-show/turn-on-practice-with-its-pane"
     },
     {
       "practice": "stories",
-      "path": "interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/notify-panes-of-change"
+      "path": "manage-cdd-through-guidance-panel/arrange-panes/choose-panes-to-show/notify-panes-of-change"
     },
     {
       "practice": "stories",
-      "path": "move-work-forward/move-work-forward-on-board/steer-ticket-sessions"
+      "path": "manage-cdd-through-kanban-board/display-ticket-board/open-board/open-the-board-on-a-project/step-1"
     },
     {
       "practice": "stories",
-      "path": "move-work-forward/move-work-forward-on-board/steer-ticket-sessions/display-ticket-board"
+      "path": "manage-cdd-through-guidance-panel/work-in-a-session/create-session"
     },
     {
       "practice": "stories",
-      "path": "move-work-forward/move-work-forward-on-board/steer-ticket-sessions/display-ticket-board/open-board"
+      "path": "manage-cdd-through-guidance-panel/work-in-a-session/create-session/create-a-session-that-works-on-a-chosen-folder"
     },
     {
       "practice": "stories",
-      "path": "move-work-forward/move-work-forward-on-board/steer-ticket-sessions/display-ticket-board/open-board/open-the-board-on-a-project/step-1"
+      "path": "manage-cdd-through-kanban-board/display-ticket-board/display-board"
     },
     {
       "practice": "stories",
-      "path": "move-work-forward/move-work-forward-on-board/steer-ticket-sessions/invoke-practice-tools-from-a-ticket"
+      "path": "manage-cdd-through-kanban-board/display-ticket-board/cache-practice-guidance-by-file-and-change-time"
     },
     {
       "practice": "stories",
-      "path": "work-in-session"
+      "path": "manage-cdd-through-kanban-board/display-ticket-board/read-session-file-once-per-board-build"
     },
     {
       "practice": "stories",
-      "path": "build-guideline"
+      "path": "manage-cdd-through-kanban-board/display-ticket-board/check-ticket-branches-once-per-board-build"
     },
     {
       "practice": "stories",
-      "path": "work-in-session/select-repo"
+      "path": "manage-cdd-through-kanban-board/display-ticket-board/place-ticket-in-column/place-a-ticket-with-no-move-in-the-stage-of-its-latest-work"
     },
     {
       "practice": "stories",
-      "path": "author-story-maps"
+      "path": "manage-cdd-through-kanban-board/display-ticket-board/display-ticket-card/show-every-work-session-as-a-ticket"
     },
     {
       "practice": "stories",
-      "path": "author-story-maps/view-story-map"
+      "path": "manage-cdd-through-kanban-board/display-ticket-board/place-ticket-in-column/follow-work-into-a-later-stage"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-kanban-board/display-ticket-board/place-ticket-in-column/follow-work-into-a-later-stage/step-1"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-kanban-board/display-ticket-board/place-ticket-in-column/follow-work-into-a-later-stage/step-1/step-1"
+    },
+    {
+      "practice": "clean_engineering",
+      "path": "harness/agent-tools/call-names-no-project"
+    },
+    {
+      "practice": "clean_engineering",
+      "path": "harness/agent-tools/agent-tool-annotation"
+    },
+    {
+      "practice": "clean_engineering",
+      "path": "harness/graph"
+    },
+    {
+      "practice": "clean_engineering",
+      "path": "harness/graph/checked-texts"
+    },
+    {
+      "practice": "clean_engineering",
+      "path": "space/session/practices"
+    },
+    {
+      "practice": "clean_engineering",
+      "path": "space/session/practices/guidance-selection"
+    },
+    {
+      "practice": "stories",
+      "path": "/@story-map"
+    },
+    {
+      "practice": "stories",
+      "path": "explore-stories-in-story-explorer/show-screen-frames-in-story-ui/switch-story-map-to-screen-frames-view"
+    },
+    {
+      "practice": "stories",
+      "path": "explore-stories-in-story-explorer/show-screen-frames-in-story-ui/mark-story-without-a-screen"
+    },
+    {
+      "practice": "stories",
+      "path": "explore-stories-in-story-explorer/build-design-canvas-screens/load-scenario-fixtures-with-the-fixture-bar"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/edit-each-practice-graph-using-agentic-operations/edit-and-validate-stories-nodes"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-kanban-board/manage-backlog"
+    },
+    {
+      "practice": "stories",
+      "path": "author-story-maps-with-story-editor-ui/view-story-map"
+    },
+    {
+      "practice": "stories",
+      "path": "author-story-maps-with-story-editor-ui/build-expand-rearrange-and-plan-story-map"
+    },
+    {
+      "practice": "stories",
+      "path": "author-story-maps-with-story-editor-ui/author-scenarios-and-steps"
+    },
+    {
+      "practice": "stories",
+      "path": "author-story-maps-with-story-editor-ui/save-and-share-changes"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/edit-knowledge-graph/explore-content-with-practice-explorer/display-node-in-practice-explorer-from-explorer-selection"
+    },
+    {
+      "practice": "stories",
+      "path": "open-the-files-beside-the-chat-never-in-it"
+    },
+    {
+      "practice": "stories",
+      "path": "edit-files-in-content-viewer/edit-files-in-edit-view"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph"
+    },
+    {
+      "practice": "clean_engineering",
+      "path": ""
+    },
+    {
+      "practice": "clean_engineering",
+      "path": "space/session/space-session"
+    },
+    {
+      "practice": "clean_engineering",
+      "path": "space/session/space-session/session"
     }
   ],
   "closed_nodes": [
     {
       "practice": "stories",
-      "path": "interact-with-generated-content-using-guidance-panel/filter-all-uis-by-stage-and-fidelity/show-only-chosen-stages-and-fidelities-in-every-open-ui"
+      "path": "manage-cdd-through-guidance-panel/filter-all-uis-by-stage-and-fidelity/show-only-chosen-stages-and-fidelities-in-every-open-ui"
     },
     {
       "practice": "stories",
-      "path": "interact-with-generated-content-using-guidance-panel/filter-all-uis-by-stage-and-fidelity"
+      "path": "manage-cdd-through-guidance-panel/filter-all-uis-by-stage-and-fidelity"
     },
     {
       "practice": "clean_engineering",
@@ -119,20 +187,8 @@
       "path": "space/session/space-session/session/session"
     },
     {
-      "practice": "clean_engineering",
-      "path": "space/session/space-session/session"
-    },
-    {
-      "practice": "clean_engineering",
-      "path": "space/session/space-session"
-    },
-    {
       "practice": "stories",
-      "path": "move-work-forward/move-work-forward-on-board/steer-ticket-sessions/display-ticket-board/open-board/open-the-board-on-a-project"
-    },
-    {
-      "practice": "stories",
-      "path": "move-work-forward/move-work-forward-on-board"
+      "path": "manage-cdd-through-kanban-board/display-ticket-board/open-board/open-the-board-on-a-project"
     },
     {
       "practice": "stories",
@@ -148,14 +204,310 @@
     },
     {
       "practice": "stories",
-      "path": "interact-with-generated-content-using-guidance-panel/track-and-sync-changes-in-git/push-work"
+      "path": "manage-cdd-through-guidance-panel/track-and-sync-changes-in-git/push-work"
+    },
+    {
+      "practice": "ux",
+      "path": ""
     },
     {
       "practice": "stories",
-      "path": "interact-with-generated-content-using-guidance-panel"
+      "path": "manage-cdd-through-kanban-board/invoke-practice-tools-from-a-ticket"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-kanban-board/manage-backlog/start-backlog-item"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-kanban-board/display-ticket-board/open-board"
+    },
+    {
+      "practice": "clean_engineering",
+      "path": "harness/agent-tools"
+    },
+    {
+      "practice": "clean_engineering",
+      "path": "space/session/practices/practice-session-output"
+    },
+    {
+      "practice": "stories",
+      "path": "work-in-session/select-repo"
+    },
+    {
+      "practice": "stories",
+      "path": "work-in-session/isolate-session-in-branch"
+    },
+    {
+      "practice": "stories",
+      "path": "work-in-session"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-kanban-board/display-ticket-board"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-kanban-board/manage-backlog/deliver-swim-lane-work-on-its-branch"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-kanban-board/display-ticket-board/display-ticket-card"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-kanban-board/display-ticket-board/place-ticket-in-column"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-kanban-board/organize-ticket-hierarchy"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-kanban-board/work-fidelity-outputs-on-board"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-kanban-board/view-ticket-details"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-chat-bar/check-cdd-server-health-in-chat-bar"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-kanban-board/manage-the-tickets-on-the-board/add-active-ticket-to-system-prompt"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-chat-bar/invoke-practice-tools-from-chat-bar/apply-chosen-overlays-to-fidelity-action"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-kanban-board/define-board-workflow"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-chat-bar/invoke-practice-tools-from-chat-bar/choose-graph-overlays"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-chat-bar/enter-cdd-commands-faster"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-kanban-board/close-ticket-and-hand-off-session"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-chat-bar/steer-sessions"
+    },
+    {
+      "practice": "stories",
+      "path": "build-guideline"
+    },
+    {
+      "practice": "stories",
+      "path": "explore-stories-in-story-explorer/show-screen-frames-in-story-ui"
+    },
+    {
+      "practice": "stories",
+      "path": "explore-stories-in-story-explorer/build-design-canvas-screens"
+    },
+    {
+      "practice": "stories",
+      "path": "explore-stories-in-story-explorer/play-stories-in-the-explorer/play-the-next-story"
+    },
+    {
+      "practice": "stories",
+      "path": "explore-stories-in-story-explorer/play-stories-in-the-explorer"
+    },
+    {
+      "practice": "stories",
+      "path": "explore-stories-in-story-explorer/edit-story-map-files-in-story-ui/save-story-map-edit-through-domain"
+    },
+    {
+      "practice": "stories",
+      "path": "explore-stories-in-story-explorer/edit-story-map-files-in-story-ui"
+    },
+    {
+      "practice": "stories",
+      "path": "explore-stories-in-story-explorer"
+    },
+    {
+      "practice": "stories",
+      "path": "deliver-work-with-context-guidance"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/edit-each-practice-graph-using-agentic-operations"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/edit-and-validate-graph-using-agentic-operations/refactor-actions-onto-node-tools"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/edit-and-validate-graph-using-agentic-operations"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/find-nodes-for-agent"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/load-and-save-graph"
+    },
+    {
+      "practice": "stories",
+      "path": "order-work-using-bots-and-queues"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-guidance-panel/work-in-a-session"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-guidance-panel/track-and-sync-changes-in-git"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-guidance-panel/filter-all-uis-by-format"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-guidance-panel/arrange-panes"
+    },
+    {
+      "practice": "stories",
+      "path": "author-story-maps-with-story-editor-ui/view-story-map/show-increment-ticket-in-story-ui"
+    },
+    {
+      "practice": "stories",
+      "path": "author-story-maps-with-story-editor-ui"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-kanban-board/manage-the-tickets-on-the-board"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/edit-knowledge-graph/review-violations-in-a-violations-window/read-violations-in-the-violations-window/open-validation-report"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/edit-knowledge-graph/mark-failing-nodes-in-every-window"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/edit-knowledge-graph/review-violations-in-a-violations-window/act-on-violations-in-the-violations-window"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/edit-knowledge-graph/review-violations-in-a-violations-window/read-violations-in-the-violations-window"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/edit-knowledge-graph/review-violations-in-a-violations-window"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/edit-knowledge-graph/check-work-in-generate"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-kanban-board"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-guidance-panel"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/edit-knowledge-graph"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/edit-knowledge-graph/explore-content-with-practice-explorer"
+    },
+    {
+      "practice": "stories",
+      "path": "perform-end-to-end-testing/walk-scenarios-by-hand/compare-an-e2-e-run-with-the-accepted-walk"
+    },
+    {
+      "practice": "stories",
+      "path": "perform-end-to-end-testing/walk-scenarios-by-hand/walk-a-disputed-step-again"
+    },
+    {
+      "practice": "stories",
+      "path": "perform-end-to-end-testing/read-e2-e-reports"
+    },
+    {
+      "practice": "stories",
+      "path": "perform-end-to-end-testing/review-e2-e-runs-for-regressions"
+    },
+    {
+      "practice": "stories",
+      "path": "perform-end-to-end-testing/walk-scenarios-by-hand"
+    },
+    {
+      "practice": "stories",
+      "path": "perform-end-to-end-testing"
+    },
+    {
+      "practice": "stories",
+      "path": "edit-files-in-content-viewer/read-files-in-source-view/open-file-from-another-page"
+    },
+    {
+      "practice": "stories",
+      "path": "explore-files-and-folders/list-files"
+    },
+    {
+      "practice": "stories",
+      "path": "explore-files-and-folders/show-files-in-file-explorer"
+    },
+    {
+      "practice": "stories",
+      "path": "explore-files-and-folders"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-chat-bar/invoke-practice-tools-from-chat-bar/fix-graph-violations-from-chat-bar"
+    },
+    {
+      "practice": "stories",
+      "path": "edit-files-in-content-viewer/read-files-in-source-view/render-formats-into-their-files"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-chat-bar/invoke-practice-tools-from-chat-bar"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-chat-bar"
+    },
+    {
+      "practice": "stories",
+      "path": "edit-files-in-content-viewer/fold-and-mark-code-in-source-view"
+    },
+    {
+      "practice": "stories",
+      "path": "edit-files-in-content-viewer/read-files-in-source-view"
+    },
+    {
+      "practice": "stories",
+      "path": "edit-files-in-content-viewer"
+    },
+    {
+      "practice": "stories",
+      "path": ""
+    },
+    {
+      "practice": "clean_engineering",
+      "path": "harness"
     }
   ],
   "open_entries": [],
   "closed_entries": [],
-  "position": 3830
+  "position": 5687
 }

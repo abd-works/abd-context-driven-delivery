@@ -1,6 +1,29 @@
 {
-  "open_nodes": [],
-  "closed_nodes": [
+  "open_nodes": [
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-kanban-board/manage-backlog/start-backlog-item"
+    },
+    {
+      "practice": "stories",
+      "path": "work-in-session/select-repo/choose-repos-folder"
+    },
+    {
+      "practice": "stories",
+      "path": "work-in-session/select-repo/list-repositories-in-repos-folder"
+    },
+    {
+      "practice": "stories",
+      "path": "work-in-session/select-repo/open-repository-in-its-own-chat"
+    },
+    {
+      "practice": "stories",
+      "path": "work-in-session/select-repo/make-project-folder-a-repository"
+    },
+    {
+      "practice": "stories",
+      "path": "work-in-session/work-in-session/create-work-session"
+    },
     {
       "practice": "stories",
       "path": "work-in-session/work-in-session/open-session-in-chat"
@@ -11,18 +34,2735 @@
     },
     {
       "practice": "stories",
-      "path": "read-files-in-content-viewer/read-files-in-source-view/lay-out-lines-in-source-view"
+      "path": "work-in-session/work-in-session/choose-session-workpath"
     },
     {
       "practice": "stories",
-      "path": "work-in-session/select-repo/choose-repos-folder"
+      "path": "work-in-session/work-in-session/append-session-log"
     },
     {
       "practice": "stories",
-      "path": "work-in-session/work-in-session/create-work-session"
+      "path": "work-in-session/work-in-session/close-work-session"
+    },
+    {
+      "practice": "stories",
+      "path": "work-in-session/isolate-session-in-branch/commit-checkout-with-message"
+    },
+    {
+      "practice": "stories",
+      "path": "work-in-session/isolate-session-in-branch/push-session-branch"
+    },
+    {
+      "practice": "stories",
+      "path": "work-in-session/isolate-session-in-branch/merge-session-branch-into-main"
+    },
+    {
+      "practice": "stories",
+      "path": "work-in-session/isolate-session-in-branch/publish-session-branch-to-origin-main"
+    },
+    {
+      "practice": "stories",
+      "path": "work-in-session/isolate-session-using-work-trees/open-ticket-in-its-own-worktree"
+    },
+    {
+      "practice": "stories",
+      "path": "work-in-session/isolate-session-using-work-trees/open-ticket-session-from-its-worktree"
+    },
+    {
+      "practice": "stories",
+      "path": "work-in-session/isolate-session-using-work-trees/choose-close-steps-for-ticket-worktree"
+    },
+    {
+      "practice": "stories",
+      "path": "work-in-session/isolate-session-using-work-trees/clear-merged-worktrees"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-kanban-board/display-ticket-board/open-board"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-kanban-board/display-ticket-board/display-board"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-kanban-board/display-ticket-board/check-ticket-branches-once-per-board-build"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-kanban-board/display-ticket-board/cache-practice-guidance-by-file-and-change-time"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-kanban-board/display-ticket-board/read-session-file-once-per-board-build"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-kanban-board/display-ticket-board/display-ticket-card"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-kanban-board/display-ticket-board/place-ticket-in-column"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-kanban-board/manage-backlog/display-backlog-item"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-kanban-board/manage-backlog/add-backlog-item"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-kanban-board/manage-backlog/work-out-session-areas-from-graph"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-kanban-board/manage-backlog/find-ticket-branch-and-worktree"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-kanban-board/manage-backlog/choose-ticket-workpath-and-areas"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-kanban-board/manage-backlog/refuse-unusable-ticket-title"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-kanban-board/manage-backlog/open-ticket-chat-on-session-open"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-kanban-board/manage-backlog/nest-backlog-items"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-kanban-board/manage-the-tickets-on-the-board/move-ticket"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-kanban-board/manage-the-tickets-on-the-board/reorder-tickets-in-column"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-kanban-board/manage-the-tickets-on-the-board/archive-ticket"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-kanban-board/manage-the-tickets-on-the-board/edit-ticket-text"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-kanban-board/manage-the-tickets-on-the-board/delete-ticket"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-kanban-board/manage-the-tickets-on-the-board/comment-on-ticket"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-kanban-board/manage-the-tickets-on-the-board/tag-ticket-session"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-kanban-board/invoke-practice-tools-from-a-ticket/display-fidelity-progress"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-kanban-board/invoke-practice-tools-from-a-ticket/open-practice-tile"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-kanban-board/invoke-practice-tools-from-a-ticket/send-next-fidelity-action"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-kanban-board/invoke-practice-tools-from-a-ticket/send-action-to-stage-practices"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-kanban-board/invoke-practice-tools-from-a-ticket/mark-ticket-done-in-stage"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-kanban-board/invoke-practice-tools-from-a-ticket/open-help"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-kanban-board/invoke-practice-tools-from-a-ticket/choose-practices-within-a-ticket"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-kanban-board/close-ticket-and-hand-off-session/close-active-session"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-kanban-board/close-ticket-and-hand-off-session/protect-work-when-closing-session"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-kanban-board/close-ticket-and-hand-off-session/delete-ticket-branch"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-kanban-board/close-ticket-and-hand-off-session/clear-done-worktrees"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-kanban-board/close-ticket-and-hand-off-session/display-latest-handoff"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-kanban-board/organize-ticket-hierarchy/split-ticket-into-child-tickets"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-kanban-board/organize-ticket-hierarchy/add-child-ticket"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-kanban-board/organize-ticket-hierarchy/display-child-tickets-in-parent"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-kanban-board/organize-ticket-hierarchy/expand-parent-ticket"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-kanban-board/organize-ticket-hierarchy/detach-child-ticket"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-kanban-board/organize-ticket-hierarchy/reassign-ticket-parent"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-kanban-board/organize-ticket-hierarchy/place-parent-at-leftmost-child-stage"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-kanban-board/organize-ticket-hierarchy/nest-child-branch-and-session"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-kanban-board/define-board-workflow/customize-workflow-stages"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-kanban-board/define-board-workflow/write-column-policies"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-kanban-board/define-board-workflow/collapse-column-policies"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-kanban-board/define-board-workflow/configure-todo-list"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-kanban-board/define-board-workflow/divide-board-into-swimlanes"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-kanban-board/manage-backlog/deliver-swim-lane-work-on-its-branch"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-kanban-board/work-fidelity-outputs-on-board/generate-fidelity-outputs-on-board/run-chosen-formats"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-kanban-board/work-fidelity-outputs-on-board/generate-fidelity-outputs-on-board/resolve-fidelity-output-paths"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-kanban-board/work-fidelity-outputs-on-board/generate-fidelity-outputs-on-board/generate-fidelity-output"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-kanban-board/work-fidelity-outputs-on-board/generate-fidelity-outputs-on-board/render-fidelity-format"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-kanban-board/work-fidelity-outputs-on-board/generate-fidelity-outputs-on-board/add-comment-to-sent-command"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-kanban-board/work-fidelity-outputs-on-board/generate-fidelity-outputs-on-board/choose-testing-strategy"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-kanban-board/work-fidelity-outputs-on-board/generate-fidelity-outputs-on-board/toggle-sub-agents"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-kanban-board/work-fidelity-outputs-on-board/validate-fidelity-outputs-on-board/validate-fidelity"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-kanban-board/work-fidelity-outputs-on-board/validate-fidelity-outputs-on-board/save-validation-report"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-kanban-board/work-fidelity-outputs-on-board/review-fidelity-outputs-on-board/list-ticket-files"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-kanban-board/work-fidelity-outputs-on-board/review-fidelity-outputs-on-board/browse-ticket-files-by-practice"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-kanban-board/work-fidelity-outputs-on-board/review-fidelity-outputs-on-board/view-fidelity-files"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-kanban-board/work-fidelity-outputs-on-board/review-fidelity-outputs-on-board/list-ticket-context-files"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-kanban-board/work-fidelity-outputs-on-board/review-fidelity-outputs-on-board/open-session-files-from-details"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-kanban-board/work-fidelity-outputs-on-board/integrate-practice-content-editor-apps-on-board/show-agent-s-ticket-changes-on-board"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-kanban-board/work-fidelity-outputs-on-board/integrate-practice-content-editor-apps-on-board/refactor-knowledge-graph-app-to-web-domain-access"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-kanban-board/view-ticket-details/display-ticket-details"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-kanban-board/view-ticket-details/set-stage-wip-limit"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-kanban-board/view-ticket-details/expand-ticket-from-empty-area"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/display-server-health-mark"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/open-server-health-panel"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/create-git-repository-first"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/reinstall-cdd-tools"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/say-why-app-did-not-open"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/show-failure-icon-in-status-row"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/open-failure-from-its-icon"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-chat-bar/check-cdd-server-health-in-chat-bar/keep-cdd-version-current-in-chat-bar/set-next-cdd-version"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-chat-bar/invoke-practice-tools-from-chat-bar/display-fidelity-chips-for-selected-stages"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-chat-bar/steer-sessions/show-active-session-on-status-line"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-kanban-board/manage-the-tickets-on-the-board/add-active-ticket-to-system-prompt"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-chat-bar/steer-sessions/show-backlog-items-in-session-list"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-chat-bar/steer-sessions/start-backlog-item-from-session-list"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-chat-bar/steer-sessions/move-session-to-next-stage"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-chat-bar/steer-sessions/mark-session-done-in-stage"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-chat-bar/steer-sessions/close-session-from-chat-bar"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-chat-bar/invoke-practice-tools-from-chat-bar/invoke-next-fidelity-action"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-chat-bar/invoke-practice-tools-from-chat-bar/choose-fidelity-action"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-chat-bar/invoke-practice-tools-from-chat-bar/open-fidelity-help"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-chat-bar/steer-sessions/choose-session-folders-from-chat-bar"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-chat-bar/invoke-practice-tools-from-chat-bar/choose-graph-overlays"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-chat-bar/invoke-practice-tools-from-chat-bar/display-overlay-icons"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-chat-bar/invoke-practice-tools-from-chat-bar/choose-action"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-chat-bar/invoke-practice-tools-from-chat-bar/generate-session-fidelity-output"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-chat-bar/invoke-practice-tools-from-chat-bar/apply-chosen-overlays-to-fidelity-action"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-chat-bar/invoke-practice-tools-from-chat-bar/view-violations-from-chat-bar"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-chat-bar/invoke-practice-tools-from-chat-bar/open-ux-design-in-claude-design"
+    },
+    {
+      "practice": "stories",
+      "path": "explore-stories-in-story-explorer/edit-story-map-files-in-story-ui/save-story-map-edit-through-domain"
+    },
+    {
+      "practice": "stories",
+      "path": "explore-stories-in-story-explorer/edit-story-map-files-in-story-ui/edit-descriptions-and-increments-on-story-map"
+    },
+    {
+      "practice": "stories",
+      "path": "explore-stories-in-story-explorer/edit-story-map-files-in-story-ui/edit-scenario-files-through-story-model"
+    },
+    {
+      "practice": "stories",
+      "path": "explore-stories-in-story-explorer/edit-story-map-files-in-story-ui/link-story-to-its-acceptance-tests"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-chat-bar/steer-sessions/write-handoff-when-session-ends"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-chat-bar/enter-cdd-commands-faster/autocomplete-cdd-commands"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-chat-bar/enter-cdd-commands-faster/show-command-argument-hints"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-chat-bar/enter-cdd-commands-faster/suggest-next-command"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-chat-bar/enter-cdd-commands-faster/announce-cdd-tool-calls"
+    },
+    {
+      "practice": "stories",
+      "path": "build-guideline/define-guideline-content/organise-context-into-guideline"
+    },
+    {
+      "practice": "stories",
+      "path": "build-guideline/define-guideline-content/define-guideline-schema"
+    },
+    {
+      "practice": "stories",
+      "path": "build-guideline/define-guideline-content/generate-rule-markdown"
+    },
+    {
+      "practice": "stories",
+      "path": "build-guideline/define-guideline-content/declare-guideline-formats"
+    },
+    {
+      "practice": "stories",
+      "path": "build-guideline/convert-practices-to-new-guideline-structure/convert-stories-practice-guideline-to-new-architecture"
+    },
+    {
+      "practice": "stories",
+      "path": "build-guideline/convert-practices-to-new-guideline-structure/convert-ddd-practice-guideline-to-new-architecture"
+    },
+    {
+      "practice": "stories",
+      "path": "build-guideline/convert-practices-to-new-guideline-structure/convert-ux-practice-guideline-to-new-architecture"
+    },
+    {
+      "practice": "stories",
+      "path": "build-guideline/convert-practices-to-new-guideline-structure/convert-clean-engineering-practice-guideline-to-new-architecture"
+    },
+    {
+      "practice": "stories",
+      "path": "build-guideline/convert-practices-to-new-guideline-structure/convert-bdd-practice-guideline-to-new-architecture"
+    },
+    {
+      "practice": "stories",
+      "path": "build-guideline/write-guideline-code/write-rule-code"
+    },
+    {
+      "practice": "stories",
+      "path": "build-guideline/write-guideline-code/write-guideline-code"
+    },
+    {
+      "practice": "stories",
+      "path": "build-guideline/write-guideline-code/write-model-code"
+    },
+    {
+      "practice": "stories",
+      "path": "build-guideline/define-practice-guideline-content/define-practice-guideline-schema"
+    },
+    {
+      "practice": "stories",
+      "path": "build-guideline/define-practice-guideline-content/add-fidelities-to-practice"
+    },
+    {
+      "practice": "stories",
+      "path": "build-guideline/define-practice-guideline-content/nest-rules-and-guidelines-under-fidelity"
+    },
+    {
+      "practice": "stories",
+      "path": "build-guideline/generate-ui-components/generate-base-ui-components-for-stories-practice"
+    },
+    {
+      "practice": "stories",
+      "path": "build-guideline/generate-ui-components/generate-base-ui-components-for-ddd-practice"
+    },
+    {
+      "practice": "stories",
+      "path": "build-guideline/generate-ui-components/generate-base-ui-components-for-ux-practice"
+    },
+    {
+      "practice": "stories",
+      "path": "build-guideline/generate-ui-components/generate-base-ui-components-for-clean-engineering-practice"
+    },
+    {
+      "practice": "stories",
+      "path": "build-guideline/generate-ui-components/generate-base-ui-components-for-bdd-practice"
+    },
+    {
+      "practice": "stories",
+      "path": "build-guideline/generate-ui-components/generate-base-ui-components-for-knowledge-graph-nodes"
+    },
+    {
+      "practice": "stories",
+      "path": "build-guideline/improve-practice-based-on-corrections/repair-guidance-behind-violation"
+    },
+    {
+      "practice": "stories",
+      "path": "build-guideline/improve-practice-based-on-corrections/improve-guidance-from-mistake"
+    },
+    {
+      "practice": "stories",
+      "path": "build-guideline/improve-practice-based-on-corrections/add-rule-from-failed-example"
+    },
+    {
+      "practice": "stories",
+      "path": "build-guideline/improve-practice-based-on-corrections/generate-guideline-examples"
+    },
+    {
+      "practice": "stories",
+      "path": "build-guideline/improve-practice-based-on-corrections/add-examples-from-existing-work"
+    },
+    {
+      "practice": "stories",
+      "path": "build-guideline/improve-practice-based-on-corrections/correct-guideline-from-identified-errors"
+    },
+    {
+      "practice": "stories",
+      "path": "register-and-install-toolsets/register-agent-toolsets/register-agent-toolsets"
+    },
+    {
+      "practice": "stories",
+      "path": "register-and-install-toolsets/register-agent-toolsets/register-agent-operations"
+    },
+    {
+      "practice": "stories",
+      "path": "register-and-install-toolsets/register-agent-toolsets/register-agent-tools"
+    },
+    {
+      "practice": "stories",
+      "path": "register-and-install-toolsets/register-agent-toolsets/register-agent-instructions"
+    },
+    {
+      "practice": "stories",
+      "path": "register-and-install-toolsets/register-agent-toolsets/register-action-prompt"
+    },
+    {
+      "practice": "stories",
+      "path": "register-and-install-toolsets/register-guidance-and-actions/register-guidance"
+    },
+    {
+      "practice": "stories",
+      "path": "register-and-install-toolsets/register-guidance-and-actions/register-fidelities"
+    },
+    {
+      "practice": "stories",
+      "path": "register-and-install-toolsets/register-guidance-and-actions/register-action-tools"
+    },
+    {
+      "practice": "stories",
+      "path": "register-and-install-toolsets/register-guidance-and-actions/build-instruction-expansion"
+    },
+    {
+      "practice": "stories",
+      "path": "register-and-install-toolsets/register-guidance-and-actions/collect-deferred-tools"
+    },
+    {
+      "practice": "stories",
+      "path": "register-and-install-toolsets/register-guidance-and-actions/validate-instruction-body"
+    },
+    {
+      "practice": "stories",
+      "path": "register-and-install-toolsets/install-markdown-files/publish-markdown-files"
+    },
+    {
+      "practice": "stories",
+      "path": "register-and-install-toolsets/install-markdown-files/publish-guidance-files"
+    },
+    {
+      "practice": "stories",
+      "path": "register-and-install-toolsets/install-markdown-files/publish-action-command"
+    },
+    {
+      "practice": "stories",
+      "path": "register-and-install-toolsets/install-markdown-files/store-install-state"
+    },
+    {
+      "practice": "stories",
+      "path": "register-and-install-toolsets/install-markdown-files/choose-where-to-install"
+    },
+    {
+      "practice": "stories",
+      "path": "register-and-install-toolsets/install-markdown-files/refresh-the-installer-s-own-commands"
+    },
+    {
+      "practice": "stories",
+      "path": "register-and-install-toolsets/install-markdown-files/install-the-latest-release"
+    },
+    {
+      "practice": "stories",
+      "path": "register-and-install-toolsets/install-markdown-files/refactor-install-to-use-new-format"
+    },
+    {
+      "practice": "stories",
+      "path": "register-and-install-toolsets/install-mcp-and-hook-manifests/record-mcp-operation"
+    },
+    {
+      "practice": "stories",
+      "path": "register-and-install-toolsets/install-mcp-and-hook-manifests/publish-mcp-manifest"
+    },
+    {
+      "practice": "stories",
+      "path": "register-and-install-toolsets/install-mcp-and-hook-manifests/register-hook-event"
+    },
+    {
+      "practice": "stories",
+      "path": "register-and-install-toolsets/install-mcp-and-hook-manifests/publish-hooks-manifest"
+    },
+    {
+      "practice": "stories",
+      "path": "register-and-install-toolsets/serve-cdd-code-in-lanes/choose-the-lane-for-a-project"
+    },
+    {
+      "practice": "stories",
+      "path": "register-and-install-toolsets/serve-cdd-code-in-lanes/install-into-the-lane-of-the-checkout"
+    },
+    {
+      "practice": "stories",
+      "path": "register-and-install-toolsets/serve-cdd-code-in-lanes/serve-a-feature-branch-on-the-dev-lane"
+    },
+    {
+      "practice": "stories",
+      "path": "register-and-install-toolsets/serve-cdd-code-in-lanes/send-a-dev-lane-chat-s-calls-to-the-dev-lane"
+    },
+    {
+      "practice": "stories",
+      "path": "register-and-install-toolsets/serve-cdd-code-in-lanes/switch-the-served-feature-after-other-chats-agree"
+    },
+    {
+      "practice": "stories",
+      "path": "register-and-install-toolsets/serve-cdd-code-in-lanes/serve-dev-lane-apps-on-their-own-ports"
+    },
+    {
+      "practice": "stories",
+      "path": "register-and-install-toolsets/serve-cdd-code-in-lanes/keep-a-lane-s-server-running-after-its-chat-ends"
+    },
+    {
+      "practice": "stories",
+      "path": "perform-end-to-end-testing/walk-scenarios-by-hand/screenshot-each-step-of-a-walk"
+    },
+    {
+      "practice": "stories",
+      "path": "perform-end-to-end-testing/walk-scenarios-by-hand/judge-a-step-s-screen-against-its-step-text"
+    },
+    {
+      "practice": "stories",
+      "path": "perform-end-to-end-testing/walk-scenarios-by-hand/write-the-walk-report"
+    },
+    {
+      "practice": "stories",
+      "path": "perform-end-to-end-testing/walk-scenarios-by-hand/accept-a-walk-as-the-reference"
+    },
+    {
+      "practice": "stories",
+      "path": "perform-end-to-end-testing/walk-scenarios-by-hand/compare-an-e2-e-run-with-the-accepted-walk"
+    },
+    {
+      "practice": "stories",
+      "path": "perform-end-to-end-testing/walk-scenarios-by-hand/walk-a-disputed-step-again"
+    },
+    {
+      "practice": "stories",
+      "path": "perform-end-to-end-testing/walk-scenarios-by-hand/accept-an-e2-e-run-as-the-first-baseline"
+    },
+    {
+      "practice": "stories",
+      "path": "perform-end-to-end-testing/review-e2-e-runs-for-regressions/choose-the-baseline-run"
+    },
+    {
+      "practice": "stories",
+      "path": "perform-end-to-end-testing/review-e2-e-runs-for-regressions/list-changed-step-pairs-by-pixels"
+    },
+    {
+      "practice": "stories",
+      "path": "perform-end-to-end-testing/review-e2-e-runs-for-regressions/judge-a-changed-step-pair"
+    },
+    {
+      "practice": "stories",
+      "path": "perform-end-to-end-testing/review-e2-e-runs-for-regressions/add-a-failing-test-for-a-missed-change"
+    },
+    {
+      "practice": "stories",
+      "path": "perform-end-to-end-testing/review-e2-e-runs-for-regressions/accept-a-reviewed-run-as-the-baseline"
+    },
+    {
+      "practice": "stories",
+      "path": "perform-end-to-end-testing/review-e2-e-runs-for-regressions/review-the-daily-e2-e-run"
+    },
+    {
+      "practice": "stories",
+      "path": "perform-end-to-end-testing/read-e2-e-reports/open-a-sub-epic-s-step-report"
+    },
+    {
+      "practice": "stories",
+      "path": "perform-end-to-end-testing/read-e2-e-reports/filter-a-report-to-changed-or-missed-steps"
+    },
+    {
+      "practice": "stories",
+      "path": "perform-end-to-end-testing/read-e2-e-reports/open-the-e2-e-story-map-report"
+    },
+    {
+      "practice": "stories",
+      "path": "perform-end-to-end-testing/read-e2-e-reports/read-earlier-e2-e-runs"
+    },
+    {
+      "practice": "stories",
+      "path": "perform-end-to-end-testing/read-e2-e-reports/show-the-latest-e2-e-review-in-server-health"
+    },
+    {
+      "practice": "stories",
+      "path": "order-work-using-bots-and-queues/build-prompt-queue/queue-draft-prompt"
+    },
+    {
+      "practice": "stories",
+      "path": "order-work-using-bots-and-queues/build-prompt-queue/place-draft-into-plan"
+    },
+    {
+      "practice": "stories",
+      "path": "order-work-using-bots-and-queues/build-prompt-queue/plan-queue-from-conversation"
+    },
+    {
+      "practice": "stories",
+      "path": "order-work-using-bots-and-queues/build-prompt-queue/attach-images-to-queued-prompt"
+    },
+    {
+      "practice": "stories",
+      "path": "order-work-using-bots-and-queues/build-prompt-queue/open-prompt-queue"
+    },
+    {
+      "practice": "stories",
+      "path": "order-work-using-bots-and-queues/build-prompt-queue/edit-queued-prompt"
+    },
+    {
+      "practice": "stories",
+      "path": "order-work-using-bots-and-queues/build-prompt-queue/reorder-queued-prompts"
+    },
+    {
+      "practice": "stories",
+      "path": "order-work-using-bots-and-queues/build-prompt-queue/remove-queued-prompts"
+    },
+    {
+      "practice": "stories",
+      "path": "order-work-using-bots-and-queues/build-prompt-queue/flush-prompt-queue"
+    },
+    {
+      "practice": "stories",
+      "path": "order-work-using-bots-and-queues/build-prompt-queue/show-queue-in-brief"
+    },
+    {
+      "practice": "stories",
+      "path": "order-work-using-bots-and-queues/keep-queue-files-safe/keep-every-caller-s-queue-change"
+    },
+    {
+      "practice": "stories",
+      "path": "order-work-using-bots-and-queues/keep-queue-files-safe/refuse-queue-file-that-holds-no-queue"
+    },
+    {
+      "practice": "stories",
+      "path": "order-work-using-bots-and-queues/keep-queue-files-safe/name-queue-by-chat-id"
+    },
+    {
+      "practice": "stories",
+      "path": "order-work-using-bots-and-queues/work-through-prompt-queue/queue-prompts-through-the-cdd-server"
+    },
+    {
+      "practice": "stories",
+      "path": "order-work-using-bots-and-queues/work-through-prompt-queue/queue-handoff-steps-on-session-start"
+    },
+    {
+      "practice": "stories",
+      "path": "order-work-using-bots-and-queues/work-through-prompt-queue/keep-queue-across-handoff"
+    },
+    {
+      "practice": "stories",
+      "path": "order-work-using-bots-and-queues/work-through-prompt-queue/show-prompt-queue-to-agent"
+    },
+    {
+      "practice": "stories",
+      "path": "order-work-using-bots-and-queues/work-through-prompt-queue/play-prompt-queue"
+    },
+    {
+      "practice": "stories",
+      "path": "order-work-using-bots-and-queues/work-through-prompt-queue/pause-prompt-queue"
+    },
+    {
+      "practice": "stories",
+      "path": "order-work-using-bots-and-queues/work-through-prompt-queue/wait-for-answer-before-moving-on"
+    },
+    {
+      "practice": "stories",
+      "path": "order-work-using-bots-and-queues/work-through-prompt-queue/send-queued-prompt-now"
+    },
+    {
+      "practice": "stories",
+      "path": "order-work-using-bots-and-queues/work-through-prompt-queue/move-queue-pointer"
+    },
+    {
+      "practice": "stories",
+      "path": "order-work-using-bots-and-queues/nest-prompt-steps-in-queue/set-steps-of-queued-prompt"
+    },
+    {
+      "practice": "stories",
+      "path": "order-work-using-bots-and-queues/nest-prompt-steps-in-queue/tick-off-prompt-step"
+    },
+    {
+      "practice": "stories",
+      "path": "order-work-using-bots-and-queues/nest-prompt-steps-in-queue/show-prompt-steps-in-queue"
+    },
+    {
+      "practice": "stories",
+      "path": "order-work-using-bots-and-queues/nest-prompt-steps-in-queue/edit-prompt-steps"
+    },
+    {
+      "practice": "stories",
+      "path": "order-work-using-bots-and-queues/nest-prompt-steps-in-queue/move-step-pointer"
+    },
+    {
+      "practice": "stories",
+      "path": "order-work-using-bots-and-queues/nest-prompt-steps-in-queue/stop-at-human-step"
+    },
+    {
+      "practice": "stories",
+      "path": "order-work-using-bots-and-queues/nest-prompt-steps-in-queue/title-card-when-queued"
+    },
+    {
+      "practice": "stories",
+      "path": "order-work-using-bots-and-queues/nest-prompt-steps-in-queue/accept-all-reviews"
+    },
+    {
+      "practice": "stories",
+      "path": "order-work-using-bots-and-queues/track-working-prompt-from-chat/copy-task-list-onto-working-prompt"
+    },
+    {
+      "practice": "stories",
+      "path": "order-work-using-bots-and-queues/track-working-prompt-from-chat/queue-sent-prompt-as-running"
+    },
+    {
+      "practice": "stories",
+      "path": "order-work-using-bots-and-queues/track-working-prompt-from-chat/add-interruption-to-working-prompt"
+    },
+    {
+      "practice": "stories",
+      "path": "order-work-using-bots-and-queues/track-working-prompt-from-chat/title-goal-from-sent-message"
+    },
+    {
+      "practice": "stories",
+      "path": "order-work-using-bots-and-queues/track-working-prompt-from-chat/split-goal-of-interruptions"
+    },
+    {
+      "practice": "stories",
+      "path": "order-work-using-bots-and-queues/track-working-prompt-from-chat/give-queue-rules-once-per-chat"
+    },
+    {
+      "practice": "stories",
+      "path": "order-work-using-bots-and-queues/share-queue-among-robots/group-queue-into-robots"
+    },
+    {
+      "practice": "stories",
+      "path": "order-work-using-bots-and-queues/share-queue-among-robots/assign-queued-prompt-to-robot"
+    },
+    {
+      "practice": "stories",
+      "path": "order-work-using-bots-and-queues/share-queue-among-robots/send-queued-prompts-to-sub-agents"
+    },
+    {
+      "practice": "stories",
+      "path": "order-work-using-bots-and-queues/share-queue-among-robots/keep-sub-agent-mode-as-set"
+    },
+    {
+      "practice": "stories",
+      "path": "order-work-using-bots-and-queues/share-queue-among-robots/rename-robot"
+    },
+    {
+      "practice": "stories",
+      "path": "order-work-using-bots-and-queues/share-queue-among-robots/collapse-robot-queue"
+    },
+    {
+      "practice": "stories",
+      "path": "order-work-using-bots-and-queues/share-queue-among-robots/send-queued-prompts-to-another-chat"
+    },
+    {
+      "practice": "stories",
+      "path": "order-work-using-bots-and-queues/share-queue-among-robots/start-and-pause-robot"
+    },
+    {
+      "practice": "stories",
+      "path": "order-work-using-bots-and-queues/share-queue-among-robots/open-session-for-robot"
+    },
+    {
+      "practice": "stories",
+      "path": "order-work-using-bots-and-queues/guide-robots-through-cards/report-failing-test-in-another-robot-s-area"
+    },
+    {
+      "practice": "stories",
+      "path": "order-work-using-bots-and-queues/guide-robots-through-cards/start-robot-from-brief-file"
+    },
+    {
+      "practice": "stories",
+      "path": "order-work-using-bots-and-queues/build-queue-in-one-call/add-item-with-its-steps"
+    },
+    {
+      "practice": "stories",
+      "path": "order-work-using-bots-and-queues/build-queue-in-one-call/create-bot-with-its-items"
+    },
+    {
+      "practice": "stories",
+      "path": "order-work-using-bots-and-queues/build-queue-in-one-call/save-queue-to-file"
+    },
+    {
+      "practice": "stories",
+      "path": "order-work-using-bots-and-queues/build-queue-in-one-call/load-queue-from-file"
+    },
+    {
+      "practice": "stories",
+      "path": "order-work-using-bots-and-queues/build-queue-in-one-call/answer-queue-change-with-success-only"
+    },
+    {
+      "practice": "stories",
+      "path": "order-work-using-bots-and-queues/build-queue-in-one-call/give-each-task-its-cdd-direction"
+    },
+    {
+      "practice": "stories",
+      "path": "order-work-using-bots-and-queues/plan-queue-with-strategy/list-strategies"
+    },
+    {
+      "practice": "stories",
+      "path": "order-work-using-bots-and-queues/plan-queue-with-strategy/read-strategy"
+    },
+    {
+      "practice": "stories",
+      "path": "order-work-using-bots-and-queues/plan-queue-with-strategy/suggest-strategy-for-goal"
+    },
+    {
+      "practice": "stories",
+      "path": "order-work-using-bots-and-queues/plan-queue-with-strategy/apply-agreed-strategy"
+    },
+    {
+      "practice": "stories",
+      "path": "order-work-using-bots-and-queues/plan-queue-with-strategy/list-next-strategies"
+    },
+    {
+      "practice": "stories",
+      "path": "order-work-using-bots-and-queues/plan-queue-with-strategy/cut-cards-with-strategy-in-hand"
+    },
+    {
+      "practice": "stories",
+      "path": "order-work-using-bots-and-queues/record-runs-on-cards/record-robot-run-beside-queue-archive"
+    },
+    {
+      "practice": "stories",
+      "path": "order-work-using-bots-and-queues/record-runs-on-cards/record-lead-run-beside-queue-archive"
+    },
+    {
+      "practice": "stories",
+      "path": "order-work-using-bots-and-queues/record-runs-on-cards/record-card-change-as-queue-event"
+    },
+    {
+      "practice": "stories",
+      "path": "order-work-using-bots-and-queues/record-runs-on-cards/keep-graph-of-each-main-commit-in-history"
+    },
+    {
+      "practice": "stories",
+      "path": "deliver-work-with-context-guidance/invoke-guidance-through-slash-commands/compose-practice-action-fidelity-command"
+    },
+    {
+      "practice": "stories",
+      "path": "deliver-work-with-context-guidance/invoke-guidance-through-slash-commands/load-practice-fidelity-instructions"
+    },
+    {
+      "practice": "stories",
+      "path": "deliver-work-with-context-guidance/invoke-guidance-through-slash-commands/call-cdd-tool-through-mcp"
+    },
+    {
+      "practice": "stories",
+      "path": "deliver-work-with-context-guidance/invoke-guidance-through-slash-commands/guide-output-with-matching-rules"
+    },
+    {
+      "practice": "stories",
+      "path": "deliver-work-with-context-guidance/turn-source-material-into-context/index-source-into-lens-segments"
+    },
+    {
+      "practice": "stories",
+      "path": "deliver-work-with-context-guidance/turn-source-material-into-context/add-lens-to-existing-index"
+    },
+    {
+      "practice": "stories",
+      "path": "deliver-work-with-context-guidance/turn-source-material-into-context/describe-existing-artifacts"
+    },
+    {
+      "practice": "stories",
+      "path": "deliver-work-with-context-guidance/turn-source-material-into-context/capture-documents-into-searchable-context"
+    },
+    {
+      "practice": "stories",
+      "path": "deliver-work-with-context-guidance/turn-source-material-into-context/capture-live-app-context"
+    },
+    {
+      "practice": "stories",
+      "path": "deliver-work-with-context-guidance/shape-the-solution-with-context/grill-plan-against-context"
+    },
+    {
+      "practice": "stories",
+      "path": "deliver-work-with-context-guidance/shape-the-solution-with-context/sketch-rough-draft"
+    },
+    {
+      "practice": "stories",
+      "path": "deliver-work-with-context-guidance/shape-the-solution-with-context/iterate-one-slice-at-a-time"
+    },
+    {
+      "practice": "stories",
+      "path": "deliver-work-with-context-guidance/shape-the-solution-with-context/record-context-decision"
+    },
+    {
+      "practice": "stories",
+      "path": "deliver-work-with-context-guidance/produce-formal-artifacts/generate-fidelity-artifacts/generate-fidelity-artifact"
+    },
+    {
+      "practice": "stories",
+      "path": "deliver-work-with-context-guidance/produce-formal-artifacts/generate-fidelity-artifacts/fill-scaffold-nodes-with-ai"
+    },
+    {
+      "practice": "stories",
+      "path": "deliver-work-with-context-guidance/produce-formal-artifacts/generate-fidelity-artifacts/generate-code-from-nodes"
+    },
+    {
+      "practice": "stories",
+      "path": "deliver-work-with-context-guidance/produce-formal-artifacts/generate-fidelity-artifacts/generate-documents-from-nodes"
+    },
+    {
+      "practice": "stories",
+      "path": "deliver-work-with-context-guidance/produce-formal-artifacts/generate-fidelity-artifacts/generate-from-previous-fidelity"
+    },
+    {
+      "practice": "stories",
+      "path": "deliver-work-with-context-guidance/produce-formal-artifacts/generate-fidelity-artifacts/generate-typescript-components-from-nodes"
+    },
+    {
+      "practice": "stories",
+      "path": "deliver-work-with-context-guidance/produce-formal-artifacts/generate-fidelity-artifacts/generate-several-practices-in-one-command"
+    },
+    {
+      "practice": "stories",
+      "path": "deliver-work-with-context-guidance/produce-formal-artifacts/generate-fidelity-artifacts/record-test-tiers-of-module"
+    },
+    {
+      "practice": "stories",
+      "path": "deliver-work-with-context-guidance/produce-formal-artifacts/generate-fidelity-artifacts/record-decided-test-tier"
+    },
+    {
+      "practice": "stories",
+      "path": "deliver-work-with-context-guidance/produce-formal-artifacts/render-artifacts-into-other-formats/render-artifact-into-another-format"
+    },
+    {
+      "practice": "stories",
+      "path": "deliver-work-with-context-guidance/produce-formal-artifacts/render-artifacts-into-other-formats/save-rendered-artifact-where-its-fidelity-declares-it"
+    },
+    {
+      "practice": "stories",
+      "path": "deliver-work-with-context-guidance/produce-formal-artifacts/render-artifacts-into-other-formats/render-story-tests-for-each-story"
+    },
+    {
+      "practice": "stories",
+      "path": "deliver-work-with-context-guidance/produce-formal-artifacts/render-artifacts-into-other-formats/render-onto-file-already-there"
+    },
+    {
+      "practice": "stories",
+      "path": "deliver-work-with-context-guidance/produce-formal-artifacts/take-practice-artifacts-to-other-formats-and-back/take-artifact-to-another-format-and-back"
+    },
+    {
+      "practice": "stories",
+      "path": "deliver-work-with-context-guidance/produce-formal-artifacts/take-practice-artifacts-to-other-formats-and-back/take-class-model-to-another-format-and-back"
+    },
+    {
+      "practice": "stories",
+      "path": "deliver-work-with-context-guidance/produce-formal-artifacts/take-practice-artifacts-to-other-formats-and-back/take-module-cards-to-another-format-and-back"
+    },
+    {
+      "practice": "stories",
+      "path": "deliver-work-with-context-guidance/produce-formal-artifacts/take-practice-artifacts-to-other-formats-and-back/take-bdd-specs-to-another-format-and-back"
+    },
+    {
+      "practice": "stories",
+      "path": "deliver-work-with-context-guidance/produce-formal-artifacts/take-practice-artifacts-to-other-formats-and-back/take-domain-documents-to-another-format-and-back"
+    },
+    {
+      "practice": "stories",
+      "path": "deliver-work-with-context-guidance/produce-formal-artifacts/take-practice-artifacts-to-other-formats-and-back/keep-aggregate-links-through-another-format"
+    },
+    {
+      "practice": "stories",
+      "path": "deliver-work-with-context-guidance/produce-formal-artifacts/take-ux-artifacts-to-other-formats-and-back/take-ux-map-to-another-format-and-back"
+    },
+    {
+      "practice": "stories",
+      "path": "deliver-work-with-context-guidance/produce-formal-artifacts/take-ux-artifacts-to-other-formats-and-back/take-mockup-drawing-to-another-format-and-back"
+    },
+    {
+      "practice": "stories",
+      "path": "deliver-work-with-context-guidance/produce-formal-artifacts/take-ux-artifacts-to-other-formats-and-back/take-mockup-to-claude-whiteboard-and-back"
+    },
+    {
+      "practice": "stories",
+      "path": "deliver-work-with-context-guidance/produce-formal-artifacts/take-ux-artifacts-to-other-formats-and-back/take-mockup-to-claude-design-canvas-and-back"
+    },
+    {
+      "practice": "stories",
+      "path": "deliver-work-with-context-guidance/produce-formal-artifacts/take-ux-artifacts-to-other-formats-and-back/take-view-code-to-another-language-and-back"
+    },
+    {
+      "practice": "stories",
+      "path": "deliver-work-with-context-guidance/check-artifacts-against-rules/validate-artifact-against-rules"
+    },
+    {
+      "practice": "stories",
+      "path": "deliver-work-with-context-guidance/check-artifacts-against-rules/read-validated-files-as-their-practice-writes-them"
+    },
+    {
+      "practice": "stories",
+      "path": "deliver-work-with-context-guidance/check-artifacts-against-rules/satisfy-violations-until-clean"
+    },
+    {
+      "practice": "stories",
+      "path": "deliver-work-with-context-guidance/check-artifacts-against-rules/check-a-class-s-members-are-gathered-by-concept"
+    },
+    {
+      "practice": "stories",
+      "path": "deliver-work-with-context-guidance/deliver-work-with-overlays/hold-work-to-performance-targets/name-performance-target-where-risk-is-real"
+    },
+    {
+      "practice": "stories",
+      "path": "deliver-work-with-context-guidance/deliver-work-with-overlays/hold-work-to-performance-targets/put-target-figure-in-scenario-then-step"
+    },
+    {
+      "practice": "stories",
+      "path": "deliver-work-with-context-guidance/deliver-work-with-overlays/hold-work-to-performance-targets/refuse-target-without-dataset"
+    },
+    {
+      "practice": "stories",
+      "path": "deliver-work-with-context-guidance/deliver-work-with-overlays/hold-work-to-performance-targets/record-speed-fact-on-each-commit"
+    },
+    {
+      "practice": "stories",
+      "path": "deliver-work-with-context-guidance/deliver-work-with-overlays/hold-work-to-performance-targets/report-target-without-budget-test"
+    },
+    {
+      "practice": "stories",
+      "path": "deliver-work-with-context-guidance/deliver-work-with-overlays/hold-work-to-performance-targets/refuse-target-raised-without-person"
+    },
+    {
+      "practice": "stories",
+      "path": "deliver-work-with-context-guidance/deliver-work-with-overlays/find-and-fix-performance-misses/trace-missed-scenario-target-to-operations"
+    },
+    {
+      "practice": "stories",
+      "path": "deliver-work-with-context-guidance/deliver-work-with-overlays/find-and-fix-performance-misses/set-operation-target-from-fixed-figure"
+    },
+    {
+      "practice": "stories",
+      "path": "deliver-work-with-context-guidance/deliver-work-with-overlays/find-and-fix-performance-misses/profile-release-on-throwaway-copy"
+    },
+    {
+      "practice": "stories",
+      "path": "deliver-work-with-context-guidance/deliver-work-with-overlays/find-and-fix-performance-misses/measure-memory-growth-over-many-edits"
+    },
+    {
+      "practice": "stories",
+      "path": "deliver-work-with-context-guidance/deliver-work-with-overlays/decorate-practice-fidelity-with-overlay-guidance"
+    },
+    {
+      "practice": "stories",
+      "path": "deliver-work-with-context-guidance/deliver-work-with-overlays/inject-overlay-guidance-into-fidelity-instructions"
+    },
+    {
+      "practice": "stories",
+      "path": "deliver-work-with-context-guidance/deliver-work-with-overlays/generate-with-overlay-rules"
+    },
+    {
+      "practice": "stories",
+      "path": "deliver-work-with-context-guidance/deliver-work-with-overlays/validate-with-overlay-rules"
+    },
+    {
+      "practice": "stories",
+      "path": "deliver-work-with-context-guidance/inject-guidance-into-chat-lifecycle/start-cdd-server-on-session-start"
+    },
+    {
+      "practice": "stories",
+      "path": "deliver-work-with-context-guidance/inject-guidance-into-chat-lifecycle/inject-action-rules-after-action-call"
+    },
+    {
+      "practice": "stories",
+      "path": "deliver-work-with-context-guidance/inject-guidance-into-chat-lifecycle/inject-practice-rules-after-file-edit"
+    },
+    {
+      "practice": "stories",
+      "path": "deliver-work-with-context-guidance/inject-guidance-into-chat-lifecycle/announce-running-action-in-toast"
+    },
+    {
+      "practice": "stories",
+      "path": "deliver-work-with-context-guidance/inject-guidance-into-chat-lifecycle/log-prompts-and-tool-calls"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-guidance-panel/work-in-a-session/create-session"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-guidance-panel/work-in-a-session/choose-session-workpath-and-areas"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-guidance-panel/work-in-a-session/select-session-branch-and-worktree"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-guidance-panel/work-in-a-session/switch-session"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-guidance-panel/work-in-a-session/hand-off-session"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-guidance-panel/work-in-a-session/restrict-actions-to-active-session"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-guidance-panel/work-in-a-session/list-session-files"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-guidance-panel/track-and-sync-changes-in-git/push-work"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-guidance-panel/track-and-sync-changes-in-git/push-session-to-main"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-guidance-panel/track-and-sync-changes-in-git/pull-latest"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-guidance-panel/track-and-sync-changes-in-git/record-accepted-pass-changes-in-its-commit"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-guidance-panel/track-and-sync-changes-in-git/record-action-changes-in-its-commit"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-guidance-panel/track-and-sync-changes-in-git/record-correction-in-its-own-commit"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-guidance-panel/track-and-sync-changes-in-git/view-changes-in-panel"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-guidance-panel/track-and-sync-changes-in-git/view-changes-in-every-ui"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-guidance-panel/track-and-sync-changes-in-git/push-change-on-accept"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-guidance-panel/filter-all-uis-by-stage-and-fidelity/toggle-stages"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-guidance-panel/filter-all-uis-by-stage-and-fidelity/toggle-fidelities"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-guidance-panel/filter-all-uis-by-stage-and-fidelity/show-only-chosen-stages-and-fidelities-in-every-open-ui"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-guidance-panel/filter-all-uis-by-practice-and-pattern/toggle-practices-and-patterns"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-guidance-panel/filter-all-uis-by-practice-and-pattern/show-only-chosen-practices-and-patterns-in-every-open-ui"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-guidance-panel/filter-all-uis-by-format/toggle-formats"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-guidance-panel/filter-all-uis-by-format/keep-chosen-formats-across-actions"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-guidance-panel/filter-all-uis-by-format/show-only-chosen-formats-in-every-open-ui"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-guidance-panel/filter-all-uis-by-rules-and-violations/toggle-rules-and-violations"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-guidance-panel/filter-all-uis-by-rules-and-violations/count-violations"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-guidance-panel/filter-all-uis-by-rules-and-violations/open-violations-window"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-guidance-panel/comment-on-any-window/add-comment-to-node-or-edge-in-any-window"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-guidance-panel/comment-on-any-window/edit-and-delete-comment-on-node-or-edge"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-guidance-panel/comment-on-any-window/send-comments-to-chat-as-draft"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-guidance-panel/comment-on-any-window/mark-comment-processed"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-guidance-panel/comment-on-any-window/clear-processed-comments"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-guidance-panel/comment-on-any-window/show-changed-file-after-comment"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-guidance-panel/comment-on-any-window/show-ai-changes-as-diff"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-guidance-panel/comment-on-any-window/keep-a-node-comment-when-its-lines-move"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-guidance-panel/comment-on-any-window/comment-on-lines-of-a-plain-file"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-guidance-panel/manage-comments-and-reviews/queue-comments-as-cards/resolve-comment-to-its-node"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-guidance-panel/manage-comments-and-reviews/queue-comments-as-cards/queue-sent-comment-as-card"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-guidance-panel/manage-comments-and-reviews/queue-comments-as-cards/triage-comment-card-to-robot"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-guidance-panel/manage-comments-and-reviews/show-queued-work-on-each-node/see-queue-stage-counts-on-node"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-guidance-panel/manage-comments-and-reviews/show-queued-work-on-each-node/list-queued-cards-of-node-on-hover"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-guidance-panel/manage-comments-and-reviews/show-queued-work-on-each-node/open-queued-cards-of-node-in-right-panel"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-guidance-panel/manage-comments-and-reviews/show-queued-work-on-each-node/draw-node-status-through-common-view-methods"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-guidance-panel/manage-comments-and-reviews/accept-reviews-and-decide-in-right-panel/open-reports-in-one-right-panel"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-guidance-panel/manage-comments-and-reviews/accept-reviews-and-decide-in-right-panel/list-queued-cards-by-robot-in-right-panel"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-guidance-panel/manage-comments-and-reviews/accept-reviews-and-decide-in-right-panel/accept-review-in-right-panel"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-guidance-panel/manage-comments-and-reviews/accept-reviews-and-decide-in-right-panel/answer-decision-in-right-panel"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-guidance-panel/manage-comments-and-reviews/accept-reviews-and-decide-in-right-panel/keep-right-panel-up-to-date"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-guidance-panel/drive-child-windows-from-a-parent/enable-or-disable-synchronization-across-uis"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-guidance-panel/drive-child-windows-from-a-parent/select-parent-ui-to-drive-synchronization"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-guidance-panel/drive-child-windows-from-a-parent/sync-all-panes-with-parent"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-guidance-panel/drive-child-windows-from-a-parent/filter-node-children-to-edges-from-selected-node-in-explorer-ui"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-guidance-panel/drive-child-windows-from-a-parent/filter-other-practice-node-children-to-items-linked-to-parent-ui-selected-node"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-guidance-panel/drive-child-windows-from-a-parent/sync-and-filter-across-stories-ux-and-clean-engineering-practice-views"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-guidance-panel/drive-child-windows-from-a-parent/drive-the-design-canvas-from-another-pane"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-guidance-panel/drive-child-windows-from-a-parent/select-a-node-from-a-design-canvas-screen"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-guidance-panel/send-work-to-chat/choose-chat-for-messages"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-guidance-panel/send-work-to-chat/send-to-chat-directly-or-to-prompt-first"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-guidance-panel/send-work-to-chat/add-file-or-selection-to-chat-context"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-guidance-panel/show-and-fix-errors/display-error-in-every-ui"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-guidance-panel/show-and-fix-errors/list-every-error-from-error-icon"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-guidance-panel/show-and-fix-errors/send-error-to-chat-to-fix"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-guidance-panel/show-and-fix-errors/fix-error-automatically-in-chat"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-guidance-panel/show-and-fix-errors/define-common-healing-instructions"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-guidance-panel/show-and-fix-errors/define-error-specific-healing-instructions"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-guidance-panel/show-and-fix-errors/heal-errors-with-healing-instructions"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-guidance-panel/open-uis-and-keep-cdd-running/open-any-ui"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-guidance-panel/open-uis-and-keep-cdd-running/reconnect-and-restart-cdd"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-guidance-panel/open-uis-and-keep-cdd-running/update-cdd"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-guidance-panel/arrange-panes/show-every-ui-as-a-pane/put-guidance-panel-on-chat-bar"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-guidance-panel/arrange-panes/show-every-ui-as-a-pane/show-board-as-pane"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-guidance-panel/arrange-panes/show-every-ui-as-a-pane/show-story-ui-as-pane"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-guidance-panel/arrange-panes/show-every-ui-as-a-pane/show-file-explorer-and-content-viewer-as-panes"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-guidance-panel/arrange-panes/show-every-ui-as-a-pane/show-story-explorer-as-pane"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-guidance-panel/arrange-panes/show-every-ui-as-a-pane/show-kg-app-as-pane"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-guidance-panel/arrange-panes/show-every-ui-as-a-pane/show-design-canvas-as-a-pane"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-guidance-panel/arrange-panes/show-every-ui-as-a-pane/refactor-every-window-head-onto-the-guidance-panel"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-guidance-panel/arrange-panes/show-every-ui-as-a-pane/refactor-error-display-and-fixes-into-one-errors-package"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/show-guidance-panel-across-the-top"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/show-panes-left-to-right"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/resize-pane"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/reorder-panes"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/stack-panes"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/arrange-board-and-details"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/arrange-side-panel"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-guidance-panel/arrange-panes/choose-panes-to-show/toggle-pane-on-or-off"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-guidance-panel/arrange-panes/choose-panes-to-show/turn-on-practice-with-its-pane"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-guidance-panel/arrange-panes/choose-panes-to-show/notify-panes-of-change"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/edit-knowledge-graph/explore-content-with-practice-explorer/render-practice-graph-in-practice-explorer"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/edit-knowledge-graph/explore-content-with-practice-explorer/link-to-other-nodes-in-open-practice-explorer"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/edit-knowledge-graph/explore-content-with-practice-explorer/display-node-in-practice-explorer-from-explorer-selection"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/edit-knowledge-graph/explore-content-with-practice-explorer/open-node-source"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/edit-knowledge-graph/explore-content-with-practice-explorer/open-several-files-from-graph-nodes"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/edit-knowledge-graph/explore-content-with-practice-explorer/keep-open-nodes-on-the-pane"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/edit-knowledge-graph/explore-content-with-practice-explorer/walk-the-increment-tree"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/edit-knowledge-graph/review-violations-in-a-violations-window/read-violations-in-the-violations-window/open-validation-report"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/edit-knowledge-graph/review-violations-in-a-violations-window/read-violations-in-the-violations-window/copy-correct-prompt"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/edit-knowledge-graph/review-violations-in-a-violations-window/act-on-violations-in-the-violations-window/fix-report-violations"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/edit-knowledge-graph/review-violations-in-a-violations-window/act-on-violations-in-the-violations-window/accept-report-violation"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/edit-knowledge-graph/review-violations-in-a-violations-window/act-on-violations-in-the-violations-window/comment-on-report-violation"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/edit-knowledge-graph/mark-failing-nodes-in-every-window/see-rules-under-node"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/edit-knowledge-graph/mark-failing-nodes-in-every-window/hover-violating-rule-for-message"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/edit-knowledge-graph/edit-nodes-in-practice-windows/edit-node-in-practice-explorer"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/edit-knowledge-graph/edit-nodes-in-practice-windows/edit-stories-graph-in-practice-explorer"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/edit-knowledge-graph/edit-nodes-in-practice-windows/edit-story-map-in-practice-explorer"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/edit-knowledge-graph/edit-nodes-in-practice-windows/edit-ddd-node-in-practice-explorer"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/edit-knowledge-graph/edit-nodes-in-practice-windows/edit-ux-node-in-practice-explorer"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/edit-knowledge-graph/edit-nodes-in-practice-windows/edit-clean-engineering-graph-in-practice-explorer"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/edit-knowledge-graph/edit-nodes-in-practice-windows/edit-bdd-node-in-practice-explorer"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/edit-knowledge-graph/edit-nodes-in-practice-windows/add-an-allowed-child-to-a-node"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/edit-knowledge-graph/edit-nodes-in-practice-windows/edit-a-node-s-allowed-properties"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/edit-knowledge-graph/edit-nodes-in-practice-windows/show-node-editor-as-pane"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/edit-knowledge-graph/decouple-uis/refactor-file-explorer-to-be-independent-and-synchronized"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/edit-knowledge-graph/decouple-uis/refactor-content-viewer-to-be-independent-and-synchronized"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/edit-knowledge-graph/decouple-uis/refactor-kg-app-to-be-independent-and-synchronized"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/edit-knowledge-graph/decouple-uis/refactor-file-explorer-to-use-practice-model-shaped-ui-components"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/edit-knowledge-graph/decouple-uis/refactor-content-viewer-to-use-practice-model-shaped-ui-components"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/edit-knowledge-graph/decouple-uis/refactor-kg-app-to-use-practice-model-shaped-ui-components"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/edit-knowledge-graph/decouple-uis/refactor-kanban-board-to-web-domain-access"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/load-and-save-graph/reuse-saved-graph"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/load-and-save-graph/rebuild-graph-after-source-or-rule-changes"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/load-and-save-graph/force-graph-reload"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/load-and-save-graph/load-graph-for-repo"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/load-and-save-graph/load-only-edited-files"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/load-and-save-graph/skip-build-and-cache-folders"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/load-and-save-graph/report-load-progress"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/load-and-save-graph/save-graph-to-context-folder"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/load-and-save-graph/keep-other-practices-when-saving"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/edit-and-validate-graph-using-agentic-operations/refactor-actions-onto-node-tools"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/edit-and-validate-graph-using-agentic-operations/add-edit-delete-and-move-practice-graph-node"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/edit-and-validate-graph-using-agentic-operations/browse-search-and-filter-nodes"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/edit-and-validate-graph-using-agentic-operations/get-rule-violations"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/edit-and-validate-graph-using-agentic-operations/correct-violations"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/edit-and-validate-graph-using-agentic-operations/generate-structure-using-node-tools"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/edit-and-validate-graph-using-agentic-operations/hand-actions-the-node-tools-of-each-fidelity"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/edit-and-validate-graph-using-agentic-operations/refuse-hand-edit-of-practice-model-file"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/edit-each-practice-graph-using-agentic-operations/edit-and-validate-stories-nodes"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/edit-each-practice-graph-using-agentic-operations/edit-ddd-graph"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/edit-each-practice-graph-using-agentic-operations/edit-ux-graph"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/edit-each-practice-graph-using-agentic-operations/edit-clean-engineering-graph"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/edit-each-practice-graph-using-agentic-operations/edit-bdd-graph"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/find-nodes-for-agent/return-matching-nodes-with-relationships"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/find-nodes-for-agent/return-only-failing-nodes-and-rules"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/find-nodes-for-agent/list-practice-inventory"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/find-nodes-for-agent/list-filter-choices"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/find-nodes-for-agent/read-node-source-with-members"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/record-graph-changes/compute-delta-of-graph-change"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/record-graph-changes/review-proposed-graph-change"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/record-graph-changes/keep-node-edit-in-change-log"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/record-graph-changes/replay-change-log-on-load"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/record-graph-changes/tell-chat-about-failed-write-or-hand-edit"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/record-graph-changes/trim-change-log-once-every-format-holds-it"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/record-graph-changes/save-change-into-split-saved-graph"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/record-graph-changes/scan-graph-changes-over-commits"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/record-graph-changes/report-often-changed-modules-many-import"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/record-graph-changes/incorporate-node-edit-into-every-format"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/build-practice-trees-from-source/read-practice-trees-from-source/read-modules-classes-and-operations"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/build-practice-trees-from-source/read-practice-trees-from-source/read-clean-engineering-model-documents"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/build-practice-trees-from-source/read-practice-trees-from-source/read-a-class-s-concepts-as-nodes"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/build-practice-trees-from-source/read-practice-trees-from-source/place-ddd-building-blocks-under-aggregates"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/build-practice-trees-from-source/read-practice-trees-from-source/read-domain-documents-and-code"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/build-practice-trees-from-source/read-practice-trees-from-source/join-domain-blocks-across-documents-and-code"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/build-practice-trees-from-source/read-practice-trees-from-source/read-ux-maps"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/build-practice-trees-from-source/read-practice-trees-from-source/join-ux-controls-to-the-steps-they-serve"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/build-practice-trees-from-source/read-practice-trees-from-source/give-each-node-its-fidelity"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/build-practice-trees-from-source/read-story-and-spec-trees-from-source/read-story-maps-and-story-tests"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/build-practice-trees-from-source/read-story-and-spec-trees-from-source/report-story-files-the-map-does-not-hold"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/build-practice-trees-from-source/read-story-and-spec-trees-from-source/read-story-files-in-any-language"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/build-practice-trees-from-source/read-story-and-spec-trees-from-source/read-bdd-spec-trees"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/build-practice-trees-from-source/read-story-and-spec-trees-from-source/place-story-nodes-on-their-source-lines"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/build-practice-trees-from-source/link-practice-trees-across-practices/link-steps-and-observations-to-operations"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/build-practice-trees-from-source/link-practice-trees-across-practices/find-the-class-a-step-calls"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/build-practice-trees-from-source/link-practice-trees-across-practices/link-markdown-steps-to-model-operations"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/build-practice-trees-from-source/link-practice-trees-across-practices/link-examples-to-classes-and-steps"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/apply-pattern-overlays/add-named-overlay-from-catalog"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/apply-pattern-overlays/add-overlay-folder"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/apply-pattern-overlays/remove-overlay"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/apply-pattern-overlays/rebuild-graph-with-overlay-nodes"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/apply-pattern-overlays/remember-applied-overlays"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/set-up-graph-app/choose-repo-folder"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/set-up-graph-app/reopen-last-folder"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/set-up-graph-app/unfold-calls-and-classes-in-source"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/set-up-graph-app/show-load-steps-while-loading"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/set-up-graph-app/switch-display-theme"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/set-up-graph-app/display-drawio-file-as-diagram"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/set-up-graph-app/test-knowledge-graph-explorer-on-session-files"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/check-nodes-against-graph-rules/check-clean-engineering-code-through-the-graph/record-code-metrics-as-node-facts"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/check-nodes-against-graph-rules/check-clean-engineering-code-through-the-graph/measure-code-with-the-project-s-chosen-tools"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/check-nodes-against-graph-rules/check-clean-engineering-code-through-the-graph/record-module-measures-as-node-facts"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/check-nodes-against-graph-rules/check-clean-engineering-code-through-the-graph/check-code-metrics-against-clean-engineering-limits"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/check-nodes-against-graph-rules/check-clean-engineering-code-through-the-graph/judge-clean-engineering-rules-across-files"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/check-nodes-against-graph-rules/check-clean-engineering-code-through-the-graph/judge-passed-parameters-and-second-registries"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/check-nodes-against-graph-rules/report-unused-and-poorly-connected-code/report-unused-class-for-deletion"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/check-nodes-against-graph-rules/report-unused-and-poorly-connected-code/count-indirect-uses-before-reporting-deletion"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/check-nodes-against-graph-rules/report-unused-and-poorly-connected-code/report-operation-used-only-inside-its-module"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/check-nodes-against-graph-rules/report-unused-and-poorly-connected-code/report-runtime-dependency-that-should-be-owned"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/check-nodes-against-graph-rules/report-unused-and-poorly-connected-code/report-disconnected-class"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/check-nodes-against-graph-rules/report-unused-and-poorly-connected-code/report-one-class-package"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/check-nodes-against-graph-rules/attach-schema-rules-to-nodes"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/check-nodes-against-graph-rules/check-nodes-against-practice-rules"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/check-nodes-against-graph-rules/inherit-clean-engineering-rules-on-ddd-types"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/check-nodes-against-graph-rules/add-overlay-rules"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/check-nodes-against-graph-rules/mark-prose-rules-as-prompts"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/check-nodes-against-graph-rules/place-violation-at-node-lines"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/check-nodes-against-graph-rules/name-rules-by-practice-node-and-rule"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/report-graph-rules-in-validate/hold-nodes-to-measured-targets/record-measured-fact-for-commit"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/report-graph-rules-in-validate/hold-nodes-to-measured-targets/keep-measured-facts-in-repository"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/report-graph-rules-in-validate/hold-nodes-to-measured-targets/check-latest-fact-against-node-target"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/report-graph-rules-in-validate/hold-nodes-to-measured-targets/report-stale-measurement"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/report-graph-rules-in-validate/build-graph-from-edited-files"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/report-graph-rules-in-validate/report-own-practice-violations"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/report-graph-rules-in-validate/report-saved-graph-hits"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/report-graph-rules-in-validate/leave-unedited-files-out"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/report-graph-rules-in-validate/refuse-missing-path"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/report-graph-rules-in-validate/save-checked-graph-beside-report"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/report-graph-rules-in-validate/count-graph-hits-from-report"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/write-edits-to-active-formats/write-node-edit-to-markdown"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/write-edits-to-active-formats/write-node-edit-to-json"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/write-edits-to-active-formats/write-node-edit-to-drawio"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/write-edits-to-active-formats/write-node-edit-to-whiteboard"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/write-edits-to-active-formats/write-node-edit-to-code"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/write-edits-to-active-formats/switch-format-on-and-synch-it"
+    },
+    {
+      "practice": "stories",
+      "path": "explore-files-and-folders/open-session-folder"
+    },
+    {
+      "practice": "stories",
+      "path": "edit-files-in-content-viewer/read-files-in-source-view/open-file-from-another-page"
+    },
+    {
+      "practice": "stories",
+      "path": "explore-files-and-folders/list-files"
+    },
+    {
+      "practice": "stories",
+      "path": "edit-files-in-content-viewer/read-files-in-source-view/open-diagram-in-files-app"
+    },
+    {
+      "practice": "stories",
+      "path": "explore-files-and-folders/show-files-in-file-explorer"
+    },
+    {
+      "practice": "stories",
+      "path": "explore-files-and-folders/delete-file-or-folder-from-file-menu"
+    },
+    {
+      "practice": "stories",
+      "path": "explore-files-and-folders/add-file-or-folder-to-area"
+    },
+    {
+      "practice": "stories",
+      "path": "explore-files-and-folders/list-only-the-files-the-branch-changed"
+    },
+    {
+      "practice": "stories",
+      "path": "explore-files-and-folders/list-every-file-in-session-folders"
+    },
+    {
+      "practice": "stories",
+      "path": "explore-files-and-folders/keep-folders-open-in-files-app"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-chat-bar/invoke-practice-tools-from-chat-bar/fix-graph-violations-from-chat-bar"
+    },
+    {
+      "practice": "stories",
+      "path": "edit-files-in-content-viewer/read-files-in-source-view/diagnose-and-align-session-formats"
+    },
+    {
+      "practice": "stories",
+      "path": "edit-files-in-content-viewer/read-files-in-source-view/render-formats-into-their-files"
+    },
+    {
+      "practice": "stories",
+      "path": "edit-files-in-content-viewer/read-files-in-source-view/diagnose-drawings-and-callouts"
+    },
+    {
+      "practice": "stories",
+      "path": "manage-cdd-through-kanban-board/manage-backlog/start-ticket-session-from-increment"
+    },
+    {
+      "practice": "stories",
+      "path": "author-story-maps-with-story-editor-ui/view-story-map/show-increment-ticket-in-story-ui"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/edit-knowledge-graph/review-violations-in-a-violations-window/read-violations-in-the-violations-window/load-graph-and-show-violations-when-a-session-opens"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/edit-knowledge-graph/check-work-in-generate/refresh-graph-after-generate"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/edit-knowledge-graph/review-violations-in-a-violations-window/read-violations-in-the-violations-window/attach-violations-to-latest-graph"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/edit-knowledge-graph/check-work-in-generate/judge-rules-during-generate"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/edit-knowledge-graph/check-work-in-generate/fix-graph-violations"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/edit-knowledge-graph/check-work-in-generate/validate-fidelity-on-demand"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph/edit-knowledge-graph/check-work-in-generate/check-graph-rules-when-an-artifact-changes"
+    },
+    {
+      "practice": "stories",
+      "path": "edit-files-in-content-viewer/read-files-in-source-view/view-file-in-source-view"
+    },
+    {
+      "practice": "stories",
+      "path": "edit-files-in-content-viewer/read-files-in-source-view/render-file-as-a-page"
+    },
+    {
+      "practice": "stories",
+      "path": "edit-files-in-content-viewer/read-files-in-source-view/lay-out-lines-in-source-view"
+    },
+    {
+      "practice": "stories",
+      "path": "edit-files-in-content-viewer/read-files-in-source-view/save-edited-file"
+    },
+    {
+      "practice": "stories",
+      "path": "edit-files-in-content-viewer/fold-and-mark-code-in-source-view/fold-classes-and-operations"
+    },
+    {
+      "practice": "stories",
+      "path": "edit-files-in-content-viewer/fold-and-mark-code-in-source-view/fold-with-keyboard-shortcuts"
+    },
+    {
+      "practice": "stories",
+      "path": "edit-files-in-content-viewer/fold-and-mark-code-in-source-view/mark-lines-a-broken-rule-names"
+    },
+    {
+      "practice": "stories",
+      "path": "edit-files-in-content-viewer/fold-and-mark-code-in-source-view/filter-and-fold-graph-in-file-viewer"
+    },
+    {
+      "practice": "stories",
+      "path": "edit-files-in-content-viewer/fold-and-mark-code-in-source-view/fold-open-files-to-selected-nodes"
+    },
+    {
+      "practice": "stories",
+      "path": "edit-files-in-content-viewer/open-links-in-place-in-source-view/open-calls-and-classes-in-place"
+    },
+    {
+      "practice": "stories",
+      "path": "edit-files-in-content-viewer/open-links-in-place-in-source-view/open-linked-sections-in-place"
+    },
+    {
+      "practice": "stories",
+      "path": "edit-files-in-content-viewer/open-links-in-place-in-source-view/open-calls-across-files-in-files-app"
+    },
+    {
+      "practice": "stories",
+      "path": "edit-files-in-content-viewer/open-links-in-place-in-source-view/expand-a-class-s-concepts-in-files-app"
+    },
+    {
+      "practice": "stories",
+      "path": "edit-files-in-content-viewer/open-links-in-place-in-source-view/follow-links-and-callouts-in-a-file"
+    },
+    {
+      "practice": "stories",
+      "path": "edit-files-in-content-viewer/open-links-in-place-in-source-view/open-story-scenarios-across-files"
+    },
+    {
+      "practice": "stories",
+      "path": "edit-files-in-content-viewer/open-links-in-place-in-source-view/show-rules-story-tests-break"
+    },
+    {
+      "practice": "stories",
+      "path": "edit-files-in-content-viewer/open-links-in-place-in-source-view/open-any-edge-in-place"
+    },
+    {
+      "practice": "stories",
+      "path": "edit-files-in-content-viewer/open-links-in-place-in-source-view/follow-a-callout-across-practices"
+    },
+    {
+      "practice": "stories",
+      "path": "edit-files-in-content-viewer/fold-and-mark-code-in-source-view/see-edge-callouts-beside-node-content"
+    },
+    {
+      "practice": "stories",
+      "path": "edit-files-in-content-viewer/fold-and-mark-code-in-source-view/see-stories-and-classes-beside-content"
+    },
+    {
+      "practice": "stories",
+      "path": "edit-files-in-content-viewer/fold-and-mark-code-in-source-view/filter-step-callouts-by-practice"
+    },
+    {
+      "practice": "stories",
+      "path": "edit-files-in-content-viewer/edit-files-in-edit-view/edit-file-in-content-viewer"
+    },
+    {
+      "practice": "stories",
+      "path": "edit-files-in-content-viewer/edit-files-in-edit-view/edit-source-file-of-knowledge-graph"
+    },
+    {
+      "practice": "stories",
+      "path": "edit-files-in-content-viewer/edit-files-in-edit-view/edit-callout-section-of-source-file"
+    },
+    {
+      "practice": "stories",
+      "path": "author-story-maps-with-story-editor-ui/view-story-map/browse-story-hierarchy"
+    },
+    {
+      "practice": "stories",
+      "path": "author-story-maps-with-story-editor-ui/view-story-map/adjust-workspace-view"
+    },
+    {
+      "practice": "stories",
+      "path": "author-story-maps-with-story-editor-ui/build-expand-rearrange-and-plan-story-map/expand-and-collapse-story-cards"
+    },
+    {
+      "practice": "stories",
+      "path": "author-story-maps-with-story-editor-ui/build-expand-rearrange-and-plan-story-map/add-remove-and-rename-map-nodes"
+    },
+    {
+      "practice": "stories",
+      "path": "author-story-maps-with-story-editor-ui/build-expand-rearrange-and-plan-story-map/rearrange-map-nodes-by-dragging"
+    },
+    {
+      "practice": "stories",
+      "path": "author-story-maps-with-story-editor-ui/build-expand-rearrange-and-plan-story-map/add-rename-reorder-and-remove-increments"
+    },
+    {
+      "practice": "stories",
+      "path": "author-story-maps-with-story-editor-ui/build-expand-rearrange-and-plan-story-map/assign-stories-to-increments"
+    },
+    {
+      "practice": "stories",
+      "path": "author-story-maps-with-story-editor-ui/build-expand-rearrange-and-plan-story-map/change-story-map-with-ai"
+    },
+    {
+      "practice": "stories",
+      "path": "author-story-maps-with-story-editor-ui/author-scenarios-and-steps/add-scenario-to-story"
+    },
+    {
+      "practice": "stories",
+      "path": "author-story-maps-with-story-editor-ui/author-scenarios-and-steps/rename-scenario-inline"
+    },
+    {
+      "practice": "stories",
+      "path": "author-story-maps-with-story-editor-ui/author-scenarios-and-steps/remove-scenario-from-story"
+    },
+    {
+      "practice": "stories",
+      "path": "author-story-maps-with-story-editor-ui/author-scenarios-and-steps/reorder-scenarios-by-dragging"
+    },
+    {
+      "practice": "stories",
+      "path": "author-story-maps-with-story-editor-ui/author-scenarios-and-steps/add-step-to-scenario"
+    },
+    {
+      "practice": "stories",
+      "path": "author-story-maps-with-story-editor-ui/author-scenarios-and-steps/edit-step-keyword-and-text"
+    },
+    {
+      "practice": "stories",
+      "path": "author-story-maps-with-story-editor-ui/author-scenarios-and-steps/remove-step-from-scenario"
+    },
+    {
+      "practice": "stories",
+      "path": "author-story-maps-with-story-editor-ui/author-scenarios-and-steps/reorder-steps-by-dragging"
+    },
+    {
+      "practice": "stories",
+      "path": "author-story-maps-with-story-editor-ui/author-examples/add-and-remove-examples-on-scenario"
+    },
+    {
+      "practice": "stories",
+      "path": "author-story-maps-with-story-editor-ui/author-examples/add-and-remove-example-fields"
+    },
+    {
+      "practice": "stories",
+      "path": "author-story-maps-with-story-editor-ui/author-examples/add-edit-remove-and-reorder-example-lines"
+    },
+    {
+      "practice": "stories",
+      "path": "author-story-maps-with-story-editor-ui/save-and-share-changes/save-valid-edits-and-keep-their-history"
+    },
+    {
+      "practice": "stories",
+      "path": "author-story-maps-with-story-editor-ui/save-and-share-changes/recover-workspace-view-state"
+    },
+    {
+      "practice": "stories",
+      "path": "author-story-maps-with-story-editor-ui/save-and-share-changes/share-real-time-story-map-session"
+    },
+    {
+      "practice": "stories",
+      "path": "author-story-maps-with-story-editor-ui/save-and-share-changes/test-story-ui-editor-on-session-story-map"
+    },
+    {
+      "practice": "stories",
+      "path": "author-story-maps-with-story-editor-ui/save-and-share-changes/read-saved-story-map-from-current-graph"
+    },
+    {
+      "practice": "stories",
+      "path": "explore-stories-in-story-explorer/show-screen-frames-in-story-ui/switch-story-map-to-screen-frames-view"
+    },
+    {
+      "practice": "stories",
+      "path": "explore-stories-in-story-explorer/show-screen-frames-in-story-ui/show-screen-frame-under-each-story"
+    },
+    {
+      "practice": "stories",
+      "path": "explore-stories-in-story-explorer/show-screen-frames-in-story-ui/mark-story-without-a-screen"
+    },
+    {
+      "practice": "stories",
+      "path": "explore-stories-in-story-explorer/navigate-the-story-tree/open-the-explorer-at-a-story-scenario-and-step"
+    },
+    {
+      "practice": "stories",
+      "path": "explore-stories-in-story-explorer/navigate-the-story-tree/collapse-and-reset-the-story-tree"
+    },
+    {
+      "practice": "stories",
+      "path": "explore-stories-in-story-explorer/navigate-the-story-tree/keep-the-selected-story-in-view"
+    },
+    {
+      "practice": "stories",
+      "path": "explore-stories-in-story-explorer/navigate-the-story-tree/copy-a-request-to-open-a-story-in-its-file"
+    },
+    {
+      "practice": "stories",
+      "path": "explore-stories-in-story-explorer/navigate-the-story-tree/pick-an-outline-scenario-s-example"
+    },
+    {
+      "practice": "stories",
+      "path": "explore-stories-in-story-explorer/play-stories-in-the-explorer/play-the-next-story"
+    },
+    {
+      "practice": "stories",
+      "path": "explore-stories-in-story-explorer/play-stories-in-the-explorer/hide-and-show-the-story-panel"
+    },
+    {
+      "practice": "stories",
+      "path": "explore-stories-in-story-explorer/play-stories-in-the-explorer/return-to-story-ui-map"
+    },
+    {
+      "practice": "stories",
+      "path": "explore-stories-in-story-explorer/play-stories-in-the-explorer/test-story-explorer-on-session-story-map"
+    },
+    {
+      "practice": "stories",
+      "path": "explore-stories-in-story-explorer/integrate-story-explorer-with-ux-canvas-explorer/show-ux-screens-in-the-story-explorer/show-design-canvas-screen-as-explorer-frame"
+    },
+    {
+      "practice": "stories",
+      "path": "explore-stories-in-story-explorer/integrate-story-explorer-with-ux-canvas-explorer/show-ux-screens-in-the-story-explorer/choose-the-screen-for-a-step"
+    },
+    {
+      "practice": "stories",
+      "path": "explore-stories-in-story-explorer/integrate-story-explorer-with-ux-canvas-explorer/show-ux-screens-in-the-story-explorer/join-a-step-without-a-screen-to-the-next-step"
+    },
+    {
+      "practice": "stories",
+      "path": "explore-stories-in-story-explorer/integrate-story-explorer-with-ux-canvas-explorer/show-ux-screens-in-the-story-explorer/show-a-screenshot-when-no-screen-runs"
+    },
+    {
+      "practice": "stories",
+      "path": "explore-stories-in-story-explorer/integrate-story-explorer-with-ux-canvas-explorer/show-ux-screens-in-the-story-explorer/keep-each-screen-s-own-stylesheets"
+    },
+    {
+      "practice": "stories",
+      "path": "explore-stories-in-story-explorer/integrate-story-explorer-with-ux-canvas-explorer/show-ux-screens-in-the-story-explorer/open-story-explorer-from-screen-frame"
+    },
+    {
+      "practice": "stories",
+      "path": "explore-stories-in-story-explorer/integrate-story-explorer-with-ux-canvas-explorer/drive-ux-screens-from-the-story-explorer/load-the-explorer-s-scenario-into-the-screen"
+    },
+    {
+      "practice": "stories",
+      "path": "explore-stories-in-story-explorer/integrate-story-explorer-with-ux-canvas-explorer/drive-ux-screens-from-the-story-explorer/pick-another-scenario-from-inside-the-explorer"
+    },
+    {
+      "practice": "stories",
+      "path": "explore-stories-in-story-explorer/integrate-story-explorer-with-ux-canvas-explorer/drive-ux-screens-from-the-story-explorer/follow-a-screen-link-to-the-next-story"
+    },
+    {
+      "practice": "stories",
+      "path": "explore-stories-in-story-explorer/integrate-story-explorer-with-ux-canvas-explorer/drive-ux-screens-from-the-story-explorer/edit-a-screen-on-its-own-artboard"
+    },
+    {
+      "practice": "stories",
+      "path": "explore-stories-in-story-explorer/integrate-story-explorer-with-ux-canvas-explorer/drive-ux-screens-from-the-story-explorer/keep-a-clicked-link-s-place-for-the-linked-artboard"
+    },
+    {
+      "practice": "stories",
+      "path": "explore-stories-in-story-explorer/build-design-canvas-screens/lay-out-the-canvas-files/place-pages-on-the-canvas"
+    },
+    {
+      "practice": "stories",
+      "path": "explore-stories-in-story-explorer/build-design-canvas-screens/lay-out-the-canvas-files/place-artboards-on-their-pages"
+    },
+    {
+      "practice": "stories",
+      "path": "explore-stories-in-story-explorer/build-design-canvas-screens/lay-out-the-canvas-files/write-the-canvas-into-a-project-folder"
+    },
+    {
+      "practice": "stories",
+      "path": "explore-stories-in-story-explorer/build-design-canvas-screens/lay-out-the-canvas-files/name-an-imported-screen-after-its-file"
+    },
+    {
+      "practice": "stories",
+      "path": "explore-stories-in-story-explorer/build-design-canvas-screens/lay-out-the-canvas-files/give-each-prototype-screen-its-own-page"
+    },
+    {
+      "practice": "stories",
+      "path": "explore-stories-in-story-explorer/build-design-canvas-screens/lay-out-the-canvas-files/place-a-read-only-story-panel-beside-a-screen"
+    },
+    {
+      "practice": "stories",
+      "path": "explore-stories-in-story-explorer/build-design-canvas-screens/load-scenario-fixtures-with-the-fixture-bar/load-a-scenario-into-a-standalone-screen"
+    },
+    {
+      "practice": "stories",
+      "path": "explore-stories-in-story-explorer/build-design-canvas-screens/load-scenario-fixtures-with-the-fixture-bar/paste-dev-seed-data-into-a-screen"
+    },
+    {
+      "practice": "stories",
+      "path": "explore-stories-in-story-explorer/build-design-canvas-screens/load-scenario-fixtures-with-the-fixture-bar/report-where-the-screen-s-data-came-from"
+    },
+    {
+      "practice": "stories",
+      "path": "explore-stories-in-story-explorer/build-design-canvas-screens/browse-the-story-map-artboard/draw-the-whole-story-map-on-one-artboard"
+    },
+    {
+      "practice": "stories",
+      "path": "explore-stories-in-story-explorer/build-design-canvas-screens/browse-the-story-map-artboard/draw-each-epic-bar-across-its-sub-epics"
+    },
+    {
+      "practice": "stories",
+      "path": "explore-stories-in-story-explorer/build-design-canvas-screens/browse-the-story-map-artboard/draw-the-map-in-the-abd-engineering-look"
+    },
+    {
+      "practice": "stories",
+      "path": "explore-stories-in-story-explorer/build-design-canvas-screens/start-a-canvas-version/start-the-first-version"
+    },
+    {
+      "practice": "stories",
+      "path": "explore-stories-in-story-explorer/build-design-canvas-screens/start-a-canvas-version/start-the-next-version-as-a-copy"
+    },
+    {
+      "practice": "stories",
+      "path": "explore-stories-in-story-explorer/build-design-canvas-screens/start-a-canvas-version/write-into-the-version-not-yet-published"
+    },
+    {
+      "practice": "stories",
+      "path": "explore-stories-in-story-explorer/build-design-canvas-screens/start-a-canvas-version/refuse-to-add-to-a-published-version"
+    },
+    {
+      "practice": "stories",
+      "path": "explore-stories-in-story-explorer/build-design-canvas-screens/publish-and-release-a-canvas-version/title-a-published-canvas-by-its-version"
+    },
+    {
+      "practice": "stories",
+      "path": "explore-stories-in-story-explorer/build-design-canvas-screens/publish-and-release-a-canvas-version/record-each-version-s-published-link"
+    },
+    {
+      "practice": "stories",
+      "path": "explore-stories-in-story-explorer/build-design-canvas-screens/publish-and-release-a-canvas-version/keep-a-published-version-as-a-release"
+    },
+    {
+      "practice": "stories",
+      "path": "explore-stories-in-story-explorer/build-design-canvas-screens/publish-and-release-a-canvas-version/remove-older-versions-when-keeping-a-release"
+    },
+    {
+      "practice": "stories",
+      "path": "explore-stories-in-story-explorer/build-design-canvas-screens/publish-and-release-a-canvas-version/start-numbering-again-from-a-release"
+    },
+    {
+      "practice": "stories",
+      "path": "explore-stories-in-story-explorer/build-design-canvas-screens/publish-and-release-a-canvas-version/find-a-release-s-canvas-folder"
+    },
+    {
+      "practice": "stories",
+      "path": "explore-stories-in-story-explorer/build-design-canvas-screens/reuse-production-assets-on-the-canvas/trace-canvas-files-to-production/record-packaged-files-in-sources-manifest"
+    },
+    {
+      "practice": "stories",
+      "path": "explore-stories-in-story-explorer/build-design-canvas-screens/reuse-production-assets-on-the-canvas/trace-canvas-files-to-production/fail-check-when-a-packaged-file-drifts"
+    },
+    {
+      "practice": "stories",
+      "path": "explore-stories-in-story-explorer/build-design-canvas-screens/reuse-production-assets-on-the-canvas/trace-canvas-files-to-production/report-version-traceability-percentage"
+    },
+    {
+      "practice": "stories",
+      "path": "explore-stories-in-story-explorer/build-design-canvas-screens/reuse-production-assets-on-the-canvas/trace-canvas-files-to-production/store-each-screenshot-once-by-content-hash"
+    },
+    {
+      "practice": "stories",
+      "path": "explore-stories-in-story-explorer/build-design-canvas-screens/reuse-production-assets-on-the-canvas/trace-canvas-files-to-production/find-screen-files-through-the-manifest"
+    },
+    {
+      "practice": "stories",
+      "path": "explore-stories-in-story-explorer/build-design-canvas-screens/reuse-production-assets-on-the-canvas/install-production-design-system-on-the-canvas/package-product-styles-and-assets-in-their-production-layout"
+    },
+    {
+      "practice": "stories",
+      "path": "explore-stories-in-story-explorer/build-design-canvas-screens/reuse-production-assets-on-the-canvas/install-production-design-system-on-the-canvas/publish-product-package-as-design-system-artifact"
+    },
+    {
+      "practice": "stories",
+      "path": "explore-stories-in-story-explorer/build-design-canvas-screens/reuse-production-assets-on-the-canvas/install-production-design-system-on-the-canvas/record-installed-design-systems-in-canvas-file"
+    },
+    {
+      "practice": "stories",
+      "path": "explore-stories-in-story-explorer/build-design-canvas-screens/reuse-production-assets-on-the-canvas/install-production-design-system-on-the-canvas/derive-publish-list-from-sources-manifest"
+    },
+    {
+      "practice": "stories",
+      "path": "explore-stories-in-story-explorer/build-design-canvas-screens/reuse-production-assets-on-the-canvas/install-production-design-system-on-the-canvas/pull-hosted-edits-back-before-next-version"
+    },
+    {
+      "practice": "stories",
+      "path": "explore-stories-in-story-explorer/build-design-canvas-screens/reuse-production-assets-on-the-canvas/mount-production-views-as-screens/bundle-product-views-for-the-canvas"
+    },
+    {
+      "practice": "stories",
+      "path": "explore-stories-in-story-explorer/build-design-canvas-screens/reuse-production-assets-on-the-canvas/mount-production-views-as-screens/mount-production-view-in-a-thin-screen"
+    },
+    {
+      "practice": "stories",
+      "path": "explore-stories-in-story-explorer/build-design-canvas-screens/reuse-production-assets-on-the-canvas/mount-production-views-as-screens/answer-screen-requests-from-fixture-routes"
+    },
+    {
+      "practice": "stories",
+      "path": "explore-stories-in-story-explorer/build-design-canvas-screens/reuse-production-assets-on-the-canvas/mount-production-views-as-screens/keep-explorer-navigation-inside-the-artboard"
+    },
+    {
+      "practice": "stories",
+      "path": "explore-stories-in-story-explorer/build-design-canvas-screens/reuse-production-assets-on-the-canvas/mount-production-views-as-screens/keep-product-styles-inside-the-screen"
+    },
+    {
+      "practice": "stories",
+      "path": "explore-stories-in-story-explorer/build-design-canvas-screens/reuse-production-assets-on-the-canvas/mount-production-views-as-screens/type-scenario-values-into-a-mounted-screen"
+    },
+    {
+      "practice": "stories",
+      "path": "explore-stories-in-story-explorer/build-design-canvas-screens/reuse-production-assets-on-the-canvas/mount-production-views-as-screens/generate-attached-screens-without-markup"
+    },
+    {
+      "practice": "stories",
+      "path": "explore-stories-in-story-explorer/build-design-canvas-screens/reuse-production-assets-on-the-canvas/redesign-a-screen-by-detaching-it/detach-a-screen-to-editable-markup"
+    },
+    {
+      "practice": "stories",
+      "path": "explore-stories-in-story-explorer/build-design-canvas-screens/reuse-production-assets-on-the-canvas/redesign-a-screen-by-detaching-it/keep-leaf-components-mounted-in-a-detached-screen"
+    },
+    {
+      "practice": "stories",
+      "path": "explore-stories-in-story-explorer/build-design-canvas-screens/reuse-production-assets-on-the-canvas/redesign-a-screen-by-detaching-it/mark-detached-screen-as-diverged"
+    },
+    {
+      "practice": "stories",
+      "path": "explore-stories-in-story-explorer/build-design-canvas-screens/reuse-production-assets-on-the-canvas/redesign-a-screen-by-detaching-it/reattach-a-screen-once-its-change-reaches-production"
+    },
+    {
+      "practice": "stories",
+      "path": "explore-stories-in-story-explorer/build-design-canvas-screens/check-screens-against-their-scenarios/package-end-to-end-results-with-the-canvas"
+    },
+    {
+      "practice": "stories",
+      "path": "explore-stories-in-story-explorer/build-design-canvas-screens/check-screens-against-their-scenarios/mark-each-explorer-scenario-passed-or-failed"
+    },
+    {
+      "practice": "stories",
+      "path": "explore-stories-in-story-explorer/build-design-canvas-screens/check-screens-against-their-scenarios/label-stale-test-results"
+    },
+    {
+      "practice": "stories",
+      "path": "explore-stories-in-story-explorer/build-design-canvas-screens/check-screens-against-their-scenarios/test-a-scenario-s-thens-on-the-canvas"
+    },
+    {
+      "practice": "stories",
+      "path": "explore-stories-in-story-explorer/build-design-canvas-screens/check-screens-against-their-scenarios/play-a-story-s-ui-steps-on-a-screen"
+    },
+    {
+      "practice": "stories",
+      "path": "explore-stories-in-story-explorer/build-design-canvas-screens/check-screens-against-their-scenarios/check-screen-logic-against-scenarios-from-a-command"
+    },
+    {
+      "practice": "stories",
+      "path": "explore-stories-in-story-explorer/build-design-canvas-screens/draw-linked-models-on-the-canvas/draw-arrows-from-drawio-waypoints"
+    },
+    {
+      "practice": "stories",
+      "path": "explore-stories-in-story-explorer/build-design-canvas-screens/draw-linked-models-on-the-canvas/draw-bounded-context-map-as-an-artboard"
+    },
+    {
+      "practice": "stories",
+      "path": "explore-stories-in-story-explorer/build-design-canvas-screens/draw-linked-models-on-the-canvas/draw-domain-model-as-an-artboard"
+    },
+    {
+      "practice": "stories",
+      "path": "explore-stories-in-story-explorer/build-design-canvas-screens/draw-linked-models-on-the-canvas/draw-module-class-models-as-artboards"
+    },
+    {
+      "practice": "stories",
+      "path": "explore-stories-in-story-explorer/build-design-canvas-screens/draw-linked-models-on-the-canvas/mark-model-nodes-that-fail-rules"
     }
   ],
+  "closed_nodes": [],
   "open_entries": [],
   "closed_entries": [],
-  "position": 3636
+  "position": 5628
 }

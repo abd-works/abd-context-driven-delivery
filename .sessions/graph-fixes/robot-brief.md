@@ -35,6 +35,7 @@ What every robot in session graph-fixes follows, beside the global and project i
 - Work in this worktree, `C:\dev\abd-cdd-graph-fixes`, on branch `graph-fixes`, never in the main checkout.
 - Push to `origin graph-fixes` only, as a fast-forward. Nothing goes to main; the lead merges to main on its last card.
 - The lead installs, restarts the cdd server and moves the live checkout `C:\dev\abd-cdd-graph-fixes-live` to each pushed commit whenever a card needs it, without asking, and then checks the Graph app answers.
+- Restart the dev lane with the `mcp__cdd__cdd_restart` tool only, never `mcp__plugin_cdd_cdd__cdd_restart`: the plugin's tools talk to the stable lane on port 47800, and on 2026-12-19 a robot restarted the stable lane by mistake, cutting off every chat's held calls there.
 - The e2e and heavy specs of a walked story are run by the robot that walked it, one spec at a time, as the walk card rule says. Any other heavy or e2e spec the lead runs only on the person's yes.
 
 ## Code areas

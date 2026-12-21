@@ -1,0 +1,332 @@
+{
+  "chat": "b06d42de-a8fd-4d2b-aa9e-8a37d989e0bf",
+  "taken_off": "2026-12-20T06:48:43.069303+00:00",
+  "prompts": [
+    {
+      "id": "0a1680370efc",
+      "text": "What should the second overlay pattern, built on CDD tool, be called?\nIt covers what every piece of guidance (a practice, a supplement, a pattern, an action) has over a plain CDD tool: its document, the instructions an agent is handed, its rules (checked or judged) and their examples, its templates, and the catalogue it is registered in. The third pattern adds fidelities and formats.\nChoices:\n1. (recommended) \"CDD guidance\", folder cdd_guidance/patterns/cdd_guidance/: your own words for the session goal, the same word as the Guidance class every piece of guidance builds on, and it lines up with the third, \"CDD practice guidance\". Only drawback: the import path reads cdd_guidance.patterns.cdd_guidance.\n2. \"CDD guidance tool\", folder cdd_guidance_tool/: says it is built on CDD tool and avoids the repeated name, but is longer and leaves the third pattern's name open.\n3. \"CDD instructions\", folder cdd_instructions/: named after what the agent is handed, but leaves out the rules, templates and examples.\nAlso in the draft, for you to correct: the cdd_tool pattern itself as the worked example; whether actions belong here (an action's class is not a Guidance today); and nine rules, each saying checked or judged.\nThe card: the CDD guidance overlay, a second pattern built on CDD tool, so every CDD tool rule applies to it through the base, written once.\nReferences: commit 17a14911d; [cdd_guidance.md](C:\\dev\\abd-cdd-graph-fixes\\cdd_guidance\\patterns\\cdd_guidance\\cdd_guidance.md); [cdd_tool.md](C:\\dev\\abd-cdd-graph-fixes\\cdd_guidance\\patterns\\cdd_tool\\cdd_tool.md)",
+      "steps": [
+        {
+          "text": "Build cdd-overlay.rename and cdd-overlay-node-type.add_to_comments, failing examples first, then redo the two hand changes of 7561adfaa through them.\nReferences: harness/graph/pattern_node.py, overlay_node_tools.py, overlay_node_tools_spec.py",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Build edit_in_<field>: change one item of a node type's list field, addressed by its key (a link's or field's name) or its position, so items whose lines start alike are told apart; make add_to_fields, add_to_links and add_to_constraints built where that holds. Failing examples first in overlay_node_tools_spec. Then redo the buildsOn link line's comment in cdd_overlay's clean_engineering schema through cdd-overlay-node-type.edit_in_links, so the hand-written count is 0.\nReferences: harness/graph/pattern_node.py, schema_node_tools.py, overlay_node_tools.py",
+          "state": "done",
+          "title": "Edit one item of a node type's list field",
+          "direction": {
+            "practices": [
+              "clean-engineering",
+              "tdd"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Build cdd_guidance_pattern as a CDD overlay through the overlay node tools, on a cdd server of its own.\nDONE: pattern class and builds_on, schema of 15 node types (ad0664297, 4302e0d47); seven tool defects fixed, failing examples first, and every hand edit they forced redone through them (7c71fff90, 9e21fd0f5); the reading CddGuidancePatternOverlay: guidance class, kind, document, ## and ### sections, named rules, templates, worked examples (c32ec54ec).\nHand-written: the reading's body, the graph_overlay getter, the three rule bodies (operation bodies are the agent's); no other line.\nReferences: 7c71fff90; c32ec54ec; 9e21fd0f5; cdd_guidance/patterns/cdd_guidance_pattern/",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-model"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Write its rules, its document and its story tests through the node tools, and type what the reading left untyped.\nDONE: three rules (9e21fd0f5); document through the section tools (d7b15a0cf); story Type Guidance Through Guidance Pattern Overlay with its story test (4fade810a).\nDONE (969503341, 5e9239b30, pushed): the reading now types the guidance kind, the inherited instructions with the MCP tool, skill and rules file published for each guidance, the markdown values, the graph rules of rules/ (through any base, such as StepRule) with their failing and repaired examples, and the catalogue. The CDD tool overlay now types a property published as a tool (Guidance.instructions) and an @rules operation's rules file. 11 failing examples first in graph_overlay_spec; 21 pass.\nHand-written: the reading's code and the spec (operation bodies are the agent's); no schema, document or story change by hand.\nOpen: the schema says a markdown value refines a data field; markdown_values is a plain property, so it refines that property.\nReferences: 969503341; 5e9239b30; cdd_guidance/patterns/cdd_guidance_pattern/graph_overlay.py",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering",
+              "stories"
+            ],
+            "fidelities": [
+              "clean-engineering-code",
+              "stories-acceptance-tests"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Read Stories with the cdd_guidance_pattern overlay on and report what it finds.\nDONE, second read (5e9239b30), 10.2 s, reading stories.py, guidance.py, practices/__init__.py and the four rule modules: 32 graph rules, 22 rule examples (11 rules with faulty and repaired folders), 1 kind, 1 instructions with its MCP tool, skill and rules file, 32 markdown values, 1 catalogue, plus the 58 rules, 31 sections, 14 templates, 27 worked examples of the first read. Violations: 0 for every guidance and CDD tool rule.\nStill untyped: StoryExampleFiles (a plain class, rightly); StepRule (a shared base of rules, rightly).\nFound: four graph rules no bullet of stories.md names: domain-fixture-example-files, example-role-names, examples-export-data-not-repository, scenarios-shape.\nNo server was started; none of this card's is left running.\nReferences: scratchpad overlay-0a16/read_stories.py",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "actions": [
+              "validate"
+            ]
+          }
+        }
+      ],
+      "is_done": false,
+      "robot": "Overlay",
+      "title": "CDD guidance pattern, built on the CDD tool pattern: schema, model, rules, Knowledge Graph"
+    },
+    {
+      "id": "c7542a53935f",
+      "text": "The CDD practice guidance overlay: a third pattern built on CDD guidance, adding formats and fidelities, with Stories as the filled example. Once accepted, the three patterns replace cdd_architecture. After the CDD guidance overlay; split into cards of its own when reached.",
+      "steps": [
+        {
+          "text": "[answered] Should this card start? Answer, 2026-12-19: \"the person: start it\", with no decision first. It starts after card 0a1680370efc, the CDD guidance overlay.",
+          "state": "done"
+        },
+        {
+          "text": "Decide with the person whether the overlays need a simple typed object model",
+          "state": "pending"
+        },
+        {
+          "text": "Markdown first, then schema yaml with Stories filled in: fidelities, formats, readers and writers, node tools, presentations",
+          "state": "pending"
+        },
+        {
+          "text": "Rules tested on today's code, and the Knowledge Graph view",
+          "state": "pending"
+        },
+        {
+          "text": "Replace cdd_guidance/patterns/cdd_architecture with the three patterns, every reference moved, no old name kept",
+          "state": "pending"
+        },
+        {
+          "text": "[interruption] The person, 2026-12-18, agreed with this reading of the deferred object model for the cdd_tool overlay (\"ok that makes sense\"); nothing is built from it yet. No full object model. (1) About 17 types need no edit of their own: the generated TypeScript and the published tools, skills, commands, rules and hooks are written by the installer, and domain module, shared base, base component and installer are plain classes. (2) Domain class, data field, agentic operation and agentic instructions differ from a plain class, property or operation only by their annotations: check first whether Clean Engineering's member tools can add or remove a decorator; if not, add one generic \"annotate a member\" edit to Clean Engineering, for every overlay. (3) Hand-written adapter, client and view (name the generated class they extend or wrap) and the app with its root, page and server (scaffolding in panel/apps/<app>/) need an edit of the overlay's own: \"new hand-written sub-type of this generated class\" and \"new app\". What this leaves out, and a full object model would add: refusing a wrong edit before it is written, where validate reports it afterwards.",
+          "state": "pending",
+          "title": "Which overlay types need edits of their own"
+        }
+      ],
+      "is_done": false,
+      "robot": "Overlay",
+      "title": "CDD practice guidance pattern, built on the CDD guidance pattern: formats and fidelities"
+    },
+    {
+      "id": "b4c984de86e1",
+      "text": "A builder that takes a person from nothing to a new practice that passes the three overlays' rules. After the three overlays are accepted.",
+      "steps": [
+        {
+          "text": "[answered] Should this card start? Answer, 2026-12-19: \"the person: start it\", with no decision first. It starts after the three overlays are accepted (cards 0a1680370efc, c7542a53935f).",
+          "state": "done"
+        },
+        {
+          "text": "Write the builder's guidance in cdd_guidance/builders",
+          "state": "pending"
+        },
+        {
+          "text": "Build one small trial practice with it",
+          "state": "pending"
+        },
+        {
+          "text": "Validate the trial practice with the three overlays and show the person",
+          "state": "pending"
+        },
+        {
+          "text": "[interruption] The person, 2026-12-19: \"i want tools to build / modify etc overlays easily; arent those cdd tools?\" \u2014 yes. Designed in cdd_overlay.md (ef2a0f930), section Overlay editing tools and build plan step 6: Overlay (new_node_type, remove_node_type, add_shared_rule) and NodeType (rename, set_refines, new_field, new_link, new_constraint, set_pattern, set_template, add_rule), a Python domain published as MCP tools and checked by the cdd_tool overlay. The practice builder uses them to make the overlay a new practice needs. The person wants to see and review this before it is built.",
+          "state": "pending",
+          "title": "Build overlays with node tools: Overlay and NodeType as a CDD tool"
+        }
+      ],
+      "is_done": false,
+      "robot": "Overlay",
+      "title": "A builder guideline that makes a new practice on the three overlays"
+    },
+    {
+      "id": "7b3f260fdab3",
+      "text": "Strategy: spike-proof-of-concept\nThe person, 2026-12-19: \"a good test: create the code required for cdd overlay to work - extends cdd tools; extract the qualitative information from existing cdd tools; try to recreate cdd tools using cdd overlay node tools in a separate area - how close does it come? is the scaffolding correct, is the markdown guidance?\"\nInputs: cdd_guidance/patterns/cdd_overlay/cdd_overlay.md (build plan steps 1-8), its practices/clean_engineering/model/schema.yaml (17 types; node kinds SchemaNode | PatternNode; document and sections are PatternNodes), _examples/cdd-tool-tree.md (the CDD tool laid out as that schema), and the existing cdd_guidance/patterns/cdd_tool (cdd_tool.md, schemas, graph_overlay, templates).\nDone when: (1) the CDD overlay is code: Pattern finds its reading and rules by convention, its schema's node types get node tools (SchemaNode passes to the practice's tools; PatternNode writes from templates/<practice>/<nodeType>.<ext>), and cdd_tool is declared as an overlay of it; (2) the qualitative content of cdd_tool (Overview, Participants text, Guidance, Shared rules, templates) is extracted to a list that says what each piece is; (3) in a scratch folder, cdd_tool is rebuilt only through the cdd overlay's node tools from that list; (4) a report compares the rebuilt with the real one: files and sections matched, missing, different, whether the scaffolding (folders, templates, schema) is right and whether cdd_overlay.md's guidance was enough to follow. No change to the real cdd_tool. Failing example first for each tool.",
+      "steps": [
+        {
+          "text": "Extract what the real cdd_tool holds: its files, its document's headings, each schema type with its fields, links, constraints and rules, and each rule's slug and text, into extraction.json in the scratch folder. Failing example first.\nReferences: cdd_guidance/patterns/cdd_overlay/spike/extraction.py",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Spike machinery in cdd_guidance/patterns/cdd_overlay/spike/: SchemaNodeTools (tools from cdd_overlay's own schema), PatternNode (runs them), PatternedFiles (writes from templates) and the templates; a failing example before each tool.",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Rebuild cdd_tool in the scratch folder (scratchpad/cdd_tool_rebuild) by calling only those node tools, fed from extraction.json; record each item no tool can write.",
+          "state": "done"
+        },
+        {
+          "text": "Compare the rebuild with the real cdd_tool: files, document sections, schema types (fields, links, constraints, rules) and templates, as matched, missing and different.",
+          "state": "done"
+        },
+        {
+          "text": "Report: what works, the comparison table, the gaps in cdd_overlay.md and its schema, the decision (CDR), commits, specs still to run, stories to test.",
+          "state": "done"
+        }
+      ],
+      "robot": "Overlay",
+      "title": "Prove the CDD overlay by rebuilding the CDD tool with it in a scratch area"
+    },
+    {
+      "id": "8f85fbc097d7",
+      "text": "Strategy: legacy-migration\nLevel 4 (new work, asked for by the person). The person, 2026-12-19: \"We should do the same for remaining panel exposed tools - test and fix unit first then e2e where all done.\" That is, rebuild each CDD tool the guidance panel exposes on the CDD tool pattern, through the CDD overlay pattern's node tools, as the CDD tool pattern itself was rebuilt. Examples of such tools: Session, the Kanban board and tickets, the prompt queue, the file manager and Files, file comments, fix-sending, windows, the guidance selection, and the Graph and Story UI apps' toolsets.\nWhat each tool does today is the truth. Its story tests already describe it.\nOrder:\n1. Trace, reading only: list every toolset the panel calls (from the generated clients its pages use). Read each into the graph with the cdd_tool overlay switched on, and validate it against the CDD tool pattern's rules. Write one table: tool, violations by rule, its unit specs and story tests, and its e2e specs. Rank the tools, the most-used and least-conforming first.\n2. Per tool, in that order, one at a time: make its unit specs and story tests pass on today's code first. Then bring it onto the pattern through node tools (classes, members, annotations, story tests), with the agent writing bodies. Its unit specs and story tests must pass again, and validate must show no violations of the pattern.\n3. When every tool is done: run their e2e specs, one at a time, and fix what they find.\nWork in C:\\dev\\abd-cdd-graph-fixes on graph-fixes. The CDD tool pattern lives on overlay-served-tools (cdd_guidance/patterns/cdd_tool), so merge that branch's pattern files into graph-fixes first, or run validate on that worktree, and say which.",
+      "steps": [
+        {
+          "text": "Trace: list the panel's tools and validate each against the CDD tool pattern (reading only)",
+          "state": "done"
+        },
+        {
+          "text": "Rank the tools and plan one per step",
+          "state": "done"
+        },
+        {
+          "text": "Per tool: unit specs and story tests pass, then onto the pattern through node tools",
+          "state": "in_progress"
+        },
+        {
+          "text": "When all are done: run their e2e specs one at a time and fix",
+          "state": "pending"
+        },
+        {
+          "text": "[interruption] The person, 2026-12-19: \"We don't necessarily need to create them from scratch; loading them as agg and seeing the alignment is good enough.\"\nDon't rebuild the panel's tools through node tools. Load each one into the graph with the CDD tool pattern's overlay on, and show how well it aligns: which pieces the overlay types, and which rule violations it finds. Fix through node tools only where a tool is broken or the person asks. The testing order stands: unit specs and story tests pass first, then e2e once all are done. This replaces step 3's \"onto the pattern through node tools\".",
+          "state": "pending",
+          "title": "Load and align, don't rebuild"
+        },
+        {
+          "text": "[interruption] The person, 2026-12-19: \"Ya just load, validate, and use to tools to refactor in place.\" This settles step 3, one tool at a time:\n- load the tool into the graph with the CDD tool overlay on;\n- validate it against the CDD tool pattern;\n- fix each violation in place through node tools (rename, move, set_bases, new_member, annotations and so on). Never rebuild from scratch, and never hand-edit what a node tool writes.\nThe unit specs and story tests pass before and after each tool. Report any node tool failure with its exact call and error text. e2e runs once every tool is done.",
+          "state": "pending",
+          "title": "Load, validate, refactor in place through node tools"
+        },
+        {
+          "text": "[interruption] The person, 2026-12-19: \"Use the tool rules (code) and ai judge and yaml, see where one or other failed to catch an issue.\"\nCheck each tool three ways:\n1. The CDD tool pattern's rules decided in code (validate).\n2. An AI judge reading the tool against the pattern's rules, for the judged rules and anything the code checks cannot see.\n3. The overlay's schema.yaml: does each piece get a node type, and is anything left untyped or typed wrong?\nIn the table, list every issue found and which of the three caught it. Mark each one a check should have caught but missed, with the reason, such as a rule with no code check, a judge that missed it, or a node type the YAML lacks. Each miss is a gap in the CDD tool pattern: say which part to fix (a rule's check, the judge's prompt, the schema).",
+          "state": "pending",
+          "title": "Three checks per tool, and what each one missed"
+        },
+        {
+          "text": "[interruption] The person, 2026-12-19: \"That is not correct analysis - we are testing tool and graph accuracy ffs who cares about tests or performance\". The analysis measures how accurately the cdd_tool overlay reads each tool into the graph and how accurately its rules judge it. For each tool, report what the overlay recognised right, what it recognised wrong (false positives) and what it missed (false negatives), for both the typing and each rule, checked against the source by reading. Spec results and timings are not part of this analysis.",
+          "state": "pending",
+          "title": "Analysis is of tool and graph accuracy"
+        },
+        {
+          "text": "[interruption] The person, 2026-12-20: the panel header shows one domain object, Session, plus Chat; everything else is internal to Session, part of the app panels themselves (later), or not a CDD tool (Windows, Panes, App, FormatAlignment...). \"Remove all this other stuff, it has nothing to do with what we are talking about.\" Migrate covers only Session and Chat. The person's model (names a guess):\nSession: Sessions.list (static, returns sessions); open() (the selected session opens and the Knowledge Graph loads under it); stages, each stage.enabled, stage.violations.count, stage.violations.showReport(); practices, each practice.enabled; formats (offered by the stages and practices chosen), format.enabled, format.behind; filesFilter = all | session | changed; changed (returns N); rules.enabled; rules.violations.\nChat: chat.list (static, from Claude's list of chats, returns a wrapper); chat.comments (all); chat.comments.unSent, chat.unSent.count, chat.unSent.sendAll(); chat.processed, chat.processed.count, chat.processed.clear(); chat.comments[i].delete(), chat.comments.add(knowledgeGraphNode, text), chat.comments[i].send().\nCode today: the selection is one flat Session.guidance_selection plus toggle_guidance(part, name) with part a string (stage, practice, format, files, rules, rule, cross_file, master); comments are FileComments under Session, not on Chat. Rewrite .sessions/graph-fixes/migrate-panel-tools.md to Session and Chat only.",
+          "state": "pending",
+          "title": "Only two CDD tools in the panel header: Session and Chat"
+        },
+        {
+          "text": "[interruption] The person, 2026-12-20: a rule that spans objects goes on the object that needs it, not necessarily Session. Example: session.formats[\"markdown\"].master = true; the format asks its parent collection, which sets master false on every other format, then sets its own. So Formats (the collection) holds the one-master rule; FilesFilter holds its one-of-three value; Session only holds the collections.",
+          "state": "pending",
+          "title": "A rule goes on the object that needs it, not on Session"
+        },
+        {
+          "text": "[interruption] The person, 2026-12-20: \"rebuild the python objects first and show me, then generate from scratch using the cdd tool\". Step A: rebuild only the Python domain objects of Session (Stages, Practices, Formats, Rules, FilesFilter collections and their members, each rule on the object that needs it) and Chat (comments moved from Session's FileComments onto Chat), with the class node tools where they exist; update every Python caller, delete toggle_guidance and the old API (no-legacy rule). Touch no TypeScript, generate nothing, deploy nothing to the live checkout. Stop and report so the lead can show the person the objects in the Knowledge Graph. Step B, only after the person has seen A: generate the generated clients, views and the panel header from scratch with the generate action and the cdd_tool overlay.",
+          "state": "pending",
+          "title": "Rebuild Session's and Chat's Python objects first, show the person, then generate from scratch"
+        },
+        {
+          "text": "[interruption] The person, 2026-12-20, confirmed (\"YES\"): session.practices is a list of Practice, the session's own instance of each practice (no separate PracticeGuidance + PracticeSessionOutput pair for the session to hand out): practice.enabled/enable(), practice.violations.count; practice.fidelities -> list[Fidelity], each with its stage, its formats -> list[Format] (enabled, behind, master, failure), and its rules (enabled, violations). session.stages and session.formats are groupings over that tree, not state of their own: a stage groups the practices' fidelities of that stage; session.formats[\"markdown\"] groups the markdown Format of every fidelity offering it, so enabling it enables each; master is kept by the collection. The lead is filling in Formats with the person next.",
+          "state": "pending",
+          "title": "Session's practices are one tree: practice, fidelity, format"
+        },
+        {
+          "text": "[interruption] The person, 2026-12-20: \"one master format for the whole session at a time, much simpler. Make the change; we need to be religiously resource oriented so that the domain drives the logic.\" So: session.formats keeps the one master, its only state. Every operation sits on the resource it changes (practice.enable, fidelity.formats[x].enable, session.formats[x].make_master, stage.enable, files_filter.show, rules.enable, comment.send), each addressed by its path identity, and returns that resource; no verb-with-a-part-name tools such as toggle_guidance(part, name); no logic outside the resource that owns it. session.practices is one collection object, indexable by practice key, replacing both Session.practices and own_practices, opening the graph only when a practice's graph is used. Node tools: the dev lane serves the live checkout, so classes and members are written by hand in this worktree and each one is reported as a node tool call that could not be made.",
+          "state": "pending",
+          "title": "One master format per session; build it resource oriented"
+        },
+        {
+          "text": "[interruption] The person, 2026-12-20: Migrate's work belongs in a separate worktree, session and chat, not on graph-fixes. The lead starts that chat with this card's design: Session and Chat only, one practice tree, one master format per session, resource oriented. Correction to the step before: the dev lane runs its code from the live checkout, but a node tool acts on the project of the chat that calls it, so the new chat's node tools write in its own worktree; it checks that with its first call before writing anything by hand. This card is done here once the new chat has taken it on its own queue.",
+          "state": "pending",
+          "title": "Migrate moves to its own session, worktree and chat"
+        }
+      ],
+      "is_done": false,
+      "robot": "Migrate",
+      "title": "Bring every panel-exposed CDD tool onto the CDD tool pattern"
+    },
+    {
+      "id": "22d6ab5fd254",
+      "text": "[decision required] Strategy: bug-fix\nLevel 2: the CDD tool pattern's validate reports noise on every tool and misses the same faults again, so Migrate can't refactor the panel's tools against it (card 8f85fbc097d7). Found by Migrate on 2026-12-19; the table is .sessions/graph-fixes/migrate-panel-tools.md (d64de04f2).\n1. Held waits: report-progress-on-long-calls wrongly flags waits: since_each, messages_after, and the show_after of Board, FileComments and FixSending.\n2. Returns joined by name: an operation's returns lead to two classes of one name, such as StoryMap 44 times, Chat and Ticket. Join by identity (graph-identity rule).\n3. App pages untyped: no page in the 6 panel apps is typed, so fail-loud-on-mcp, state-lives-behind-the-tool and one-class-per-object never ran on a page.\n4. MCP tools outside the pattern: 32 Stories node tools, 2 DDD and 2 Clean Engineering tools have no agentic operation, and 4 Session operations carry @mcp without @agent_tool. None of the three checks caught this; only the alignment count found it. Add a check.\nAlso on every tool: generated adapters and views have no link to a base component (the TypeScript templates are never read), and testedBy shows as missing because a Clean Engineering validate doesn't read Stories. Decide how each should be read or checked.\nWork on overlay-served-tools, in cdd_guidance/patterns/cdd_tool, failing examples first.",
+      "steps": [
+        {
+          "text": "Held waits not flagged: done.\nCause: report-progress-on-long-calls and calls-answer-in-ten-seconds saw only @long_call; the @waits_for_news annotation that marks a held wait was never typed.\nFix: CddAgenticOperation carries waitsForNews; both rules leave it out; schema and cdd_tool.md say why.\nReferences: c03f85fee; tool_rules_spec (show_after example).",
+          "state": "done"
+        },
+        {
+          "text": "Returns joined by identity: done.\nCause: not a join by name. Clean Engineering already joins a return type through the import. A shared base's operation (StoryNode.rename) was typed with the first class extending it, before StoryMap was typed, so it linked the OoadClass, then the CddDomainClass on a later pass: two links to one class (StoryMap 44, Chat, Ticket). \"Ticket and BacklogItem\" was a union answer (Ticket.move_to, move_previous), which the schema's returns [0..1] refused.\nFix: answers linked after every domain class of the read is typed, replacing earlier links; schema returns [0..*] with a where line.\nReferences: 4b0540450; graph_overlay_spec \"reading what a shared base's operations answer\".",
+          "state": "done"
+        },
+        {
+          "text": "App pages typed: done.\nCause: a page was recognised only by drawing a generated view, which no real page imports (GuidancePage places the apps' panes; the Story UI's main renders its workspace view), so 0 pages on 6 apps and the four page rules never ran.\nFix: a page is the function component an app's main.tsx imports, and, of an app with no entry (Knowledge Graph, Content Viewer, File Explorer, Node Editor), each function component another app's page imports from it; joined through the import, by file and declared function. Schema: draws [0..*], an app's page [1..*].\nOpen point for the person: FilesPage is a class, typed as an app root (it makes clients), not a page.\nReferences: c0f532d78; graph_overlay_spec \"reading the pages of the apps of panel/apps/\".",
+          "state": "done"
+        },
+        {
+          "text": "Check for MCP tools with no agentic operation: closed for this pass. Migrate's two counts are not faults: Session's 4 are @agent_instructions, and Stories' 32 are shared-base operations published under each toolset. The real gap is the ~70 tools DeclaredTools makes from a node class's declarations, which have no node. The person put the practice node tools out of this pass on 2026-12-20, so it waits on the [human review] step below and the practices' own pass.\nReferences: harness/graph/declared_tools.py DeclaredTools.made.",
+          "state": "done"
+        },
+        {
+          "text": "Adapters/views and testedBy: done (faults 1 and 2 of step 8).\n- Base components: the installer's own list (BaseComponent, ADAPTER_CONNECTION, VIEW_PARTS, SOURCE_FIELD in harness/installation/language_adapter.py) is what the generator writes its imports from and what GeneratedTyping types each CddBaseComponent from, at its template. An adapter goes through CddConnection; a view composes EditableField, OperationForm and ReadOnlyField (and SourceField with a source-file field); LanguageAdapters installs each. Generated nodes and base components refine no Clean Engineering node: refines [0..1]. The generated text is unchanged.\n- testedBy: UNREAD_FACT in harness/graph/schema_conformance.py. A required relationship whose far end may be in unread files is a candidate said as not read. StoryTyping sets it on a domain class while a domain story's file is unread.\nReferences: 3e8126d4e (overlay-served-tools); graph_overlay_spec, story_typing_spec.",
+          "state": "done"
+        },
+        {
+          "text": "Re-validate Session and Graph: done. Counted in one process on a scratch clone at c0f532d78, before and after the fixes, over Session, Graph and the guidance panel. No server ran, so nothing was committed.\n- Schema violations on generated nodes: 60 \u2192 0.\n- testedBy on a graph opened by names: 5 missing violations \u2192 5 candidates said as not read.\n- domain-lives-in-python: app root candidates 48 \u2192 36 (5 guards dropped); app server 0 \u2192 13 (sessionPressedIn found).\n- Measured slow and not annotated: graph.batch 92 s, session.graph_branch 49 s, graph.return_nodes 10.2 s, now found. calls-answer 25 \u2192 28, report-progress 25 \u2192 28.\nReferences: 3f0a89cef (graph-fixes, migrate-panel-tools.md \"The overlay's accuracy before and after its fixes\").",
+          "state": "done"
+        },
+        {
+          "text": "[human review] About 70 MCP tools have no node in the graph, so no rule of the CDD tool pattern ever checks them.\n- They are the tools a node class gets from what it declares (DeclaredTools): edit_field, link, unlink, relink, move_under, move_before, remove and new_<type>, on the UX, Stories and DDD node classes, such as ux-map.new_screen.\n- No operation is written for them in the code, so the overlay finds nothing to type, and a person reading the Knowledge Graph does not see them as part of the tool.\n- Migrate's two counts were not faults: Session's 4 are agentic instructions, and Stories' 32 are shared-base operations published under each toolset.\nChoices:\n1 (recommended). Type each as an MCP tool published from the declaration that makes it (the class's editable_fields, child_kinds, movable_under or ordered_under), and let the schema's publishedFrom name that declaration as well as an operation. It is found by identity, on the class, and the check then sees every served tool.\n2. Type each as an agentic operation made on the class, at the declaration's line, so publishedFrom stays as it is. Simpler for the rules, but names an operation the code does not write.\n3. Leave them untyped and say so in the pattern's document.\nReferences: harness/graph/declared_tools.py DeclaredTools.made; cdd_guidance/patterns/cdd_tool/practices/clean_engineering/model/schema.yaml cddMcpTool; card 22d6ab5fd254 step 4.",
+          "state": "pending",
+          "title": "What publishes a tool that a node class's declarations make?"
+        },
+        {
+          "text": "[interruption] The person, 2026-12-20: \"Do all except explain- recognise each one from the declaration that makes it.\" Narrowed the same day: practice node tools are out of this pass, and only the non-practice tools count (Session, Graph, Kanban, Chat, Windows, Panes, App, FormatAlignment, Failure). DONE:\n1. Generated base components typed from the installer's own list: 60 false schema violations \u2192 0.\n2. testedBy said \"not read\" when the story tests are unread: 5 false violations \u2192 5 candidates.\n6. domain-lives-in-python reads the app server's server.ts and server/*.ts, so files-routes.ts sessionPressedIn is found. It leaves out a guard that only returns when one value is not there yet (open, refresh, readMissing, readOwnSession, withFolder). A fallback that fetches a value is a decision.\n7. MeasuredCalls (cdd_guidance/patterns/cdd_tool/measured_calls.py): an operation measured at 10 s or more, by the checkout's measured facts or the cdd server's log, is a long call. graph.batch, session.graph_branch and graph.return_nodes are now found.\n8. Graph: no fault. 22 @agent_tool in harness/graph = 19 in graph.py, 1 in overlay_node_tools.py, and 2 of PersistentNode (show, rename); the 21 was a miscount.\n9. Counts written to migrate-panel-tools.md.\nDropped: faults 3 and 5. Not in scope: fault 4.\nFound for later: the UX model card says Control : UxNode and Screen : UxNode while the code says ServesStories, and Clean Engineering keeps both bases on one class.\nReferences: overlay-served-tools 3e8126d4e; graph-fixes 3f0a89cef.",
+          "state": "done",
+          "title": "Fix every open accuracy fault of the CDD tool overlay but declared node tools"
+        }
+      ],
+      "is_done": false,
+      "robot": "Overlay",
+      "title": "Four gaps in the CDD tool pattern's checks, found on the panel's tools"
+    }
+  ]
+}

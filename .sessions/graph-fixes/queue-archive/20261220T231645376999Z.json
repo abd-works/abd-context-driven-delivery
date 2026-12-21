@@ -1,0 +1,372 @@
+{
+  "chat": "b06d42de-a8fd-4d2b-aa9e-8a37d989e0bf",
+  "taken_off": "2026-12-20T23:16:45.376999+00:00",
+  "prompts": [
+    {
+      "id": "5fa31c1a5773",
+      "text": "Strategy: bug-fix. Level 2: a story renamed while a shared story file names it may leave that file naming the old name. This is the spec's claim; its cause is not checked yet. Found by Story tests on card f082be60da69: cdd_guidance/practices/stories/model/python/shared_story_file_edits_spec.py fails 7 of 39 examples, both with and without its change, in the 'a shared story file left naming a story by its old name, the story's rename passed' contexts. For example: expect(self.failed).to(contain(f\"{SHARED_FILE} still names {RENAMED_STORY} as Open Any Board\")). Find the commit that broke it and fix the cause.",
+      "steps": [
+        {
+          "text": "Find the cause of the 7 failures in shared_story_file_edits_spec.\nAll 7 are in 'a shared story file left naming a story by its old name, the story's rename passed': after a story's rename that python passed, graph.synch no longer writes the new name in the shared story file, no longer takes out a removed scenario's function there, and a new scenario is not refused while the old name is left.\nBisected (scratch worktree, 10 runs): first bad commit f31996b19 (card 60fba6ae794c, issue 291). ProjectStoryFiles._take_stories_only_code_holds now adds no story only test code holds once a map holds any story, so the graph holds no Story at the old path 'Open Any Board'. StoryNamesInCode._left finds the names left over only from Stories the graph holds in story tests alone, so it finds none and writes nothing.\nReferences: project_story_files.py 137; story_names_in_code.py 283 (_left), 236 (left_written), 193 (refuse_left)",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "bdd"
+            ],
+            "fidelities": [
+              "bdd-development"
+            ],
+            "formats": [
+              "python"
+            ]
+          }
+        },
+        {
+          "text": "Decide the fix with the lead, since it touches issue 291's decision. Choices:\n1 (recommended). Keep issue 291 as it is and let StoryNamesInCode find a left-over name from the change log: for each rename in the log whose old path the map no longer holds, read the story tests that still open or name the story by its old name (it already finds those files, _quoting_old_names), and have ProjectStoryFiles take a story only code holds when its path is such an old path, so it is never drawn as a second story yet its blocks are found and renamed.\n2. Undo the part of f31996b19 that drops code-only stories from the graph, mark them not on the map, and have the drawing leave them out instead: closer to the old code, but every view must skip them.\n3. Accept the new behaviour and rewrite the 7 examples: a rename left in a shared story file is then never written by graph.synch, which loses the rename silently.",
+          "state": "done"
+        },
+        {
+          "text": "Write the fix chosen, failing examples first (the 7 of shared_story_file_edits_spec), then run that spec with stories_off_the_map_opened_spec and graph_story_map_spec (issue 291's examples).",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ]
+          }
+        },
+        {
+          "text": "Commit, push and cherry-pick to the live checkout; name the restart for the lead.",
+          "state": "done"
+        },
+        {
+          "text": "[interruption] The person, 2026-12-19: \"Yes then we HAVE to match the scenario rename with test rename\". A rename in the scenarios must always rename the story test that holds it, shared story files included, so it is never lost. Take option 1: keep issue 291's decision, and let the graph take a story that only test code holds when its path is one the change log renamed away from, so StoryNamesInCode finds the old name and renames it. Also check whether a hand edit of a *_story.test.md that renames a scenario or story renames it in the python story test too. If it does not, add a failing example and make it do so, or report why it can't be done.",
+          "state": "done",
+          "title": "Person's decision: a scenario rename always renames its test"
+        },
+        {
+          "text": "[sent back] Does a scenario or story renamed by hand in a *_story.test.md get renamed in its Python story test? No, and it cannot be done without a new way to tell that a node is the same one.\n- Checked on the Bookshop fixture: \"Add one book\" renamed by hand to \"Add a single book\", then graph.refresh and graph.synch. The graph now holds \"add-a-single-book\" from the markdown and \"add-one-book\" from the Python, TypeScript and JavaScript story tests as separate nodes, and synch writes nothing. A story heading renamed by hand is the same: the story map and the story tests keep the old name.\n- Why: the scenarios markdown carries no identity but the path, and the path is made from the name. A rename by node tool is logged as a change and written to every format; a rename by hand is only read again, so the graph sees one scenario gone and another new. graph-identity.md allows joins only through links and paths, never by name or text, so nothing may join the two.\n- Who it hurts: a person who renames in their editor gets a story test that still runs the old scenario, beside a new scenario with no test.\nChoices:\n1 (recommended). Join by place, on a refresh of a scenarios file: under one story, exactly one scenario gone and one new at the same place is logged as a scenario.rename (the same for one story heading), and written to the story tests as any rename. Risk: a scenario replaced by a different one at the same place renames the old test instead of starting an empty one. Needs graph-identity.md to allow place as an identity for this one case.\n2. Keep hand renames as they are, and have validate report a scenario only story tests hold beside a scenario only the markdown holds under the same story, naming scenario.rename as the fix, so the mismatch is shown, never lost silently.\n3. Leave it as it is.\nReferences: scratchpad story-tests-5fa3/hand_rename.py; cdd_guidance/practices/stories/model/fixtures/edited_bookshop.py; .claude/rules/graph-identity.md \u2014 answered 2026-12-20: \"tus us a edne cbse dentmatter\" \u2192 card [63d5281f8876]",
+          "state": "done",
+          "title": "Carry a hand rename in a scenarios file into the story tests?",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-acceptance-tests"
+            ],
+            "formats": [
+              "python"
+            ]
+          }
+        },
+        {
+          "text": "Done: a hand edit is a node edit like any other (fad1d109f), and a story renamed by hand on the map now reaches its scenarios file and story tests and moves its folder, as story.rename does (5802e763e).\n- Cause of case (c): the synch found the story at its new path on the map, replayed the rename there (a no-op) and passed every other format as written.\n- Fix: a scenarios file still heading the story at its old path is written as a rename writes a heading (StoryNode.written_where_left_in); HandEdits has each code format write names left over first, as graph.synch does (story tests only code holds); the folder moves once every format wrote it (StoryNode.written_everywhere).\n- hand_edits_spec: 12 pass, the map case no longer pending, now expecting the moved folder.\n- Timing on a copy of this repository's map and story tests, opened by names: map refresh with one story renamed by hand 2.34 s before (wrote nothing), 6.59 s after, target 5 s: a miss. Three files are read again (the story's path opened by Story.load in HandEdits._renamed, the scenarios file, the story test), each linking its steps again; story.rename of the same story takes 1.85 s because it edits the graph in place. One scenario renamed by hand: 0.42 s before and after.\n- Still failing, not caused by this card (fails at 734953137 too): changes_waiting_at_start_spec, 3 examples of an epic renamed after a story.\nReferences: 5802e763e; fad1d109f; harness/graph/hand_edits.py; cdd_guidance/practices/stories/model/story_map.py; scratchpad story-tests-5fa3/time_hand.py",
+          "state": "in_progress",
+          "title": "A hand edit is a node edit like any other, in every practice"
+        },
+        {
+          "text": "Done: story_placed_again_heavy_spec passes (2 of 2).\n- Its project is now a session's, its graph opened by names as the cdd server opens it, every story test opened, so the hand rename is carried.\n- It expects all 160 story tests' scenarios kept, the renamed story's under its new name. It got 159 because the map's read dropped a story only a story test holds before the rename was kept (fixed in 5802e763e).\n- Rename refresh 0.73 s on 640 stories (target 5 s).\n- Cherry-picked fad1d109f and 5802e763e onto C:\\dev\\abd-cdd-graph-fixes-live (af6ef5ffd, 3ed9e365b): the dev lane needs a restart to serve them.\nReferences: 5802e763e; cdd_guidance/practices/stories/model/story_placed_again_heavy_spec.py",
+          "state": "done",
+          "title": "Heavy: a story renamed on the map loses another story's scenarios",
+          "direction": {
+            "practices": [
+              "bdd",
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "bdd-development",
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ]
+          }
+        },
+        {
+          "text": "Carry the other hand edits the same way, matched by place: a node added, removed, moved and a field changed by hand, each written in every other format as its node tool writes it.\n- DONE removals (8de5beda3), adds (138ed1a7c), moves (827ac8df4; live 29a431dbe), field changes (67f8393b7; live 72ad7b439).\nLEFT: the speed of a story renamed by hand on the map: 6.0 to 7.3 s on HEAD d64de04f2 (target 5 s; story.rename of the same story 2.05 s). HANDED BACK a second time at half context (robot Story tests, 2026-12-19); nothing committed.\nMeasured (timers in scratchpad story-tests-5fa3-s9b/timed2.py, no profiler):\n- The cause: the story test is linked to the code from scratch three times. Each read relinks every step (_reached_now, 1.15 s on the scenarios refresh and 1.17 s on the story test refresh), because each step's kept links (StepLinksBefore) are keyed by its node id, which holds the story's name, and by a digest of the story test's whole text, which the rename changes.\n- Story.load in _renamed (0.8 to 1.0 s) is not the waste: dropping it (fidelity taken from reading.fidelity_written_at) only moves the same reads into _names_left_written (3.97 s, two reads of the story test). Not kept.\n- Tried: call the map's node by its old name in the graph alone (MovedInGraph.renamed), load it at the old path, call its rename tool: 2.15 s, files right. Not kept: the map's refresh has already read the scenarios file and made a second Story at the old path from its heading (StoriesReadAgain._files_of_placed), and nothing merges it, so the graph holds two Stories at the new path where a whole read holds one. For a scenario, it leaves 4 nodes instead of 1 (hand_edits_spec 'should hold one scenario of the new name' fails). Patch: scratchpad story-tests-5fa3-s9b/tool_path.patch.\nNext, one of:\n1 (recommended). Keep the tool path, and first merge the scenarios file's Story (and a scenario's code nodes) into the map's node in place, as a read joins them (MovedInGraph.made_under for its children, then drop it), before the tool rename. Proof: hand_edits_spec, story_placed_again_heavy_spec (compares with a whole read).\n2. Keep step links through a rename: key StepLinksBefore by the path the change log's rename gives, and leave the renamed story's quoted name out of the digest. Saves about 2.3 s, so about 4.2 s.\nReferences: harness/graph/hand_edits.py _renamed; cdd_guidance/practices/stories/model/step_links_before.py; graph_reading.py _link_step; stories_read_again.py _files_of_placed.",
+          "state": "pending",
+          "title": "Carry hand adds, removes, moves and field changes",
+          "direction": {
+            "practices": [
+              "clean-engineering",
+              "stories"
+            ],
+            "fidelities": [
+              "clean-engineering-code",
+              "stories-acceptance-tests"
+            ],
+            "formats": [
+              "python"
+            ]
+          }
+        }
+      ],
+      "is_done": true,
+      "robot": "Story tests",
+      "title": "shared_story_file_edits_spec fails 7 of 39",
+      "open_decisions": [
+        6
+      ]
+    },
+    {
+      "id": "63d5281f8876",
+      "text": "[sent back] The person sent back step 6 of card [5fa31c1a5773]: \"tus us a edne cbse dentmatter\". It asked: Does a scenario or story renamed by hand in a *_story.test.md get renamed in its Python story test? No, and it cannot be done without a new way to tell that a node is the same one.\n- Checked on the Bookshop fixture: \"Add one book\" renamed by hand to \"Add a single book\", then graph.refresh and graph.synch. The graph now holds \"add-a-single-book\" from the markdown and \"add-one-book\" from the Python, TypeScript and JavaScript story tests as separate nodes, and synch writes nothing. A story heading renamed by hand is the same: the story map and the story tests keep the old name.\n- Why: the scenarios markdown carries no identity but the path, and the path is made from the name. A rename by node tool is logged as a change and written to every format; a rename by hand is only read again, so the graph sees one scenario gone and another new. graph-identity.md allows joins only through links and paths, never by name or text, so nothing may join the two.\n- Who it hurts: a person who renames in their editor gets a story test that still runs the old scenario, beside a new scenario with no test.\nChoices:\n1 (recommended). Join by place, on a refresh of a scenarios file: under one story, exactly one scenario gone and one new at the same place is logged as a scenario.rename (the same for one story heading), and written to the story tests as any rename. Risk: a scenario replaced by a different one at the same place renames the old test instead of starting an empty one. Needs graph-identity.md to allow place as an identity for this one case.\n2. Keep hand renames as they are, and have validate report a scenario only story tests hold beside a scenario only the markdown holds under the same story, naming scenario.rename as the fix, so the mismatch is shown, never lost silently.\n3. Leave it as it is.\nReferences: scratchpad story-tests-5fa3/hand_rename.py; cdd_guidance/practices/stories/model/fixtures/edited_bookshop.py; .claude/rules/graph-identity.md",
+      "steps": [
+        {
+          "text": "Read the answer \"tus us a edne cbse dentmatter\" as: this is an edge case, it does not matter (choice 3, leave it as it is).\n- A scenario renamed by hand in a *_story.test.md stays as it is: no join by place, no new validate rule. graph-identity.md is unchanged.\n- What card 5fa31c1a5773 already pushed stays: a story renamed by hand on the map reaches its scenarios file and story tests, and hand-edit removals, adds, moves and field changes are carried.\nReferences: fad1d109f; 5802e763e; 8de5beda3; 138ed1a7c; 827ac8df4; 67f8393b7.",
+          "state": "done",
+          "title": "Answer read as: edge case, leave it"
+        },
+        {
+          "text": "Stopped the open work on 5fa31c1a5773's last step and put it on the Backlog's one ticket.\n- A story renamed by hand on the map takes 6.0 to 7.3 s, against a 5 s target. Level 5: a rare case of a file edited by hand.\n- The two ways to speed it up are kept in that line for whoever takes it up.\n- Removed the card's scratch folders (story-tests-5fa3, -s9, -s9b, -s9c).\nReferences: c38f3b905; .sessions/_backlog/small-optimizations-for-later/small-optimizations-for-later.md.",
+          "state": "done",
+          "title": "Speed work moved to the Backlog"
+        },
+        {
+          "text": "[sent back] Look again: hand renames in a scenarios file are left as they are, and the hand-rename speed miss waits on the Backlog. Say if either should be taken up after all. \u2014 answered 2026-12-20: \"to becl ar rnemes should wor k butim not cared about multiple uers\" \u2192 card [d415f803f312]",
+          "state": "done",
+          "title": "Person checks the edge case is left as it is"
+        }
+      ],
+      "is_done": true,
+      "robot": "Story tests",
+      "title": "Act on \"tus us a edne cbse dentmatter\": Carry a hand rename in a scenarios file into the story tests?",
+      "open_decisions": [
+        3
+      ],
+      "refers_to": {
+        "item": "5fa31c1a5773",
+        "step": 6,
+        "question": "Does a scenario or story renamed by hand in a *_story.test.md get renamed in its Python story test? No, and it cannot be done without a new way to tell that a node is the same one.\n- Checked on the Bookshop fixture: \"Add one book\" renamed by hand to \"Add a single book\", then graph.refresh and graph.synch. The graph now holds \"add-a-single-book\" from the markdown and \"add-one-book\" from the Python, TypeScript and JavaScript story tests as separate nodes, and synch writes nothing. A story heading renamed by hand is the same: the story map and the story tests keep the old name.\n- Why: the scenarios markdown carries no identity but the path, and the path is made from the name. A rename by node tool is logged as a change and written to every format; a rename by hand is only read again, so the graph sees one scenario gone and another new. graph-identity.md allows joins only through links and paths, never by name or text, so nothing may join the two.\n- Who it hurts: a person who renames in their editor gets a story test that still runs the old scenario, beside a new scenario with no test.\nChoices:\n1 (recommended). Join by place, on a refresh of a scenarios file: under one story, exactly one scenario gone and one new at the same place is logged as a scenario.rename (the same for one story heading), and written to the story tests as any rename. Risk: a scenario replaced by a different one at the same place renames the old test instead of starting an empty one. Needs graph-identity.md to allow place as an identity for this one case.\n2. Keep hand renames as they are, and have validate report a scenario only story tests hold beside a scenario only the markdown holds under the same story, naming scenario.rename as the fix, so the mismatch is shown, never lost silently.\n3. Leave it as it is.\nReferences: scratchpad story-tests-5fa3/hand_rename.py; cdd_guidance/practices/stories/model/fixtures/edited_bookshop.py; .claude/rules/graph-identity.md",
+        "answer": "tus us a edne cbse dentmatter"
+      }
+    },
+    {
+      "id": "9357b8d8d4e1",
+      "text": "Strategy: bug-fix\nLevel 2: a check that should only read changes the repository and tries to push, so validating a clone or a worktree can rewrite another branch's work.\nFound by Migrate on 2026-12-19, on a `git clone --shared` of overlay-served-tools (7561adfaa), with a SpecServer of its own CDD home: validate.validate(guidance=\"clean-engineering-code\", overlays=\"cdd_tool\", paths=[one folder]).\n- The server committed \"sessions: main overlays cdd_tool\" in the clone and merged origin/overlay-served-tools, so validation ran across 7561adfaa to 0d6c2308f.\n- It then tried to push to C:/dev/abd-cdd-overlay-tools: \"! [remote rejected] overlay-served-tools -> overlay-served-tools (branch is currently checked out)\".\nFind which call commits, merges and pushes. It is likely the overlays chosen being saved to the session, then the session's sync. Validate must read only. Also: the report applied lern_domain_driven from .context/patterns.md, though the project brief says LERN isn't used. Check whether that pattern should be listed there.\nAlso on this card, `graph.return_nodes` answers far too much:\n- `graph.return_nodes(filter={\"paths\":[\"harness/chat\"],\"practice\":\"clean_engineering\"})` answered 150,977,225 characters for 341 nodes.\n- `{\"paths\":[\"space/session/\"],\"types\":[15 Cdd types]}` answered 222,675,581 characters for about 225 nodes.\nThat is half a megabyte to a megabyte a node. Find what each node carries, probably whole file texts or the rules text per node, and cut it to what a node needs.",
+      "steps": [
+        {
+          "text": "Validate reads only.\nCause: WorkList.take chose a call's overlays on the session (Session.choose_overlays); every session.json change is queued to SessionSaves, which commits on main, merges origin and pushes.\nFix: Validate.keeps_overlays false; its overlays are laid on the graph for the call alone (Session.overlay_for_call), never saved. The brief holds the work to the overlays a call names before the recorded .context/patterns.md.\nProof: on a real git repository, validate with overlays made one commit before, none after.\nReferences: 3d9257dee; action_overlays_spec 'sent to validate, which only reads'.",
+          "state": "done"
+        },
+        {
+          "text": "return_nodes answers each node's ancestors as the tree places it, not the way the filter's walk reached it.\nCause: the walk follows relationship groups (invokes, hasType, returns) and named its whole stack as each node's ancestors; on a whole repository the chains run thousands of nodes, about 80 characters an id.\nFix: ancestors are Node.parent upward (_placed_above); the walk keeps no chain.\nProof: node_filter_spec, a chain of 2,000 operations: the last one's answer was 265,961 characters, its ancestors the whole chain; now the root and its class, its own part under 10 KB. Copy of harness/chat (326 nodes): 926 KB to 860 KB, ancestors 148 KB to 82 KB.\nLeft: each node's rules, about 1.5 KB a node (every rule with its status, passing ones included): a Backlog line.\nStill to do after the restart: time graph.return_nodes {\"paths\":[\"harness/chat\"],\"practice\":\"clean_engineering\"} on the dev lane and note its size.\nReferences: 7ac521a8d; harness/graph/node_filter.py _FilterWalk, _placed_above; harness/graph/node_filter_spec.py.",
+          "state": "done"
+        },
+        {
+          "text": "lern_domain_driven taken out of harness/.context/patterns.md, harness/.context/.context/patterns.md and space/kanban/.context/patterns.md: LERN is not used in this repository (project brief).\nReferences: 3d9257dee.",
+          "state": "done"
+        },
+        {
+          "text": "[interruption] 2026-12-20, served on the dev lane (live 7ac521a8d cherry-picked, restarted).\n\ngraph.return_nodes {\"filter\":{\"paths\":[\"harness/chat\"],\"practice\":\"clean_engineering\"}}:\n- Answer size: 1,237,119 characters, against 150,977,225 before, about 120 times smaller.\n- Time: 31.3 s on the first call after the restart, then 1.2 s warm. The first read is the slow-calls card's matter (list_every_name and whole_check.look_again before the walk), and a first read after a restart is Backlog by the 10 s rule.\n\nAlso: a call with wrong arguments (paths and practice given without filter) took 10.3 s to be refused with ArgumentNotTakenRefused. That came just after the restart, so it is Backlog unless it shows again warm.\n\nStill to run, on the person's yes: performance_graph_heavy_spec and explorer_trees_after_restore_heavy_spec.\n\nOpen, and not caused by this card: named_files_check_spec and whole_check_spec fail 15 of 80 with PersistentNodeNotFound shop/cart/add/day and an AttributeError at persistent_node.py:704. They fail the same on HEAD, likely because of the uncommitted harness/graph/files_of_edit.py and hand_edits.py, the same family as graph_reads_spec's failure.",
+          "state": "pending",
+          "title": "return_nodes measured on the dev lane after 7ac521a8d"
+        },
+        {
+          "text": "[review summary] Safe to keep: a check no longer commits or pushes your project, and the graph's answers are about 120 times smaller, with nothing broken that the reviewer could find. Small risks, queued for the Fix robot on one card:\n(1) A check's extra patterns stay on the shared graph after it ends, so a later call from the same checkout may be checked against patterns it never asked for. That only adds checks, and it was left that way on purpose, but nothing tests it.\n(2) Satisfy, which runs a check inside itself, still saves its patterns and so still commits. That is probably intended, but nobody wrote it down.\n(3) The new tests cover only one long chain. Loops, a node at the top, a node reached only through a link, and a pattern named twice are untested.\n(4) A node's ancestors now mean where the tree puts it, not how the search found it. No screen in this repository read the old meaning.\nChoices: add the missing tests and write down both overlay behaviours (recommended, cheapest); also clear a check's patterns after each call (stricter, changes the shared graph, only if it proves to matter); or leave it.\nReferences: 3d9257dee, 7ac521a8d; cdd_guidance/actions/validate/validate.py:45; harness/guidance_actions/guidance_actions.py (WorkList.take, keeps_overlays); space/session/session.py:926-946; harness/graph/node_filter.py (_placed_above); harness/graph/node_filter_spec.py; harness/guidance_actions/action_overlays_spec.py.",
+          "state": "done",
+          "title": "Safe to keep: two small gaps, tests being added"
+        }
+      ],
+      "is_done": true,
+      "robot": "Fix",
+      "title": "Validate commits, merges and pushes the project it checks"
+    },
+    {
+      "id": "2d132380adab",
+      "text": "Strategy: bug-fix\nLevel 2: shows wrong content without saying so, and blocks the overlay-migrate chat's Session/Chat migration, since a rename to a real class name is refused.\n\nReported by the overlay-migrate chat (worktree C:\\dev\\abd-context-driven-delivery-worktrees\\overlay-migrate-b1b26c, branch cdd/overlay-migrate-b1b26c, at 3e8126d4e), 2026-12-20.\n\nSymptoms:\n1. `class _Fidelity` in space/session/practices/format_master_spec.py:17 and format_standing_spec.py:18 takes the path space/session/practices/fidelity, because the graph drops the leading underscore. Both specs also hold `_Fields`, `_Record`, `_Graph` and `_Log`.\n2. ooad-class.rename of FidelitySessionOutput to Fidelity was refused: \"NodeNotRenamable: cannot rename PythonClass 'FidelitySessionOutput' to 'Fidelity': its parent already holds space/session/practices/fidelity, and a name is held once among the children of one parent; rename one of them to a name of its own\".\n3. graph.return_nodes {\"filter\": {\"path\": \"space/session/practices/fidelity\"}} took about 12 s and answered [], although the rename says that path is held. Find out whether this is the same cause (the spec class held but hidden) or a second one.\n\nFix at the cause, keeping path identities as graph-identity.md says:\n- Either the path of a private class keeps its underscore, or the classes of a spec file do not share the production module's path space. Choose by how the graph's other readers name spec nodes.\n- return_nodes either finds what the path holds or says why it does not.\n\nFlow A: reproduce it on a scratch copy with the two spec files. Then write a failing spec beside the path-naming code, fix it, and run the touched unit specs. When it is served, tell the overlay-migrate chat so it can run the rename again.",
+      "steps": [
+        {
+          "text": "Reproduced on a throwaway project (EditedProject): output.py's FidelitySessionOutput at pkg/fidelity-session-output, output_spec.py's _Fidelity at pkg/fidelity; ooad-class.rename to Fidelity refused: \"NodeNotRenamable: cannot rename PythonClass 'FidelitySessionOutput' to 'Fidelity': its parent already holds pkg/fidelity\".\nReferences: space/session/practices/format_master_spec.py:17; format_standing_spec.py:18.",
+          "state": "done"
+        },
+        {
+          "text": "Cause: a class's path is its module's path, then Name(name).kebab (Node._local_name_of), and a spec file's classes hang under the production module. Chosen: a spec file's classes stand under their file's name in the module's path.\nNot chosen: keeping the underscore in the path. The underscore is how Python writes private, and the path joins a card's `- tidy()` to the code's `_tidy` (class_facts_spec.py:136, member_edits.py:151).\nCounted in this repository: 60 class paths shared within one folder, 53 involving a spec file. Left as they are: 2 production private/public class pairs and 69 production members `_x`/`x` in one class (one name by design; duplicate_paths reports them).\nReferences: harness/graph/graph.py Node._local_name_of; code_read.py take().",
+          "state": "done"
+        },
+        {
+          "text": "Fixed, failing examples first: Node.path_by asks the node's practice for the level its file puts in its path (PracticeReading.file_in_path, empty by default); Clean Engineering's GraphReading gives a class of test code its file's name. _Fidelity now stands at space/session/practices/format-master-spec/fidelity, and the rename goes through.\nSpecs pass: spec_class_paths_spec (7), node_path_spec, saved_graph_spec, persistent_node_spec, class_named_by_its_card_spec, graph_reading_spec, two_classes_of_one_name_spec, class_renamed_spec, graph_overlay_spec.\nReferences: bb313bf96.",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Not the same cause. return_nodes' `path` is a prefix of source files (paths: source path prefixes), not a node's path, so a node path matches no file and [] is that filter's answer. The 12 s is a separate slow call (Graph.return_nodes runs list_every_name and whole_check.look_again, then walks every node): it goes to the slow-calls card.\nReferences: harness/graph/node_filter.py:166, 233; harness/graph/graph.py return_nodes.",
+          "state": "done"
+        },
+        {
+          "text": "Committed and pushed bb313bf96 to graph-fixes; report sent.",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Fix",
+      "title": "A private class in a spec file takes a production path"
+    },
+    {
+      "id": "1ab7e26ae6b0",
+      "text": "Strategy: bug-fix\nLevel 1: a node tool leaves the code and its model disagreeing without saying so, and the overlay-migrate chat's checkout stays broken until it is fixed (its card d55069bee740).\n\nReported by overlay-migrate on 2026-12-20: session overlay-patterns-and-session-chat-migration, branch cdd/overlay-migrate-b1b26c, base 3e8126d4e, worktree C:\\dev\\abd-context-driven-delivery-worktrees\\overlay-migrate-b1b26c.\n\nThe call, a graph.batch edit:\nooad-class.rename_member {\"file\": \"space/session/session.py\", \"read_path\": \"space/session/session\", \"member\": \"space/session/session/session-practices\", \"name\": \"practices\"}\n\nIt answered failure \"\" and refusal \"\", but renamed only the card in session-model.md. Two things were left as they were:\n- The declaration at session.py:642, `self.session_practices = Practices(self)`, an attribute set in __init__.\n- Every reader, answered as calls_left_alone, including readers whose type the code states:\n  - session.py 642, 643, 782\n  - checkout_graph.py 106, 113, 178, 192\n  - session_file.py 341, 483, 537\n  - file_view_filter.py 61\n  - checked_graph.py 229\n  - callout_alignment.py 91, 106\n  - session_spec.py 1633, 1667\n\nWhat the fix must do:\n- rename_member renames an attribute declared by assignment in __init__ at its declaration.\n- It also renames every reader whose receiver is known to be that class: `self.` inside the class, and a variable or parameter typed as it.\n- It leaves alone only readers it cannot tell apart, and names them.\n- A rename that changes nothing in the code is refused by name, never answered as a success with failure \"\".\n\nReproduce it in Flow A on a scratch copy holding a class with a field set in __init__ and typed readers in other files. Then write the failing spec, fix it, and run the touched unit specs. When it is served, tell overlay-migrate so it can run the same call again.",
+      "steps": [
+        {
+          "text": "Reproduced on a scratch clone of graph-fixes at 3f0a89cef (no batch needed): ooad-class.rename_member of Session's session_practices renamed only the card in session-model.md, answered failure \"\", and named all 19 readers as calls_left_alone, Session's own self. lines included.\nReferences: scratchpad fix-1ab7 (removed)",
+          "state": "done"
+        },
+        {
+          "text": "Cause: the field is assigned in Session._make_parts, which __init__ calls (session.py:619, 623), not in __init__. The reading took fields only from the constructor's body, so the code held no session_practices member and the rename wrote only the card. 30 classes of this repository build fields in such a helper; 133 assign new fields in other methods.\nReferences: model/source_facts.py _fields_from, held_fields",
+          "state": "done"
+        },
+        {
+          "text": "Fixed, failing examples first (fields_built_by_helpers_spec, 8 examples).\n- ClassSourceFacts.building_operations: the constructor and each operation it calls on self, in turn; their assignments are fields.\n- A rename of a member the class's code names on self but declares nowhere is refused by name (MemberNotDeclaredInCode).\n- On the scratch clone, the overlay-migrate call now renames the declaration and 15 readers in 7 files, and names the 4 whose type no code states (callout_alignment.py 106, checkout_graph.py 192, session_spec.py 1633, 1667).\n- 25 unit spec files pass; hand_edits_spec fails 1 example, the Story tests robot's known one (card 5fa31c1a5773).\nReferences: e52cbd00a",
+          "state": "done"
+        },
+        {
+          "text": "Pushed e52cbd00a to graph-fixes. Left for the lead: deploy, then tell overlay-migrate to run the same call again; graph.synch on ooad-model.md (cards written by hand, since the code was written first).",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Fix",
+      "title": "rename_member of an attribute set in __init__ renames only the model card"
+    },
+    {
+      "id": "df0c5c00a5f9",
+      "text": "Strategy: bug-fix\nLevel 2: on 2026-12-20 a deadlock on the dev lane took the stable lane down with it, so no chat on either lane got an answer. Process 62032 (stable) held exactly 40 connections to port 47801, one per shared worker thread, each waiting on the stalled dev lane. tools/list ran on those same threads and never answered, so the plugin's cdd server stayed \"still connecting\" in two chats.\n\nThe fix: a call or tool list that the stable lane forwards to the dev lane gets a thread limit of its own in `_ToolCalls.threads_for`, as a03ea193f did for @long_call. Forwards then hold none of the threads the stable lane's own calls use. tools/list never waits behind a forward.\n\nReferences: mcp_server.py tools_listed_for (line 929) and _answer_off_loop (line 1318); server_lanes.py other_lane_answering (line 255); mcp_address.py send_lane_call.\n\nWrite the failing unit example first: a fake dev lane that never answers, 40 forwards sent, then a stable-lane call and a tools/list must still answer at once.",
+      "steps": [
+        {
+          "text": "Failing example: 40 forwards to a dev lane that never answers, then a stable-lane call and tools/list",
+          "state": "pending"
+        },
+        {
+          "text": "Give forwards a thread limit of their own; tools/list never behind them",
+          "state": "pending"
+        },
+        {
+          "text": "Touched unit specs; commit and push graph-fixes; heavy cdd_home_lanes and front_door specs still to run",
+          "state": "pending"
+        },
+        {
+          "text": "[sent back] Safe to keep: a dev lane that answers nothing no longer stops the stable lane's own chats. Four weaknesses are queued for the Story tests robot on one card:\n(1) Calls handed to the dev lane and chats' tool lists share one set of 40 threads. With the dev lane stuck, 40 waiting calls can still leave a chat in another worktree \"still connecting\". Chats on the stable lane's own project are fine.\n(2) A handed-over slow call, such as the chat bar's minutes-long check of an edited file, now takes a thread from that same set instead of its own. So slow checks can hold up quick handed-over calls.\n(3) Every call on the stable lane now works out \"does the other lane answer this?\" two or three times. One of those reads the disk on the loop every chat shares, which can delay all chats, and can stop the dev lane's server twice.\n(4) No test covers a tool list handed over while the 40 are full, nor which threads a handed-over slow call or news wait takes.\nChoices: give tool lists threads of their own and work out the lane once per call (recommended, small, closes the gap); let each kind of call keep its own threads and use the 40 only for plain handed-over calls (stops (2), leaves (1)); or keep it and only add tests (cheapest, leaves \"still connecting\" possible).\nReferences: aea788cdd; harness/mcp/tool_calls.py:120, 327-348, 387-389; harness/mcp/mcp_server.py:934, 999, 1012-1042, 1242-1250; harness/mcp/server_lanes.py:255-267; harness/mcp/cdd_home.py:160-170. \u2014 answered 2026-12-20: \"ugg how oliomcatd is thise\" \u2192 card [9a2a36d62c09]",
+          "state": "done",
+          "title": "Safe to keep: fixes the hang, four weaknesses queued"
+        }
+      ],
+      "is_done": true,
+      "robot": "Story tests",
+      "title": "A dev-lane stall must never take the stable lane down",
+      "open_decisions": [
+        4
+      ]
+    },
+    {
+      "id": "0844e2afe484",
+      "text": "Strategy: bug-fix\nLevel 1: the tool wrote broken code and answered success. Changes 5690 and 5691 made a deadlock in Chat.check_in that filled every worker thread on both lanes (issue https://github.com/abd-works/abd-context-driven-delivery/issues/306, report .sessions/graph-fixes/debug/debug-20261220T091500.md).\n\nThe cause: a member's path drops its leading underscore, so `_check_in` and `check_in` share harness/chat/chat/check-in. rename_member(member=that path, name='check_in') picked `_check_in` and renamed it onto `check_in`, rewriting its callers. That one case covers both changes, and 69 production members are written both ways.\n\nThe fix, one failing example first for each:\n1. A new name that the class already declares is refused before anything is written, naming the member it clashes with.\n2. A path that more than one member answers to is refused, naming both members.\n\nCode: cdd_guidance/practices/clean_engineering/model/member_edits.py, base_class_model.py, class_references.py (MemberNotDeclaredInCode lives there; follow its form).\n\nReport failure-fix.report fixed once served, with this failure's words: those in the report's header, as the chat bar sent them.",
+      "steps": [
+        {
+          "text": "Failing examples: rename onto a declared name; path answered by _x and x.\nmember_path_shared_spec: 11 of 14 failed first. Reproduced the incident: the change a hand edit logged (rename_member .../check-in to check_in, named_before _check_in), written in the code, made check_in call itself and answered True.\nReferences: member_path_shared_spec.py",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering",
+              "tdd"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Both refusals, before any write.\n- MemberPathShared in _member_at: a path two differently named members answer to, naming each.\n- refused_if_written_onto_another in OoadClass._rendered_in: a logged rename written in code or card onto another member's path (MemberNotRenamable, now carrying clashing).\nReferences: base_class_model.py, member_edits.py, ooad-model.md",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Touched specs pass; committed and pushed d01462209; issue 306 commented and closed.\nPre-existing failures (same on a baseline without the change): hand_edit_kept_spec 3, hand_edits_spec 1, change_discarded_spec 1, files_waiting_spec 4, edits_taken_out_spec 2.\nReferences: d01462209",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Fix",
+      "title": "rename_member never renames onto a name the class holds, nor picks between _x and x"
+    },
+    {
+      "id": "bc069e5fc236",
+      "text": "Strategy: bug-fix\nLevel 5: these are gaps in tests and notes; nothing is broken. About an hour. Done when the person can read one spec run and two notes and accept them.\n\nGoal: cover what the review of card 9357b8d8d4e1 found untested, and write down two choices that are only in code comments.\n\n1. harness/graph/node_filter_spec.py: a node's ancestors for (a) a loop of invokes, which must end; (b) a root node, which has no ancestors; (c) a node reached only through a relationship such as a parameter's type, whose ancestors are its own place in the tree.\n2. harness/guidance_actions/action_overlays_spec.py: Validate given an overlay twice, and given an unknown pattern name.\n3. Write down in the validate action's and satisfy action's guidance or module notes: Validate's overlays stay laid on the checkout's shared graph for the life of the process and are never saved, while Satisfy still saves its overlays and so commits.\n\nCode area: harness/graph/node_filter*, harness/guidance_actions/, cdd_guidance/actions/validate and satisfy. Run only the touched specs; commit --only; push graph-fixes.",
+      "steps": [
+        {
+          "text": "Ancestor examples: loop, root, reached by relationship",
+          "state": "pending"
+        },
+        {
+          "text": "Overlay examples: named twice, unknown pattern",
+          "state": "pending"
+        },
+        {
+          "text": "Write down Validate's and Satisfy's overlay behaviour; run touched specs; commit and push",
+          "state": "pending"
+        },
+        {
+          "text": "[interruption] Done in 98b269c28, with no defect found.\n\nWhat was added:\n- Ancestor examples: a loop of invokes ends; an operation invoked from another class carries its own place as ancestors; a root has none.\n- Overlay examples: an overlay given twice; an unknown pattern refused with NotAPatternError.\n- The Validate and Satisfy overlay behaviour is written in harness/guidance_actions/.context/module-context.md.\n\nSpecs: node_filter_spec passes 16, action_overlays_spec passes 28.\n\nLeft:\n- A parameter-type example was not built.\n- action_overlays_spec's \"should hold generate's agent to the architecture's rules\" runs in 75 to 110 ms and failed its 100 ms budget once. It reads the graph, so it must be faked at that boundary or moved to a heavy spec, per slow-test-split-by-tier.",
+          "state": "pending",
+          "title": "Done in 98b269c28"
+        }
+      ],
+      "is_done": true,
+      "robot": "Fix",
+      "title": "Tests and notes for the review gaps of card 9357b8d8d4e1"
+    },
+    {
+      "id": "aa0757ad9f26",
+      "text": "Strategy: bug-fix\nLevel 2: a published tool loses its TypeScript client and nothing says so.\n\nFound by overlay-migrate's robot Migrate. harness/installation's language_adapter.py `_typescript_toolsets` (around line 1846) keys toolsets by `type(toolset).__name__`. The session's Stage (harness/guidance/session_stages.py on its branch) and the board's Stage (space/kanban) collided, so no session-stage.ts was written and the install said nothing. They worked around it by renaming theirs to SessionStage (b9b6ea839 on cdd/overlay-migrate-b1b26c).\n\nThe fix: the writer refuses two toolsets that share a class name, naming both with their modules, so the install fails loudly. Alternatively, key by module and class, if the generated file names allow it; check which the generated imports expect before choosing.\n\nWrite the failing example first: two toolsets named Stage in two modules.\n\nCode area: the language adapter writer in harness. Run only the touched specs; commit --only; push graph-fixes.",
+      "steps": [
+        {
+          "text": "Failing example: two toolsets of one class name in two modules",
+          "state": "pending"
+        },
+        {
+          "text": "Refuse naming both (or key by module and class); touched specs; commit and push",
+          "state": "pending"
+        }
+      ],
+      "is_done": true,
+      "robot": "Fix",
+      "title": "The language adapter writer refuses two toolsets of one class name"
+    }
+  ]
+}

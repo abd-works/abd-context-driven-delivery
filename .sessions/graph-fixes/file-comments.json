@@ -1,43 +1,27 @@
 {
   "comments": [
     {
-      "subject": "move-work-forward/move-work-forward-on-board/steer-ticket-sessions/move-ticket",
-      "about": "stories Sub-epic Move Ticket, in .context/story-map.md",
-      "text": "will u deleetgh ith sfukcing epic",
-      "chat": "5d0a76f1-d9f9-4def-abf0-a94850db0fdb",
-      "message": "1797570575105216768",
+      "subject": "move-work-forward/manage-cdd-through-chat-bar/work-fidelity-outputs-in-chat-bar/generate-fidelity-outputs-in-chat-bar/open-ux-design-in-claude-design",
+      "about": "stories Story Open UX Design In Claude Design, in .context/story-map.md",
+      "text": "this wil not move iv e treiked sever l time to giuode work ep;ics",
+      "chat": "b06d42de-a8fd-4d2b-aa9e-8a37d989e0bf",
+      "message": "1797669649036283392",
       "sent_text": ""
     },
     {
-      "subject": "move-work-forward/move-work-forward-on-board/steer-ticket-sessions/manage-backlog/choose-where-a-backlog-item-works",
-      "about": "stories Story Choose Where A Backlog Item Works, in .context/story-map.md",
-      "text": "this is identical to previous delete this one and make suire it tests if tey exist gi not rolevuoius storiers tess",
-      "chat": "5d0a76f1-d9f9-4def-abf0-a94850db0fdb",
-      "message": "1797573000482322432",
+      "subject": "space/session/session-record-missing-error",
+      "about": "clean_engineering Class SessionRecordMissingError, in space/session/session_record.py",
+      "text": "fff",
+      "chat": "",
+      "message": "",
       "sent_text": ""
     },
     {
-      "subject": "move-work-forward/move-work-forward-on-board/guide-work-through-practices-on-board",
-      "about": "stories Sub-epic Guide Work Through Practices On Board, in .context/story-map.md",
-      "text": "which of tese stories actually have tests tey are confusaing as fuck",
-      "chat": "5d0a76f1-d9f9-4def-abf0-a94850db0fdb",
-      "message": "1797573129824779520",
-      "sent_text": ""
-    },
-    {
-      "subject": "move-work-forward/move-work-forward-on-board/guide-work-through-practices-on-board/open-practice-tile",
-      "about": "stories Story Open Practice Tile, in .context/story-map.md",
-      "text": "What is a practice tile can u explain these stroeis to me ,what screen what area",
-      "chat": "5d0a76f1-d9f9-4def-abf0-a94850db0fdb",
-      "message": "1797574048421212160",
-      "sent_text": ""
-    },
-    {
-      "subject": "move-work-forward/move-work-forward-on-board/work-tickets-in-swim-lanes/deliver-swim-lane-work-on-its-branch",
-      "about": "stories Sub-epic Deliver Swim Lane Work On Its Branch, in .context/story-map.md",
-      "text": "turn this into a story, with its stories becoming scenarios",
-      "chat": "5d0a76f1-d9f9-4def-abf0-a94850db0fdb",
-      "message": "1797575131927747072",
+      "subject": "space/session/module",
+      "about": "clean_engineering Class _module, in space/session/branch_owners.py",
+      "text": "hellow",
+      "chat": "",
+      "message": "",
       "sent_text": ""
     }
   ]
