@@ -84,6 +84,21 @@ class _TakesNothing:
     def violation(self, record):
         pass
 
+class _TakesPractices(_TakesNothing):
+    """What takes each practice a saved graph's records name, counting the nodes it is handed."""
+
+    def __init__(self):
+        self.practices = []
+        self.nodes = 0
+
+    def practice(self, key, source_root, root_facts):
+        self.practices.append(key)
+        return True
+
+    def node(self, record):
+        self.nodes += 1
+
+
 with description("a saved graph"):
     with before.all:
         self.root = Path(SPEC_FOLDERS.made())
@@ -303,6 +318,11 @@ with description("a saved graph"):
         with it("should answer its violations by practice"):
             expect(len(SavedGraph.from_text(self.text).violations(["clean_engineering"]))).to(equal(len(_violations(self.graph))))
 
+        # Card bdf717056bba: a practice is restored on its own, so what the file says of itself is read before any
+        # practice, and the read stops once the practices asked for are taken.
+        with it("should keep its practices after everything else it keeps"):
+            expect(list(json.loads(SavedGraph.from_graph(self.graph).with_manifest(GraphManifest.made(self.root, GraphKey(SAVED_SHAPE_VERSION, {}, []), [])).text))[-1]).to(equal("practices"))
+
     # Decision 45 (card a3aaf73b9434): a comment on a violation names its node by practice and path, so the graph kept
     # beside a report keeps the path of each node a violation was found on, worked out from the graph it was saved from.
     with context("kept beside a report, with the paths of its violated nodes in the graph it was saved from"):
@@ -507,6 +527,27 @@ with description("a saved graph"):
 
         with it("should read the graph saved"):
             expect(sorted(self.read.practices)).to(equal(["clean_engineering"]))
+
+    # Card bdf717056bba: a call waits only for the practice it reads, so a restore of one practice reads the file only
+    # as far as that practice: a file whose later practices could not even be read still gives it.
+    with context("restored one practice at a time, its later practices unreadable"):
+        with before.all:
+            self.manifest = GraphManifest.made(self.root, GraphKey(SAVED_SHAPE_VERSION, {}, []), [])
+            text = SavedGraph.from_graph(self.graph).with_manifest(self.manifest).text
+            self.cut = self.root / "cut" / "graph.json"
+            self.cut.parent.mkdir(parents=True, exist_ok=True)
+            self.cut.write_text(text[:-2] + ',"bdd":{"nodes":[not json', encoding="utf-8")
+            self.taken = _TakesPractices()
+            self.saved = SavedGraphFile(self.cut.parent, lambda message: None, self.cut).restored_into(self.taken, ["clean_engineering"])
+
+        with it("should take every record of the practice asked for"):
+            expect(self.taken.nodes).to(equal(len(_nodes(self.graph))))
+
+        with it("should take no other practice"):
+            expect(self.taken.practices).to(equal(["clean_engineering"]))
+
+        with it("should answer the manifest the file keeps"):
+            expect(self.saved.manifest.record).to(equal(self.manifest.record))
 
     with context("saved with no manifest"):
         with it("should read back with none"):

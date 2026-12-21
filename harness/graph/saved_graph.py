@@ -13,7 +13,7 @@ import os
 import shutil
 import threading
 from pathlib import Path, PurePosixPath
-from typing import TYPE_CHECKING, Any, Callable, NotRequired, Protocol, TypeAlias, TypedDict
+from typing import TYPE_CHECKING, Any, Callable, Collection, NotRequired, Protocol, TypeAlias, TypedDict
 
 from harness.annotations.name import Name
 from harness.graph.edge import Edge, EdgeIndex, EdgeRecord
@@ -547,7 +547,6 @@ class SavedGraph:
         document: GraphDocument = {
             "version": SAVED_SHAPE_VERSION,
             "overlays": list(self.overlays),
-            "practices": {name: practice.record for name, practice in self.practices.items()},
         }
         if self.held_beside:
             document["held_beside"] = list(self.held_beside)
@@ -559,6 +558,9 @@ class SavedGraph:
             document["judgment"] = self.judgment.record
         if self.log_position:
             document["log_position"] = self.log_position
+        # Last, so what the file says of itself is read before any practice, and a restore of one practice stops once
+        # past it (``SavedGraphRecords.restored_into``).
+        document["practices"] = {name: practice.record for name, practice in self.practices.items()}
         return document
 
     @property
@@ -796,13 +798,18 @@ class SavedGraphRecords:
     def __init__(self, path: Path) -> None:
         self.path = path
 
-    def restored_into(self, taker: SavedRecordsTaker) -> SavedGraph:
-        """Hand each record of the file to taker as it is read; the saved graph the file holds, without its records.
-        A graph of this process saved there writes the changes it holds first (*UnsavedGraphs*). ``SavedGraphOutdated``
-        for a file of another shape, before any record is taken; ``ValueError`` for one that is not JSON, and
-        ``GraphManifestUnreadable`` for a manifest that cannot be read, once taker took what was read before it."""
+    def restored_into(self, taker: SavedRecordsTaker, practices: Collection[str] | None = None) -> SavedGraph:
+        """Hand each record of the file to taker as it is read, of the practices named alone when named; the saved graph
+        the file holds, without its records. A file whose practices come after everything else it keeps, as every save
+        writes it, is read only as far as the last practice named: the practices of this repository's graph are 314 MB,
+        Stories the first 32 MB, and reading past the rest took 1.3 s of a story map's restore (card bdf717056bba); the
+        saved graph then holds the practices read so far. A graph of this process saved there writes the changes it holds
+        first (*UnsavedGraphs*). ``SavedGraphOutdated`` for a file of another shape, before any record is taken;
+        ``ValueError`` for one that is not JSON, and ``GraphManifestUnreadable`` for a manifest that cannot be read, once
+        taker took what was read before it."""
         UNSAVED_GRAPHS.save_before_reading(self.path)
         begun: dict[str, bool] = {}
+        named = None if practices is None else frozenset(practices)
 
         def sink(path: tuple[str, ...], within: list[dict]) -> Callable[[Any], None] | None:
             if len(path) != 3 or path[0] != "practices" or path[2] not in self._TAKEN_BY:
@@ -810,17 +817,33 @@ class SavedGraphRecords:
             if within[0].get("version") != SAVED_SHAPE_VERSION:
                 raise SavedGraphOutdated(str(self.path), within[0].get("version"))
             key, holder = path[1], within[-1]
+            if named is not None and key not in named:
+                if named <= set(begun) and "manifest" in within[0]:
+                    raise _PastPracticesNamed({**within[0], "practices": dict(within[1])})
+                return _read_past
             if not begun:
                 taker.overlays(list(within[0].get("overlays") or []))
             if key not in begun:
                 begun[key] = taker.practice(key, str(holder.get("source_root") or ""), dict(holder.get("root_facts") or {}))
             return getattr(taker, self._TAKEN_BY[path[2]]) if begun[key] else _read_past
 
-        with SETTLED_HEAP.paused():
-            document = JsonPartsRead.of_file(self.path, _RECORDS_DEPTH, sinks=sink).document()
+        try:
+            with SETTLED_HEAP.paused():
+                document = JsonPartsRead.of_file(self.path, _RECORDS_DEPTH, sinks=sink).document()
+        except _PastPracticesNamed as past:
+            document = past.document
         if not isinstance(document, dict):
             raise SavedGraphOutdated(str(self.path), type(document).__name__)
         return SavedGraph.from_document(document, str(self.path))
+
+
+class _PastPracticesNamed(Exception):
+    """The read of a saved graph's records is past every practice it was asked for, carrying what the file said of
+    itself and the practices read so far, so it stops there."""
+
+    def __init__(self, document: dict) -> None:
+        super().__init__("past the practices named")
+        self.document = document
 
 
 def _read_past(_record: Any) -> None:
@@ -888,9 +911,9 @@ class SavedGraphFile:
         self._hold(saved, stamp)
         return saved
 
-    def restored_into(self, taker: SavedRecordsTaker) -> SavedGraph:
-        """Hand each record of the saved graph to taker as it is read (*SavedGraphRecords*); the saved graph, without
-        its records, as ``read`` answers it. The file is held only while it is copied to a file of this read's own beside
+    def restored_into(self, taker: SavedRecordsTaker, practices: Collection[str] | None = None) -> SavedGraph:
+        """Hand each record of the saved graph to taker as it is read (*SavedGraphRecords*), of the practices named alone
+        when named; the saved graph, without its records, as ``read`` answers it. The file is held only while it is copied to a file of this read's own beside
         it, by the system, never while that copy is read, and the copy is removed once read. ``SavedGraphUnusable`` naming
         the reason as ``read`` does, once taker took what was read before the reason was found."""
         try:
@@ -900,7 +923,7 @@ class SavedGraphFile:
         except JsonFileBusy as busy:
             raise SavedGraphUnusable(self.path, GraphRebuilt(f"the saved graph is held by another writer: {busy}")) from busy
         try:
-            saved = self._restored(reading, taker)
+            saved = self._restored(reading, taker, practices)
         finally:
             reading.unlink(missing_ok=True)
         self._hold(saved, stamp)
@@ -919,13 +942,13 @@ class SavedGraphFile:
             raise SavedGraphUnusable(self.path, GraphRebuilt(f"the saved graph {self.path} cannot be read: {unreadable}")) from unreadable
         return reading, self._stamp()
 
-    def _restored(self, reading: Path, taker: SavedRecordsTaker) -> SavedGraph:
+    def _restored(self, reading: Path, taker: SavedRecordsTaker, practices: Collection[str] | None = None) -> SavedGraph:
         """The saved graph the copy at reading holds, its records handed to taker; ``SavedGraphUnusable`` naming why
         when it cannot be used, with the render stamps a graph saved in another shape keeps, as ``kept_for`` gives them,
         so a graph opened by names after an upgrade still lists the drawings a render wrote (card 9fc3aeeed014). The file
         is read whole for them only then, once an upgrade."""
         try:
-            return self._rooted(SavedGraphRecords(reading).restored_into(taker))
+            return self._rooted(SavedGraphRecords(reading).restored_into(taker, practices))
         except GraphManifestUnreadable as unreadable:
             raise SavedGraphUnusable(self.path, GraphRebuilt(f"the saved graph's manifest cannot be read: {unreadable}")) from unreadable
         except RenderStampsUnreadable as unreadable:
