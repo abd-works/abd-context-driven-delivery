@@ -22,8 +22,8 @@ from story_test import and_, but_, given, scenario, story, then, when
 # Epic: Filter All UIs By Practice And Pattern
 # The panel's pattern switches, Add folder and what each pane draws of a node's rules are proven in a real browser by
 # toggle-practices-and-patterns.story.ui_e2e_spec.py beside this file, as the walk of 2026-12-19 did them; the steps here
-# make the calls those pages make: the pattern switch and the chat bar's chip both call ticket.toggle_overlay, and Add
-# folder calls ticket.add_overlay_folder with the folder the person picked.
+# make the calls those pages make: the pattern switch and the chat bar's chip both call pattern-overlay.apply, and Add
+# folder calls pattern-overlays.add_from_folder with the folder the person picked.
 
 SESSION = "checkout-flow"
 
@@ -44,18 +44,28 @@ def open_with_both_tickets() -> GuidancePageProject:
     return page
 
 
+def overlays_of(page: GuidancePageProject) -> list[dict]:
+    """Every pattern overlay of the session, as the guidance panel and the chat bar read them."""
+    return page.ask(page.repository, "pattern-overlays.show", {"session": SESSION})["every"]
+
+
 def choose_patterns(page: GuidancePageProject, *patterns: str) -> list[dict]:
-    """What the session answers once the patterns named are the only ones on, as the chat bar's chips choose them."""
-    return page.ask(page.repository, "ticket.choose_overlays", {"ticket": SESSION, "overlays": list(patterns)})
+    """What the session answers once the patterns named are the only ones on, each pressed on or off by its own chip."""
+    for overlay in overlays_of(page):
+        if overlay["applied"] != (overlay["name"] in patterns):
+            page.ask(page.repository, "pattern-overlay.apply", {"session": SESSION, "name": overlay["name"], "is_applied": overlay["name"] in patterns})
+    return overlays_of(page)
 
 
 def toggle_pattern(page: GuidancePageProject, pattern: str) -> list[dict]:
-    """What the session answers a press on the pattern's switch in the guidance panel or its chip on the chat bar."""
-    return page.ask(page.repository, "ticket.toggle_overlay", {"ticket": SESSION, "pattern": pattern})
+    """The session's overlays after a press on the pattern's switch in the guidance panel or its chip on the chat bar,
+    which lays it on when it is off and takes it off when it is on."""
+    page.ask(page.repository, "pattern-overlay.apply", {"session": SESSION, "name": pattern, "is_applied": not is_on(overlays_of(page), pattern)})
+    return overlays_of(page)
 
 
-def is_on(chips: list[dict], pattern: str) -> bool:
-    return {chip["pattern"]: chip["is_chosen"] for chip in chips}[pattern]
+def is_on(overlays: list[dict], pattern: str) -> bool:
+    return {overlay["name"]: overlay["applied"] for overlay in overlays}[pattern]
 
 
 def rules_on_ticket(page: GuidancePageProject, path: str) -> set[str]:
@@ -133,7 +143,8 @@ with story("Toggle Practices And Patterns"):
         with given("the guidance page is open on checkout-flow's session with no pattern on"):
             self.page = open_with_both_tickets()
         with when("the Person presses Add folder and picks the folder of LERN"):
-            self.chips = self.page.ask(self.page.repository, "ticket.add_overlay_folder", {"ticket": SESSION, "folder": lern_folder()})
+            self.page.ask(self.page.repository, "pattern-overlays.add_from_folder", {"session": SESSION, "folder": lern_folder()})
+            self.chips = overlays_of(self.page)
         with then("LERN shows as on in the guidance panel"):
             expect(is_on(self.chips, LERN)).to(equal(True))
 
@@ -142,9 +153,9 @@ with story("Toggle Practices And Patterns"):
             self.page = open_with_both_tickets()
             choose_patterns(self.page, LERN)
         with when("the Person presses Add folder and picks a folder that is no pattern of the project"):
-            self.refused = refusal_of(lambda: self.page.ask(self.page.repository, "ticket.add_overlay_folder", {"ticket": SESSION, "folder": "harness/graph"}))
+            self.refused = refusal_of(lambda: self.page.ask(self.page.repository, "pattern-overlays.add_from_folder", {"session": SESSION, "folder": "harness/graph"}))
         with then("the guidance panel says the folder is not a pattern, and names the patterns the session can use"):
             said = str(self.refused)
             expect(("graph is no pattern" in said, LERN in said)).to(equal((True, True)))
         with and_("LERN stays on"):
-            expect(is_on(self.page.ask(self.page.repository, "ticket.overlay_choices", {"ticket": SESSION}), LERN)).to(equal(True))
+            expect(is_on(overlays_of(self.page), LERN)).to(equal(True))

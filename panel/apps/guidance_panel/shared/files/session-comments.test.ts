@@ -1,5 +1,5 @@
-// The comments of the session open in the page (SessionComments), on a fake page api: while a comment is with a chat
-// the page holds one waiting call on them (file-comments.show_after), answered as soon as they change, never a read
+// The comments of the chat chosen for messages (SessionComments), on a fake page api: while a comment is with the chat
+// the page holds one waiting call on them (comments.show_after), answered as soon as they change, never a read
 // on a timer (card b4ff53a63098, step 5 (c)); a server that is down is asked after waits that grow (the judge of card
 // 17d7688e8ff0, F5).
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -7,8 +7,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { FilesPage } from './files-page';
 import { SessionComments } from './session-comments';
 
-const SENT = { comments: [{ anchor: 'a-1', state: 'sent', range: { path: 'src/a.py', start: 1, end: 2 }, text: 'Fix it' }], subject_comments: [], not_sent_count: 0, processed_count: 0, session_file: '', version: 7 };
-const PROCESSED = { ...SENT, comments: [{ ...SENT.comments[0], state: 'processed' }], version: 8 };
+const SENT = { chat_id: 'chat-1', every: [{ anchor: 'a-1', state: 'sent', range: { path: 'src/a.py', start_line: 1, end_line: 2 }, text: 'Fix it' }], count: 1, version: 7 };
+const PROCESSED = { ...SENT, every: [{ ...SENT.every[0], state: 'processed' }], version: 8 };
 
 // A page whose comments are read through answer, each read named by its path, and each failure told on its error icon
 // kept; a waiting read is held, as the server holds it, until let go, while isWaitHeld says so.
@@ -24,7 +24,8 @@ function pageOf(answer: (path: string) => unknown, isWaitHeld: () => boolean = (
         return answer(path);
       },
     },
-    link: { sessionFile: 'C:/dev/shop/.sessions/main/session.json' },
+    // The chat chosen for messages, whose comments these are.
+    fixSending: { chat: { id: 'chat-1' }, onChanged: () => () => undefined },
     notices: { fail: (reason: string) => void failed.push(reason) },
     shownContent: { commentsChangedOn: () => undefined },
   } as unknown as FilesPage;
@@ -35,7 +36,7 @@ function pageOf(answer: (path: string) => unknown, isWaitHeld: () => boolean = (
   return { comments: new SessionComments(page), paths, failed, untilHeld, letGo: () => held.shift()?.() };
 }
 
-describe('the comments of the session open in the page', () => {
+describe('the comments of the chat chosen for messages', () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
 
@@ -82,7 +83,7 @@ describe('the comments of the session open in the page', () => {
     });
   });
 
-  describe('on a server that answers the wait with nothing, as one with no file-comments.show_after', () => {
+  describe('on a server that answers the wait with nothing, as one with no comments.show_after', () => {
     it('should wait on them no more', async () => {
       const { comments, paths } = pageOf((path) => (path.endsWith('/show-after') ? null : SENT), () => false);
       const stop = comments.follow();
@@ -98,13 +99,13 @@ describe('the comments of the session open in the page', () => {
       const stop = comments.follow();
       await vi.advanceTimersByTimeAsync(60_000);
       stop();
-      expect(failed).toEqual([expect.stringContaining('file-comments.show_after')]);
+      expect(failed).toEqual([expect.stringContaining('wait on them with nothing')]);
     });
   });
 
   describe('with no comment with a chat', () => {
     it('should read them once and wait on nothing', async () => {
-      const { comments, paths } = pageOf(() => ({ ...SENT, comments: [] }));
+      const { comments, paths } = pageOf(() => ({ ...SENT, every: [], count: 0 }));
       const stop = comments.follow();
       await vi.advanceTimersByTimeAsync(60_000);
       stop();

@@ -10,7 +10,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { CddApi } from '@cdd/cdd-shared'
-import type { FileEntryData } from '@cdd/space/session/session'
+import type { FileEntryData } from '../../../../space/session/web/generated/session'
 
 import type { FilesPage } from '../../../../panel/apps/guidance_panel/shared/files/files-page'
 import { openedInPanel, pageOf } from '../../../../panel/apps/guidance_panel/shared/files/panel-of-files'
@@ -27,9 +27,9 @@ class ListingServer implements CddApi {
   private logAsked = 0
 
   async post<Result>(path: string): Promise<Result | null> {
-    if (path.startsWith('/session/') && path.endsWith('/show')) return { practices: {} } as Result
+    if (path.startsWith('/session/') && path.endsWith('/show')) return { practices: { every: [] } } as Result
     if (path.endsWith('/listed-files')) return (this.answersNoList ? null : { files: [entry(ORDER), entry(STORY_MAP)], hidden_by_formats: [] }) as Result | null
-    if (path.endsWith('/guidance-selection')) return { version: 1, fidelities: ['stories-story-map'], stages: [], practices: [], formats: [] } as Result
+    if (path.endsWith('/guidance-selection')) return { version: 1, fidelities: ['stories-story-map'], stages: [], practices: [], formats: { every: [], names: [], enabled: [], master: '', leading: [] } } as Result
     // The change log, which no edit moves: where it stands, then a call held open, as the server holds it.
     if (path.endsWith('/graph-changes-after')) return (this.logAsked++ === 0 ? { position: 0, changed: [] } : new Promise<never>(() => undefined)) as Result
     return null

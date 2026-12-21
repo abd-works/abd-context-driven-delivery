@@ -7,7 +7,7 @@ from mamba import before, context, description, it
 from space.session.area_files import AreaFiles
 from space.session.practices.file_listing import FileListing
 from space.session.files.file_manager import FileEntry
-from space.session.practices.practice_session_output import Publication
+from space.session.files.file_manager import Publication
 from space.session.session_paths import SessionPaths
 
 STORY_MAP = "stories-story-map"
@@ -18,25 +18,24 @@ CANVAS = ".sessions/_complete/fill-cart/design-canvas/version-1/project/canvas.j
 
 
 def selection(fidelities: list[str], formats: list[list[str]] | None = None, *, is_stage_chosen: bool = True, practices: tuple[bool, ...] = (True,), of_practices: list[str] | None = None, offered: dict[str, list[list[str]]] | None = None, chosen_by: dict[str, list[list[str]]] | None = None, formats_shown: list[str] | None = None, declared: dict[str, list[str]] | None = None):
-    """A guidance selection as the listing reads it: the fidelities it covers, the format groups each of them chose,
+    """A session as the listing reads it: the fidelities its stages cover, the formats each of them enabled,
     whether stages were chosen, whether each practice is selected, the fidelities of the practices selected in every
-    stage (those it covers when none are given), the format groups a fidelity it does not cover chose, and the format
-    groups one fidelity chose apart from the others, by slug; the format groups left on once a chip was pressed off;
-    and the formats a fidelity declares a file in, by the file's path, as the practice's outputs say (none for any
-    other file). Each group is labelled by its first format."""
+    stage (those it covers when none are given), the formats a fidelity it does not cover enabled, and the formats one
+    fidelity enabled apart from the others, by slug; the formats left on once a chip was pressed off; and the formats a
+    fidelity declares a file in, by the file's path, as the practice's outputs say (none for any other file). Each
+    format is named by the first of the formats it uses."""
     def chosen(each: list[list[str]]) -> list[SimpleNamespace]:
-        return [SimpleNamespace(label=group[0], formats=group, is_chosen=True) for group in each]
+        return [SimpleNamespace(name=group[0], used=group, enabled=True) for group in each]
 
     of_fidelity = {**{slug: chosen(each) for slug, each in (offered or {}).items()}, **{slug: chosen(each) for slug, each in (chosen_by or {}).items()}}
-    return SimpleNamespace(
-        fidelities=fidelities,
-        is_stage_chosen=is_stage_chosen,
-        formats_shown=formats_shown or [],
-        practices=[SimpleNamespace(is_selected=on) for on in practices],
-        fidelities_of_practices=fidelities if of_practices is None else of_practices,
-        format_groups_of=lambda slug: of_fidelity.get(slug, chosen(formats or []) if slug in fidelities else []),
+    stages = SimpleNamespace(
+        is_chosen=is_stage_chosen,
+        covered=[SimpleNamespace(slug=slug) for slug in fidelities],
+        of_practices=[SimpleNamespace(slug=slug) for slug in (fidelities if of_practices is None else of_practices)],
+        formats_of=lambda slug: of_fidelity.get(slug, chosen(formats or []) if slug in fidelities else []),
         formats_declaring=lambda slug, path: list((declared or {}).get(path, [])),
     )
+    return SimpleNamespace(stages=stages, formats=SimpleNamespace(shown=formats_shown or []), practices=SimpleNamespace(every=[SimpleNamespace(enabled=on) for on in practices]))
 
 
 def listing_of(selection, linked: list[str] | None = None, *, is_repository: bool = True, changed: tuple[str, ...] = (), areas: AreaFiles | None = None) -> FileListing:
@@ -269,14 +268,14 @@ with description("a listing of a session's files") as self:
         with it("should ask the selection for them once"):
             asked = []
 
-            class Asked(SimpleNamespace):
+            class Asked:
                 @property
-                def formats_shown(self) -> list[str]:
+                def shown(self) -> list[str]:
                     asked.append(1)
                     return ["markdown"]
 
-            chosen = vars(selection([STORY_MAP], [["markdown"], ["drawio"]])) | {}
-            del chosen["formats_shown"]
-            listing = listing_of(Asked(**chosen))
+            chosen = selection([STORY_MAP], [["markdown"], ["drawio"]])
+            chosen.formats = Asked()
+            listing = listing_of(chosen)
             listed = [listing.of_fidelity(STORY_MAP, FileEntry(path, True)).is_listed for path in (".context/story-map.md", ".context/story-map.drawio", ".context/thin-slice.md")]
             expect((listed, len(asked))).to(equal(([True, False, True], 1)))

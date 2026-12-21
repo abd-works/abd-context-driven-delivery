@@ -26,7 +26,7 @@ const FOLDER = 'C:/work/shop'
 // Seed: main, the session the repository's own chat works on, as board.overview sends it in active.
 const MAIN = {
   title: 'main', last_activity: '', name: 'main', is_main: true, text: '', tags: [], children: [], is_pulled_out: false, is_stacked: false,
-  session: { name: 'main', session_file: `${FOLDER}/.sessions/main/session.json`, title: 'main', repo_name: 'shop', branch: 'main', is_repository: true, root: FOLDER, scope: '', parent: '', workpath: '', practices: {}, handoff: '' },
+  session: { name: 'main', session_file: `${FOLDER}/.sessions/main/session.json`, title: 'main', repo_name: 'shop', branch: 'main', is_repository: true, root: FOLDER, scope: '', parent: '', workpath: '', practices: { every: [] }, handoff: '' },
   progress: [], column: { name: 'Discovery' }, is_closed: false, is_active: true, is_open: true, parent_choices: [], drop_targets: [], is_done: false,
   next: null, agent_context: '', worktree: '', new_chat_link: '', session_path: '', working_chat: null, stage_work: [], next_place: null, previous_place: null, dropped_work: [],
 }
@@ -81,7 +81,7 @@ function mainChat(on: TestOn, items: unknown[], refused: { start?: string; activ
       return answer(startedTicket(nameOf(String(args.backlog_item))))
     }
     if (tool === 'ticket.activate') return refused.activate ? refusal(refused.activate) : answer(startedTicket(String(args.ticket)))
-    if (tool === 'chats.list') return answer([])
+    if (tool === 'chat.every') return answer([])
     return refusal('not stubbed')
   })
   // The system's folder picker answers the folder the Person picks, or none.

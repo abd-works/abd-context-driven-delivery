@@ -19,7 +19,7 @@ This increment adds **three new types and three named failures** and extends **t
 | `harness/diagnostics` | *App*, *AppStatus*, *AppNotStarted*, *AppNotRegistered* | *ServerHealth* | `kanban_app_port`, `kanban_app_url`, `graph_app_port`, `reports_graph_app_on`, `reports_kanban_app_on` |
 | `harness/guidance` | — | *PracticeGuidance*, *FidelityGuidance* | — |
 | `harness/graph` | — | *Graph* | — |
-| `space/session` | *FormatNotOfferedError* | *Session*, *FidelitySessionOutput* | `kept_format`, `keep_format` |
+| `space/session` | *FormatNotOfferedError* | *Session*, *Fidelity* | `kept_format`, `keep_format` |
 | `space/kanban` | — | *Ticket*, *FidelityProgress*, *FormatChoice* | `starts_picked`; *BoardPage* and its `rebuild` (moved onto *App*) |
 | `cdd_guidance/practices/stories/model` | *OpenedStoryMap*, *StoryMapEditRefused*, *StoryNodeNotFound* | *StoryNode*, *StoryMap*, *Epic*, *Story*, *Scenario*, *Step* | — |
 | `panel/apps/story_ui` | the Story UI editor's page: *StoryMapClient*, *StoryMapApi*, its views | — | the Story UI's TypeScript domain (`stories.ts`, `stories-server.ts`, the JSON and MongoDB stores) |
@@ -179,7 +179,7 @@ Decided while coding (implementation, 2026-11-12): *Session* gains nothing. The 
 	-> CanvasVersions.in_practice_root(self.output_root).latest.link
 	// the claude.ai link recorded for the latest version of the design canvas under the folder this practice writes under (the UX practice's); empty while the practice is off or none is recorded. The chat bar's file viewer opens the first practice's that has one
 
-### FidelitySessionOutput (extended)
+### Fidelity (extended)
 
 <<language_adapter typescript>> <<agent_toolset>> <<identity session_file, practice_name, name>>
 
@@ -194,8 +194,8 @@ Canonical: `space/session/practices/practice_session_output.py`. It kept the one
 + chosen_formats: list[str]  <<data_field>>
 	// the formats session.json keeps for this fidelity, in the order chosen; the fidelity's default until one is chosen. Replaces kept_format (deleted); a session saved with one kept format reads it as that one
 ----
-+ load(session: str, practice: str, fidelity: str, *, call) -> FidelitySessionOutput  <<classmethod>> <<tool_subject>>
-+ choose_format(format: str, is_chosen: bool) -> FidelitySessionOutput  <<mcp>> <<agent_tool>>
++ load(session: str, practice: str, fidelity: str, *, call) -> Fidelity  <<classmethod>> <<tool_subject>>
++ choose_format(format: str, is_chosen: bool) -> Fidelity  <<mcp>> <<agent_tool>>
 	// replaces keep_format (deleted); a format chosen again keeps its place; a format the fidelity does not offer is refused with FormatNotOfferedError
 
 ### FormatNotOfferedError
@@ -290,7 +290,7 @@ Every edit answers the **story map**, not the node it changed (`standard-mutatio
 <<language_adapter typescript>> <<agent_toolset>> <<identity file>>
 
 + file: Annotated[str, SourceFile]  <<data_field>>
-+ formats: FidelitySessionOutput  <<data_field>>
++ formats: Fidelity  <<data_field>>
 	// what the fidelity declaring its file keeps in the session: offered_formats and chosen_formats, which the Story UI's toggles change
 + refusal: str  <<data_field>>
 	// why an edit is not saved, such as an acceptance-test file opened to be read, or a file that would not read back as its format writes the map; empty when edits are saved
@@ -453,7 +453,7 @@ The Story UI editor, moved from its own repository (`C:/dev/story-ui`) beside th
 - `cdd_guidance/practices/stories/web/story-map-client.ts` — *StoryMapClient*, the Stories sub-type of the base's `RootShownWhole`, which holds the generated `StoryMapClientGenerated`, with what only the page knows: which node client an id the views hand back takes, and how a drag the views report as a new order becomes one `move_before`. Every edit is drawn at once and said Saving, Saved or not saved through the shared *DrawnEdits* (`harness/graph/drawn-edits.ts, written by the installer beside the graph's client and imported as @cdd/harness/graph/drawn-edits`), as the Knowledge Graph's and the Node Editor's are.
 - `cdd_guidance/practices/stories/web/story-map-api.ts` — *StoryMapApi*, the page's `CddApi` over the board's server; a failed call says what failed and how to fix it, answers null, and the page keeps the map Python last sent (`fail-loud-on-mcp`).
 - `story-map/story-map-views.tsx` — the app's frame alone: whether the frame hands on the graph's edits, the frame lent to the map and the view that catches a failed draw. The views that draw the generated data are the Stories presentation's, in `cdd_guidance/practices/stories/web/story_ui/`.
-- `story-map-routes.ts` — `storyMapRoutes` (the generated routes of StoryMap, Epic, Story, Scenario, Step, Example, Increment, FidelitySessionOutput and Chat) and `storyMapBuild` (the built page), which the board's server mounts; `story-map-page.ts` — the page's path, `/story-map`.
+- `story-map-routes.ts` — `storyMapRoutes` (the generated routes of StoryMap, Epic, Story, Scenario, Step, Example, Increment, Fidelity and Chat) and `storyMapBuild` (the built page), which the board's server mounts; `story-map-page.ts` — the page's path, `/story-map`.
 
 ## Interactions across modules
 
@@ -468,7 +468,7 @@ The Story UI editor, moved from its own repository (`C:/dev/story-ui`) beside th
 | Story UI example cell | `Example.edit_field`, `Example.remove`, then `OpenedStoryMap.save` | stories model |
 | Story UI epic or sub-epic description | `Epic.edit_description`, then `OpenedStoryMap.save` | stories model |
 | Story UI with no file | `StoryMap.open_in_session`, read every two seconds | stories model |
-| Story UI format toggle, chat bar chip | `FidelitySessionOutput.choose_format`, `Ticket.choose_formats` | space/session, space/kanban |
+| Story UI format toggle, chat bar chip | `Fidelity.choose_format`, `Ticket.choose_formats` | space/session, space/kanban |
 | Graph app open | `Graph.load_practice_roots` on the session open in the project (the chat's open session) | harness/graph, space/session |
 | board story-map row widget | `BoardFidelity.editor` then `App.open`, opened on the ticket's worktree, where `StoryMap.open_in_session` shows the ticket's story map | space/kanban, harness/diagnostics |
 | board graph widget | `Graph.load_practice_roots` on the ticket's session graph | harness/graph |

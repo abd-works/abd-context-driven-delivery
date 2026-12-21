@@ -20,7 +20,7 @@ const FOLDER = 'C:/work/shop'
 // Seed: the folder's main session, as board.overview sends it in active.
 const MAIN = {
   title: 'main', last_activity: '', name: 'main', is_main: true, text: '', tags: [], children: [], is_pulled_out: false, is_stacked: false,
-  session: { name: 'main', session_file: `${FOLDER}/.sessions/main/session.json`, title: 'main', repo_name: 'shop', branch: 'main', is_repository: true, root: FOLDER, scope: '', parent: '', workpath: '', practices: {}, handoff: '' },
+  session: { name: 'main', session_file: `${FOLDER}/.sessions/main/session.json`, title: 'main', repo_name: 'shop', branch: 'main', is_repository: true, root: FOLDER, scope: '', parent: '', workpath: '', practices: { every: [] }, handoff: '' },
   progress: [], column: { name: 'Discovery' }, is_closed: false, is_active: true, is_open: true, parent_choices: [], drop_targets: [], is_done: false,
   next: null, agent_context: '', worktree: '', new_chat_link: '', session_path: '', working_chat: null, stage_work: [], next_place: null, previous_place: null,
 }
@@ -28,9 +28,9 @@ const MAIN = {
 const OVERVIEW = { project: 'shop', is_clone: true, folder: FOLDER, practices: [], fidelities: [], columns: [{ name: 'Discovery', tickets: [{ name: 'main' }] }], active: MAIN }
 
 // Seed: the list the bar kept from before the reload, read while the server named the checkout instead of the project.
-const KEPT_FROM_WRONG_PROJECT = { ticket: 'main', choices: [{ pattern: 'lern_domain_driven', icon: 'LN', is_chosen: false }], isOpen: false }
-// Seed: ticket.overlay_choices as the cdd server answers it now, naming the project's own pattern.
-const PROJECT_PATTERNS = [{ pattern: 'pml_lern_domain_driven', icon: 'PN', is_chosen: false }]
+const KEPT_FROM_WRONG_PROJECT = { ticket: 'main', choices: [{ session_file: 'main', name: 'lern_domain_driven', icon: 'LN', folder: 'cdd_guidance/patterns/lern_domain_driven', applied: false }], isOpen: false }
+// Seed: pattern-overlays.show as the cdd server answers it now, naming the project's own pattern.
+const PROJECT_PATTERNS = { session_file: 'main', every: [{ session_file: 'main', name: 'pml_lern_domain_driven', icon: 'PN', folder: 'guidelines/pml_lern_domain_driven', applied: false }] }
 
 /** A chat in FOLDER whose bar kept KEPT_FROM_WRONG_PROJECT and whose cdd server now answers PROJECT_PATTERNS. */
 function chatWithKeptOverlays(on: TestOn) {
@@ -48,7 +48,7 @@ function chatWithKeptOverlays(on: TestOn) {
   on('mcp.call', (_, e) => {
     const tool = (e as { tool: string }).tool
     if (tool === 'board.overview') return answer(OVERVIEW)
-    if (tool === 'ticket.overlay_choices') {
+    if (tool === 'pattern-overlays.show') {
       overlayReads += 1
       return answer(PROJECT_PATTERNS)
     }
@@ -69,7 +69,7 @@ function chatWithKeptOverlays(on: TestOn) {
     stored[key] = { value: (e as { value: unknown }).value, version }
     return { value: { isSet: true, version } }
   })
-  const kept = () => (stored['cdd-board:overlayChoices']?.value ?? null) as { ticket: string; choices: { pattern: string }[] } | null
+  const kept = () => (stored['cdd-board:overlayChoices']?.value ?? null) as { ticket: string; choices: { name: string }[] } | null
   return { kept, overlayReads: () => overlayReads }
 }
 
@@ -89,5 +89,5 @@ test('a reloaded mod reads the overlay list again though one is kept for the sam
 
   await endTurn($, chat.overlayReads)
 
-  expect(chat.kept()?.choices.map(choice => choice.pattern)).toEqual(['pml_lern_domain_driven'])
+  expect(chat.kept()?.choices.map(choice => choice.name)).toEqual(['pml_lern_domain_driven'])
 })

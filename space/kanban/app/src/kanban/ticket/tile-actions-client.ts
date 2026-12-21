@@ -1,5 +1,5 @@
-import type { FidelityProgressData } from '@cdd/space/kanban/fidelity-progress'
-import type { FormatChoiceData, StageWorkData } from '@cdd/space/kanban/ticket'
+import type { FidelityProgressData } from '../../../../web/generated/fidelity-progress'
+import type { FormatChoiceData, StageWorkData } from '../../../../web/generated/ticket'
 
 import { ACTION_STANDINGS, countOf, STEP_FAILED } from '../shared/board-brand'
 import type { BoardPage } from '../board/board-page'

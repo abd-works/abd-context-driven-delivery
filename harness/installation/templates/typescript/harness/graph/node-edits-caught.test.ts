@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { NodePlaces } from '@cdd/harness/graph/drawn-edits';
-import type { NodeData } from '@cdd/harness/graph/graph';
+import type { NodeData } from '../../../../../graph/web/generated/graph';
 import type { NodeEntered } from '@cdd/harness/graph/node-view';
 import { STORIES_IN_THE_KNOWLEDGE_GRAPH } from '@practices/stories/web/knowledge_graph';
 import { NodeGraphViews } from '@cdd/harness/graph/node-graph-views';

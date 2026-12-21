@@ -1,7 +1,7 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface } from 'claude-code'
 
-import type { TicketData } from '@cdd/space/kanban/ticket'
+import type { TicketData } from '../../../../../space/kanban/web/generated/ticket'
 
 import type { RobotLeavingJson, RobotSessionAskJson } from '../../types'
 import { shownAsFailure } from '../error-display/failure-client'

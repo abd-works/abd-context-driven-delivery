@@ -39,7 +39,7 @@ def _session_with_every_practice_off():
     (repo / TICKET_FILE).write_text(TICKET_TEXT, encoding="utf-8")
     Sessions(repo).switch("checkout-flow", repo / "work", create=True)
     session = Sessions(repo).current()
-    for practice in session.own_practices.values():
+    for practice in session.practices.every:
         practice.enable(False)
     return session
 
@@ -131,8 +131,8 @@ def _session_of_many_files():
         _other_file(repo, number)
     Sessions(repo).switch("many-files", repo / "work", create=True)
     session = Sessions(repo).current()
-    for key, practice in session.own_practices.items():
-        if key != "clean_engineering":
+    for practice in session.practices.every:
+        if practice.name != "clean_engineering":
             practice.enable(False)
     return session
 

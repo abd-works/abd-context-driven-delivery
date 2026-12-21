@@ -24,15 +24,13 @@ from harness.installation.install_target import InstallTarget  # noqa: E402
 from harness.installation.context_config import ContextConfig  # noqa: E402
 from harness.installation.data_class import DataClass  # noqa: E402
 from harness.installation.json_file import JsonFile, JsonFileUnreadable  # noqa: E402
-from space.kanban.format_choice import FormatChoice
-from space.session.practices.guidance_selection import FormatGroup
 from space.kanban.backlog_item import BacklogItem  # noqa: E402
 from space.kanban.board import Stage  # noqa: E402
 from space.kanban.story_test import refusal_of  # noqa: E402
 from space.session.session_record import SessionRecordMissingError  # noqa: E402
 from space.kanban.card_name import NAME_LENGTH_LIMIT, BacklogItemTakenError, TicketNameTakenError, TitleNamesNothingError, TitleTooLongError  # noqa: E402
 from harness.graph.violation import Violation  # noqa: E402
-from harness.chat.chat import Chats  # noqa: E402
+from harness.chat.chat import Chat  # noqa: E402
 from space.kanban.report import ReportRule, ViolationNotInReportError  # noqa: E402
 from space.kanban.session_board_examples import saved_graph, saved_practice  # noqa: E402
 from harness.graph.edge import Edge  # noqa: E402
@@ -42,14 +40,15 @@ from space.kanban.ticket import FidelityProgress, NoReportToAcceptInError, Ticke
 from space.session.session_graph import SessionGraph  # noqa: E402
 from harness.graph.graph import Source  # noqa: E402
 from space.session.session import MainStaysOpenError  # noqa: E402
-from space.session.practices.practice_session_output import LastFormatLeftOut  # noqa: E402
+from harness.guidance.practice import LastFormatLeftOut  # noqa: E402
 from space.kanban.board import FolderOutsideRepositoryError, NotAStageError  # noqa: E402
 from space.kanban.ticket_tree import NotAChildError, ParentMovesWithChildrenError  # noqa: E402
 from space.kanban.ticket_choices import FormatNotOfferedError as TicketFormatNotOfferedError  # noqa: E402
-from space.session.practices.practice_session_output import FidelityNotInPractice, FormatNotOfferedError as SessionFormatNotOfferedError  # noqa: E402
+from harness.guidance.practice import FidelityNotInPractice, FormatNotOfferedError as SessionFormatNotOfferedError  # noqa: E402
 from space.kanban.board_practices import PracticeNotFoundError  # noqa: E402
 from space.session import Sessions  # noqa: E402
-from space.session.session import NotAPatternError, UnknownPracticeError  # noqa: E402
+from harness.graph.pattern_overlays import NotAPatternError  # noqa: E402
+from harness.guidance.practices import UnknownPracticeError  # noqa: E402
 
 from space.kanban.board_tools_examples import CHECKED_GRAPH, DISCOVERY_DONE, JUDGED_REPORT, ProjectTools, STORY_MAP_GRAPH, WHOLE_STORIES_GRAPH, column_of, next_action_of, reports_of, files_listed_under_workpath, session_file_of, sign_up, ticket_names_in, ticket_of, violation_counts_of, write_judged_files  # noqa: E402
 from space.session.spec_support.throwaway_project import OPEN_PROJECTS
@@ -222,6 +221,17 @@ def moves(project: ProjectTools, *directions: str) -> list[dict]:
     """pet-visits moved in each of directions in turn, next or previous: each move's answer."""
     pet_visits(project)
     return [project.call(f"ticket.move_{direction}", ticket="pet-visits") for direction in directions]
+
+
+def _applied(project: ProjectTools) -> list[str]:
+    """The patterns pet-visits' session lays on its graph, as pattern-overlays.show answers them, in name order."""
+    return sorted(overlay["name"] for overlay in project.call("pattern-overlays.show", session=session_file_of("pet-visits"))["every"] if overlay["applied"])
+
+
+def _only_architecture(project: ProjectTools) -> None:
+    """pet-visits' session laying cdd_architecture alone on its graph, each pattern pressed by its own chip."""
+    project.call("pattern-overlay.apply", session=session_file_of("pet-visits"), name="lern_domain_driven", is_applied=False)
+    project.call("pattern-overlay.apply", session=session_file_of("pet-visits"), name="cdd_architecture", is_applied=True)
 
 
 with description("the board tools") as self:
@@ -658,54 +668,64 @@ with description("the board tools") as self:
             with it("should refuse a child whose title gives no name"):
                 expect(lambda: self.project.call("ticket.add_child", ticket="pet-visits", title="日本語")).to(raise_error(TitleNamesNothingError))
 
-        with context("that overlays a pattern nobody registered on a ticket's graph"):
+        # (S) Person --> Choose Session Practices And Overlays: the pattern overlays are the session's own
+        # (session.pattern_overlays), reached by the ticket's session.json; pet-visits' session is the one they work in.
+        with context("that overlays a pattern nobody registered on a session's graph"):
             with it("should refuse it, naming the pattern and the patterns there are"):
-                choosing = lambda: self.project.call("ticket.choose_overlays", ticket="pet-visits", overlays=["no_such_pattern"])
+                choosing = lambda: self.project.call("pattern-overlay.apply", session=session_file_of("pet-visits"), name="no_such_pattern", is_applied=True)
                 expect(choosing).to(raise_error(NotAPatternError, contain("no_such_pattern", "lern_domain_driven")))
 
         # (S) Person --> Choose Session Practices And Overlays: a press on a pattern's chip, in the guidance panel or the
-        # chat bar, turns that pattern alone on or off, so a press in one window never undoes another window's choice.
-        with context("that presses a pattern's chip while another pattern is chosen"):
+        # chat bar, lays that pattern alone on or takes it off, so a press in one window never undoes another window's choice.
+        with context("that presses a pattern's chip while another pattern is applied"):
             with before.each:
-                self.project.call("ticket.choose_overlays", ticket="pet-visits", overlays=["cdd_architecture"])
+                _only_architecture(self.project)
 
-            with it("should overlay a pattern not chosen beside the one chosen"):
-                choices = self.project.call("ticket.toggle_overlay", ticket="pet-visits", pattern="lern_domain_driven")
-                expect(sorted(choice["pattern"] for choice in choices if choice["is_chosen"])).to(equal(["cdd_architecture", "lern_domain_driven"]))
+            with it("should lay a pattern not applied beside the one applied"):
+                self.project.call("pattern-overlay.apply", session=session_file_of("pet-visits"), name="lern_domain_driven", is_applied=True)
+                expect(_applied(self.project)).to(equal(["cdd_architecture", "lern_domain_driven"]))
 
-            with it("should take the chosen pattern off when pressed again"):
-                choices = self.project.call("ticket.toggle_overlay", ticket="pet-visits", pattern="cdd_architecture")
-                expect([choice["pattern"] for choice in choices if choice["is_chosen"]]).to(equal([]))
+            with it("should answer the pattern pressed, applied"):
+                pressed = self.project.call("pattern-overlay.apply", session=session_file_of("pet-visits"), name="lern_domain_driven", is_applied=True)
+                expect([pressed["name"], pressed["applied"]]).to(equal(["lern_domain_driven", True]))
 
-            with it("should refuse a name that is no pattern, keeping the one chosen"):
-                expect(lambda: self.project.call("ticket.toggle_overlay", ticket="pet-visits", pattern="no_such_pattern")).to(raise_error(NotAPatternError))
-                expect([choice["pattern"] for choice in self.project.call("ticket.overlay_choices", ticket="pet-visits") if choice["is_chosen"]]).to(equal(["cdd_architecture"]))
+            with it("should take the applied pattern off when pressed again"):
+                self.project.call("pattern-overlay.apply", session=session_file_of("pet-visits"), name="cdd_architecture", is_applied=False)
+                expect(_applied(self.project)).to(equal([]))
 
-        # (S) Person --> Choose Session Practices And Overlays: the guidance panel's Add folder overlays the pattern kept
+            with it("should refuse a name that is no pattern, keeping the one applied"):
+                expect(lambda: self.project.call("pattern-overlay.apply", session=session_file_of("pet-visits"), name="no_such_pattern", is_applied=True)).to(raise_error(NotAPatternError))
+                expect(_applied(self.project)).to(equal(["cdd_architecture"]))
+
+        # (S) Person --> Choose Session Practices And Overlays: the guidance panel's Add folder lays on the pattern kept
         # in the folder picked.
         with context("that adds a pattern's folder"):
             with before.each:
-                self.project.call("ticket.choose_overlays", ticket="pet-visits", overlays=["cdd_architecture"])
+                _only_architecture(self.project)
 
-            with it("should overlay the pattern the folder keeps beside the one chosen"):
-                choices = self.project.call("ticket.add_overlay_folder", ticket="pet-visits", folder=str(PATTERNS_FOLDER / "lern_domain_driven"))
-                expect(sorted(choice["pattern"] for choice in choices if choice["is_chosen"])).to(equal(["cdd_architecture", "lern_domain_driven"]))
+            with it("should lay the pattern the folder keeps beside the one applied"):
+                self.project.call("pattern-overlays.add_from_folder", session=session_file_of("pet-visits"), folder=str(PATTERNS_FOLDER / "lern_domain_driven"))
+                expect(_applied(self.project)).to(equal(["cdd_architecture", "lern_domain_driven"]))
 
-            with it("should keep a pattern already chosen chosen once"):
-                choices = self.project.call("ticket.add_overlay_folder", ticket="pet-visits", folder=str(PATTERNS_FOLDER / "cdd_architecture"))
-                expect([choice["pattern"] for choice in choices if choice["is_chosen"]]).to(equal(["cdd_architecture"]))
+            with it("should answer the pattern the folder keeps, with its folder"):
+                added = self.project.call("pattern-overlays.add_from_folder", session=session_file_of("pet-visits"), folder=str(PATTERNS_FOLDER / "lern_domain_driven"))
+                expect([added["name"], added["folder"].endswith("lern_domain_driven")]).to(equal(["lern_domain_driven", True]))
+
+            with it("should keep a pattern already applied applied once"):
+                self.project.call("pattern-overlays.add_from_folder", session=session_file_of("pet-visits"), folder=str(PATTERNS_FOLDER / "cdd_architecture"))
+                expect(_applied(self.project)).to(equal(["cdd_architecture"]))
 
             with it("should refuse a folder that keeps no pattern, naming the patterns there are"):
                 (self.project.root / "src").mkdir(exist_ok=True)
-                expect(lambda: self.project.call("ticket.add_overlay_folder", ticket="pet-visits", folder="src")).to(raise_error(NotAPatternError, contain("src", "lern_domain_driven")))
+                expect(lambda: self.project.call("pattern-overlays.add_from_folder", session=session_file_of("pet-visits"), folder="src")).to(raise_error(NotAPatternError, contain("src", "lern_domain_driven")))
 
             with it("should leave the overlays as they were after a folder that keeps no pattern"):
                 (self.project.root / "src").mkdir(exist_ok=True)
                 try:
-                    self.project.call("ticket.add_overlay_folder", ticket="pet-visits", folder="src")
+                    self.project.call("pattern-overlays.add_from_folder", session=session_file_of("pet-visits"), folder="src")
                 except NotAPatternError:
                     pass
-                expect([choice["pattern"] for choice in self.project.call("ticket.overlay_choices", ticket="pet-visits") if choice["is_chosen"]]).to(equal(["cdd_architecture"]))
+                expect(_applied(self.project)).to(equal(["cdd_architecture"]))
 
         with context("that pulls out a ticket that has no parent"):
             with it("should refuse it, naming the ticket"):
@@ -916,7 +936,7 @@ with description("the board tools") as self:
         with context("that turns off a practice the session does not know"):
             with it("should refuse it, naming the practice"):
                 try:
-                    self.project.call("practice-session-output.enable", session=session_file_of("pet-visits"), practice="astrology", is_enabled=False)
+                    self.project.call("practice.enable", session=session_file_of("pet-visits"), practice="astrology", is_enabled=False)
                     refused = None
                 except UnknownPracticeError as error:
                     refused = error.practice
@@ -1019,7 +1039,7 @@ with description("the board tools") as self:
             # One fidelity object per session: the progress's fidelity is the one an action on the ticket's session works with.
             with it("should give each progress the fidelity its ticket's session holds"):
                 ticket = Ticket.load("pet-visits", project=self.project.root)
-                expect(ticket.work.progress_of("stories-story-map").fidelity is ticket.session.practices["stories"].fidelities["story_map"]).to(be_true)
+                expect(ticket.work.progress_of("stories-story-map").fidelity is ticket.session.practices["stories"].guidance.fidelities["story_map"]).to(be_true)
 
             with it("should give the board the ticket's session.json"):
                 expect(self.ticket["session"]["session_file"]).to(equal(".sessions/pet-visits/session.json"))
@@ -1204,29 +1224,29 @@ with description("the board tools") as self:
                 expect([chip["label"] for chip in self.chips if chip["label"] == "thin_slice"]).to(equal([]))
 
             with it("should refuse thin_slice as a format of the story map"):
-                expect(lambda: self.project.call("fidelity-session-output.choose_format", session=session_file_of("sign-up"), practice="stories", fidelity="story_map", format="thin_slice", is_chosen=True)).to(raise_error(SessionFormatNotOfferedError, contain("does not write thin_slice")))
+                expect(lambda: self.project.call("fidelity.choose_format", session=session_file_of("sign-up"), practice="stories", fidelity="story_map", format="thin_slice", is_chosen=True)).to(raise_error(SessionFormatNotOfferedError, contain("does not write thin_slice")))
 
             with it("should take the story map by the slug the guidance names it by, as well as by its name"):
-                chosen = self.project.call("fidelity-session-output.choose_format", session=session_file_of("sign-up"), practice="stories", fidelity="stories-story-map", format="markdown", is_chosen=True)
+                chosen = self.project.call("fidelity.choose_format", session=session_file_of("sign-up"), practice="stories", fidelity="stories-story-map", format="markdown", is_chosen=True)
                 expect(chosen["name"]).to(equal("story_map"))
 
             with it("should refuse a fidelity the practice does not have, naming the ones it has"):
-                expect(lambda: self.project.call("fidelity-session-output.choose_format", session=session_file_of("sign-up"), practice="stories", fidelity="ux-ia", format="markdown", is_chosen=True)).to(
+                expect(lambda: self.project.call("fidelity.choose_format", session=session_file_of("sign-up"), practice="stories", fidelity="ux-ia", format="markdown", is_chosen=True)).to(
                     raise_error(FidelityNotInPractice, contain("stories has no fidelity named ux-ia; it has story_map")))
 
             with it("should show the chip of its default format chosen until a person chooses"):
                 expect([chip["label"] for chip in self.chips if chip["is_chosen"]]).to(equal(["markdown"]))
 
-            # One chip shape: the chat bar's chip (FormatGroup) and how many fidelities have made a file in it.
-            with it("should send each chip as the format group the chat bar shows, with what it has made"):
-                expect((issubclass(FormatChoice, FormatGroup), sorted(self.chips[0]))).to(equal((True, ["behind", "failure", "formats", "is_chosen", "is_master", "label", "made", "master_at", "offered"])))
+            # A chip is one format of each fidelity the bar acts on, and how many have made a file in it.
+            with it("should send each chip with the formats it sends, whether it is chosen, and what it has made"):
+                expect(sorted(self.chips[0])).to(equal(["formats", "is_chosen", "label", "made", "offered"]))
 
             with context("that turns the diagram chip on"):
                 with before.all:
                     def diagram_on(project: ProjectTools) -> tuple[list, dict]:
                         sign_up(project)
                         chips = project.call("ticket.choose_formats", ticket="sign-up", fidelities=["stories-story-map"], label="diagram", is_chosen=True)
-                        output = project.call("fidelity-session-output.choose_format", session=session_file_of("sign-up"), practice="stories", fidelity="story_map", format="markdown", is_chosen=True)
+                        output = project.call("fidelity.choose_format", session=session_file_of("sign-up"), practice="stories", fidelity="story_map", format="markdown", is_chosen=True)
                         return chips, output
 
                     self.diagram_on, self.markdown_kept = ProjectTools.answer_of(diagram_on)
@@ -1242,10 +1262,10 @@ with description("the board tools") as self:
                 with before.all:
                     def drawio_only(project: ProjectTools) -> tuple[list, dict]:
                         sign_up(project)
-                        project.call("fidelity-session-output.choose_format", session=session_file_of("sign-up"), practice="stories", fidelity="story_map", format="drawio", is_chosen=True)
+                        project.call("fidelity.choose_format", session=session_file_of("sign-up"), practice="stories", fidelity="story_map", format="drawio", is_chosen=True)
                         shown = project.call("ticket.format_choices", ticket="sign-up", fidelities=["stories-story-map"])
                         project.call("ticket.choose_formats", ticket="sign-up", fidelities=["stories-story-map"], label="diagram", is_chosen=True)
-                        output = project.call("fidelity-session-output.choose_format", session=session_file_of("sign-up"), practice="stories", fidelity="story_map", format="markdown", is_chosen=True)
+                        output = project.call("fidelity.choose_format", session=session_file_of("sign-up"), practice="stories", fidelity="story_map", format="markdown", is_chosen=True)
                         return shown, output
 
                     self.drawio_shown, self.drawio_turned_on = ProjectTools.answer_of(drawio_only)
@@ -1302,7 +1322,7 @@ with description("the board tools") as self:
                 )
 
             with it("should refuse a format the story map does not write"):
-                expect(lambda: self.project.call("fidelity-session-output.choose_format", session=session_file_of("sign-up"), practice="stories", fidelity="story_map", format="python", is_chosen=True)).to(raise_error(SessionFormatNotOfferedError, contain("does not write python")))
+                expect(lambda: self.project.call("fidelity.choose_format", session=session_file_of("sign-up"), practice="stories", fidelity="story_map", format="python", is_chosen=True)).to(raise_error(SessionFormatNotOfferedError, contain("does not write python")))
 
         # Requested 2026-11-16: the realization is a file the scenarios write, not a format a person picks.
         with context("with an action bar opened on its scenarios"):
@@ -1735,7 +1755,7 @@ with description("the board tools") as self:
                 def lists_of_chats(project: ProjectTools) -> int:
                     for number in range(5):
                         project.ticket(f"ticket-{number}", *DISCOVERY_DONE, title=f"Ticket {number}")
-                    with patch.object(Chats, "list", autospec=True, side_effect=lambda chats: []) as listed:
+                    with patch.object(Chat, "every", return_value=[]) as listed:
                         project.call("board.overview")
                         return listed.call_count
 
@@ -1837,15 +1857,15 @@ with description("the board tools") as self:
             names = set(self.project.server.tools)
             expect(names).to(equal({
                 "board.show", "board.show_after", "board.overview", "board.help", "board.folders", "board.save_again", "stage.set_wip_limit",
-                "ticket.create", "ticket.activate", "ticket.branch", "ticket.work_branch", "ticket.close_choices", "ticket.fidelity_files", "ticket.files_under_workpath", "ticket.format_choices", "ticket.choose_formats", "ticket.overlay_choices", "ticket.choose_overlays", "ticket.toggle_overlay", "ticket.add_overlay_folder", "ticket.move_next", "ticket.move_previous", "ticket.move_to", "ticket.close", "ticket.archive", "ticket.violations", "ticket.violations_of", "ticket.show", "ticket.assign_chat",
+                "ticket.create", "ticket.activate", "ticket.branch", "ticket.work_branch", "ticket.close_choices", "ticket.fidelity_files", "ticket.files_under_workpath", "ticket.format_choices", "ticket.choose_formats", "ticket.move_next", "ticket.move_previous", "ticket.move_to", "ticket.close", "ticket.archive", "ticket.violations", "ticket.violations_of", "ticket.show", "ticket.assign_chat",
                 "ticket.edit_text", "ticket.tag", "ticket.delete", "ticket.add_child", "ticket.pull_out", "ticket.reassign_parent", "ticket.move_before", "ticket.drop_in_stage",
                 "fidelity-progress.report", "fidelity-progress.accept_violation", "fidelity-progress.reopen_violation", "fidelity-progress.files", "fidelity-progress.help",
                 "sessions.current", "sessions.switch", "sessions.open", "sessions.show", "session.close", "session.append_log", "session.mark_loop", "session.read_loop",
                 "session.choose_workpath", "session.all_files", "session.graph_filter", "session.delete_file", "session.read_file", "session.write_file", "session.check_changed_artifact", "session.file", "session.graph_trees", "session.graph_branch", "session.graph_changes_after", "session.graph_fix_prompt", "session.graph_filter_choices", "session.graph_node_ranges", "session.graph_source", "session.graph_members", "session.add_to_chat_context", "session.show", "session.areas", "session.area_nodes", "session.matching_nodes", "session.file_nodes", "session.set_area", "session.add_to_area", "session.remove_from_area", "session.work_out_areas", "session.add_file_to_area", "session.listed_files", "session.open_report",
                 "session.reveal_file", "session.diagram_link", "session.page_files_folder", "session.choose_folder",
-                "session.guidance_selection", "session.toggle_guidance", "session.synch_format", "session.guidance_selection_after", "session.graph_nodes_shown", "session.graph_violation_totals", "session.record_test_tier", "session.hand_edit_refusal",
+                "session.guidance_selection", "session.guidance_selection_after", "session.graph_nodes_shown", "session.graph_violation_totals", "session.record_test_tier", "session.hand_edit_refusal",
                 "session.write_handoff", "session.read_handoff_format", "session.read_cdr_format", "session.list_cdrs", "session.write_cdr",
-                "practice-session-output.enable", "fidelity-session-output.choose_format",
+                "practice.enable", "fidelity.choose_format", "pattern-overlays.show", "pattern-overlays.add_from_folder", "pattern-overlays.choose", "pattern-overlay.apply",
                 "backlog-item.create", "backlog-item.start", "backlog-item.start_under", "backlog-item.edit_text", "backlog-item.move_before",
                 "backlog-item.move_after", "backlog-item.nest_under", "backlog-item.leave_parent", "backlog-item.delete",
             }))

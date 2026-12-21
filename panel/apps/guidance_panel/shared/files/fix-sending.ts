@@ -1,5 +1,5 @@
 import { CddNotReadError } from '@cdd/cdd-shared'
-import type { FixSending } from '@cdd/space/session/fix-sending'
+import type { FixSending } from '../../../../../space/session/web/generated/fix-sending'
 
 // What the page says when a message has no chat to go to, in the words FixSending refuses a send with
 // (space/session/fix_sending.py ChatNotChosenRefused).

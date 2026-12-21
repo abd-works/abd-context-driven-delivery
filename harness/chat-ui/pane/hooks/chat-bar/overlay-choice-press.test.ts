@@ -1,6 +1,6 @@
 // (S) Person --> Choose Graph Overlays
-// A press on a pattern in the chat bar's + list turns that pattern alone on or off: the bar sends ticket.toggle_overlay
-// with the pattern pressed, and the session decides what is chosen. The bar's list can be older than the session's, as
+// A press on a pattern in the chat bar's + list turns that pattern alone on or off: the bar sends pattern-overlay.apply
+// for the pattern pressed, and the session decides what is chosen. The bar's list can be older than the session's, as
 // when the guidance panel chose another pattern since the bar read it, so a bar that sent the whole list it holds would
 // take that other pattern off again (review of card c4f072ef9c9d).
 import { expect, test } from 'claude-code/testing'
@@ -20,17 +20,18 @@ const FOLDER = 'C:/work/shop'
 // Seed: the main ticket, open in the chat's folder.
 const MAIN = {
   title: 'main', last_activity: '', name: 'main', is_main: true, text: '', tags: [], children: [], is_pulled_out: false, is_stacked: false,
-  session: { name: 'main', session_file: `${FOLDER}/.sessions/main/session.json`, title: 'main', repo_name: 'shop', branch: 'main', is_repository: true, root: FOLDER, scope: '', parent: '', workpath: '', practices: {}, handoff: '' },
+  session: { name: 'main', session_file: `${FOLDER}/.sessions/main/session.json`, title: 'main', repo_name: 'shop', branch: 'main', is_repository: true, root: FOLDER, scope: '', parent: '', workpath: '', practices: { every: [] }, handoff: '' },
   progress: [], column: { name: 'Discovery' }, is_closed: false, is_active: true, is_open: true, parent_choices: [], drop_targets: [], is_done: false,
   next: null, agent_context: '', worktree: FOLDER, new_chat_link: '', session_path: '', working_chat: null, stage_work: [], next_place: null, previous_place: null, dropped_work: [],
 }
 // Seed: the board of the chat's folder, a git repository.
 const OVERVIEW = { project: 'shop', is_clone: true, folder: FOLDER, practices: [], fidelities: [], columns: [{ name: 'Discovery', tickets: [{ name: 'main' }] }], active: MAIN }
 
-// Seed: ticket.overlay_choices as the bar read it: cdd_architecture chosen, lern_domain_driven not yet.
-const READ_BY_THE_BAR = [{ pattern: 'cdd_architecture', icon: 'CE', is_chosen: true }, { pattern: 'lern_domain_driven', icon: 'LN', is_chosen: false }]
+// Seed: pattern-overlays.show as the bar read it: cdd_architecture applied, lern_domain_driven not yet.
+const overlay = (name: string, icon: string, applied: boolean) => ({ session_file: 'main', name, icon, folder: `cdd_guidance/patterns/${name}`, applied })
+const READ_BY_THE_BAR = { session_file: 'main', every: [overlay('cdd_architecture', 'CE', true), overlay('lern_domain_driven', 'LN', false)] }
 // Seed: the session's overlays once the guidance panel has chosen lern_domain_driven too and cdd_architecture is pressed.
-const AFTER_THE_PRESS = [{ pattern: 'cdd_architecture', icon: 'CE', is_chosen: false }, { pattern: 'lern_domain_driven', icon: 'LN', is_chosen: true }]
+const AFTER_THE_PRESS = { session_file: 'main', every: [overlay('cdd_architecture', 'CE', false), overlay('lern_domain_driven', 'LN', true)] }
 
 /** A chat in FOLDER whose session overlays the patterns READ_BY_THE_BAR names, recording each overlay change sent. */
 function chatWithOverlays(on: TestOn) {
@@ -51,11 +52,11 @@ function chatWithOverlays(on: TestOn) {
   on('mcp.call', (_, e) => {
     const { tool, args } = e as { tool: string; args: Record<string, unknown> }
     if (tool === 'board.overview') return answer(OVERVIEW)
-    if (tool === 'ticket.overlay_choices') return answer(READ_BY_THE_BAR)
+    if (tool === 'pattern-overlays.show') return answer(sent.length ? AFTER_THE_PRESS : READ_BY_THE_BAR)
     if (tool === 'session.guidance_selection_after') return new Promise(() => undefined)
-    if (tool === 'ticket.toggle_overlay' || tool === 'ticket.choose_overlays') {
+    if (tool === 'pattern-overlay.apply') {
       sent.push({ tool, args })
-      return answer(AFTER_THE_PRESS)
+      return answer(AFTER_THE_PRESS.every[0])
     }
     return { value: { content: [{ type: 'text', text: 'not stubbed' }], isError: true } }
   })
@@ -74,7 +75,7 @@ function chatWithOverlays(on: TestOn) {
     stored[key] = { value: (e as { value: unknown }).value, version }
     return { value: { isSet: true, version } }
   })
-  const kept = () => (stored['cdd-board:overlayChoices']?.value ?? null) as { choices: { pattern: string; is_chosen: boolean }[] } | null
+  const kept = () => (stored['cdd-board:overlayChoices']?.value ?? null) as { choices: { name: string; applied: boolean }[] } | null
   return { sent, kept }
 }
 
@@ -107,7 +108,7 @@ test('a press on a pattern in the list sends that pattern alone for the session 
   await ui.press({ key: 'overlay-pick-cdd_architecture' })
   await settled()
 
-  expect(chat.sent.map(each => [each.tool, each.args.ticket, each.args.pattern])).toEqual([['ticket.toggle_overlay', 'main', 'cdd_architecture']])
+  expect(chat.sent.map(each => [each.tool, each.args.session, each.args.name, each.args.is_applied])).toEqual([['pattern-overlay.apply', 'main', 'cdd_architecture', false]])
   await ui.unmount()
 })
 
@@ -118,6 +119,6 @@ test('the list shows the overlays the session answers after the press', async ($
   await ui.press({ key: 'overlay-pick-cdd_architecture' })
   await settled()
 
-  expect(chat.kept()?.choices.filter(choice => choice.is_chosen).map(choice => choice.pattern)).toEqual(['lern_domain_driven'])
+  expect(chat.kept()?.choices.filter(choice => choice.applied).map(choice => choice.name)).toEqual(['lern_domain_driven'])
   await ui.unmount()
 })

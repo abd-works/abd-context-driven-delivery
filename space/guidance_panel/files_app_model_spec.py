@@ -23,4 +23,4 @@ with description("the Files app's class model"):
         expect(self.classes).to(contain("FilesLink", "FilesPage", "FileBrowser", "PageFrames", "FileExplorerPane", "ContentViewerPane"))
 
     with it("should be read with the Python classes it is reached through"):
-        expect(self.classes).to(contain("Session", "PracticeSessionOutput", "Chat"))
+        expect(self.classes).to(contain("Session", "Practice", "Chat"))

@@ -339,6 +339,10 @@ Observed: `/generate` writes each listed guidance's artifact at its fidelity, su
 
 #### (S) Agent --> Fill Scaffold Nodes With AI
 
+#### (S) Agent --> Scaffold Hand-Written Sub-Type Of Generated Class
+
+#### (S) Agent --> Scaffold New App Around Generated Views
+
 #### (S) User --> Generate Code From Nodes
 
 #### (S) User --> Generate Documents From Nodes
@@ -924,6 +928,8 @@ Observed: `graph.set_overlays` applies the overlays, reloads the open folder, an
 ### (S) Graph App --> Remember Applied Overlays
 
 Inferred: the app stores the applied overlays in browser storage and sends them with the next load (`App.tsx` `LAST_OVERLAYS`, `readSavedOverlays`).
+
+### (S:system) Knowledge Graph --> Type Guidance Through Guidance Pattern Overlay
 
 ## (E) Set Up Graph App
 

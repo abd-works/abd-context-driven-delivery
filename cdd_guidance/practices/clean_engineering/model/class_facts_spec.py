@@ -206,6 +206,19 @@ with description("the bases of a class whose code does not import them"):
         with it("should be refused, naming the file and the line"):
             expect((type(self.refused).__name__, str(self.refused), self.is_as_it_was)).to(equal(("UnreadableSource", f"{DESK} is not valid Python at line {len(FILES[DESK].splitlines()) + 3}: invalid syntax", True)))
 
+# Card 0a1680370efc: ooad-class.set_stereotypes(["Agent Toolset"]) on CddGuidancePattern wrote `@agent_toolset` and no
+# import of it, so the patterns package stopped importing.
+_MARKS = "def agent_toolset(cls):\n    return cls\n"
+_MARKED_ELSEWHERE = {**FILES, "shop/marks.py": _MARKS, "shop/marked.py": "from shop.marks import agent_toolset\n\n\n@agent_toolset\nclass Marked:\n    pass\n"}
+
+with description("the stereotypes of a class whose code does not import their decorators"):
+    with context("a decorator the project's other files import from one module"):
+        with before.all:
+            self.edited = FactsEdited((Fact("a stereotype", _RUNNER, "set_stereotypes", {"stereotypes": ["Agent Toolset"]}, {DESK: "from shop.marks import agent_toolset\n"}),), {"desk": DESK}, _MARKED_ELSEWHERE)
+
+        with it("should import it from that module"):
+            expect(self.edited.unwritten).to(equal({}))
+
 with description("a member added to a class"):
     with context("whose card lists it and whose code does not declare it"):
         with before.all:
@@ -240,6 +253,24 @@ with description("a member added to a class"):
     with context("that a class it extends declares, named by the code"):
         with before.all:
             self.refused, self.is_as_it_was = refused_with("new_member", _RUNNER, DESK, _COUNTING_RUNNER, declaration="counted(): int")
+
+        with it("should be refused, with every file as it was"):
+            expect((type(self.refused).__name__, self.is_as_it_was)).to(equal(("MemberInherited", True)))
+
+    # Card 0a1680370efc: `builds_on = ("cdd_tool",)` on CddGuidancePattern, a value given to a field Pattern declares, was
+    # refused as MemberInherited, though it has no body to lose: it is the class's own value of the field.
+    with context("a field a class it extends declares, given a value of its own"):
+        with before.all:
+            valued = {**_COUNTING_RUNNER, "shop/counter.py": f'class Counter:\n    kind: str = ""\n\n    def counted(self) -> int:\n        return 0\n'}
+            self.edited = FactsEdited((Fact("a value of an inherited field", _RUNNER, "new_member", {"declaration": 'kind: str = "runner"'}, {DESK: 'class Runner(Counter):\n    kind: str = "runner"\n'}),), {"desk": DESK}, valued)
+
+        with it("should be declared with that value"):
+            expect(self.edited.unwritten).to(equal({}))
+
+    with context("a field a class it extends declares, given no value"):
+        with before.all:
+            valued = {**_COUNTING_RUNNER, "shop/counter.py": f'class Counter:\n    kind: str = ""\n\n    def counted(self) -> int:\n        return 0\n'}
+            self.refused, self.is_as_it_was = refused_with("new_member", _RUNNER, DESK, valued, declaration="kind: str")
 
         with it("should be refused, with every file as it was"):
             expect((type(self.refused).__name__, self.is_as_it_was)).to(equal(("MemberInherited", True)))
@@ -407,7 +438,8 @@ def _card_compared_after(field: str, text: str) -> tuple[list, list]:
     shop = ShopOnGraph()
     shop.edited(Module, "shop", SHOP_MODULE, "edit_field", {"field": field, "text": text})
     graph = shop.practice.reading.graph
-    graph.reads.refresh([str(shop.root / SHOP_MODULE)], checks=False)
+    # The drift of a card is read by the rules alone, so a refresh that runs none leaves it to the next one that does.
+    graph.reads.refresh([str(shop.root / SHOP_MODULE)])
     held, fresh = (
         next(node for node in practice.reading.in_graph.nodes("Module") if node.path == "shop").get_fact("card_drift")
         for practice in (graph.practices.named("clean_engineering"), shop.read())

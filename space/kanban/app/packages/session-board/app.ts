@@ -2,19 +2,20 @@ import express, { type Express, type NextFunction, type Request, type Response }
 import { join } from 'node:path'
 
 import type { ProjectConnections } from '@cdd/cdd-connection'
-import { backlogItemRoutes } from '@cdd/space/kanban/backlog-item'
-import { boardRoutes } from '@cdd/space/kanban/board'
-import { fidelityProgressRoutes } from '@cdd/space/kanban/fidelity-progress'
-import { stageRoutes } from '@cdd/space/kanban/stage'
-import { ticketRoutes } from '@cdd/space/kanban/ticket'
-import { fileCommentsRoutes } from '@cdd/space/session/files/file-comments'
-import { practiceSessionOutputRoutes } from '@cdd/space/session/practices/practice-session-output'
-import { sessionRoutes } from '@cdd/space/session/session'
-import { chatRoutes } from '@cdd/harness/chat/chat'
-import { chatsRoutes } from '@cdd/harness/chat/chats'
-import { fixSendingRoutes } from '@cdd/space/session/fix-sending'
-import { appRoutes } from '@cdd/harness/apps/app'
-import { failureFixRoutes } from '@cdd/tools/error_display/failure-fix'
+import { backlogItemRoutes } from '../../../web/generated/backlog-item'
+import { boardRoutes } from '../../../web/generated/board'
+import { fidelityProgressRoutes } from '../../../web/generated/fidelity-progress'
+import { stageRoutes } from '../../../web/generated/stage'
+import { ticketRoutes } from '../../../web/generated/ticket'
+import { commentRoutes } from '../../../../../harness/chat/web/generated/comment'
+import { commentsRoutes } from '../../../../../harness/chat/web/generated/comments'
+import { practiceRoutes } from '../../../../../harness/guidance/web/generated/practice'
+import { sessionRoutes } from '../../../../session/web/generated/session'
+import { chatRoutes } from '../../../../../harness/chat/web/generated/chat'
+import { chatsRoutes } from '../../../../../harness/chat/web/generated/chats'
+import { fixSendingRoutes } from '../../../../session/web/generated/fix-sending'
+import { appRoutes } from '../../../../../harness/apps/web/generated/app'
+import { failureFixRoutes } from '../../../../../tools/error_display/web/generated/failure-fix'
 import { cddRoutes } from '@src/session-board/cdd-routes'
 import { API_ROOT } from '@src/session-board/board-server-paths'
 import { answerFailure, HttpException } from '@src/session-board/http-exception'
@@ -41,7 +42,7 @@ export function createApp(projects: ProjectConnections, port: number, staticRoot
   app.use(express.json())
   // The board and the Story UI editor both reach the chat routes; each route is mounted once. The Story UI reads how
   // far the chat's fix of a failure it showed has come (failure-fix.of).
-  const routes = new Set([...boardRoutes, ...stageRoutes, ...ticketRoutes, ...fidelityProgressRoutes, ...sessionRoutes, ...fileCommentsRoutes, ...practiceSessionOutputRoutes, ...backlogItemRoutes, ...chatRoutes, ...chatsRoutes, ...fixSendingRoutes, ...appRoutes, ...storyMapRoutes, ...failureFixRoutes])
+  const routes = new Set([...boardRoutes, ...stageRoutes, ...ticketRoutes, ...fidelityProgressRoutes, ...sessionRoutes, ...commentsRoutes, ...commentRoutes, ...practiceRoutes, ...backlogItemRoutes, ...chatRoutes, ...chatsRoutes, ...fixSendingRoutes, ...appRoutes, ...storyMapRoutes, ...failureFixRoutes])
   app.use(API_ROOT, cddRoutes(projects, [...routes]))
   // The Story UI editor answers on this server too, at its own page, so it shares the board's port and the board's
   // state: its calls are the story map's generated routes above, and its page is the one its own folder builds.

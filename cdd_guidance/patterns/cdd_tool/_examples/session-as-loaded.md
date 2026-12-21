@@ -205,7 +205,7 @@ space.session  (CddDomainModule)  moduleContext: space/session/.context/module-c
             belongsTo -> Session (CddDomainClass)
             publishes session.show  (CddMcpTool)  publishedFrom -> show
       generates (1)
-         Session  (CddGeneratedModel)  path: {install}/language-adapters/typescript/space/session/session.ts; dataType: SessionData; isGenerated: True
+         Session  (CddGeneratedModel)  path: space/session/web/generated/session.ts; dataType: SessionData; isGenerated: True
             generatedFrom -> Session; mirrors -> Session; fields -> [the 12 data fields, name to latest_handoff]
             extendedBy (2)
                SessionAdapter  (CddGeneratedAdapter)  path: .../space/session/session.ts; isGenerated: True

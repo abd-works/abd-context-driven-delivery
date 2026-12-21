@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { NodeData } from '@cdd/harness/graph/graph';
+import type { NodeData } from '../../../harness/graph/web/generated/graph';
 import { unregisteredIn } from '@guidance-panel/shared/graph/node-graph-views-support';
 import { FILE_EXPLORER_NODE_VIEWS } from './practice-node-views';
 

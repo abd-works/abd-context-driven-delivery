@@ -82,7 +82,7 @@ class CopiedModels(ComparedFact):
     keyed by the member's name (``copied_references``: the field, ``name`` or ``member``, and the class it copies)."""
 
     # What it reads of the graph and writes there, so a refresh runs it again only when what it reads changed.
-    reads = FactReads(("copied_fields", "copied_references"), with_classes=True)
+    reads = FactReads(("copied_fields", "copied_references"), with_classes=True, for_rules=True)
 
     def __init__(self, classes: "ProductionClasses") -> None:
         super().__init__(classes)

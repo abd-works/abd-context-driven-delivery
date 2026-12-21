@@ -1,6 +1,6 @@
 import type { editor as monaco } from 'monaco-editor'
 
-import type { FileChangeData, FileCommentData, FileViolationData, SessionFileData } from '@cdd/space/session/session'
+import type { FileChangeData, FileCommentData, FileViolationData, SessionFileData } from '../../../space/session/web/generated/session'
 import { STATE_WORDS } from '@comment-box/comment-box-view'
 import { SOURCE_MARK } from '@guidance-panel/shared/source/SourceView'
 import type { SourceLines } from '@guidance-panel/shared/source/source-folding'

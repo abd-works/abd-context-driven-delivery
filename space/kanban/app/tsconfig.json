@@ -28,7 +28,7 @@
         "../../../cdd_guidance/practices/*"
       ],
       "@comment-box/*": [
-        "../../../harness/chat/app/comment-box/*"
+        "../../../harness/chat/web/comment-box/*"
       ],
       "react": [
         "./node_modules/@types/react"

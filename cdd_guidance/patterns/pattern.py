@@ -20,6 +20,9 @@ class Pattern(PracticeGuidance):
     pattern = ""
     default_format = "typescript"
 
+    # The patterns it builds on, by name, such as ("cdd_tool",) for the CDD guidance pattern: a graph applies each before it, so its schema's is: names one of their node types by its key (is: cddDomainClass) and its reading refines the nodes theirs typed.
+    builds_on: tuple[str, ...] = ()
+
     def __init_subclass__(cls, **kwargs) -> None:
         super().__init_subclass__(**kwargs)
         if "pattern" not in cls.__dict__:

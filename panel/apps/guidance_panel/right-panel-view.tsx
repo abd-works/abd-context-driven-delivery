@@ -1,4 +1,4 @@
-import type { ViolationData } from '@cdd/harness/graph/graph';
+import type { ViolationData } from '../../../harness/graph/web/generated/graph';
 
 import { useRightPanel, type RightPanel } from './right-panel';
 import { LoadProgressView } from './shared/graph/LoadProgressView';

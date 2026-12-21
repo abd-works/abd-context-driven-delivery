@@ -13,7 +13,6 @@ import cdd_guidance.practices  # noqa: F401 - registers the practices with the p
 import cdd_guidance.actions  # noqa: F401 - registers the actions with the action catalogue
 from space.session import Sessions
 from space.session.files.file_manager import FileEntry
-from space.session.practices.guidance_selection import FormatGroup
 from space.session.spec_support.throwaway_project import ExampleHome
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
@@ -23,13 +22,13 @@ _BODIES = 'from expects import equal, expect\nfrom mamba import description, it\
 
 def _listed(session, fidelity: str) -> list[str]:
     """The files the BDD fidelity lists in session that are there, by their path from the project."""
-    written = session.practice("bdd").fidelities[fidelity].session_output.written
+    written = session.practices["bdd"].guidance.fidelities[fidelity].session_output.written
     return sorted(entry.path.replace("\\", "/") for entries in written.files().values() for entry in entries if entry.exists)
 
 
 def _holds(session, fidelity: str, file: Path) -> bool:
     """Whether the BDD fidelity holds file in session, as a page that lists files by fidelity asks."""
-    return session.practice("bdd").fidelities[fidelity].session_output.written.holds(file)
+    return session.practices["bdd"].guidance.fidelities[fidelity].session_output.written.holds(file)
 
 
 with description("the specs a BDD fidelity lists in a session working in a folder of its own") as self:
@@ -107,7 +106,7 @@ with description("the story tests the Stories scenarios fidelity lists in a sess
         story_test.parent.mkdir(parents=True)
         story_test.write_text("# Add Book To Cart\n\n## Scenario: Add a book\n\nGiven a cart\nWhen the shopper adds a book\nThen the cart holds it\n", encoding="utf-8")
         Sessions(self.repo).switch("alpha", work, create=True)
-        written = Sessions(self.repo).current().practice("stories").fidelities["scenarios"].session_output.written
+        written = Sessions(self.repo).current().practices["stories"].guidance.fidelities["scenarios"].session_output.written
         self.markdown = [entry.path.replace("\\", "/") for entry in written.files()["markdown"]]
 
     with after.all:
@@ -131,14 +130,12 @@ with description("the story map files a Discovery session lists while its other 
         work.mkdir()
         Sessions(self.repo).switch("alpha", work, create=True)
         session = Sessions(self.repo).current()
-        session.guidance.toggle("stage", "discovery")
-        story_map = session.practice("stories").fidelities["story_map"]
-        for group in FormatGroup.every([story_map]):
-            if group.label == "diagram":
-                group.choose(True)
+        session.stages["discovery"].enable(True)
+        story_map = session.practices["stories"].guidance.fidelities["story_map"]
+        next(format for format in story_map.session_output.formats if format.name == "diagram").enable(True)
 
         def listed() -> dict[str, tuple[bool, list[str]]]:
-            listing = session.guidance.listing(["stories-story-map"])
+            listing = session.files_filter.listing(["stories-story-map"])
             entries = {format: listing.of_fidelity("stories-story-map", FileEntry(f".context/story-map.{extension}", True)) for format, extension in (("markdown", "md"), ("drawio", "drawio"))}
             return {format: (entry.is_listed, entry.hidden_by_formats) for format, entry in entries.items()}
 
@@ -187,5 +184,5 @@ with description("the code a fidelity that writes a folder for each module lists
         searched = []
         original = SessionFiles.find_each
         with patch.object(SessionFiles, "find_each", lambda files, patterns: searched.extend(patterns := list(patterns)) or original(files, patterns)):
-            self.session.practice("ddd").fidelities["tactics"].session_output.written.files()
+            self.session.practices["ddd"].guidance.fidelities["tactics"].session_output.written.files()
         expect([pattern for pattern in searched if pattern.startswith("/")]).to(equal([]))

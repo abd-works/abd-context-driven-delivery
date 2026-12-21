@@ -1,4 +1,4 @@
-import type { BoardFidelityData, BoardPracticeData } from '@cdd/space/kanban/board'
+import type { BoardFidelityData, BoardPracticeData } from '../../../../web/generated/board'
 
 // A practice as the board shows it: its name and colour, and its fidelities, which Python sends each with its practice,
 // so the page finds a fidelity's practice without taking the slug apart. Its guidance text is read through its help.

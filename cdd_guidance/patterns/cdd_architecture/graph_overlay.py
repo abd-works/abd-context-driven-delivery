@@ -7,6 +7,7 @@ carrying the facts its rules read."""
 from __future__ import annotations
 
 import copy
+import functools
 import logging
 import os
 from pathlib import Path, PurePosixPath
@@ -20,7 +21,7 @@ from harness.graph.skipped_folders import scanned_files
 from harness.process.texts_waiting import mark_waiting
 
 from cdd_guidance.patterns.cdd_architecture.access_facts import AccessFile
-from cdd_guidance.patterns.cdd_architecture.layer_facts import GeneratedModels, LayerFile
+from cdd_guidance.patterns.cdd_architecture.layer_facts import GeneratedModels, LayerFile, ScriptPlaceFile
 from cdd_guidance.patterns.cdd_architecture.practice_facts import ModelParseFile, PracticeFile, sits_where_a_practice_module_sits
 from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngineering
 
@@ -84,9 +85,10 @@ class ParsedFile:
     each read, with the practice it builds on and its parts looked for beside it, since those can be added or removed
     without the module changing."""
 
-    def __init__(self, relative: str, text: str, models: GeneratedModels) -> None:
+    def __init__(self, relative: str, text: str, models: GeneratedModels, root: Path) -> None:
         self.relative = relative
-        made_of = (AccessFile(relative, text), ModelParseFile(relative, text), LayerFile(relative, text, models))
+        made_of = (AccessFile(relative, text), ModelParseFile(relative, text), LayerFile(relative, text, models),
+                   ScriptPlaceFile(relative, text, _holds(root)))
         self.facts = [(made.node_type, made.facts) for made in made_of if made.node_type]
         self.practice_text = text if PracticeFile(relative, text, Path(".")).is_module else None
 
@@ -121,7 +123,7 @@ class ParsedFiles:
             self.passed_over.add(relative)
             LOG.warning("the architecture overlay passed over %s, which it could not read: %s", relative, unreadable)
             return None
-        parsed = ParsedFile(relative, text, models)
+        parsed = ParsedFile(relative, text, models, Path(str(file)[: len(str(file)) - len(relative)]))
         self._kept[file] = (stamp, parsed)
         return parsed
 
@@ -129,9 +131,22 @@ class ParsedFiles:
         """Forget every file parsed, so each is parsed again when next read."""
         self._kept.clear()
         self.passed_over.clear()
+        _holds.cache_clear()
 
 
 PARSED_FILES = ParsedFiles()
+
+
+@functools.lru_cache(maxsize=8)
+def _holds(root: Path):
+    """Whether a folder of the working copy at root, from root, holds a file of the name asked, such as __init__.py,
+    each folder asked once: every TypeScript file of a package asks the same few folders."""
+
+    @functools.lru_cache(maxsize=None)
+    def holds(folder: str, name: str) -> bool:
+        return os.path.isfile(os.path.join(root, folder, name))
+
+    return holds
 
 
 def _named_files(graph: Graph, root: Path) -> set[str] | None:

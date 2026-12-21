@@ -328,7 +328,9 @@ class MarkdownText:
             self._heading_lines = lines
         return self._heading_lines
 
-    def _child_blocks(self, parent_heading: str) -> list[tuple[str, str]]:
+    def child_blocks(self, parent_heading: str) -> list[tuple[str, str]]:
+        """The name and body of each block one level under the first heading named parent_heading, in any case, in the
+        order written; none when the document has no such heading."""
         wanted = parent_heading.casefold()
         parent = next((index for index, item in enumerate(self.headings()) if item[3].casefold() == wanted), None)
         if parent is None:
@@ -360,7 +362,7 @@ class MarkdownText:
         """The name and body of each block one level under its first heading, found once."""
         if self._child_blocks_found is None:
             headings = self.headings()
-            self._child_blocks_found = self._child_blocks(headings[0][3]) if headings else []
+            self._child_blocks_found = self.child_blocks(headings[0][3]) if headings else []
         return list(self._child_blocks_found)
 
     def block_under(self, *headings: str) -> str:

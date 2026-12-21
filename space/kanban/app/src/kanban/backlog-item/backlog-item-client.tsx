@@ -1,5 +1,5 @@
-import { BacklogItemClientGenerated, type BacklogItemData } from '@cdd/space/kanban/backlog-item'
-import type { TicketData } from '@cdd/space/kanban/ticket'
+import { BacklogItemClientGenerated, type BacklogItemData } from '../../../../web/generated/backlog-item'
+import type { TicketData } from '../../../../web/generated/ticket'
 
 import type { BoardPage } from '../board/board-page'
 import { EMPTY_DRAFT } from '../shared/board-store'

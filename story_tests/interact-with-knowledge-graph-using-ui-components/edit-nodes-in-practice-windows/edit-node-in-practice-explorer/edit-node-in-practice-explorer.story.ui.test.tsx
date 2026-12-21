@@ -17,7 +17,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import type { BatchEdit, CddApi } from '@cdd/cdd-shared'
 import { DrawnEdits, PageSending, type Saving } from '@cdd/harness/graph/drawn-edits'
-import type { ExplorerEntryData, NodeData } from '@cdd/harness/graph/graph'
+import type { ExplorerEntryData, NodeData } from '../../../../harness/graph/web/generated/graph'
 import { SavingView } from '@cdd/harness/graph/node-edits-views'
 
 import { ChosenNodesView } from '../../../../panel/apps/content_viewer/chosen-nodes-view'
@@ -28,7 +28,7 @@ import { PagelessGraphView } from '../../../../panel/apps/knowledge_graph/graph/
 import { FilesPage } from '../../../../panel/apps/guidance_panel/shared/files/files-page'
 import { linkTo } from '../../../../panel/apps/guidance_panel/shared/files/panel-of-files'
 import { ExplorerTrees } from '@cdd/harness/graph/explorer-trees'
-import type { ChangedNodeData, GraphChangesData, SessionClientGenerated } from '@cdd/space/session/session'
+import type { ChangedNodeData, GraphChangesData, SessionClientGenerated } from '../../../../space/session/web/generated/session'
 import { useExplorerFilter } from '../../../../panel/apps/knowledge_graph/explorer/explorer-filter'
 import { GraphChangesFollowed } from '@cdd/harness/graph/graph-changes-followed'
 import { NodeTree } from '@cdd/harness/graph/node-tree'

@@ -255,7 +255,7 @@ with description("a story map's drawings behind on several changes"):
     with context("as the cdd server starts"):
         with before.all:
             self.shop = Shop({**FILES, _SLICE_DRAWING: _EMPTY})
-            switched = lambda on: self.shop.call("fidelity-session-output.choose_format", session=SESSION, practice="stories", fidelity="story_map", format="drawio", is_chosen=on)  # noqa: E731
+            switched = lambda on: self.shop.call("fidelity.choose_format", session=SESSION, practice="stories", fidelity="story_map", format="drawio", is_chosen=on)  # noqa: E731
             drawn = lambda: WRITES_AFTER_ANSWER.of(self.shop.graph.changes).write_waiting()  # noqa: E731
             self.shop.call("epic.new_story", file=MAP, read_path=f"{EPIC}/fill-cart", name="Wrap Book")
             drawn()

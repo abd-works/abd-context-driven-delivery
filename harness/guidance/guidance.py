@@ -12,6 +12,7 @@ from harness.annotations.annotation import hosted_only
 from harness.annotations.class_folder import class_folder
 from harness.annotations.name import Name
 from harness.guidance.action_catalogue import ACTION_CATALOGUE, FidelityActions
+from harness.guidance.action_guidance import ActionGuidanceBlocks
 from harness.guidance.declared_outputs import DeclaredOutputs
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
 from harness.guidance.guidance_instructions import GuidanceInstructions
@@ -536,6 +537,13 @@ class PracticeGuidance(Guidance):
         return PARSED_TEXTS.of(self.markdown_scope.filled(read.text) if read is not None else "")
 
     @cached_property
+    def action_guidance(self) -> ActionGuidanceBlocks:
+        """The prose its document adds to one action at one fidelity of one practice, the blocks of its Action guidance
+        section; none for a document without one. A pattern's are handed to each action that works at a fidelity a block
+        names while the pattern is applied (``SessionBrief.action_guidance``)."""
+        return ActionGuidanceBlocks(self.document)
+
+    @cached_property
     def schema(self) -> Schema:
         """The practice's schema, ``model/schema.yaml`` beside its class, read once: the types it declares, the fidelity
         that creates each, and the text that tells an action the shape its output conforms to."""
@@ -603,7 +611,7 @@ class PracticeGuidance(Guidance):
         return [fidelity.slug for fidelity in self.fidelities]
 
     def work_in(self, session_output: PracticeOutput) -> None:
-        """Work in the session that session_output, this practice's PracticeSessionOutput, belongs to: the practice
+        """Work in the session that session_output, this practice's Practice, belongs to: the practice
         knows that session, and each of its fidelities is given what it has there, so it answers its outputs, files and
         reports itself."""
         self._session = session_output.session
@@ -612,7 +620,7 @@ class PracticeGuidance(Guidance):
         for fidelity in self.fidelities:
             fidelity.work_in(session_output.of_fidelity(fidelity))
 
-    # The PracticeSessionOutput it works in, which work_in gives it; none until a session works on it.
+    # The Practice it works in, which work_in gives it; none until a session works on it.
     _session_output: PracticeOutput | None = None
     # The session it works in, which work_in gives it (``session``).
     _session: WorkedSession | None = None
@@ -627,7 +635,7 @@ class PracticeGuidance(Guidance):
 
     @property
     def session_output(self) -> PracticeOutput | None:
-        """What this practice has in the session it works in (a PracticeSessionOutput): its folder there and what each
+        """What this practice has in the session it works in (a Practice): its folder there and what each
         of its fidelities has; none until a session works on it. A practice the sessions of one checkout share answers
         the output of the session the call being answered is for (``outputs_asked_of``), as each of its fidelities
         does, so the session, its folder, its reports and its log are that session's own."""
@@ -815,7 +823,7 @@ class FidelityGuidance(Guidance):
 
     @property
     def session_output(self) -> FidelityOutput:
-        """What this fidelity has in the session its practice works in (a FidelitySessionOutput): where it writes each
+        """What this fidelity has in the session its practice works in (a Fidelity): where it writes each
         format, the files it declares there, the formats chosen and its reports folder; none until a session works on
         its practice. A practice the sessions of one checkout share answers the output of the session the call being
         answered is for (``PracticeGuidance.outputs_asked_of``), so each session's choices stay its own."""
@@ -848,6 +856,10 @@ class FidelityGuidance(Guidance):
     is titled Information architecture."""
     given_short_title: str = ""
     """The shorter title its practice document's ``short_title`` gives it, for a view with little room."""
+    default_master: str = ""
+    """The format group its other formats are drawn from until a person makes a master for the session, as its practice
+    document's ``default_master`` names it: the story map is drawn from its diagram, the scenarios from their markdown.
+    None names none, and its formats are then drawn from the first chosen in ``Format.FILE_ORDER``."""
     reviews_files_of: tuple[str, ...] = ()
     """The fidelities of its own practice whose files a person reviews for this one, as its practice document's
     ``reviews_files_of`` names them: UX's front-end code is reviewed against its information architecture and mockup,
@@ -892,6 +904,8 @@ class FidelityGuidance(Guidance):
         if "leaves_out" in block_fields:
             said = block_fields["leaves_out"] if isinstance(block_fields["leaves_out"], dict) else {}
             self.leaves_out = {str(Format(str(format))): str(words) for format, words in said.items()}
+        if "default_master" in block_fields:
+            self.default_master = str(block_fields["default_master"] or "")
         if "reviews_files_of" in block_fields:
             self.reviews_files_of = tuple(str(name) for name in block_fields["reviews_files_of"] or ())
         if "writes_through" in block_fields:
@@ -962,7 +976,7 @@ class FidelityGuidance(Guidance):
         self.declared = DeclaredOutputs(value or {})
 
     def work_in(self, session_output: FidelityOutput) -> None:
-        """Work in a session through session_output, the FidelitySessionOutput holding what this fidelity has there."""
+        """Work in a session through session_output, the Fidelity holding what this fidelity has there."""
         self.session_output = session_output
 
     def schema_guide(self) -> str:

@@ -403,7 +403,10 @@ class GraphBuild:
         hierarchy: the file is read again when a node of it is opened. The trees of the practices that lost a node are
         placed again."""
         self.changed()
-        self.graph.practices.rebuild_trees(list(self._forget(files)))
+        changed = self._forget(files)
+        for practice in self.graph.practices.opened.values():
+            practice.reading.in_graph.loading.waits_for_read()
+        self.graph.practices.rebuild_trees(list(changed))
 
     def _forget(self, files: list[Path]) -> set[PracticeGuidance]:
         """Drop the nodes read from files in every open practice, and every edge that joins one of them, so a refresh

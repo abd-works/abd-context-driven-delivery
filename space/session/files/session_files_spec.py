@@ -18,11 +18,14 @@ from space.session.area_files import AreaFiles
 from space.session.session import SessionNotFoundError
 from space.session.files.file_manager import FileChangedSinceReadError, FileEntry, PathOutsideRootsError, SessionRecordWriteRefused, VersionControlPathRefused
 from space.session.files.file_deletion import ReadOnlyDeleteRefused
+from harness.git.git import Git
+from space.session.files.working_copy_files import WorkingCopyFiles
 from space.session.files.session_files import NamedPathNotFoundError, PathOutsideAreasError, RootDeleteRefused
 from space.session.session_filter import SessionFilter
 from space.session.spec_support.attempts import attempted, raised
 from space.session.spec_support.throwaway_project import OPEN_PROJECTS, ThrowawayProject
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
+from space.session.spec_support.guidance_presses import choose
 
 # Seed: the report the debug skill writes in a session's folder, named as it names it.
 DEBUG_REPORT = "debug/debug-20261116T225500.md"
@@ -311,7 +314,8 @@ with description("the files under a session's root, as the Files app lists them 
 class _HoldsCode:
     """Fake: what one fidelity writes in a session, which holds every .py file it is asked about, noting each ask."""
 
-    def __init__(self) -> None:
+    def __init__(self, slug: str) -> None:
+        self.fidelity = SimpleNamespace(slug=slug)
         self.roots = [Path("src")]
         self.asked: list[list[str]] = []
         self.written = self
@@ -350,16 +354,16 @@ with description("the files each fidelity of a session holds") as self:
         self.project = Path(self.tmp.name).resolve()
         (self.project / "cart.py").write_text(CART_TEXT, encoding="utf-8")
         (self.project / "till.py").write_text(CART_TEXT, encoding="utf-8")
-        self.code, self.model = _HoldsCode(), _HoldsCode()
+        self.code, self.model = _HoldsCode("code"), _HoldsCode("model")
         self.graph = _Graph()
         self.practices = {
-            key: SimpleNamespace(enabled=True, fidelities=[SimpleNamespace(slug=slug, session_output=output)])
-            for key, slug, output in (("clean_engineering", "code", self.code), ("ddd", "model", self.model))
+            key: SimpleNamespace(enabled=True, fidelities=[fidelity])
+            for key, fidelity in (("clean_engineering", self.code), ("ddd", self.model))
         }
         session = _working_in(self.project, self.project)
         self.files = session.session_files
         self.files._session = SimpleNamespace(
-            own_practices=self.practices, work_root=self.project, record=session.record, repo=session.repo,
+            practices=SimpleNamespace(every=list(self.practices.values())), work_root=self.project, record=session.record, repo=session.repo,
             session_graph=SimpleNamespace(node_counter=lambda: 1, graph=self.graph),
         )
         self.held(), self.held()
@@ -811,7 +815,7 @@ with description("session.all_files") as self:
         with context("that leaves Stories turned off"):
             with before.all:
                 session = _board_session()
-                session.guidance.select(None, ["clean_engineering"], None)
+                choose(session, None, ["clean_engineering"])
                 self.shown_without_stories = {entry.path: entry.is_listed for entry in session.all_files()}
 
             with it("should still show the story map"):
@@ -826,7 +830,7 @@ with description("session.all_files") as self:
                 from cdd_guidance.practices.ddd.ddd import Ddd
 
                 session = _board_session()
-                session.guidance.select(None, ["stories"], None)
+                choose(session, None, ["stories"])
                 self.asked = []
                 with patch.object(Ddd, "claims_among", lambda practice, files: self.asked.append(files) or []):
                     session.all_files()
@@ -913,3 +917,32 @@ with description("the files of a session changed since its last commit") as self
         first = self.changed.files()
         (self.project.root / "src" / "new.py").write_text(CART_TEXT, encoding="utf-8")
         expect(self.changed.files()).to(equal(first))
+
+
+# The person, 2026-12-20: "put them where they should go in the domain folders ... and KG shows all files yes". The
+# TypeScript the installer generates from a Python package sits in the package's web/generated folder, which git
+# ignores, so the Files app and the knowledge graph list it only because the listing walks those folders.
+with description("the files of a working copy whose install generated TypeScript into a package's web package") as self:
+    with before.each:
+        self.tmp = SPEC_FOLDERS.temporary()
+        self.project = Path(self.tmp.name).resolve()
+        MockGit(self.project).make_clone()
+        (self.project / "src").mkdir()
+        (self.project / "src" / "cart.py").write_text(CART_TEXT, encoding="utf-8")
+        generated = self.project / "src" / "web" / "generated"
+        generated.mkdir(parents=True)
+        (generated / "cart.ts").write_text("export class CartClientGenerated {}\n", encoding="utf-8")
+        (self.project / ".claude").mkdir()
+        (self.project / ".claude" / "settings.json").write_text("{}", encoding="utf-8")
+        listings = {("ls-files", "--deleted"): [], ("ls-files", "--cached", "--others", "--exclude-standard"): ["src/cart.py"]}
+        with patch.object(Git, "listed", lambda git, *args: listings[args]):
+            self.work = WorkingCopyFiles().work_under(self.project)
+
+    with after.each:
+        self.tmp.cleanup()
+
+    with it("should list the generated TypeScript beside the code git lists, though git ignores it"):
+        expect(self.work).to(contain("src/web/generated/cart.ts"))
+
+    with it("should still leave out what git ignores elsewhere, such as the install"):
+        expect(self.work).not_to(contain(".claude/settings.json"))

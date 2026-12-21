@@ -1,4 +1,4 @@
-import type { FormatChoiceData } from '@cdd/space/kanban/ticket'
+import type { FormatChoiceData } from '../../../../web/generated/ticket'
 
 // Python answers each chip of a bar: its group, the format each fidelity uses from it, how many fidelities offer it and
 // have a file in it already, and whether the session keeps it chosen. The page keeps no picks of its own: a press

@@ -15,7 +15,7 @@ const MAIN_FILE = `${FOLDER}/.sessions/main/session.json`
 // Seed: a ticket of the board, its session at file.
 const ticketOf = (name: string, file: string) => ({
   title: name, last_activity: '', name, is_main: name === 'main', text: '', tags: [], children: [], is_pulled_out: false, is_stacked: false,
-  session: { name, session_file: file, title: name, repo_name: 'shop', branch: name, is_repository: true, root: FOLDER, scope: '', parent: '', workpath: '', practices: {}, handoff: '' },
+  session: { name, session_file: file, title: name, repo_name: 'shop', branch: name, is_repository: true, root: FOLDER, scope: '', parent: '', workpath: '', practices: { every: [] }, handoff: '' },
   progress: [], column: { name: 'Discovery' }, is_closed: false, is_active: true, is_open: true, parent_choices: [], drop_targets: [], is_done: false,
   next: null, agent_context: '', worktree: FOLDER, new_chat_link: '', session_path: '', working_chat: null, stage_work: [], next_place: null, previous_place: null, dropped_work: [],
 })
@@ -23,7 +23,7 @@ const ticketOf = (name: string, file: string) => ({
 const overviewOf = (ticket: ReturnType<typeof ticketOf>) => ({
   project: 'shop', is_clone: true, folder: FOLDER, practices: [], fidelities: [], columns: [{ name: 'Discovery', tickets: [{ name: ticket.name }] }], active: ticket,
 })
-const SELECTION = { version: 1, is_stage_chosen: false, stages: [], covered_stages: [], practices: [], fidelities: [], commands: {}, formats: [] }
+const SELECTION = { version: 1, is_stage_chosen: false, stages: [], covered_stages: [], practices: [], fidelities: [], commands: {}, formats: { every: [], names: [], enabled: [], master: '', leading: [] } }
 
 /** A chat in FOLDER whose board names checkout-flow as its session until that session is closed, by the first guidance
  * read, after which the board names main. Returns the session each guidance read named. */

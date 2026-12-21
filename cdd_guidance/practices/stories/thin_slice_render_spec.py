@@ -186,7 +186,7 @@ def _written(spec) -> None:
     (spec.context / "thin-slice.md").write_text(_THIN_SLICE, encoding="utf-8")
     spec.story_map = MarkdownStoryMap().parse(_STORY_MAP)
     stories = Stories(fidelity="story_map")
-    stories.work_in(Sessions(project).named("main").practice("stories"))
+    stories.work_in(Sessions(project).named("main").practices["stories"])
     spec.fidelity = stories.fidelities.current
 
 

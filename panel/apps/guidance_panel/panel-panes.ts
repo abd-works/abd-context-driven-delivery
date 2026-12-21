@@ -1,5 +1,5 @@
-import { PaneClientGenerated, type PaneData } from '@cdd/harness/panes/pane';
-import { PaneLayoutClientGenerated } from '@cdd/harness/panes/pane-layout';
+import { PaneClientGenerated, type PaneData } from '../../../harness/panes/web/generated/pane';
+import { PaneLayoutClientGenerated } from '../../../harness/panes/web/generated/pane-layout';
 
 import type { PageApi } from '@cdd/cdd-page-api';
 import type { PanelCalls } from './panel-calls';

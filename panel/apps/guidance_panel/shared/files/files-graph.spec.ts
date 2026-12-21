@@ -7,9 +7,9 @@ import { createElement } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { CddApi } from '@cdd/cdd-shared'
-import type { RuleOnNodeData, NodeMetricData, ViolationData } from '@cdd/harness/graph/graph'
-import type { ChangedNodeData, ExplorerEntryData, GuidanceSelectionData } from '@cdd/space/session/session'
-import type { WindowsData } from '@cdd/harness/windows/windows'
+import type { RuleOnNodeData, NodeMetricData, ViolationData } from '../../../../../harness/graph/web/generated/graph'
+import type { ChangedNodeData, ExplorerEntryData, GuidanceSelectionData } from '../../../../../space/session/web/generated/session'
+import type { WindowsData } from '../../../../../harness/windows/web/generated/windows'
 
 import { isFailing, ruleTitleOf } from '@cdd/harness/graph/node-rules'
 import { FilesGraphView } from '../../../file_explorer/files-graph-view'
@@ -23,8 +23,8 @@ const FIDELITIES: Record<string, Record<string, string>> = {
   implementation: { clean_engineering: 'clean-engineering-code' },
 }
 const PRACTICES = [
-  { key: 'stories', short_name: 'Stories', colour: '#c0392b' },
-  { key: 'clean_engineering', short_name: 'Clean Engineering', colour: '#2471a3' },
+  { name: 'stories', session_file: '', short_name: 'Stories', colour: '#c0392b', fidelity_slugs: [] as string[], design_view: '' },
+  { name: 'clean_engineering', session_file: '', short_name: 'Clean Engineering', colour: '#2471a3', fidelity_slugs: [] as string[], design_view: '' },
 ]
 
 // Seed: checkout-flow's files, as ticket.files_under_workpath answers them, the branch having changed the story map and ticket.py.
@@ -196,7 +196,6 @@ class FakeFilesServer implements CddApi {
     if (path.endsWith('/windows/new-window-id')) return `${String(body.kind)}-000001` as Result
     if (path.startsWith('/windows/')) return this.hub as Result
     if (path.endsWith('/guidance-selection')) return this.selection() as Result
-    if (path.endsWith('/toggle-guidance')) return this.toggle(String(body.part), String(body.name)) as Result
     if (path.endsWith('/guidance-selection-after')) return (await this.after(Number(body.version))) as Result
     if (path.endsWith('/listed-files')) await this.listedFilesHeld
     if (path.endsWith('/listed-files')) return { files: this.workpathFiles().filter(file => file.is_listed), hidden_by_formats: [] } as Result
@@ -228,8 +227,8 @@ class FakeFilesServer implements CddApi {
   // activate runs.
   rulesOn: string[] = []
 
-  // A press on a practice's toggle, or on a collection of rules, as Session.toggle_guidance answers it: the one named
-  // taken out of those selected, or put in.
+  // A press another page or chat makes on a practice (practice.enable) or a collection of rules
+  // (session-rules-chosen.turn_rules_on): the one named taken out of those on, or put in.
   toggle(part: string, name: string): GuidanceSelectionData {
     const flip = (names: string[]) => (names.includes(name) ? names.filter(each => each !== name) : [...names, name])
     if (part === 'rules') return this.update({ rulesOn: flip(this.rulesOn) })
@@ -255,10 +254,11 @@ class FakeFilesServer implements CddApi {
     return {
       version: this.version,
       is_stage_chosen: true,
-      stages: Object.keys(FIDELITIES).map(name => ({ name, title: name, is_selected: this.stages.includes(name) })),
+      stages: Object.keys(FIDELITIES).map(name => ({ session_file: '', name, title: name, enabled: this.stages.includes(name) })),
       covered_stages: this.stages,
-      practices: PRACTICES.map(practice => ({ ...practice, is_selected: this.practices.includes(practice.key), violation_count: 0 })),
-      formats: [],
+      practices: PRACTICES.map(practice => ({ ...practice, enabled: this.practices.includes(practice.name) })),
+      violation_counts: Object.fromEntries(PRACTICES.map(practice => [practice.name, 0])),
+      formats: { session_file: '', every: [], names: [], enabled: [], master: '', leading: [] },
       files_shown: 'session',
       rules: [CODE_RULES].map(key => ({ key, is_on: this.rulesOn.includes(key), violation_count: 0, rules: ACTIVATE_RULES.map(rule => ({ slug: rule.slug, body: '', is_on: this.rulesOn.includes(key) })) })),
       is_cross_file: false,

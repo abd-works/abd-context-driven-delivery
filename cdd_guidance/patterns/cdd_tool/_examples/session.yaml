@@ -85,7 +85,7 @@ space.session:
         Session:                              # the TypeScript class of the same name
           type: cddGeneratedModel
           is: class
-          refines: -> Clean Engineering class Session, in {install}/language-adapters/typescript/space/session/session.ts
+          refines: -> Clean Engineering class Session, in space/session/web/generated/session.ts
           isGenerated: true
           dataType: SessionData
           mirrors: -> space.session.Session
@@ -125,13 +125,13 @@ space.session:
                 useSession:
                   type: cddGeneratedViewState
                   is: operation
-                  refines: -> Clean Engineering operation useSession, in {install}/language-adapters/typescript/space/session/session-views.tsx
+                  refines: -> Clean Engineering operation useSession, in space/session/web/generated/session-views.tsx
                   isGenerated: true
               shownBy:
                 SessionViewGenerated:
                   type: cddGeneratedView
                   is: operation
-                  refines: -> Clean Engineering operation SessionViewGenerated, in {install}/language-adapters/typescript/space/session/session-views.tsx
+                  refines: -> Clean Engineering operation SessionViewGenerated, in space/session/web/generated/session-views.tsx
                   isGenerated: true
                   uses: -> useSession
                   composes:

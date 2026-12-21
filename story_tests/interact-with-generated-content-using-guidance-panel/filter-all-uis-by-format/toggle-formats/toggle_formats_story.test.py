@@ -9,13 +9,14 @@ sys.path.insert(0, str(next(folder for folder in Path(__file__).resolve().parent
 from expects import contain, equal, expect, raise_error
 
 from guidance_page_project import CHECKOUT_FLOW, GuidancePageProject, formats_chosen, write_checkout_flow
-from space.session.practices.guidance_selection import UnknownSelectionName
+from harness.guidance.formats import UnknownFormatError
 from space.session.session_record import SessionRecord
 from story_test import and_, but_, given, scenario, story, then, when
 
 from cdd_guidance.practices.stories.model.fixtures.edited_bookshop import CHOSEN, EPIC, FILES, JAVASCRIPT, MAP, ONE_BOOK, PYTHON, SCENARIOS, STORY, Shop
 from harness.agent_tools.tool_call import ToolCall
 from harness.graph.change_log import FidelityFormat
+from space.session.spec_support.guidance_presses import choose, press
 
 # Epic: Filter All UIs By Format
 
@@ -28,7 +29,8 @@ def open_panel() -> GuidancePageProject:
 
 def format_states(guidance: dict) -> dict[str, str]:
     """Each format chip of a guidance selection as the panel shows it: Off, On or Master."""
-    return {group["label"]: "Master" if group["is_master"] else "On" if group["is_chosen"] else "Off" for group in guidance["formats"]}
+    formats = guidance["formats"]
+    return {name: "Master" if name in formats["leading"] else "On" if name in formats["enabled"] else "Off" for name in formats["names"]}
 
 
 SCENARIOS_PYTHON = FidelityFormat("stories", "scenarios", "python")
@@ -95,7 +97,7 @@ with story("Toggle Formats"):
         with when("Claude Code presses the format drawio on checkout-flow's guidance selection"):
             self.pressing = lambda: self.page.press("format", "drawio")
         with then("the press is refused, naming drawio and the chips diagram and markdown"):
-            expect(self.pressing).to(raise_error(UnknownSelectionName, contain("drawio", "diagram, markdown")))
+            expect(self.pressing).to(raise_error(UnknownFormatError, contain("drawio", "diagram, markdown")))
         with but_("checkout-flow's guidance selection and its version are not changed"):
             expect(self.page.guidance()).to(equal(self.before))
 
@@ -136,9 +138,9 @@ with story("Toggle Formats"):
     with scenario("Start a format chosen by its chip where the change log stands"):
         with given("checkout-flow's scenarios are chosen in markdown alone and its story tests in Python, and a scenario was renamed since"):
             self.shop = edited_shop()
-            self.shop.session.guidance.select(["specification"], None, ["markdown"])
+            choose(self.shop.session, ["specification"], None, ["markdown"])
         with when("the Person presses the code chip on the guidance panel"):
-            self.shop.session.toggle_guidance("format", "code")
+            press(self.shop.session, "format", "code")
         with then("the scenarios' Python starts where the change log stands, owed none of the edits made before"):
             expect(self.shop.graph.changes.behind(SCENARIOS_PYTHON)).to(equal(0))
         with and_("the next synch writes no story test"):

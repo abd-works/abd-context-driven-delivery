@@ -465,8 +465,11 @@ What one pattern gives the graph on top of the practices: the nodes it reads and
 
 The pattern overlays one graph applies. The patterns package registers its pattern classes here when it is imported, and each graph makes each pattern once, the first time it applies it or reads its schemas, so the graph never imports a pattern.
 
-+ PatternOverlays(overlays: list[str] | tuple[str, ...] = ())
++ PatternOverlays(overlays: list[str] | tuple[str, ...] = (), registered: ClassRegistry = REGISTERED_PATTERNS, session: OverlaidSession | None = None, project: Path | None = None)
 ------
++ every: list[PatternOverlay]
+	// every pattern the project works with, applied or not: what `session.pattern_overlays` offers a person
++ [key: int | str]: PatternOverlay
 + paths: list[str]
 + patterns: list[PracticeGuidance]
 + refused: list[str]
@@ -477,12 +480,32 @@ The pattern overlays one graph applies. The patterns package registers its patte
 ----
 + register(*pattern_classes): None
 + apply(overlays: list[str] | tuple[str, ...]): None
++ add_from_folder(folder: str): PatternOverlay
+	// pattern-overlays.add_from_folder: lays the pattern the folder keeps on the session's graph; NotAPatternError for a folder that keeps none
++ choose(names: list[str]): PatternOverlays
+	// pattern-overlays.choose: exactly these, kept in session.json, laid on the session's graph, the guidance version raised; a graph's own overlays, kept by no session, refuse it
 + checks_of(practice: Any, overlays: list[str] | None = None): dict[str, PracticeGraphRule]
 + root_of(overlay: str): Path
 	// what the explorer's overlay_of asks of a folder; apply chooses only registered patterns
+- _with_bases(name: str, patterns: list[PracticeGuidance], seen: tuple[str, ...]): None
+	// Put the pattern called name on patterns after each pattern it builds on, each once; seen are the patterns that build on it, so a pattern that builds on itself through others stops there.
 ---<<creates>>--> PracticeGuidance
 ---<<reads graph_overlay of>>--> GraphOverlay
 ---<<finds the folder of a pattern with>>--> class_folder
+
+## PatternOverlay
+
+One pattern a session can lay on its graph, such as cdd_tool, published as `pattern-overlay`.
+
++ PatternOverlay(overlays: PatternOverlays, name: str)
+------
++ name: str
++ icon: str
++ folder: str
++ applied: bool
+----
++ apply(is_applied: bool = True): PatternOverlay
+	// lays it on beside those applied, or takes it off
 
 ## PracticeGraphRule
 

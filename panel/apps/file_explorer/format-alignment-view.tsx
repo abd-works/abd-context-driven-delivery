@@ -1,10 +1,10 @@
 import { useMemo, useSyncExternalStore } from 'react'
 
-import { FormatAlignmentClientGenerated, type AlignedFileData, type AlignmentFailureData, type AlignmentGapData } from '@cdd/align/format-alignment'
+import { FormatAlignmentClientGenerated, type AlignedFileData, type AlignmentFailureData, type AlignmentGapData } from '../../../align/web/generated/format-alignment'
 
 import type { FilesPage } from '@guidance-panel/shared/files/files-page'
 import { FormatAlignment } from './format-alignment'
-import { PaneActions } from '@panes-app/pane-actions'
+import { PaneActions } from '@panes-web/pane-actions'
 import './format-alignment.css'
 
 const STEP_LABELS = { idle: 'Diagnose', diagnosing: 'Diagnosing…', diagnosed: 'Diagnose again', aligning: 'Diagnose again', aligned: 'Diagnose again' } as const

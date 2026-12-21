@@ -5,6 +5,7 @@ thread (#131)."""
 from __future__ import annotations
 
 import os
+import posixpath
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -14,6 +15,7 @@ from harness.git.checkout import Checkout
 from harness.git.git import Git
 from harness.git.git_facts import GitFolder
 from harness.graph.file_lines import walk
+from harness.installation.web_packages import GENERATED_FOLDER, WEB_PACKAGE
 
 
 # Installed packages and caches hold no one's work. Hidden folders hold tools and caches too, but a module's .context
@@ -31,7 +33,8 @@ def holds_work(folder_name: str) -> bool:
 class WorkingCopyFiles:
     """The files under the folders a session searches. In a git working copy they are the files git tracks or would
     track (``git ls-files --cached --others --exclude-standard``), asked once at the working copy's top for every folder
-    under it, so what .gitignore leaves out, such as a build or a generated folder, is never read; a folder in no working
+    under it, so what .gitignore leaves out, such as a build, is never read, with the files of every web package's
+    generated folder, which git ignores but a person reviews beside the Python they come from; a folder in no working
     copy is walked. Each listing is kept until ``changed`` is called, after a write, a delete, or an edit, or until it is
     LISTING_KEPT_SECONDS old, for a file a tool made that told no one."""
 
@@ -97,7 +100,20 @@ class WorkingCopyFiles:
             deleted = beside.submit(git.listed, "ls-files", "--deleted")
             listed = git.listed("ls-files", "--cached", "--others", "--exclude-standard")
             gone = set(deleted.result())
-        return [path for path in dict.fromkeys(listed) if path not in gone]
+        return [path for path in dict.fromkeys([*listed, *self._generated_beside(top, listed)]) if path not in gone]
+
+    def _generated_beside(self, top: Path, listed: list[str]) -> list[str]:
+        """Every file of the generated folder of the web package beside each package git lists a file of, in the working
+        copy at top: the TypeScript the install generates from the Python, which git ignores but every listing and the
+        knowledge graph show. Looked for only beside the folders git lists, so no walk of the working copy."""
+        packages = {posixpath.dirname(path) for path in listed}
+        found = []
+        for package in sorted(packages):
+            generated = top / package / WEB_PACKAGE / GENERATED_FOLDER
+            if generated.is_dir():
+                inside = posixpath.join(package, WEB_PACKAGE, GENERATED_FOLDER) if package else posixpath.join(WEB_PACKAGE, GENERATED_FOLDER)
+                found += [f"{inside}/{name}" for name in self._walked(generated)]
+        return found
 
     def _walked(self, folder: Path) -> list[str]:
         """Every file under folder that holds someone's work, its folders walked and those that hold none skipped; plain

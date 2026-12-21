@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { BatchEdit } from '@cdd/cdd-shared';
 import { DrawnEdits } from '@cdd/harness/graph/drawn-edits';
-import type { ExplorerEntryData, NodeData } from '@cdd/harness/graph/graph';
+import type { ExplorerEntryData, NodeData } from '../../../../../graph/web/generated/graph';
 import { STORIES_IN_THE_KNOWLEDGE_GRAPH } from '@practices/stories/web/knowledge_graph';
 import { ExplorerTrees } from '@cdd/harness/graph/explorer-trees';
 import { moved, removed, renamed } from '@cdd/harness/graph/node-edits';

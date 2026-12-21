@@ -335,7 +335,7 @@ export interface HeldCallWaits {
   page?: PageShown
 }
 
-// One call a page holds open on what it waits on, such as the session's comments (file-comments.show_after) or the
+// One call a page holds open on what it waits on, such as a chat's comments (comments.show_after) or the
 // session's graph (session.graph_changes_after): the server answers it as soon as what it waits on changes, and the next
 // is held while the page still wants it, at once or after the wait an answer gives, never on a timer. A call that failed
 // is said and held again after waits that grow (ReadInTurn), and none is held on a hidden page until it is shown again.

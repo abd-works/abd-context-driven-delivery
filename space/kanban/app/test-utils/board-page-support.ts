@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url'
 
 import { ProjectConnections, type CddConnection } from '@cdd/cdd-connection'
 import type { CddApi } from '@cdd/cdd-shared'
-import { ChatClientGenerated, type ChatCommandData } from '@cdd/harness/chat/chat'
+import { ChatClientGenerated, type ChatCommandData } from '../../../../harness/chat/web/generated/chat'
 import { createApp } from '../packages/session-board/app'
 import type { Send } from '@src/kanban/board/board-api'
 import { BoardPage } from '@src/kanban/board/board-page'

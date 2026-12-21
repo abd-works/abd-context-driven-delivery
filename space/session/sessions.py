@@ -16,7 +16,6 @@ from harness.agent_tools.tool_call import SESSION_OPENING, OpenGraph, ToolCall
 from harness.installation.files import command
 from harness.mcp.mcp_annotations import idempotent, long_call, mcp
 from harness.annotations.name import Name
-from harness.chat.chat import Chats
 from space.repo.repo import Repo
 from space.session.files.file_manager import FileManager
 from space.session.fix_sending import BOARD_FILE, FixSending
@@ -107,7 +106,7 @@ class Sessions:
     def fix_sending(self) -> FixSending:
         """Where every app of the repository sends its messages: the chat chosen for them and whether each goes straight
         to it or into its prompt; made once, reading the board's file on every ask."""
-        return FixSending(self.board_file, Chats.load())
+        return FixSending(self.board_file)
 
     @property
     def saves(self) -> SessionSaves:

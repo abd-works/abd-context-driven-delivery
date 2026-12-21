@@ -9,7 +9,7 @@ from space.session.session_graph import SessionGraph
 
 if TYPE_CHECKING:
     from space.session.session import Session
-    from space.session.practices.session_practices import SessionPractices
+    from harness.guidance.practices import Practices
 
 
 class SessionGraphHolding(SessionGraph):
@@ -17,7 +17,7 @@ class SessionGraphHolding(SessionGraph):
     counts the violations of a graph it built through the session's own count (``violations_held``) without setting the
     session graph's private fields (from the review of card 8712105d8c54)."""
 
-    def __init__(self, session: Session, practices: SessionPractices, graph: Graph) -> None:
+    def __init__(self, session: Session, practices: Practices, graph: Graph) -> None:
         super().__init__(session, practices)
         self._held = graph
 

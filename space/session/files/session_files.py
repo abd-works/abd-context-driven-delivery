@@ -18,7 +18,7 @@ from space.repo.cdd_written import CDD_WRITTEN
 from space.session.files.file_deletion import FileDeletion
 from space.session.files.file_manager import FileEntry, FileManager, FileText, PathOutsideRootsError, inside_version_control, is_link
 from space.session.files.working_copy_files import WORKING_COPY_FILES
-from space.session.practices.practice_session_output import publication_of
+from space.session.practices.written_files import publication_of
 from space.session.session_log import LOG_FILE
 from space.session.session_record import SESSION_FILE
 
@@ -99,7 +99,7 @@ class SessionFiles:
     """The files one session works with, read through two file managers that name paths from two tops: the session's
     own, named from its workpath, which a page lists and reads; and one named from the project's top, which reads and
     finds the files the board names that way. The folder files are its log, handoffs, kept notes, and reports. The files a practice declares are each fidelity's own, through its
-    FidelitySessionOutput."""
+    Fidelity."""
 
     def __init__(self, session: Session) -> None:
         self._session = session
@@ -128,7 +128,7 @@ class SessionFiles:
         in, as the repository's ``.context/config.json`` names it or by the practice's default, the folder its declared
         outputs sit under, and each folder those outputs are written in, such as the ``story_tests`` beside the Stories
         root's ``.context``. A new one when those roots change."""
-        practices = self._session.own_practices.values()
+        practices = self._session.practices.every
         named = frozenset(
             {practice.folder for practice in practices}
             | {practice.output_root for practice in practices}
@@ -264,11 +264,11 @@ class SessionFiles:
         for a file no practice declares, which a list shows while none is on. Kept while those fidelities, the folders they write in, and what the graph holds
         and has read stay as they are, and asked again only about the files added or changed since: a list asked again
         asked every fidelity about every file again."""
-        practices = list(self._session.own_practices.values())
+        practices = list(self._session.practices.every)
         outputs = {
-            fidelity.slug: fidelity.session_output
+            fidelity.fidelity.slug: fidelity
             for practice in ([practice for practice in practices if practice.enabled] or practices)
-            for fidelity in practice.fidelities if fidelity.session_output is not None
+            for fidelity in practice.fidelities
         }
         root = self._session.work_root
         stamps = self.stamps_at(root)

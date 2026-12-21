@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { CddApi } from '@cdd/cdd-shared'
 import { DrawnEdits, type Saving } from '@cdd/harness/graph/drawn-edits'
-import { blankExplorerEntryData } from '@cdd/harness/graph/graph'
+import { blankExplorerEntryData } from '../../../harness/graph/web/generated/graph'
 
 import { ExplorerTrees, type TreeDrawing } from '@cdd/harness/graph/explorer-trees'
 

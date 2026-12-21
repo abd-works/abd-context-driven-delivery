@@ -1400,6 +1400,7 @@ A class as one language writes it. Only a class read from code is one, so only i
 + file_imports(lines: list[str], module: str): PythonImports | None
 + field_behind(name: str): str
 + accessors(): list[CodeOperation]
++ decorator_names(stereotypes: List[str]): List[str]
 
 ## FieldBehindPropertyUnknown : ValueError
 

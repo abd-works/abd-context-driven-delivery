@@ -3,7 +3,24 @@
 import type { CddApi } from '../../cdd-shared';
 import { ReadInTurn } from '../../cdd-browser-api';
 import { SessionGraphReads } from '../../harness/graph/session-graph-reads';
+import { FormatsClientGenerated, type FormatsData } from '../../harness/guidance/formats';
+import { PracticeClientGenerated, type PracticeData } from '../../harness/guidance/practice';
+import { SessionStageClientGenerated, type SessionStageData } from '../../harness/guidance/session-stage';
+import { FilesFilterClientGenerated, type FilesFilterData } from './practices/files-filter';
+import { SessionRulesChosenClientGenerated, type SessionRulesChosenData } from './practices/session-rules-chosen';
 import { SessionClientGenerated, type GuidanceSelectionData, type SessionData } from './session';
+
+// What a press changes: a stage (SessionStage), a practice (Practice), a format group or the master format (Formats),
+// the files every pane shows (FilesFilter), or whether rules are counted and Cross-file (SessionRulesChosen).
+export type SelectionPart = 'stage' | 'practice' | 'format' | 'master' | 'files' | 'cross_file' | 'rules_counted';
+
+// A resource a press answers, as the press left it.
+type Pressed =
+  | { part: 'stage'; answer: SessionStageData }
+  | { part: 'practice'; answer: PracticeData }
+  | { part: 'formats'; answer: FormatsData }
+  | { part: 'files'; answer: FilesFilterData }
+  | { part: 'rules'; answer: SessionRulesChosenData };
 
 // How the page makes a call of the selection and tells it changed: each call made with what it does in words, its
 // failure told by the page and answered as whether it worked, and every change drawn (the guidance panel's PanelCalls).
@@ -52,7 +69,7 @@ export class SelectionFollowed {
 
   // The practices on, as one text, so a pane that reads them can tell when they changed; null until they are read.
   get practicesOn(): string | null {
-    return this.guidance?.practices.filter((practice) => practice.is_selected).map((practice) => practice.key).join(',') ?? null;
+    return this.guidance?.practices.filter((practice) => practice.enabled).map((practice) => practice.name).join(',') ?? null;
   }
 
   // The fidelities of practice whose rules the selection counts, by their names, empty for the practice's shared rules,
@@ -74,19 +91,22 @@ export class SelectionFollowed {
     void this.stagesReads.asked();
   }
 
-  // A press on a stage, practice, collection or format group. The session decides what it changes: a format group is
-  // chosen alone, in place of the others, while a pane other than the File Explorer is the parent (Session.toggle_guidance,
-  // PaneLayout.chooses_one_format), so a parent chosen in another window or by a chat counts.
-  async toggle(part: string, name: string): Promise<void> {
+  // A press on a stage, practice, format group, the master format, the files shown, Cross-file or Rules, sent to the
+  // resource it changes the other way from the selection drawn. The session decides what it changes: a format group is
+  // chosen alone, in place of the others, while a pane other than the File Explorer is the parent (Formats.enable,
+  // PaneLayout.chooses_one_format), so a parent chosen in another window or by a chat counts. The resource's answer is
+  // drawn into the selection at once; the waiting read draws the rest, such as the fidelities a stage covers, at the
+  // version the press raised.
+  async toggle(part: SelectionPart, name: string): Promise<void> {
     const generation = this.generation;
-    await this.calls.attempt(`Changing the ${part} ${name}`, async () => this.accept(await this.sessionClient().toggleGuidance(part, name), generation));
+    await this.calls.attempt(`Changing the ${part} ${name}`, async () => this.drawPressed(await this.press(part, name), generation));
   }
 
   // A press on a format's count: the session writes what the format has not written, switching it on first when off
-  // (Session.synch_format).
+  // (Formats.synch).
   async synch(format: string): Promise<void> {
     const generation = this.generation;
-    await this.calls.attempt(`Writing the changes the ${format} has not written`, async () => this.accept(await this.sessionClient().synchFormat(format), generation));
+    await this.calls.attempt(`Writing the changes the ${format} has not written`, async () => this.drawPressed(await this.answered('formats', this.formats().synch(format)), generation));
   }
 
   // The stages and practices are read when they are missing, at once rather than at the next try, or their read under way
@@ -99,6 +119,45 @@ export class SelectionFollowed {
 
   private sessionClient(): SessionClientGenerated {
     return new SessionClientGenerated(this.api, this.session);
+  }
+
+  // The session's session.json, which names it to every resource a press changes.
+  private get sessionFile(): string {
+    return this.session?.session_file ?? '';
+  }
+
+  private formats(): FormatsClientGenerated {
+    return FormatsClientGenerated.named(this.api, this.sessionFile);
+  }
+
+  private rules(): SessionRulesChosenClientGenerated {
+    return SessionRulesChosenClientGenerated.named(this.api, this.sessionFile);
+  }
+
+  // Sends a press of part to the resource it changes, turned the other way from the selection drawn.
+  private press(part: SelectionPart, name: string): Promise<Pressed | null> {
+    const drawn = this.guidance;
+    if (part === 'stage') return this.answered('stage', SessionStageClientGenerated.named(this.api, this.sessionFile, name).enable(!drawn?.stages.some((stage) => stage.name === name && stage.enabled)));
+    if (part === 'practice') return this.answered('practice', PracticeClientGenerated.named(this.api, this.sessionFile, name).enable(!drawn?.practices.some((practice) => practice.name === name && practice.enabled)));
+    if (part === 'format') return this.answered('formats', this.formats().enable(name, !drawn?.formats.enabled.includes(name)));
+    if (part === 'master') return this.answered('formats', this.formats().makeMaster(name));
+    if (part === 'files') return this.answered('files', FilesFilterClientGenerated.named(this.api, this.sessionFile).show(name));
+    if (part === 'cross_file') return this.answered('rules', this.rules().turnCrossFileOn(!drawn?.is_cross_file));
+    return this.answered('rules', this.rules().count(!drawn?.are_rules_counted));
+  }
+
+  private async answered<Part extends Pressed['part']>(part: Part, call: Promise<{ toJSON(): Extract<Pressed, { part: Part }>['answer'] } | null>): Promise<Pressed | null> {
+    const client = await call;
+    return client ? ({ part, answer: client.toJSON() } as Pressed) : null;
+  }
+
+  // Draws the resource a press answered into the selection drawn, at the version drawn, so the waiting read's answer at
+  // the version the press raised is drawn after it.
+  private drawPressed(pressed: Pressed | null, generation: number): void {
+    const drawn = this.guidance;
+    if (!pressed || !drawn || generation !== this.generation) return;
+    this.guidance = withPressed(drawn, pressed);
+    this.calls.changed();
   }
 
   // Reads the open session's stages and practices, waiting for the next change once they are read; kept as the read under
@@ -148,6 +207,15 @@ export class SelectionFollowed {
       this.graphCounted = (this.guidance?.rules ?? []).map((rules) => `${rules.key}:${rules.violation_count}`).join('\n');
     });
   }
+}
+
+// The selection drawn with the resource a press answered in place of what it showed of it.
+function withPressed(drawn: GuidanceSelectionData, { part, answer }: Pressed): GuidanceSelectionData {
+  if (part === 'stage') return { ...drawn, stages: drawn.stages.map((stage) => (stage.name === answer.name ? answer : stage)) };
+  if (part === 'practice') return { ...drawn, practices: drawn.practices.map((practice) => (practice.name === answer.name ? answer : practice)) };
+  if (part === 'formats') return { ...drawn, formats: answer };
+  if (part === 'files') return { ...drawn, files_shown: answer.value };
+  return { ...drawn, rules: answer.shown, is_cross_file: answer.is_cross_file, are_rules_counted: answer.are_counted };
 }
 
 // Whether the files the graph filter names may differ between the selection drawn and answer, of one version: while

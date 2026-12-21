@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, createEvent, fireEvent, render, screen } from '@testing-library/react';
-import type { ExplorerEntryData, NodeData } from '@cdd/harness/graph/graph';
+import type { ExplorerEntryData, NodeData } from '../../../../harness/graph/web/generated/graph';
 import { STORIES_IN_THE_KNOWLEDGE_GRAPH } from '@practices/stories/web/knowledge_graph';
 import { ExplorerTrees } from '@cdd/harness/graph/explorer-trees';
 import { DrawnEdits, type Saving, NodePlaces } from '@cdd/harness/graph/drawn-edits';

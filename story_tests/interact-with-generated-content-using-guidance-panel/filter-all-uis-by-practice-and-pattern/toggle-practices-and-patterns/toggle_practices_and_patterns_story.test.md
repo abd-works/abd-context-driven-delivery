@@ -10,7 +10,7 @@ section: body
 - ++Knowledge Graph app++ — the pane of its own on the guidance page that shows the practice trees of the session's graph, read from the session's checkout and narrowed to the session's areas and its filters, apart from the File Explorer.
 - ++practice tree++ — one practice's nodes in the Knowledge Graph app, nested as the Graph app nests them, each practice collapsed until opened.
 - ++relationship group++ — the nodes a node relates to by one kind of edge, such as the operations an operation invokes, shown as a child of the node.
-- ++overlay++ — a pattern such as LERN laid over the session's practices, adding its own nodes and rules; the session holds the overlays chosen (`ticket.choose_overlays`).
+- ++overlay++ — a pattern such as LERN laid over the session's practices, adding its own nodes and rules; the session holds the overlays chosen (`session.pattern_overlays`, `pattern-overlays.choose`).
 - ++load step++ — the step the session's graph is on while it loads, as the Graph app shows it (`graph/query-progress.ts`).
 - ++member++ — a class, operation or property the session's graph holds, with its text, from which the source view opens a call in place, in its own file or another.
 
@@ -52,7 +52,7 @@ section: body
 | Source | Note |
 |--------|------|
 | user request, 2026-11-15 | "we basically ingest all of the stories and functionality that the Graph application can do" |
-| Graph app, Apply Pattern Overlays; chat bar, Choose Graph Overlays | `ticket.choose_overlays`, `overlay-choices-client.ts` |
+| Graph app, Apply Pattern Overlays; chat bar, Choose Graph Overlays | `pattern-overlays.choose`, `pattern-overlay.apply`, `overlay-choices-client.ts` |
 
 #### Scenario: The Knowledge Graph app shows the overlays the session chose
 

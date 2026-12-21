@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useReducer, type ReactNode } from 'react';
-import { PanesView } from '@panes-app/panes-view';
+import { PanesView } from '@panes-web/panes-view';
 import { RefusedEntriesKeptBy } from '@cdd/harness/graph/node-view';
 import { reasonOf } from '@cdd/cdd-page-failures';
 import { isBrowserNotice } from './browser-notices';

@@ -1,6 +1,6 @@
 import type { Monaco } from '@monaco-editor/react'
 
-import type { SessionClientGenerated } from '@cdd/space/session/session'
+import type { SessionClientGenerated } from '../../../../../space/session/web/generated/session'
 import { FoldKeys, type FoldKey } from '../source/source-folding'
 
 import type { FilesNotices } from './files-notices'

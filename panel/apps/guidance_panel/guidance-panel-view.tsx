@@ -1,7 +1,7 @@
-import { GuidanceSelectionView } from '@session-practices/guidance-selection-view';
-import { PaneTogglesView } from '@panes-app/pane-toggles-view';
-import { FixSendingView } from '@session-app/fix-sending-view';
-import { SessionsView } from '@session-app/sessions-view';
+import { GuidanceSelectionView } from '@session-practices-web/guidance-selection-view';
+import { PaneTogglesView } from '@panes-web/pane-toggles-view';
+import { FixSendingView } from '@session-web/fix-sending-view';
+import { SessionsView } from '@session-web/sessions-view';
 
 import { FailureIconView } from './failure-icon-view';
 import type { GuidancePanel } from './guidance-panel';
@@ -32,7 +32,7 @@ export function GuidancePanelView({ panel, rightPanel, comments, look, failures,
       </div>
       <div className="guidance-panel-bar">
         <PaneTogglesView panes={panel.panes.shown ?? []} onTurn={(kind, isOn) => void panel.panes.turnOn(kind, isOn)} />
-        {panel.patterns.shown?.choices ? <PatternTogglesView patterns={panel.patterns.shown.choices} onToggle={(pattern) => void panel.patterns.toggle(pattern)} onAddFolder={() => void panel.patterns.addFolder()} /> : null}
+        {panel.patterns.shown?.overlays ? <PatternTogglesView patterns={panel.patterns.shown.overlays} onToggle={(pattern) => void panel.patterns.toggle(pattern)} onAddFolder={() => void panel.patterns.addFolder()} /> : null}
       </div>
       <div className="guidance-panel-sending">
         <LookToggleView look={look} />

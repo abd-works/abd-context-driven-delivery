@@ -96,7 +96,7 @@ class _Shop:
         self.graph = self.call.session.graph if served else Graph()
         self.graph.load_files(str(self.root), list(("ux", "stories")), ["."])
         if (context_file or markdown) and not served:
-            self.graph.practices.named("ux").work_in(Sessions(self.root).named("main").practice("ux"))
+            self.graph.practices.named("ux").work_in(Sessions(self.root).named("main").practices["ux"])
         if context_file or markdown:
             self.graph.active_formats = ["markdown"]
         self.ux = self.graph.practices.named("ux").reading.in_graph

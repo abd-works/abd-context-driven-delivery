@@ -77,6 +77,16 @@ class NamesInText:
         self._kept[file] = (_stamp_of(file), self._find(file, text), self._find_used(file, text))
         self._using = None
 
+    def search_held(self, file: Path, text: str) -> None:
+        """Search text, the text a graph holds of file, which may not be the disk's: kept with no time it was written, so
+        the next look at the file itself (``of``, ``search_again``) searches the disk's text again."""
+        self._kept[file] = (None, self._find(file, text), self._find_used(file, text))
+        self._using = None
+
+    def is_kept(self, file: Path) -> bool:
+        """Whether the names of file were searched, on disk or as a graph holds it."""
+        return file in self._kept
+
     def uses(self, file: Path, names: "frozenset[str]") -> bool:
         """Whether the text of file uses one of names now, searched again only when the file changed since it was last
         searched; false for a file that is gone."""

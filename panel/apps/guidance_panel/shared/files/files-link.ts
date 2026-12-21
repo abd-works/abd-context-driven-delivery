@@ -1,5 +1,5 @@
 import { projectOfPage } from '@cdd/cdd-shared'
-import type { SessionData } from '@cdd/space/session/session'
+import type { SessionData } from '../../../../../space/session/web/generated/session'
 
 import { ANCHOR_QUERY, FILE_QUERY, LINE_QUERY } from './files-paths'
 

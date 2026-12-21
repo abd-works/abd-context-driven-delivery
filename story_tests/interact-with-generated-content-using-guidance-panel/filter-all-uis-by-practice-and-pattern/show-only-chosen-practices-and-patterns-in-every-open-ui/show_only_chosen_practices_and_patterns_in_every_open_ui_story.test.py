@@ -100,8 +100,8 @@ with story("Show Only Chosen Practices And Patterns In Every Open UI"):
             expect(self.page.files_listed()).to(contain(STORY_MAP))
         with when("the Person turns every practice off in the guidance panel"):
             for practice in self.page.guidance()["practices"]:
-                if practice["is_selected"]:
-                    self.page.press("practice", practice["key"])
+                if practice["enabled"]:
+                    self.page.press("practice", practice["name"])
             self.listed = self.page.files_listed()
         with then("the File Explorer lists no file of a practice, *story-map.md* gone"):
             expect(self.listed).not_to(contain(STORY_MAP))

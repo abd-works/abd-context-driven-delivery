@@ -1,6 +1,6 @@
 """Send Comments To Chat As Draft, and Send fixes directly, in a real browser on the Files app served for real
 (files_app_browser.FilesStack, files_app_comments): a comment on text selected in the rendered view is sent to the chat
-chosen for messages, the chat that opened the page (fix-sending.open_from, then file-comments.send), which a chat checking
+chosen for messages, the chat that opened the page (fix-sending.open_from, then comment.send), which a chat checking
 in with the cdd server takes from its mailbox: as a fill, for the person to edit in its prompt, until Send directly is
 turned on on the guidance panel's last line (fix-sending.send_directly), then as a command.
 

@@ -8,7 +8,7 @@ import './content-viewer.css'
 import { SCROLLING_PANE } from './file-source-view'
 import { FilePanesView } from './open-files-view'
 import { WindowSyncBar } from '@cdd/harness/windows/window-sync-bar'
-import { PaneSync, usePaneParent } from '@panes-app/pane-actions'
+import { PaneSync, usePaneParent } from '@panes-web/pane-actions'
 import { ChordPresses } from './chord-presses'
 import { toggleEveryCallout } from './rendered-callouts'
 

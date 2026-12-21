@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import type { NodeData } from '@cdd/harness/graph/graph';
+import type { NodeData } from '../../../harness/graph/web/generated/graph';
 import { EditsSentThrough } from '@cdd/harness/graph/node-edits-views';
 import { NodeAddView } from '@cdd/harness/graph/node-add-view';
 import { NameInput } from '@cdd/harness/graph/node-graph-view';

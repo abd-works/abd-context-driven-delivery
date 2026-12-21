@@ -133,7 +133,7 @@ with description("a generate action on practice guidance") as self:
         with context("whose session overlays a pattern"):
             with before.each:
                 session = Sessions(self.project).current()
-                session.choose_overlays(["lern_domain_driven"])
+                session.pattern_overlays["lern_domain_driven"].apply()
                 self.prose = _expanded_generate(_made_for(self.project), {"guidance": ["stories-story-map"]}).instructions
 
             with it("should record the pattern in the patterns file of the folder it writes"):
@@ -151,8 +151,8 @@ with description("a generate action on practice guidance") as self:
                 (self.canvas_project / ".git").mkdir()
                 sessions = Sessions(self.canvas_project)
                 sessions.opened.open(sessions.create("alpha", self.canvas_project), "")
-                ux = sessions.current().practice("ux")
-                mockup = ux.of_fidelity(ux.fidelities.called("mockup"))
+                ux = sessions.current().practices["ux"]
+                mockup = ux.of_fidelity(ux.guidance.fidelities.called("mockup"))
                 mockup.choose_formats(["claude_artifact"], True)
                 mockup.choose_formats(["html"], False)
                 self.prose = _expanded_generate(_made_for(self.canvas_project), {"guidance": ["ux-mockup"]}).instructions
@@ -266,7 +266,7 @@ with description("a generate action on practice guidance") as self:
             with before.each:
                 ContextConfig(self.project).update(practice_folders={"stories": "harness/**/.context"})
                 session = Sessions(self.project).current()
-                session.choose_overlays(["lern_domain_driven"])
+                session.pattern_overlays["lern_domain_driven"].apply()
 
             with it("should still answer, leaving the patterns of that folder to the agent"):
                 prose = _expanded_generate(_made_for(self.project), {"guidance": ["stories-story-map"]}).instructions

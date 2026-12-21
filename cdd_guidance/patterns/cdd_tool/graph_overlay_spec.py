@@ -113,11 +113,11 @@ _STOCK = {
 # The hand-written TypeScript beside a CDD tool: an app of panel/apps/ whose root makes the generated client, whose page
 # draws the generated view and whose server runs the generated routes, and a class that sub-types the generated client.
 _HAND_WRITTEN = {
-    "panel/apps/shop_app/shop-root.ts": "import { ShelfClientGenerated } from '@cdd/store/shop/shelf'\n\nexport class ShopRoot {\n  shelf(api: string): ShelfClientGenerated {\n    return ShelfClientGenerated.named(api, 'front')\n  }\n}\n",
-    "panel/apps/shop_app/shop-page.tsx": "import { ShelfViewGenerated } from '@cdd/store/shop/shelf-views'\n\nexport function ShopPage(props: { client: string }) {\n  return <ShelfViewGenerated client={props.client} />\n}\n",
-    "panel/apps/shop_app/server/shop-routes.ts": "import { shelfRoutes } from '@cdd/store/shop/shelf'\n\nexport const shopRoutes = [...shelfRoutes]\n",
+    "panel/apps/shop_app/shop-root.ts": "import { ShelfClientGenerated } from '../../../store/shop/web/generated/shelf'\n\nexport class ShopRoot {\n  shelf(api: string): ShelfClientGenerated {\n    return ShelfClientGenerated.named(api, 'front')\n  }\n}\n",
+    "panel/apps/shop_app/shop-page.tsx": "import { ShelfViewGenerated } from '../../../store/shop/web/generated/shelf-views'\n\nexport function ShopPage(props: { client: string }) {\n  return <ShelfViewGenerated client={props.client} />\n}\n",
+    "panel/apps/shop_app/server/shop-routes.ts": "import { shelfRoutes } from '../../../../store/shop/web/generated/shelf'\n\nexport const shopRoutes = [...shelfRoutes]\n",
     "panel/apps/shop_app/server.ts": "export async function answer(route: { run: (request: string) => Promise<string> }, request: string): Promise<string> {\n  return route.run(request)\n}\n",
-    "store/shop/shelf-client.ts": "import { ShelfClientGenerated } from '@cdd/store/shop/shelf'\n\nexport class ShelfClient extends ShelfClientGenerated {\n  count(): number {\n    return 1\n  }\n}\n",
+    "store/shop/web/shelf-client.ts": "import { ShelfClientGenerated } from './generated/shelf'\n\nexport class ShelfClient extends ShelfClientGenerated {\n  count(): number {\n    return 1\n  }\n}\n",
 }
 
 
@@ -305,7 +305,7 @@ with description("the CDD tool overlay reading a package of annotated classes") 
             expect(_named(self.fixture, "CddGeneratedModel", "Shelf").get_fact("dataType")).to(equal("ShelfData"))
 
         with it("should give the generated model the file the installer writes it in"):
-            expect(_named(self.fixture, "CddGeneratedModel", "Shelf").get_fact("path")).to(equal("{install}/language-adapters/typescript/store/shop/shelf.ts"))
+            expect(_named(self.fixture, "CddGeneratedModel", "Shelf").get_fact("path")).to(equal("store/shop/web/generated/shelf.ts"))
 
         with it("should say the generated model is generated"):
             expect(_named(self.fixture, "CddGeneratedModel", "Shelf").get_fact("isGenerated")).to(equal(True))
@@ -345,12 +345,27 @@ with description("the CDD tool overlay reading a package of annotated classes") 
         with it("should link each MCP tool to the generated adapter and edits that call it"):
             expect(_far_ends(self.fixture, "calledBy", _named(self.fixture, "CddMcpTool", "shelf.show"))).to(equal(["ShelfAdapter", "ShelfEdits"]))
 
+        with it("should link the generated adapter through the connection the installer writes every adapter on"):
+            expect(_far_ends(self.fixture, "through", _named(self.fixture, "CddGeneratedAdapter", "ShelfAdapter"))).to(equal(["CddConnection"]))
+
+        with it("should link the generated view to each part of the shared views every generated view draws with"):
+            expect(_far_ends(self.fixture, "composes", _named(self.fixture, "CddGeneratedView", "ShelfViewGenerated"))).to(equal(["EditableField", "OperationForm", "ReadOnlyField"]))
+
+        with it("should type each base component once, at the template that declares it, named as a file imports it"):
+            connection = _named(self.fixture, "CddBaseComponent", "CddConnection")
+            expect((connection.get_fact("path"), connection.get_fact("installedAs"))).to(equal(("harness/installation/templates/typescript/cdd-connection.ts", "@cdd/cdd-connection")))
+
+        with it("should find no fault of the schema in a generated node, which no Clean Engineering node stands behind"):
+            generated = ("CddGeneratedModel", "CddGeneratedAdapter", "CddGeneratedClient", "CddGeneratedEdits", "CddGeneratedViewState", "CddGeneratedView", "CddBaseComponent")
+            gaps = [finding.message for finding in ConformsToSchema().check_practice(RuleCheckContext(self.fixture.practice)) if finding.node.type in generated]
+            expect(gaps).to(equal([]))
+
         with it("should place the view state and the view under the client they read and show"):
             client = _named(self.fixture, "CddGeneratedClient", "ShelfClientGenerated")
             expect((_far_ends(self.fixture, "readBy", client), _far_ends(self.fixture, "shownBy", client))).to(equal((["useShelf"], ["ShelfViewGenerated"])))
 
         with it("should give the view the views file the installer writes"):
-            expect(_named(self.fixture, "CddGeneratedView", "ShelfViewGenerated").get_fact("path")).to(equal("{install}/language-adapters/typescript/store/shop/shelf-views.tsx"))
+            expect(_named(self.fixture, "CddGeneratedView", "ShelfViewGenerated").get_fact("path")).to(equal("store/shop/web/generated/shelf-views.tsx"))
 
         with it("should link the view to the client it shows and the view state it uses"):
             view = _named(self.fixture, "CddGeneratedView", "ShelfViewGenerated")
@@ -437,6 +452,9 @@ with description("the CDD tool overlay reading a package of annotated classes") 
 
         with it("should link the views generator to the view state and the view it writes"):
             expect(_far_ends(self.installed, "generates", _named(self.installed, "CddInstaller", "TypeScriptViews"))).to(equal(["useShelf", "ShelfViewGenerated"]))
+
+        with it("should link the installer that writes the templates into each install to each base component a generated file is written on"):
+            expect(_far_ends(self.installed, "installs", _named(self.installed, "CddInstaller", "LanguageAdapters"))).to(equal(["CddConnection", "EditableField", "OperationForm", "ReadOnlyField"]))
 
         with it("should generate no edits for a class no identity names"):
             expect(_typed(self.installed, "CddGeneratedEdits")).to(equal([]))
@@ -621,3 +639,89 @@ with description("the CDD tool overlay reading a package of annotated classes") 
 
         with it("should type nothing"):
             expect(_named(self.plain, "CddDomainModule", "shop")).to(be_none)
+
+
+# A shared base whose operation answers a domain class that extends it, as StoryNode's rename answers a StoryMap: the
+# aisle that extends it is declared, and so typed, before the shelf it answers.
+_SHARED_ANSWERING = '''from __future__ import annotations
+
+from harness.agent_tools.agent_tools import agent_tool, agent_toolset
+from harness.annotations.annotation import hosted_only
+from harness.mcp.mcp_annotations import mcp
+
+
+@hosted_only
+class ShelfTools:
+    @mcp
+    @agent_tool
+    def tidy(self) -> Shelf:
+        return Shelf()
+
+    @mcp
+    @agent_tool
+    def move(self) -> Shelf | Aisle:
+        return Shelf()
+
+
+@agent_toolset
+class Aisle(ShelfTools):
+    pass
+
+
+@agent_toolset
+class Shelf(ShelfTools):
+    pass
+'''
+
+
+with description("the CDD tool overlay reading what a shared base's operations answer") as self:
+    with context("whose operation answers a domain class typed after it"):
+        with before.all:
+            self.answering = RuleFixture(CleanEngineering, {"store/__init__.py": "", "store/shop/__init__.py": "", "store/shop/shelf.py": _SHARED_ANSWERING})
+            graph = self.answering.practice.reading.graph
+            graph.applied_patterns.apply(["cdd_tool"])
+            graph.applied_patterns.graph_overlays[0].read(graph)
+
+        with after.all:
+            self.answering = None
+
+        with it("should link the operation to the domain class it answers alone, whichever class extending its base is typed first"):
+            returned = self.answering.practice.reading.graph.edges.from_parent("returns", _named(self.answering, "CddAgenticOperation", "tidy"))
+            expect([(edge.child.type, edge.child.name) for edge in returned]).to(equal([("CddDomainClass", "Shelf")]))
+
+        with it("should link an operation answering a union to each domain class the union names"):
+            returned = self.answering.practice.reading.graph.edges.from_parent("returns", _named(self.answering, "CddAgenticOperation", "move"))
+            expect(sorted(edge.child.name for edge in returned)).to(equal(["Aisle", "Shelf"]))
+
+        with it("should find no fault of the schema in an operation answering a union"):
+            gaps = [finding.message for finding in ConformsToSchema().check_practice(RuleCheckContext(self.answering.practice)) if "by returns" in finding.message]
+            expect(gaps).to(equal([]))
+
+
+# Two apps of panel/apps/: a shop whose entry renders its page, which places the shelf app's pane, a page of an app with
+# no entry of its own, as the guidance page places the Knowledge Graph's; neither imports a generated view.
+_PAGES = {
+    "panel/apps/shop_app/main.tsx": "import { createRoot } from 'react-dom/client'\nimport { ShopPage } from './shop-page'\n\ncreateRoot(document.getElementById('root')!).render(<ShopPage />)\n",
+    "panel/apps/shop_app/shop-page.tsx": "import { ShelfPane } from '../shelf_app/shelf-pane'\nimport { useState } from 'react'\n\nexport function ShopPage() {\n  const [count, setCount] = useState(0)\n  return <ShelfPane />\n}\n\nexport function ShopFooter() {\n  return <div />\n}\n",
+    "panel/apps/shelf_app/shelf-pane.tsx": "export function ShelfPane() {\n  return <div />\n}\n",
+}
+
+
+with description("the CDD tool overlay reading the pages of the apps of panel/apps/") as self:
+    with before.all:
+        self.pages = RuleFixture(CleanEngineering, _PAGES)
+        graph = self.pages.practice.reading.graph
+        graph.applied_patterns.apply(["cdd_tool"])
+        graph.applied_patterns.graph_overlays[0].read(graph)
+
+    with after.all:
+        self.pages = None
+
+    with it("should type as an app's page the function component its entry renders, and the pane its page places from an app with no entry"):
+        expect(sorted((page.name, _far_ends(self.pages, "belongsTo", page)[0]) for page in _typed(self.pages, "CddAppPage"))).to(equal([
+            ("ShelfPane", "panel.apps.shelf_app"), ("ShopPage", "panel.apps.shop_app"),
+        ]))
+
+    with it("should find no fault of the schema in a page that draws no generated view"):
+        gaps = [finding.message for finding in ConformsToSchema().check_practice(RuleCheckContext(self.pages.practice)) if "CddAppPage" in finding.message]
+        expect(gaps).to(equal([]))

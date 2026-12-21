@@ -36,7 +36,7 @@ _SESSION = "budgets"
 _SESSION_FILE = f".sessions/{_SESSION}/session.json"
 _TOOLSETS = (
     "space.session.sessions:Sessions",
-    "space.session.practices.practice_session_output:FidelitySessionOutput",
+    "harness.guidance.practice:Fidelity",
     "harness.graph.graph:Graph",
     "cdd_guidance.practices.stories.model.story_map:Step",
     "cdd_guidance.practices.stories.model.story_map:Story",
@@ -149,7 +149,7 @@ class GeneratedStories:
         self._host = McpHost(self._server)
         self._server.invoke("sessions.switch", {"name": _SESSION, "create": True})
         for fidelity, format in _CHOSEN.items():
-            self._server.invoke("fidelity-session-output.choose_format", {"session": _SESSION_FILE, "practice": "stories", "fidelity": fidelity, "format": format, "is_chosen": True})
+            self._server.invoke("fidelity.choose_format", {"session": _SESSION_FILE, "practice": "stories", "fidelity": fidelity, "format": format, "is_chosen": True})
         ToolCall({}, self.root).session.session_graph.current()
 
     def call(self, tool: str, **arguments: object) -> TimedCall:
@@ -270,7 +270,7 @@ class GeneratedStories:
         from space.session.sessions import Sessions
 
         written = Stories(fidelity="scenarios")
-        written.work_in(Sessions(self.root).named("main").practice("stories"))
+        written.work_in(Sessions(self.root).named("main").practices["stories"])
         folders = [_folder(sub_epic) for sub_epic in (*_TESTED, _ONLY_IN_CODE)]
         for path, text in written.fidelities.current.render_files("python", folders, "markdown").content.items():
             (self.root / path).parent.mkdir(parents=True, exist_ok=True)

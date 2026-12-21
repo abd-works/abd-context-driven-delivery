@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 
 import { linkCalloutAt, type SourceCallout } from '@guidance-panel/shared/source/source-callouts'
 
-import type { SessionFileData } from '@cdd/space/session/session'
+import type { SessionFileData } from '../../../space/session/web/generated/session'
 
 import { markdownPage, shownPlace } from './markdown-page'
 import { headingLineOf } from '@guidance-panel/shared/files/source-of-file'

@@ -252,7 +252,7 @@ class Ux(PracticeGuidance):
         that session and knows its roots, its graph and its pattern overlays; this one for a call in no session. The cdd
         server serves a UX practice of its own that no session works in."""
         session = self.session_for(call)
-        return self if session is None else session.practice(self.key).guidance
+        return self if session is None else session.practices[self.key].guidance
 
     @long_call
     @mcp
@@ -280,7 +280,7 @@ class Ux(PracticeGuidance):
                                     stories_root=Path(self.session.practices["stories"].folder),
                                     graph=self.session.graph, fixtures=fixtures, new_version=new_version)
         rendered = canvas.render()
-        StampedFiles(self.session.practice(self.key).fidelities["mockup"]).stamp(rendered.pages)
+        StampedFiles(self.session.practices[self.key].guidance.fidelities["mockup"]).stamp(rendered.pages)
         return rendered.summary()
 
     @property
@@ -293,12 +293,12 @@ class Ux(PracticeGuidance):
         """The fixtures builder of the first pattern the session overlays that builds canvas fixtures, else one that
         stops the render and says so."""
         from cdd_guidance.practices.ux.model.claude_design.project_story_canvas import NoCanvasFixtures
-        overlays = list(self.session.overlays)
-        for pattern in self.session.pattern_overlays(overlays).patterns:
+        overlays = self.session.pattern_overlays
+        for pattern in overlays.patterns:
             builds = getattr(pattern, "canvas_fixtures", None)
             if builds is not None:
                 return builds(workspace)
-        return NoCanvasFixtures(overlays)
+        return NoCanvasFixtures(overlays.applied_names)
 
     def _javascript_practice(self, key: str) -> PracticeGuidance:
         """The practice key, which writes the JavaScript a mockup imports: the session's own, with the fidelity and

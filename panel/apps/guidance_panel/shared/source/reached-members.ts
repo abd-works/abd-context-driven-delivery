@@ -1,4 +1,4 @@
-import type { NodeSourceData, ReachedOnData } from '@cdd/harness/graph/graph';
+import type { NodeSourceData, ReachedOnData } from '../../../../../harness/graph/web/generated/graph';
 
 import type { CalloutsWithin, SourceCallout } from './source-callouts';
 

@@ -6,7 +6,7 @@ import { NodePlaces } from '@cdd/harness/graph/drawn-edits';
 import { KnowledgeGraphPane } from './KnowledgeGraphPane';
 import { ContentViewerPane } from '../content_viewer/content-viewer-pane';
 import { NodeEditorPane } from '../node_editor/node-editor-pane';
-import { PaneView } from '@panes-app/pane-view';
+import { PaneView } from '@panes-web/pane-view';
 import { pageApi } from '@guidance-panel/page-api';
 import { NO_CHAT_CHOSEN } from '@guidance-panel/shared/files/fix-sending';
 import { FilesPage } from '@guidance-panel/shared/files/files-page';
@@ -14,8 +14,8 @@ import { linkTo } from '@guidance-panel/shared/files/panel-of-files';
 import { ExplorerTrees } from '@cdd/harness/graph/explorer-trees';
 import { PagelessGraphView } from './graph/graph-view-fixtures';
 import { failures } from '@guidance-panel/shared/page-failures';
-import type { BatchAnsweredData, ExplorerEntryData, HeadingFoldData, NodeSourceData, ReachedOnData } from '@cdd/harness/graph/graph';
-import type { FileEntryData, GuidanceSelectionData } from '@cdd/space/session/session';
+import type { BatchAnsweredData, ExplorerEntryData, HeadingFoldData, NodeSourceData, ReachedOnData } from '../../../harness/graph/web/generated/graph';
+import type { FileEntryData, GuidanceSelectionData } from '../../../space/session/web/generated/session';
 import { useFilesState } from '@guidance-panel/shared/files/use-files-state';
 import { SourceView } from '@guidance-panel/shared/source/SourceView';
 import type { Monaco } from '@monaco-editor/react';
@@ -1212,8 +1212,8 @@ const WINDOW_OPERATIONS = ['join', 'leave', 'choose_sync', 'publish'];
 const hub = { sync: 'parent', joined: new Set<string>() };
 
 function answer(operation: string, body: Record<string, unknown>, url = ''): unknown {
-  // The session's comments, as file_comments.show answers them for a session with none.
-  if (operation === 'show' && url.includes('/file-comments/')) return { session_file: '', comments: [], subject_comments: [], not_sent_count: 0, processed_count: 0 };
+  // The chat's comments, as comments.show answers them for a chat with none.
+  if (operation === 'show' && url.includes('/comments/')) return { chat_id: '', every: [], count: 0, version: 0 };
   // A file the session reads beside a node (session.file): none here, so the Content Viewer draws the node's own lines.
   if (operation === 'file') return null;
   if (operation === 'new_window_id') return `${String(body.kind)}-000001`;
@@ -1687,8 +1687,9 @@ function selectionWithRules(version: number, isOn: boolean): GuidanceSelectionDa
     is_stage_chosen: true,
     stages: [],
     covered_stages: [],
-    practices: [{ key: 'clean_engineering', short_name: 'CE', colour: '#888', is_selected: true, violation_count: 0 }],
-    formats: [],
+    practices: [{ name: 'clean_engineering', session_file: '', short_name: 'CE', colour: '#888', fidelity_slugs: [], enabled: true, design_view: '' }],
+    violation_counts: { clean_engineering: 0 },
+    formats: { session_file: '', every: [], names: [], enabled: [], master: '', leading: [] },
     fidelities: [],
     files_shown: 'session',
     rules: [{ key: 'clean_engineering/code', is_on: isOn, violation_count: 0, rules: [{ slug: 'limit-operation-parameters', body: '', is_on: isOn }] }],

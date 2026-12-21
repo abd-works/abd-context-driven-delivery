@@ -107,13 +107,18 @@ def seed_ticket_chat(world) -> None:
 
 
 def checkout_flow_comments(world):
-    return world.Ticket.load(CHECKOUT_FLOW.name).session.file_comments
+    """The comments of the ticket's chat, which the board's comments on checkout-flow are kept among."""
+    return world.Comments.load(TICKET_CHAT)
 
 
 def comment_on_checkout_flow(world, text: str) -> dict:
-    """The Person's comment on checkout-flow, kept in its session, on what the board names as its comment subject."""
+    """The Person's comment on checkout-flow, on what the board names as its comment subject, kept among the ticket
+    chat's comments: on no node, as a ticket's comment is. The chat checked in once from the project, with
+    checkout-flow open there, since a chat's comments read the session its folder has open."""
+    world.project.seed_active(CHECKOUT_FLOW)
+    world.Chat.load(TICKET_CHAT).check_in(is_busy=False, folder=str(world.project.root))
     subject = ticket_in(board_of(world), CHECKOUT_FLOW.name)["prompts"]["comment_subject"]
-    checkout_flow_comments(world).add_about(subject=subject["anchor"], about=subject["about"], text=text)
+    checkout_flow_comments(world).add(practice="", path="", text=text, subject=subject["anchor"], about=subject["about"])
     return subject
 
 
@@ -433,7 +438,7 @@ def _(s):
     @s.when("the Person comments Split out the refunds on checkout-flow and sends it")
     def _(world):
         world.subject = comment_on_checkout_flow(world, REFUNDS_COMMENT)
-        checkout_flow_comments(world).send(anchor=world.subject["anchor"], chat=TICKET_CHAT)
+        world.Comment.load(TICKET_CHAT, world.subject["anchor"]).send()
 
     @s.then("the chat's prompt is filled with one message, for the person to edit and send, holding the comment Split out the refunds")
     def _(world):
@@ -483,7 +488,7 @@ def _(s):
 
     @s.when("the Person sends that comment")
     def _(world):
-        checkout_flow_comments(world).send_open(chat=TICKET_CHAT)
+        checkout_flow_comments(world).send_all()
 
     @s.then("the chat's prompt is filled with one message holding the comment Split out the refunds and the ticket checkout-flow")
     def _(world):
@@ -502,7 +507,7 @@ def _(s):
         seed_checkout_flow_with_text(world)
         seed_ticket_chat(world)
         world.subject = comment_on_checkout_flow(world, REFUNDS_COMMENT)
-        checkout_flow_comments(world).send(anchor=world.subject["anchor"], chat=TICKET_CHAT)
+        world.Comment.load(TICKET_CHAT, world.subject["anchor"]).send()
 
     @s.and_("the chat's turn that worked on it has ended")
     def _(world):
@@ -514,7 +519,7 @@ def _(s):
 
     @s.when("the Person clears the processed comments")
     def _(world):
-        checkout_flow_comments(world).clear_processed()
+        checkout_flow_comments(world).clear()
 
     @s.then("checkout-flow's session keeps no comment on checkout-flow")
     def _(world):

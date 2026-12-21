@@ -7,7 +7,7 @@ from mamba import description, it
 from harness.graph.location import Location
 from harness.graph.violation import FoundBy, Violation
 from harness.installation.data_class import data_of
-from space.session.files.file_range import LineSpan, Range
+from harness.chat.file_range import LineSpan, Range
 from space.session.files.session_file import FileViolation
 
 _SLUG = "limit-operation-parameters"

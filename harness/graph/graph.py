@@ -9,7 +9,7 @@ import threading
 from bisect import insort_right
 from collections import Counter
 from contextlib import contextmanager
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from functools import partial
 from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING, Annotated, Any, Callable, Collection, Iterable, Iterator, Optional
@@ -2298,6 +2298,24 @@ class PracticeNodes:
         return since
 
 
+@dataclass
+class FileDropped:
+    """What dropping one file's nodes changed, kept until the file is read again (``PracticeLoading.waits_for_read``):
+    the type, name and owner fact of each node it declared; the files of the nodes kept that lost an edge to one of
+    them; and each such node that led the edge, by its id, with the kinds of edge it lost."""
+
+    declared: list[tuple[str, str, object]] = field(default_factory=list)
+    unlinked_files: set[str] = field(default_factory=set)
+    lost_leading: dict[int, tuple[Node, set[str]]] = field(default_factory=dict)
+
+    def taken_with(self, other: "FileDropped") -> None:
+        """Hold what other dropped beside what this holds, as a file dropped twice before it is read holds both."""
+        self.declared.extend(other.declared)
+        self.unlinked_files |= other.unlinked_files
+        for node, kinds in other.lost_leading.values():
+            self.lost_leading.setdefault(id(node), (node, set()))[1].update(kinds)
+
+
 @dataclass(frozen=True)
 class CarriedEdge:
     """An edge of holder's that a refresh kept from a node it kept to a node it dropped, still leading to the dropped
@@ -2341,6 +2359,11 @@ class PracticeLoading:
         # The edges the last refresh dropped from a node it kept to a node of this practice it dropped, each to be made
         # again to the node read again under the same identity (``carry_edges``).
         self._carried: list[CarriedEdge] = []
+        # What the last drop of files changed, by each file it dropped: the type, name and owner of each node it
+        # declared, and each node of this practice kept that lost an edge to one of them. A file dropped and not read in
+        # the same build (``waits_for_read``) keeps it until it is read again (``_forgotten_unread``).
+        self._dropped_by_file: dict[str, FileDropped] = {}
+        self._forgotten_unread: dict[str, FileDropped] = {}
 
     def open(self, root: Path | None) -> None:
         """Read the practice from root, starting from its root node alone."""
@@ -2385,12 +2408,33 @@ class PracticeLoading:
         # file not read yet (``add_named``), declared nothing a call could join, so its file's first read declares the
         # name anew: counted as dropped, the class read in its place was a name declared as often as before, and a call
         # naming it outright in a file read earlier, `Board.reread(board)`, stayed joined to nothing (card ae4342470feb).
-        declared = [node for node in forgotten if not node.is_named_only]
-        self.forgotten_names = Counter((node.type, node.name) for node in declared)
-        self.forgotten_owners = [(node.type, node.name, node.get_fact("owner")) for node in declared]
-        self.unlinked_files = set()
+        dropped_by_file: dict[str, FileDropped] = {}
+        for node in forgotten:
+            if not node.is_named_only:
+                dropped_by_file.setdefault(node.source.file or "", FileDropped()).declared.append((node.type, node.name, node.get_fact("owner")))
+        # A file dropped earlier and not read since, read now, counts what it held then as dropped now: read with nothing
+        # forgotten, every class it declares was new, and each file importing graph_manifest.py was linked again whole,
+        # 11 s for a comment appended to it (card bdf717056bba).
+        waited = [self._forgotten_unread.pop(file) for file in [*self._forgotten_unread] if is_forgotten(file)]
+        declared = [held for each in [*dropped_by_file.values(), *waited] for held in each.declared]
+        self.forgotten_names = Counter((kind, name) for kind, name, _owner in declared)
+        self.forgotten_owners = declared
+        self.unlinked_files = {file for each in waited for file in each.unlinked_files}
         self.lost_leading = {}
+        for each in waited:
+            for node, kinds in each.lost_leading.values():
+                self.lost_leading.setdefault(id(node), set()).update(kinds)
+        self._dropped_by_file = dropped_by_file
         return self._part.drop(forgotten)
+
+    def waits_for_read(self) -> None:
+        """Keep what the last drop of files changed until each file is read again, as a graph opened from its saved file
+        drops a changed file that holds no part of the hierarchy and reads it when a node of it is opened
+        (``GraphBuild.forget``): that read then weighs what the file declares against what it declared before the drop,
+        and links again the code that lost an edge to it, not every file naming what it declares."""
+        for file, dropped in self._dropped_by_file.items():
+            self._forgotten_unread.setdefault(file, FileDropped()).taken_with(dropped)
+        self._dropped_by_file = {}
 
     def holds_any_of(self, files: Iterable[Path]) -> bool:
         """Whether the practice holds a node read from one of files, each absolute: a refresh of them would drop it."""
@@ -2398,11 +2442,15 @@ class PracticeLoading:
         return bool(read_from) and any(node.source.file in read_from for node in self._part.nodes())
 
     def lost_edge(self, node: Node, edge: Edge) -> None:
-        """Keep that node, kept by the refresh, lost edge, to or from a node the refresh dropped."""
+        """Keep that node, kept by the refresh, lost edge, to or from a node the refresh dropped, under the file of that
+        node, for a drop that waits for its read (``waits_for_read``)."""
+        dropped = self._dropped_by_file.setdefault((edge.child if edge.parent is node else edge.parent).source.file or "", FileDropped())
         if node.source.file:
             self.unlinked_files.add(node.source.file)
+            dropped.unlinked_files.add(node.source.file)
         if edge.parent is node:
             self.lost_leading.setdefault(id(node), set()).add(edge.kind)
+            dropped.lost_leading.setdefault(id(node), (node, set()))[1].add(edge.kind)
 
     def carry(self, holder: PracticeGuidance, edge: Edge, from_parent: bool = False) -> None:
         """Keep edge, one of holder's, which the refresh kept from a node it kept to a node of this practice it dropped,

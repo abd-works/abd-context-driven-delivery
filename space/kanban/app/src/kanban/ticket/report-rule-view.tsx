@@ -1,4 +1,4 @@
-import type { ReportedViolationData, ReportRuleData, SourceLineData, ViolationData } from '@cdd/space/kanban/ticket'
+import type { ReportedViolationData, ReportRuleData, SourceLineData, ViolationData } from '../../../../web/generated/ticket'
 
 import { countOf } from '../shared/board-brand'
 import { useBoard } from '../shared/board-context'
@@ -48,7 +48,7 @@ function ViolationView({ panel, rule, listed, isOff }: { panel: ReportPanel; rul
   const { violation } = listed
   const hasSource = violation.source.length > 0
   return (
-    <SubjectCommentView ticket={panel.ticket} subject={listed.comment_subject} isShown>
+    <SubjectCommentView ticket={panel.ticket} subject={listed.comment_subject} node={{ practice: listed.practice, path: listed.node_path }} isShown>
       <article className={isCandidate(violation) ? 'violation is-candidate' : 'violation'}>
         <div className="violation-head">
           <div className="violation-words">

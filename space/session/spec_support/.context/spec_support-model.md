@@ -70,6 +70,6 @@ The hooks of a repository's spec files that Mamba never runs: each hook of a des
 
 A *SessionGraph* holding a graph a spec made, which it answers as the graph it has made (``made``), so a spec counts the violations of a graph it built through the session's own count (``violations_held``) without setting the session graph's private fields (from the review of card 8712105d8c54).
 
-+ SessionGraphHolding(session: Session, practices: SessionPractices, graph: Graph)
++ SessionGraphHolding(session: Session, practices: Practices, graph: Graph)
 ------
 + made: Graph | None {property}

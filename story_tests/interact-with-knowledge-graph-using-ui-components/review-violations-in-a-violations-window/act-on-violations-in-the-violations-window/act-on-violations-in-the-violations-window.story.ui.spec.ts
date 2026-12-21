@@ -128,8 +128,8 @@ test.describe('Fix Report Violations', () => {
   })
 })
 
-// A right-click on the violation offers Add comment, as the Files app does on lines; the box is the Files app's; the comment is kept in checkout-flow's session and sent by
-// Python (file-comments.add_about, file-comments.send) to the chat working on the ticket.
+// A right-click on the violation offers Add comment, as the Files app does on lines; the box is the Files app's; the comment is kept with the comments of the chat working on
+// the ticket, on the node the violation was found on, and sent by Python (comments.add, comment.send) to that chat.
 test.describe('Comment On Report Violation', () => {
   const chat = connectChat('validate-chat', 'Validate chat')
 

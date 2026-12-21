@@ -12,30 +12,34 @@ answered the last press with, as the walk did.
 Scenarios: the story's section of filter_all_uis_by_format_story.test.md, one folder up."""
 
 import sys
+import urllib.parse
 from pathlib import Path
 
 sys.path.insert(0, str(next(folder for folder in Path(__file__).resolve().parents if folder.name == "story_tests")))
 
 from expects import equal, expect
 from mamba import after, before, context, description, it
-from filter_page_browser import FilterPageStack, choose_format, choose_stages, format_said, lead_with_files, settled
+from filter_page_browser import CHECKOUT_FLOW, FilterPageStack, choose_format, choose_stages, format_said, lead_with_files, settled
 
 PICKED = ["diagram", "markdown", "code"]
 ACTIONS = ["render", "sketch", "iterate", "document"]
 
 
-def answered(stack: FilterPageStack):
-    """A page on checkout-flow that keeps every selection the session's toggle-guidance answers, newest last."""
-    page = stack.open()
-    page.answers = []
-    page.on("response", lambda answer: page.answers.append(answer) if answer.url.endswith("/toggle-guidance") else None)
-    return page
+# The session's guidance selection, as the page reads it.
+SELECTION = """async (url) => (await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })).json()"""
+
+
+def selection_now(stack: FilterPageStack, page) -> dict:
+    """checkout-flow's guidance selection as it stands after the presses, with the command the chat bar runs for each
+    action: a press answers only the formats it changed (Formats.enable), so the selection is read again."""
+    session_file = (stack.project / ".sessions" / CHECKOUT_FLOW / "session.json").as_posix()
+    return page.evaluate(SELECTION, f"/api/session/{urllib.parse.quote(session_file, safe='')}/guidance-selection")
 
 
 def picked_three(stack: FilterPageStack):
     """Given the diagram, markdown and code formats picked, as the walk picked them: Discovery and Implementation
     chosen, the File Explorer the parent, and each chip pressed until it is chosen."""
-    page = answered(stack)
+    page = stack.open()
     lead_with_files(page)
     choose_stages(page, "Discovery", "Implementation")
     for label in PICKED:
@@ -50,7 +54,8 @@ def chosen(page) -> list[str]:
 def written(selection: dict, action: str) -> list[str]:
     """The format groups the command the chat bar runs for action names, by the chips' labels."""
     named = selection["commands"][action].split(" format=")[1].split(",") if " format=" in selection["commands"][action] else []
-    return sorted(group["label"] for group in selection["formats"] if set(named) & set(group["formats"]))
+    formats = selection["formats"]
+    return sorted(name for name in formats["names"] if set(named) & {used for format in formats["every"] if format["name"] == name for used in format["used"]})
 
 
 with description("Story: Keep Chosen Formats Across Actions") as self:
@@ -62,7 +67,7 @@ with description("Story: Keep Chosen Formats Across Actions") as self:
             self.page = picked_three(self.stack)
             self.given = chosen(self.page)
             # When the Person switches the band's action from generate to each action: the command the chat bar runs
-            self.selection = self.page.answers[-1].json()
+            self.selection = selection_now(self.stack, self.page)
 
         with after.all:
             if getattr(self, "stack", None) is not None:
@@ -82,7 +87,7 @@ with description("Story: Keep Chosen Formats Across Actions") as self:
             # When the Person turns the code format off: a chip goes Off, On, Master in turn, so it may take two presses
             choose_format(self.page, "code", False)
             self.shown = settled(lambda: format_said(self.page, "code"), lambda said: said == "Off")
-            self.selection = self.page.answers[-1].json()
+            self.selection = selection_now(self.stack, self.page)
 
         with after.all:
             if getattr(self, "stack", None) is not None:

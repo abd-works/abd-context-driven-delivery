@@ -15,7 +15,7 @@ const SESSION_FILE = `${FOLDER}/.sessions/checkout-flow/session.json`
 // Seed: the checkout-flow session, active on the board, as board.overview sends it.
 const CHECKOUT_FLOW = {
   title: 'checkout-flow', last_activity: '', name: 'checkout-flow', is_main: false, text: '', tags: [], children: [], is_pulled_out: false, is_stacked: false,
-  session: { name: 'checkout-flow', session_file: SESSION_FILE, title: 'checkout-flow', repo_name: 'shop', branch: 'checkout-flow', is_repository: true, root: FOLDER, scope: '', parent: '', workpath: '', practices: {}, handoff: '' },
+  session: { name: 'checkout-flow', session_file: SESSION_FILE, title: 'checkout-flow', repo_name: 'shop', branch: 'checkout-flow', is_repository: true, root: FOLDER, scope: '', parent: '', workpath: '', practices: { every: [] }, handoff: '' },
   progress: [], column: { name: 'Discovery' }, is_closed: false, is_active: true, is_open: true, parent_choices: [], drop_targets: [], is_done: false,
   next: null, agent_context: '', worktree: '', new_chat_link: '', session_path: '', working_chat: null, stage_work: [], next_place: null, previous_place: null,
 }

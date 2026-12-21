@@ -1,8 +1,8 @@
 import { isBroken, isFailing } from '@cdd/harness/graph/node-rules';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { KindMark } from '@guidance-panel/shared/labels/kind-mark';
-import { ViolationCount, violationsSaid } from '@guidance-app/violation-count';
-import type { ExplorerEntryData, RuleOnNodeData, NodeMetricData } from '@cdd/harness/graph/graph';
+import { ViolationCount, violationsSaid } from '@guidance-web/violation-count';
+import type { ExplorerEntryData, RuleOnNodeData, NodeMetricData } from '../../../../harness/graph/web/generated/graph';
 import { ExplorerTrees, labelOf, rowsBelow } from '@cdd/harness/graph/explorer-trees';
 import type { OpenNodesShown } from '@cdd/harness/graph/open-nodes';
 import { NOT_CHECKED_YET, UNCHECKED, isAlso, ruleHits, selectionForRule, type GraphSelection } from '@guidance-panel/shared/graph/graph-selection';

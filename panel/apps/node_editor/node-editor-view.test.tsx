@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import type { NodeData } from '@cdd/harness/graph/graph';
+import type { NodeData } from '../../../harness/graph/web/generated/graph';
 import type { NodeEditing } from '@cdd/harness/graph/node-edits';
 import { NodeGraphViews } from '@cdd/harness/graph/node-graph-views';
 import { NodePlaces } from '@cdd/harness/graph/drawn-edits';

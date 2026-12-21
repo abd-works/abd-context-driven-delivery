@@ -40,7 +40,7 @@ SESSION = "write-whiteboard"
 SESSION_FILE = f".sessions/{SESSION}/session.json"
 TOOLSETS = (
     "space.session.sessions:Sessions",
-    "space.session.practices.practice_session_output:FidelitySessionOutput",
+    "harness.guidance.practice:Fidelity",
     "harness.graph.graph:Graph",
     "cdd_guidance.practices.clean_engineering.model.base_class_model:OoadClass",
     "cdd_guidance.practices.ux.model.nodes:Screen",
@@ -77,7 +77,7 @@ class BoardProject:
         self.server.invoke("sessions.switch", {"name": SESSION, "create": True})
         own = Format.from_extension(Path(file).suffix)
         for chosen in ((own.name, "claude_artifact") if own.is_offered else ("claude_artifact",)):
-            self.server.invoke("fidelity-session-output.choose_format", {"session": SESSION_FILE, "practice": practice, "fidelity": fidelity, "format": chosen, "is_chosen": True})
+            self.server.invoke("fidelity.choose_format", {"session": SESSION_FILE, "practice": practice, "fidelity": fidelity, "format": chosen, "is_chosen": True})
 
     def with_code(self, files: dict[str, str], practice: str, fidelity: str) -> BoardProject:
         """The project with the code files that declare its nodes, and python chosen for fidelity, the practice's
@@ -85,7 +85,7 @@ class BoardProject:
         for path, written in files.items():
             (self.root / path).parent.mkdir(parents=True, exist_ok=True)
             (self.root / path).write_text(written, encoding="utf-8")
-        self.server.invoke("fidelity-session-output.choose_format", {"session": SESSION_FILE, "practice": practice, "fidelity": fidelity, "format": "python", "is_chosen": True})
+        self.server.invoke("fidelity.choose_format", {"session": SESSION_FILE, "practice": practice, "fidelity": fidelity, "format": "python", "is_chosen": True})
         return self
 
     def call_from_chat(self, tool: str, **arguments: str) -> dict:

@@ -37,3 +37,5 @@ ROUTES_POSTED = "routes_posted"
 MODELS_MISSING = "models_missing"
 # Each [line, class] of a base component whose class sub-types a generated class.
 GENERATED_SUB_TYPES = "generated_sub_types"
+# Where a TypeScript file outside the apps belongs, said to the person, when it sits outside its package's web package.
+MISPLACED = "misplaced"

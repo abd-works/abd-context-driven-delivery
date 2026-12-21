@@ -30,7 +30,7 @@ TWO_SUB_EPICS = {
     CLOSE_SHARED: 'shared_stories = SharedStories("Close Boards")\n\n\n@shared_stories.scenario("Close Any Board", "Close a board")\ndef _(s):\n'
     '    @s.when("the Person closes the board")\n    def _(world):\n        world.close()\n',
 }
-FORMATS_CHOSEN = ("space.session.practices.practice_session_output:FidelitySessionOutput",)
+FORMATS_CHOSEN = ("harness.guidance.practice:Fidelity",)
 
 # The shop of the Clean Engineering class facts, with the module desk beside shop, and a spec of Ledger that imports it
 # through its module and patches one of its operations by its whole dotted name, which no import rewrite reaches.
@@ -84,7 +84,7 @@ with story("Incorporate Node Edit Into Every Format"):
         with given("the story Open Any Board has a Python story test and no TypeScript one, with both formats chosen"):
             self.project = boards.BoardsProject(TWO_SUB_EPICS, shown_first=boards.MAP_FILE, toolsets=FORMATS_CHOSEN)
             for fidelity in ("scenarios", "acceptance_tests"):
-                self.project.call_from_chat("fidelity-session-output.choose_format", session="boards", practice="stories", fidelity=fidelity, format="typescript", is_chosen=True)
+                self.project.call_from_chat("fidelity.choose_format", session="boards", practice="stories", fidelity=fidelity, format="typescript", is_chosen=True)
         with when("the Person moves its scenario Open a board under Close Any Board"):
             self.project.call_from_chat("graph.batch", edits=[{"tool": "scenario.move_under", "arguments": {
                 "file": boards.SCENARIOS_FILE, "read_path": boards.SCENARIO, "parent": {"file": boards.MAP_FILE, "read_path": CLOSE_ANY_BOARD}}}])

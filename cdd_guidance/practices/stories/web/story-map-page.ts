@@ -7,8 +7,8 @@ import type { GraphChangesJoined } from '@cdd/harness/graph/graph-changes-follow
 import { RefusedEntries } from '@cdd/harness/graph/node-view'
 import { useRootPage, type RootEditsRepeated, type RootPageCalls } from '@cdd/harness/graph/root-edits'
 import type { RootRead, RootReadFailures } from '@cdd/harness/graph/root-reading'
-import { FixSendingClientGenerated } from '@cdd/space/session/fix-sending'
-import type { ChangedNodeData } from '@cdd/space/session/session'
+import { FixSendingClientGenerated } from '../../../../space/session/web/generated/fix-sending'
+import type { ChangedNodeData } from '../../../../space/session/web/generated/session'
 
 import { StoryMapApi, isServerAway } from './story-map-api'
 import { AddedButNotPlaced, StoryMapClient } from './story-map-client'

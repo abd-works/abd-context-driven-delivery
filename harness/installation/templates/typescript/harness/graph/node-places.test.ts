@@ -1,7 +1,7 @@
 import { setFlagsFromString } from 'node:v8';
 import { runInNewContext } from 'node:vm';
 import { describe, expect, it, vi } from 'vitest';
-import { blankExplorerEntryData, type BatchAnsweredData } from '@cdd/harness/graph/graph';
+import { blankExplorerEntryData, type BatchAnsweredData } from '../../../../../graph/web/generated/graph';
 import { DrawnEdits, NodeNotAdded, NodePlaces, PLACES_KEPT, PageSending, ReadAgainOnAnswer, pathMoved } from '@cdd/harness/graph/drawn-edits';
 import { RefusedEntries } from '@cdd/harness/graph/node-view';
 

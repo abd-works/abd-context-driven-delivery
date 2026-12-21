@@ -18,9 +18,9 @@ sandbox/node_modules/
 # Cursor install tree — regenerate with installer
 .cursor/
 
-# Each practice's generated TypeScript, written by every install into its web package beside the presentations kept
-# by hand; regenerate with the installer
-cdd_guidance/practices/*/web/generated/
+# Each package's generated TypeScript, a practice's or a domain package's, written by every install into the web
+# package beside its Python, next to the sub-types and presentations kept by hand; regenerate with the installer
+**/web/generated/
 
 # Generated deploy state (local)
 .kilo/

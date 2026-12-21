@@ -1,22 +1,23 @@
-"""Every practice's web package: the folder ``web`` in the practice's source folder, such as
-``cdd_guidance/practices/stories/web/``. It holds the TypeScript the install generates for the practice's nodes, in its
-folder ``generated``, which git ignores, beside what is kept by hand: the practice's one sub-type of the base node view
-and the presentation each app draws the practice's nodes with. The generated folders are written by every install and
-copied wherever the checkout's apps run, since git never carries them."""
+"""Every web package: the folder ``web`` beside a Python package that has generated TypeScript, a practice's such as
+``cdd_guidance/practices/stories/web/`` or a domain package's such as ``space/session/web/`` (domain-oriented
+packaging). It holds the TypeScript the install generates for the package's classes, in its folder ``generated``, which
+git ignores, beside what is kept by hand: the one sub-type of each generated class that needs logic, and the
+presentation each app draws the package's objects with, in ``web/<app>/``. The generated folders are written by every
+install and copied wherever the checkout's apps run, since git never carries them."""
 
 from __future__ import annotations
 
+import os
 import shutil
 from pathlib import Path
 
-from harness.installation.repository_toolsets import RepositoryToolsets
 
 # The folder in a practice's source folder that holds its web package.
 WEB_PACKAGE = "web"
 # The folder of a web package that holds what the install generates for the practice.
 GENERATED_FOLDER = "generated"
-# The folder of the guidance package every practice is kept in, by its name.
-PRACTICES_FOLDER = "practices"
+# Folders that hold no Python package of the checkout: installed packages, caches and builds.
+_NO_PACKAGES = frozenset({"node_modules", "__pycache__", "dist", "build", "venv"})
 
 
 class GeneratedWebPackages:
@@ -27,9 +28,14 @@ class GeneratedWebPackages:
 
     @property
     def folders(self) -> list[Path]:
-        """Each practice's generated folder the checkout holds."""
-        practices = self.checkout / RepositoryToolsets.GUIDANCE_FOLDER / PRACTICES_FOLDER
-        return sorted(practices.glob(f"*/{WEB_PACKAGE}/{GENERATED_FOLDER}")) if practices.is_dir() else []
+        """Each web package's generated folder the checkout holds, a practice's or a domain package's, found by walking
+        the checkout past the folders no package is kept in."""
+        found: list[Path] = []
+        for folder, inside, _ in os.walk(self.checkout):
+            if Path(folder).name == WEB_PACKAGE and GENERATED_FOLDER in inside:
+                found.append(Path(folder) / GENERATED_FOLDER)
+            inside[:] = [name for name in inside if not name.startswith(".") and name not in _NO_PACKAGES and name != GENERATED_FOLDER]
+        return sorted(found)
 
     def copy_into(self, other: Path) -> list[Path]:
         """Copy each generated folder into the same place in the checkout other, in place of what an earlier copy left

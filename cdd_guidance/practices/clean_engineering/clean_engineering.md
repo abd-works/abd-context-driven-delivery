@@ -42,6 +42,7 @@ If the user asks for language while generating **modules** or **model**, use thi
 ```yaml
 current: markdown
 stage: discovery
+default_master: diagram
 outputs:
   markdown: "{module}/.context/module-context.md"
   drawio: ".context/modules.drawio"
@@ -169,6 +170,7 @@ Whenever you create, alter, or delete object-oriented boundaries and public seam
 ```yaml
 current: markdown
 stage: specification
+default_master: markdown
 judged_on: graph
 outputs:
   python: ["{module}/", "{module}/{module}.py"]
@@ -322,6 +324,7 @@ Each of these asks how the classes of the model and the files of the code use on
 ```yaml
 current: code
 stage: implementation
+default_master: code
 judged_on: graph
 outputs:
   python: ["{module}/", "{module}/{module}.py"]

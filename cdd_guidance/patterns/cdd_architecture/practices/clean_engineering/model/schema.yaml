@@ -39,7 +39,7 @@ accessAnnotatedToolset:
 # templates are not scanned), 6. a practice presentation, 7. an app.
 archGeneratedFile:
   - is: class
-  - path: "cdd_guidance/practices/{practice}/web/generated/{file}"
+  - path: "{package}/web/generated/{file}"    # a practice's web package or a domain package's (domain-oriented packaging)
 archBaseComponent:
   - is: class
   - path: "cdd_guidance/practices/{practice}/web/{file}"
@@ -49,3 +49,8 @@ archPracticePresentation:
 archApp:
   - is: class
   - path: "panel/apps/{app}/{file}"
+# A TypeScript file outside the apps that sits outside its package's web package: written by hand in a Python package or
+# a folder of one that is not its web/, or generated outside a web/generated/ folder (domain-oriented packaging).
+archMisplacedScript:
+  - is: class
+  - path: "{package}/{file}"

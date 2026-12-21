@@ -13,7 +13,7 @@ if str(_REPO_ROOT) not in sys.path:
 from expects import be_below, be_empty, contain, equal, expect, raise_error
 from mamba import after, before, context, description, it
 
-from harness.chat.chat import CHAT_GONE_SECONDS, FORGOTTEN_SECONDS, REDELIVER_SECONDS, STATE_FILE, Chat, ChatNotConnectedError, Chats
+from harness.chat.chat import CHAT_GONE_SECONDS, FORGOTTEN_SECONDS, REDELIVER_SECONDS, STATE_FILE, Chat, ChatNotConnectedError
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 NO_COMPOSER = "the prompt box did not take it (no_composer)"
@@ -56,7 +56,7 @@ with description("live chats") as self:
             Chat.load("open").check_in(name="open chat")
 
         with it("should list only the chat still checking in"):
-            expect([chat.id for chat in Chats.load().list()]).to(equal(["open"]))
+            expect([chat.id for chat in Chat.every()]).to(equal(["open"]))
 
         with it("should refuse a message to the closed chat"):
             expect(lambda: Chat.load("closed").send("fill", "a report")).to(raise_error(ChatNotConnectedError))
@@ -129,9 +129,9 @@ with description("live chats") as self:
                 (gone / STATE_FILE).write_text(json.dumps({"name": "old words", "seen": long_ago}), encoding="utf-8")
             for number in range(LIVE_CHATS):
                 Chat.load(f"live-{number}").check_in(name=f"live chat {number}")
-            Chats.load().list()
+            Chat.every()
             started = time.monotonic()
-            self.listed = [chat.id for chat in Chats.load().list()]
+            self.listed = [chat.id for chat in Chat.every()]
             self.seconds = time.monotonic() - started
 
         with it("should list the live chats"):

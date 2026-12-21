@@ -225,7 +225,7 @@ trailers                                  // the lines git reads back with git l
 #### session/practices/
 
 ```
-// Python: GuidanceSelection, StageSelection, PracticeSessionOutput, FidelitySessionOutput, FormatGroup — the common filter
+// Python: GuidanceSelection, StageSelection, PracticeSessionOutput, Fidelity, FormatGroup — the common filter
 // dep -> harness/guidance
 ```
 
@@ -254,7 +254,7 @@ trailers                                  // the lines git reads back with git l
 // existing; turning a practice on turns on the panes that show it
 ```
 
-##### FidelitySessionOutputView
+##### FidelityView
 
 ```
 // existing

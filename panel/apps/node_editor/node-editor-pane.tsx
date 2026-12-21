@@ -2,7 +2,7 @@ import { useEffect, useSyncExternalStore } from 'react';
 import type { ChosenInPanes } from '@guidance-panel/shared/files/chosen-nodes';
 import type { WindowSync } from '@cdd/harness/windows/window-sync';
 import { WindowSyncBar } from '@cdd/harness/windows/window-sync-bar';
-import { PaneSync, usePaneParent } from '@panes-app/pane-actions';
+import { PaneSync, usePaneParent } from '@panes-web/pane-actions';
 import { NODE_EDITOR_NODE_VIEWS } from './practice-node-views';
 import { NodeEditorView } from './node-editor-view';
 import { PanelSavingView } from '@guidance-panel/shared/panel-saving-view';

@@ -39,7 +39,7 @@ _DRAWING = ".context/story-map.drawio"
 _MAP_TEXT = "# (E) Sell Books\n## (E) Fill Cart\n### (S) Shopper --> Add Book\n### (S) Shopper --> Remove Book\n"
 _TOOLSETS = (
     "space.session.sessions:Sessions",
-    "space.session.practices.practice_session_output:FidelitySessionOutput",
+    "harness.guidance.practice:Fidelity",
     "harness.graph.graph:Graph",
     "cdd_guidance.practices.stories.model.story_map:StoryMap",
     "cdd_guidance.practices.stories.model.story_map:Story",
@@ -78,7 +78,7 @@ class _RestartedProject:
         self.server.start([ToolsetReference.parsed(reference) for reference in _TOOLSETS])
         self.server.invoke("sessions.switch", {"name": _SESSION, "create": True})
         for chosen in ("markdown", "drawio"):
-            self.server.invoke("fidelity-session-output.choose_format", {"session": _SESSION_FILE, "practice": "stories", "fidelity": "story_map", "format": chosen, "is_chosen": True})
+            self.server.invoke("fidelity.choose_format", {"session": _SESSION_FILE, "practice": "stories", "fidelity": "story_map", "format": chosen, "is_chosen": True})
         self.server.answer("story-map.show", _chat_call("story-map.show", {"file": _STORY_MAP}, self.root))
         session = ToolCall({}, self.root).session
         session.graph.reads.save_whole()

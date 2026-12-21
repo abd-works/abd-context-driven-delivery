@@ -35,3 +35,18 @@ the rule files' names, and 21 files (reading helpers, examples, specs, rule regi
   has the document's headings and none of its guidance.
 - The spike code is not merged as it is: its templates and substitution move to `harness/graph/patterned_files.py`, its
   tool naming to `harness/graph/schema_node_tools.py`, when Lock's area is free.
+
+## Served (card 698ed55ecc93, branch overlay-served-tools)
+
+- `harness/graph/overlay_node_tools.py` serves the tools on the cdd server: *OverlayNodeTools*, an annotated toolset,
+  holds one toolset per node type of every overlay whose `templates/<practice>/` holds a template named after one of its
+  schema's node types (today the CDD overlay alone), so nothing in `harness/mcp` changes and `graph.batch` finds them by
+  name. Only show, new and new_<child> are built; the other verbs are listed by `overlay-node-tools.node_types`.
+- A type nothing owns whose path has a placeholder is a root and gets `new`, made with its name.
+- A new_<child> takes the child's value fields, its link: fields as lists of path identities, and each placeholder of its
+  path that neither a field nor a node above fills, such as a rule's `{file}`.
+- *PatternNode* keeps no nodes: each call finds them by path identity in the project's files, so a restart loses
+  nothing. A folder node's own file is written where its field ending in the template's extension says
+  (`schema: model/schema.yaml`).
+- Not yet: the nodes are not on the knowledge graph and their edits are not kept in the change log (each edit of a
+  `graph.batch` answers position 0).

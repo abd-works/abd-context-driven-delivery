@@ -6,8 +6,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { FIX_READ_MS, MOST_FAILURES_SHOWN, MOST_REPEATS_COUNTED } from '@cdd/cdd-page-failures'
 
 import type { CddApi } from '@cdd/cdd-shared'
-import { FixSendingClientGenerated } from '@cdd/space/session/fix-sending'
-import type { SessionFileData } from '@cdd/space/session/session'
+import { FixSendingClientGenerated } from '../../../../../space/session/web/generated/fix-sending'
+import type { SessionFileData } from '../../../../../space/session/web/generated/session'
 
 import { FilesNotices } from './files-notices'
 import { FilesStore } from './files-state'

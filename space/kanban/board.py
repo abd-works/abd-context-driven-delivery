@@ -12,7 +12,7 @@ from harness.agent_tools.news_wait import NEWS_WAITS, News, NewsWait
 from harness.agent_tools.agent_tools import agent_tool, noSessionLog, tool_subject
 from harness.agent_tools.tool_call import ToolCall
 from harness.catalog_generator.catalog_examples import CatalogFidelity
-from harness.chat.chat import Chat, Chats
+from harness.chat.chat import Chat
 from harness.apps.app import App
 from harness.guidance.guidance import FidelityGuidance, PracticeGuidance
 from harness.installation.data_class import data_field, identity, language_adapter
@@ -34,7 +34,7 @@ if TYPE_CHECKING:
     from space.kanban.ticket import Ticket
     from space.repo.repo import Branch, Repo
     from space.session import Session
-    from space.session.practices.practice_session_output import FidelitySessionOutput
+    from harness.guidance.practice import Fidelity
 
 BACKLOG_COLUMN = "Backlog"
 COMPLETE_COLUMN = "Complete"
@@ -516,7 +516,7 @@ class BoardReads:
 
     @cached_property
     def chats(self) -> list[Chat]:
-        return Chats.load().list()
+        return Chat.every()
 
     @cached_property
     def active_name(self) -> str:
@@ -791,7 +791,7 @@ class RequiredFidelity:
     own ``session_output`` answers the session a call works for, so a board that shows every ticket in one call reads
     each ticket's from the output it holds."""
 
-    def __init__(self, stage: Stage, fidelity: FidelityGuidance, output: FidelitySessionOutput) -> None:
+    def __init__(self, stage: Stage, fidelity: FidelityGuidance, output: Fidelity) -> None:
         self.stage = stage
         self.fidelity = fidelity
         self.output = output

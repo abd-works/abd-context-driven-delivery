@@ -24,7 +24,7 @@ REPORTS_PER_FIDELITY = 12
 
 
 def _output(folder: Path, slug: str) -> SimpleNamespace:
-    """What a fidelity has in a session that keeps its reports in folder, as FidelitySessionOutput does."""
+    """What a fidelity has in a session that keeps its reports in folder, as Fidelity does."""
     fidelity = SimpleNamespace(slug=slug)
     return SimpleNamespace(fidelity=fidelity, validation_reports=ValidationReports(SimpleNamespace(reports_folder=folder, fidelity=fidelity)))
 

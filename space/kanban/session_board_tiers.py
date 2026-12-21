@@ -35,6 +35,7 @@ from space.kanban.story_test import held_ticket_in, progress_in  # noqa: E402
 from space.kanban.ticket import Ticket  # noqa: E402
 from harness.mcp.mcp_server import ProjectToolsets  # noqa: E402
 from harness.chat.chat import Chat  # noqa: E402
+from harness.chat.comments import Comment, Comments  # noqa: E402
 from space.session.fix_sending import FixSending  # noqa: E402
 from space.session import Session, Sessions  # noqa: E402
 from cdd_guidance.actions.validate.validate import Validate  # noqa: E402
@@ -47,8 +48,11 @@ TOOLSETS = (
     "space.kanban.ticket:FidelityProgress",
     "space.session.session:Session",
     "space.session.sessions:Sessions",
-    "space.session.practices.practice_session_output:PracticeSessionOutput",
-    "space.session.files.file_comments:FileComments",
+    "harness.guidance.practice:Practice",
+    "harness.graph.pattern_overlays:PatternOverlays",
+    "harness.graph.pattern_overlays:PatternOverlay",
+    "harness.chat.comments:Comments",
+    "harness.chat.comments:Comment",
     "harness.chat.chat:Chat",
     "space.kanban.backlog_item:BacklogItem",
     "cdd_guidance.actions.validate.validate:Validate",
@@ -74,6 +78,10 @@ class DomainTier:
             chats=ThrowawayChats(),
             **on_project,
             Chat=Chat,
+            Comments=Comments,
+            Comment=Comment,
+            PatternOverlays=SimpleNamespace(load=lambda session: sessions.named(session).pattern_overlays),
+            PatternOverlay=SimpleNamespace(load=lambda session, name: sessions.named(session).pattern_overlays[name]),
             sessions=sessions,
             Validate=lambda: Validate(sessions.current()),
             Generate=lambda: Generate(sessions.current()),
@@ -141,6 +149,10 @@ class ServerTier:
             project=project,
             chats=chats,
             Chat=ChatTools(cdd),
+            Comments=CommentsTools(cdd),
+            Comment=CommentTools(cdd),
+            PatternOverlays=PatternOverlaysTools(cdd),
+            PatternOverlay=PatternOverlayTools(cdd),
             Board=BoardTools(cdd),
             Stage=StageTools(cdd),
             Ticket=TicketTools(cdd),
@@ -162,7 +174,7 @@ class CddTools:
     board, since each fetch sends and encodes the whole board. One place keeps it for every handle, so a change made
     through one handle is seen by the next read through any other."""
 
-    # The tools that change nothing the board shows: the reads, and the file comments, which the board does not show.
+    # The tools that change nothing the board shows: the reads, and the comments' reads, which the board does not show.
     # Every other tool, listed here or not, can change the board.
     _LEAVE_BOARD_AS_IT_WAS = frozenset(
         {
@@ -173,13 +185,13 @@ class CddTools:
             "chat.messages",
             "fidelity-progress.files",
             "fidelity-progress.help",
-            "file-comments.on",
-            "file-comments.show",
-            "file-comments.about",
+            "comments.on",
+            "comments.show",
+            "comments.about",
             "ticket.show",
             "ticket.close_choices",
             "ticket.format_choices",
-            "ticket.overlay_choices",
+            "pattern-overlays.show",
             "ticket.fidelity_files",
             "ticket.files_under_workpath",
             *(
@@ -362,7 +374,7 @@ class FidelityProgressHandle:
 
 class SessionHandle:
     """A ticket's session. Each operation is the session tool of its name, called with the session's file; its
-    practices are each practice-session-output's tools, called with the session's file and the practice's name."""
+    practices are each practice's tools, called with the session's file and the practice's name."""
 
     def __init__(self, cdd: CddTools, ticket: TicketHandle) -> None:
         self._cdd = cdd
@@ -375,16 +387,9 @@ class SessionHandle:
         """The tool's operation called with the session's file."""
         return self._cdd.call(f"{tool}.{operation}", session=self.data()["session_file"], **arguments)
 
-    def practice(self, name: str) -> PracticeHandle:
-        return PracticeHandle(self, name)
-
     @property
-    def file_comments(self) -> FileCommentsHandle:
-        return FileCommentsHandle(self)
-
-    @property
-    def practices(self) -> dict[str, PracticeHandle]:
-        return {name: PracticeHandle(self, name) for name in self.data()["practices"]}
+    def practices(self) -> PracticesHandle:
+        return PracticesHandle(self)
 
     def __getattr__(self, operation: str) -> Any:
         if operation.startswith("_"):
@@ -392,37 +397,39 @@ class SessionHandle:
         return lambda **arguments: _handle_of(self._cdd, self.call("session", operation, **arguments))
 
 
+class PracticesHandle:
+    """A ticket's session's practices: every one the session sends, and one found by its key."""
+
+    def __init__(self, session: SessionHandle) -> None:
+        self._session = session
+
+    @property
+    def every(self) -> list[PracticeHandle]:
+        return [PracticeHandle(self._session, sent["name"]) for sent in self._session.data()["practices"]["every"]]
+
+    def __getitem__(self, key: str) -> PracticeHandle:
+        return PracticeHandle(self._session, key)
+
+
 class PracticeHandle:
-    """One practice in a ticket's session: its practice-session-output tools, such as enable."""
+    """One practice in a ticket's session: its practice tools, such as enable."""
 
     def __init__(self, session: SessionHandle, name: str) -> None:
         self._session = session
         self.name = name
 
     def data(self) -> dict:
-        return self._session.data()["practices"][self.name]
+        return next(sent for sent in self._session.data()["practices"]["every"] if sent["name"] == self.name)
 
     def __getattr__(self, operation: str) -> Any:
         if operation.startswith("_"):
             raise AttributeError(operation)
 
         def called(**arguments: Any) -> Any:
-            self._session.call("practice-session-output", operation, practice=self.name, **arguments)
+            self._session.call("practice", operation, practice=self.name, **arguments)
             return self
 
         return called
-
-
-class FileCommentsHandle:
-    """A session's file comments: the file-comments tools, each called with the session's file."""
-
-    def __init__(self, session: SessionHandle) -> None:
-        self._session = session
-
-    def __getattr__(self, operation: str) -> Any:
-        if operation.startswith("_"):
-            raise AttributeError(operation)
-        return lambda **arguments: self._session.call("file-comments", operation, **arguments)
 
 
 class ChatTools:
@@ -521,3 +528,100 @@ def _handle_of(cdd: CddTools, answered: Any) -> Any:
     if isinstance(answered, dict) and {"title", "path", "text"} <= set(answered):
         return BacklogItemHandle(cdd, answered["title"])
     return answered
+
+
+class CommentsTools:
+    """The comments tools: each takes the chat whose comments they are by its id."""
+
+    def __init__(self, cdd: CddTools) -> None:
+        self._cdd = cdd
+
+    def load(self, chat: str) -> CommentsHandle:
+        return CommentsHandle(self._cdd, chat)
+
+
+class CommentsHandle:
+    """One chat's comments. Each operation is the comments tool of its name, called with the chat's id."""
+
+    def __init__(self, cdd: CddTools, chat: str) -> None:
+        self._cdd = cdd
+        self.chat_id = chat
+
+    def __getattr__(self, operation: str) -> Any:
+        if operation.startswith("_"):
+            raise AttributeError(operation)
+        return lambda **arguments: self._cdd.call(f"comments.{operation}", chat=self.chat_id, **arguments)
+
+
+class PatternOverlaysTools:
+    """The pattern-overlays tools: each takes the session whose overlays they are by its session.json."""
+
+    def __init__(self, cdd: CddTools) -> None:
+        self._cdd = cdd
+
+    def load(self, session: str) -> PatternOverlaysHandle:
+        return PatternOverlaysHandle(self._cdd, session)
+
+
+class PatternOverlaysHandle:
+    """One session's pattern overlays, by its name. Each operation is the pattern-overlays tool of its name, called with
+    the session's session.json."""
+
+    def __init__(self, cdd: CddTools, session: str) -> None:
+        self._cdd = cdd
+        self.session_file = f".sessions/{session}/session.json"
+
+    def __getattr__(self, operation: str) -> Any:
+        if operation.startswith("_"):
+            raise AttributeError(operation)
+        return lambda **arguments: self._cdd.call(f"pattern-overlays.{operation}", session=self.session_file, **arguments)
+
+
+class PatternOverlayTools:
+    """The pattern-overlay tools: each takes the session by its session.json and the pattern by its name."""
+
+    def __init__(self, cdd: CddTools) -> None:
+        self._cdd = cdd
+
+    def load(self, session: str, name: str) -> PatternOverlayHandle:
+        return PatternOverlayHandle(self._cdd, session, name)
+
+
+class PatternOverlayHandle:
+    """One pattern a session can lay on its graph, by the session's name and the pattern's. Each operation is the
+    pattern-overlay tool of its name, called with the session's session.json and the pattern's name."""
+
+    def __init__(self, cdd: CddTools, session: str, name: str) -> None:
+        self._cdd = cdd
+        self.session_file = f".sessions/{session}/session.json"
+        self.name = name
+
+    def __getattr__(self, operation: str) -> Any:
+        if operation.startswith("_"):
+            raise AttributeError(operation)
+        return lambda **arguments: self._cdd.call(f"pattern-overlay.{operation}", session=self.session_file, name=self.name, **arguments)
+
+
+class CommentTools:
+    """The comment tools: each takes the chat by its id and the comment by its anchor."""
+
+    def __init__(self, cdd: CddTools) -> None:
+        self._cdd = cdd
+
+    def load(self, chat: str, anchor: str) -> CommentHandle:
+        return CommentHandle(self._cdd, chat, anchor)
+
+
+class CommentHandle:
+    """One comment of a chat, by its anchor. Each operation is the comment tool of its name, called with the chat's id
+    and the comment's anchor."""
+
+    def __init__(self, cdd: CddTools, chat: str, anchor: str) -> None:
+        self._cdd = cdd
+        self.chat_id = chat
+        self.anchor = anchor
+
+    def __getattr__(self, operation: str) -> Any:
+        if operation.startswith("_"):
+            raise AttributeError(operation)
+        return lambda **arguments: self._cdd.call(f"comment.{operation}", chat=self.chat_id, anchor=self.anchor, **arguments)

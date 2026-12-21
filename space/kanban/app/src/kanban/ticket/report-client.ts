@@ -1,4 +1,4 @@
-import type { ReportData, ReportedViolationData, ReportRuleData, ViolationData } from '@cdd/space/kanban/ticket'
+import type { ReportData, ReportedViolationData, ReportRuleData, ViolationData } from '../../../../web/generated/ticket'
 
 import type { BoardPage } from '../board/board-page'
 import type { TicketClient } from './ticket-client'

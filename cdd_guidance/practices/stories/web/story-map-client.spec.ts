@@ -8,7 +8,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { referenceOf } from '@cdd/harness/graph/node-view'
-import type { MadeInTreeData } from '@cdd/harness/graph/graph'
+import type { MadeInTreeData } from '../../../../harness/graph/web/generated/graph'
 import type { BatchEdit } from '@cdd/cdd-shared'
 import { StepEdits, type StepData } from '@practices/stories/web/generated/model/step'
 import type { StoryData } from '@practices/stories/web/generated/model/story'

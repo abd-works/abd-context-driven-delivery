@@ -53,7 +53,7 @@ class DependenciesToOwn(ComparedFact):
     own; neither is a class it is handed, holds, or builds once in its constructor."""
 
     # What it reads of the graph and writes there, so a refresh runs it again only when what it reads changed.
-    reads = FactReads((DEPENDENCIES_TO_OWN,), facts=frozenset({"body_text"}), edges=frozenset({"dependsOn"}), edge_facts=frozenset({"dependsOn"}), with_classes=True, own_facts=frozenset({"body_text"}))
+    reads = FactReads((DEPENDENCIES_TO_OWN,), facts=frozenset({"body_text"}), edges=frozenset({"dependsOn"}), edge_facts=frozenset({"dependsOn"}), with_classes=True, own_facts=frozenset({"body_text"}), for_rules=True)
 
     def record(self) -> None:
         self._record(list(self._classes), self._classes.in_graph.edge_index.of("dependsOn"))

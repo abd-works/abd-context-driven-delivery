@@ -3,8 +3,9 @@ sub-types a generated client (``cddHandWrittenClient``), and each app of ``panel
 class that instantiates a generated client, its page, the function that draws a generated view, and its server, the
 function that runs the generated routes.
 
-Every join is by identity: a script's import of a language adapter (``@cdd/space/session/session``) names the install
-file the generated node is written in, and the import's name names the node in that file, so a class or function is
+Every join is by identity: a script's import of a generated file (``./generated/session`` from ``space/session/web/``,
+or ``../../../space/session/web/generated/session`` from an app) names the file in its package's ``web/generated/``
+folder the generated node is written in, and the import's name names the node in that file, so a class or function is
 joined to the generated node its file imports, never by its name alone. The app is a root of its own, joined to the
 tool's hierarchy by links only."""
 
@@ -14,12 +15,14 @@ from pathlib import PurePosixPath
 from typing import TYPE_CHECKING
 
 from harness.graph.graph import Node
+from harness.installation.web_packages import GENERATED_FOLDER, WEB_PACKAGE
 
 if TYPE_CHECKING:
     from cdd_guidance.patterns.cdd_tool.graph_overlay import ToolTyping
 
 _APPS = "panel/apps"
-_ADAPTERS = "@cdd/"
+# The folder of a web package that holds what the install generates, which a script's imports of a generated file name.
+_GENERATED = f"/{WEB_PACKAGE}/{GENERATED_FOLDER}/"
 _RELATIONSHIP = "relationship"
 _MODULE_CLASS = "_module"
 # The generated nodes a hand-written file joins to by its imports.
@@ -28,6 +31,10 @@ _IMPORTED = ("CddGeneratedClient", "CddGeneratedRoutes", "CddGeneratedView")
 _MADE_BY = "named"
 # What a server calls on a route to answer a request with it: route.run(connection, request).
 _ROUTE_RUN = "run"
+# The file an app's page is rendered from, as panel/apps/guidance_panel/main.tsx renders GuidancePage.
+_ENTRY = "main"
+# The extensions a script an import names may be written with.
+_SCRIPTS = (".tsx", ".ts", ".jsx", ".js")
 
 
 class AppTyping:
@@ -37,10 +44,11 @@ class AppTyping:
         self._typing = typing
 
     def read(self) -> None:
+        members = self._members_by_file()
+        self._pages(members)
         generated = self._generated_by_import()
         if not generated:
             return
-        members = self._members_by_file()
         apps: dict[int, Node] = {}
         for relative, references in self._imports_by_file().items():
             imported = [generated[key] for key in references if key in generated]
@@ -93,6 +101,51 @@ class AppTyping:
                 self._typing.link("draws", page, view, _RELATIONSHIP)
                 self._typing.link("drawnBy", view, page, _RELATIONSHIP)
 
+    def _pages(self, members: dict[str, list[Node]]) -> None:
+        """Each app's page: each function component its entry (main.tsx) imports from the app's own folder, which it
+        renders; then, of an app with no entry, such as the Knowledge Graph drawn as a pane of the guidance panel, each
+        function component a page of another app imports from it. Each is joined through the import, by the file it
+        names and the function that file declares, never by its name alone."""
+        imports = self._all_imports_by_file()
+        pages: list[Node] = []
+        for relative, references in imports.items():
+            app = self._app_of(relative) if PurePosixPath(relative).stem == _ENTRY else None
+            if app is not None:
+                pages.extend(self._page_of(app, function) for function in self._functions_imported(references, members) if self._app_of(function.source_file) is app)
+        entered = {id(self._app_of(relative)) for relative in imports if PurePosixPath(relative).stem == _ENTRY}
+        for page in pages:
+            for function in self._functions_imported(imports.get(page.source_file, []), members):
+                app = self._app_of(function.source_file)
+                if app is not None and id(app) not in entered:
+                    self._page_of(app, function)
+
+    def _page_of(self, app: Node, read: Node) -> Node:
+        """read, a function component, as a page of app; the Clean Engineering node it refines, for the pages it
+        imports in turn."""
+        self._owned(app, "page", "CddAppPage", read)
+        return read
+
+    def _functions_imported(self, references: list, members: dict[str, list[Node]]) -> list[Node]:
+        """The function each of references imports: the one of its name the file the import names declares."""
+        found = []
+        for reference in references:
+            for extension in _SCRIPTS:
+                declared = [node for node in members.get(f"{reference.source}{extension}", []) if node.type == "Operation" and node.name == reference.name and self._is_function(node)]
+                if declared:
+                    found.extend(declared)
+                    break
+        return found
+
+    def _all_imports_by_file(self) -> dict[str, list]:
+        """Each script's imports, by the script's path from the working copy's root, each naming the file it imports
+        from as a path from that root when it is one of the working copy's."""
+        found: dict[str, list] = {}
+        for folder in (*self._typing.nodes.nodes("Package"), *self._typing.nodes.nodes("Module")):
+            kept = folder.get_fact("imported_classes_by_file") if folder.has_fact("imported_classes_by_file") else {}
+            for relative, references in kept.items():
+                found.setdefault(relative, []).extend(references)
+        return found
+
     def _server(self, app: Node, read: Node, relative: str) -> None:
         """read as the app's server when it is a function of the app's server.ts that runs a route; it serves the
         generated routes every file of the app's server imports."""
@@ -135,22 +188,23 @@ class AppTyping:
         return set(read.get_fact("callees") or [])
 
     def _generated_by_import(self) -> dict[tuple[str, str], Node]:
-        """Each generated node a script may import, by the import's source, @cdd/ and its install file without the
-        file's extension, and its name."""
+        """Each generated node a script may import, by its file from the project without the file's extension, and its
+        name."""
         found = {}
         for node_type in _IMPORTED:
             for node in self._typing.nodes.nodes(node_type):
                 file, _, name = node.node_id.split(":", 2)[2].rpartition(":")
-                found[(f"{_ADAPTERS}{PurePosixPath(file).with_suffix('').as_posix()}", name)] = node
+                found[(PurePosixPath(file).with_suffix('').as_posix(), name)] = node
         return found
 
     def _imports_by_file(self) -> dict[str, list[tuple[str, str]]]:
-        """Each script's imports of a language adapter, by the script's path from the working copy's root."""
+        """Each script's imports of a generated file, each by that file from the project as Clean Engineering resolved it,
+        by the script's path from the working copy's root."""
         found: dict[str, list[tuple[str, str]]] = {}
         for folder in (*self._typing.nodes.nodes("Package"), *self._typing.nodes.nodes("Module")):
             kept = folder.get_fact("imported_classes_by_file") if folder.has_fact("imported_classes_by_file") else {}
             for relative, references in kept.items():
-                adapters = [(source, name) for source, name in references if source.startswith(_ADAPTERS)]
+                adapters = [(source, name) for source, name in references if _GENERATED in f"/{source}"]
                 if adapters:
                     found.setdefault(relative, []).extend(adapters)
         return found

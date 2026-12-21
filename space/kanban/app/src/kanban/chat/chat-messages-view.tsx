@@ -1,4 +1,4 @@
-import type { ChatMessageData } from '@cdd/harness/chat/chat'
+import type { ChatMessageData } from '../../../../../../harness/chat/web/generated/chat'
 
 import { useBoard } from '../shared/board-context'
 

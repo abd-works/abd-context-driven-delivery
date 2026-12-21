@@ -238,7 +238,7 @@ with description("a practice"):
                 from space.session import Session, Sessions
 
                 self.tool = Stories(fidelity="story_map", format="python")
-                self.tool.work_in(Sessions(self.root).named("main").practice("stories"))
+                self.tool.work_in(Sessions(self.root).named("main").practices["stories"])
                 self.result = self.tool.render("markdown", self.tool)
 
             with after.all:

@@ -1,4 +1,4 @@
-import type { FileEntryData } from '@cdd/space/session/session'
+import type { FileEntryData } from '../../../../../space/session/web/generated/session'
 
 import type { PublishedFile } from './file-bar'
 import type { FilesPage } from './files-page'

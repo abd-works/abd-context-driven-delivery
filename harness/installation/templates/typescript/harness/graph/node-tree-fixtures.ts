@@ -1,5 +1,5 @@
-import type { ExplorerEntryData } from '@cdd/harness/graph/graph';
-import type { ChangedNodeData } from '@cdd/space/session/session';
+import type { ExplorerEntryData } from '../../../../../graph/web/generated/graph';
+import type { ChangedNodeData } from '../../../../../../space/session/web/generated/session';
 import { DrawnEdits } from '@cdd/harness/graph/drawn-edits';
 import { ExplorerTrees, carryFirstIds } from '@cdd/harness/graph/explorer-trees';
 import { NodeTree } from '@cdd/harness/graph/node-tree';

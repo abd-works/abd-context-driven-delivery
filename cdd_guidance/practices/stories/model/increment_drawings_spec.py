@@ -61,7 +61,7 @@ class DrawnSlice:
         self._shop = shop
         self._drawing, self._board = (shop.root / SLICE).with_suffix(".drawio"), (shop.root / SLICE).with_suffix(".whiteboard")
         stories = Stories(fidelity="story_map")
-        stories.work_in(Sessions(shop.root).named("shop").practice("stories"))
+        stories.work_in(Sessions(shop.root).named("shop").practices["stories"])
         files = [str(shop.root / SLICE), str(shop.root / MAP)]
         self._drawing.write_text(self._laid_out_drawing(stories.fidelities.current.render_files("drawio", files, "markdown").content), encoding="utf-8")
         self._board.write_text(self._laid_out_board(stories.fidelities.current.render_files("claude_artifact", files, "markdown").content), encoding="utf-8")

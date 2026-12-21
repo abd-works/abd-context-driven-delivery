@@ -66,7 +66,7 @@ def _project(files: dict) -> Path:
 def _fidelity_in(project: Path, name: str):
     """The Stories fidelity called name, working in a session of project, whose graph a render draws from."""
     stories = Stories(fidelity=name)
-    stories.work_in(Sessions(project).named("main").practice("stories"))
+    stories.work_in(Sessions(project).named("main").practices["stories"])
     return stories.fidelities.current
 
 

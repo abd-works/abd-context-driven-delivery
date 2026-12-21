@@ -219,7 +219,7 @@ with story("Show Only Chosen Stages And Fidelities In Every Open UI"):
         with when("the Files app shows its format chips"):
             self.formats = self.page.guidance()["formats"]
         with then("the diagram chip ◇ is among them, standing for drawio and claude_artifact, because the UX mockup draws its design canvas as a Claude artifact"):
-            expect([group["label"] for group in self.formats]).to(contain("diagram"))
+            expect(self.formats["names"]).to(contain("diagram"))
 
     with scenario("Show a design canvas in its design-canvas folder"):
         pending("The page decides how a canvas is listed and opened: show-only-chosen-stages-by-format.story.ui_e2e_spec.py beside this file, walked 2026-12-19")
@@ -258,12 +258,12 @@ with story("Show Only Chosen Stages And Fidelities In Every Open UI"):
         with given("checkout-flow works on Stories and has DDD turned off"):
             self.page = open_with_scenarios()
         with when("the Files app opens"):
-            self.practices = {practice["key"]: practice for practice in self.page.guidance()["practices"]}
+            self.practices = {practice["name"]: practice for practice in self.page.guidance()["practices"]}
         with then("the top of the page shows a Stories toggle filled in Stories' colour, *#6BCB77*"):
             pending("The page draws the colour: show-only-chosen-stages-and-fidelities.story.ui_e2e_spec.py beside this file")
-            expect(self.practices["stories"]["is_selected"]).to(equal(True))
+            expect(self.practices["stories"]["enabled"]).to(equal(True))
         with and_("a DDD toggle drawn as an outline in DDD's colour, *#6C5CE7*"):
-            expect(self.practices["ddd"]["is_selected"]).to(equal(False))
+            expect(self.practices["ddd"]["enabled"]).to(equal(False))
 
     with scenario("List only the files of the practices turned on"):
         with given("the Files app's link names stories-story-map and ddd-bounded-context"):
@@ -288,7 +288,7 @@ with story("Show Only Chosen Stages And Fidelities In Every Open UI"):
             saved = json.loads((self.page.repository / CHECKOUT_FLOW).read_text(encoding="utf-8"))
             expect(saved["practices"]["ddd"]["enabled"]).to(equal(True))
         with and_("the DDD toggle fills in DDD's colour"):
-            expect([practice["key"] for practice in self.page.guidance()["practices"] if practice["is_selected"]]).to(contain("ddd"))
+            expect([practice["name"] for practice in self.page.guidance()["practices"] if practice["enabled"]]).to(contain("ddd"))
         with and_("the Files app lists *bounded-context-map.md* beside *story-map.md*"):
             expect(self.page.files_listed()).to(contain(BOUNDED_CONTEXT_MAP, STORY_MAP))
         with and_("the Files app can Keep Chat Bar Practices In Sync"):
@@ -306,7 +306,7 @@ with story("Show Only Chosen Stages And Fidelities In Every Open UI"):
             saved = json.loads((self.page.repository / CHECKOUT_FLOW).read_text(encoding="utf-8"))
             expect(saved["practices"]["stories"]["enabled"]).to(equal(False))
         with and_("the Stories toggle shows as an outline"):
-            expect([practice["key"] for practice in self.page.guidance()["practices"] if practice["is_selected"]]).not_to(contain("stories"))
+            expect([practice["name"] for practice in self.page.guidance()["practices"] if practice["enabled"]]).not_to(contain("stories"))
         with and_("the Files app no longer lists *story-map.md*"):
             expect(self.page.files_listed()).not_to(contain(STORY_MAP))
 
@@ -335,7 +335,7 @@ with story("Show Only Chosen Stages And Fidelities In Every Open UI"):
             heard = self.page.guidance_after(self.drawn)
             expect(("ddd-bounded-context" in self.drawn["fidelities"], "ddd-bounded-context" in heard["fidelities"])).to(equal((False, True)))
         with and_("no refresh message is sent to *checkout-chat*"):
-            pending("Waits for a chat that checked in on this tier: the press is Session.toggle_guidance, which sends no chat anything (space/session/session.py); the old domain tier counted checkout-chat's messages")
+            pending("Waits for a chat that checked in on this tier: the press is SessionStage.enable, which sends no chat anything (harness/guidance/session_stages.py); the old domain tier counted checkout-chat's messages")
 
     with scenario("Show a practice turned off on the chat bar in the Files app"):
         with given("the Files app shows the DDD toggle filled"):
@@ -347,7 +347,7 @@ with story("Show Only Chosen Stages And Fidelities In Every Open UI"):
             self.page.press("practice", "ddd")
         with then("within a second, with no press in the Files app, the DDD toggle shows as an outline"):
             heard = self.page.guidance_after(self.drawn)
-            expect([practice["key"] for practice in heard["practices"] if practice["is_selected"]]).not_to(contain("ddd"))
+            expect([practice["name"] for practice in heard["practices"] if practice["enabled"]]).not_to(contain("ddd"))
         with and_("the Files app no longer lists *bounded-context-map.md*"):
             expect(self.page.files_listed()).not_to(contain(BOUNDED_CONTEXT_MAP))
 
@@ -358,7 +358,7 @@ with story("Show Only Chosen Stages And Fidelities In Every Open UI"):
         with when("the Person turns Clean Engineering off"):
             self.page.press("practice", "clean_engineering")
         with then("the Knowledge Graph app holds only the Stories tree"):
-            expect(self.page.graph_filter() is not None and [practice["key"] for practice in self.page.guidance()["practices"] if practice["is_selected"]]).to(equal(["stories"]))
+            expect(self.page.graph_filter() is not None and [practice["name"] for practice in self.page.guidance()["practices"] if practice["enabled"]]).to(equal(["stories"]))
         with and_("the file list, switched back, lists only story-map.md"):
             expect([path for path in self.page.files_listed() if not path.startswith("story_tests")]).to(equal([STORY_MAP]))
 
@@ -371,7 +371,7 @@ with story("Show Only Chosen Stages And Fidelities In Every Open UI"):
         with then("the Knowledge Graph app holds no tree, since no practice reads the files listed"):
             # The page draws no practice while none is selected (TreesKept.of, nothing chosen); the session answers it no
             # practice selected.
-            expect(([practice["key"] for practice in self.page.guidance()["practices"] if practice["is_selected"]], self.page.nodes_drawn())).to(equal(([], [])))
+            expect(([practice["name"] for practice in self.page.guidance()["practices"] if practice["enabled"]], self.page.nodes_drawn())).to(equal(([], [])))
         with but_("shows no failure"):
             # Session files lists no file of a practice then, so the session's filter says no file shows (None), which the
             # pane words as nothing in the chosen stages, practices and formats, a status and no failure
@@ -396,4 +396,4 @@ with story("Show Only Chosen Stages And Fidelities In Every Open UI"):
         with when("the Person selects only the Stories dot on the chat bar"):
             self.page.press("practice", "clean_engineering")
         with then("the Knowledge Graph app holds only the Stories tree"):
-            expect([practice["key"] for practice in self.page.guidance()["practices"] if practice["is_selected"]]).to(equal(["stories"]))
+            expect([practice["name"] for practice in self.page.guidance()["practices"] if practice["enabled"]]).to(equal(["stories"]))

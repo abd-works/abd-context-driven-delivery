@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Callable, Iterator
 
 from harness.agent_tools.progress import report_progress
-from harness.agent_tools.thread_waits import BACKGROUND_RUNS, THREAD_WAITS, WaitedLock
+from harness.agent_tools.thread_waits import THREAD_WAITS, WaitedLock
 from harness.graph.change_log import ChangeLogUnreadable
 from harness.graph.explorer import GraphLoaded
 from harness.graph.files_naming import FilesNaming
@@ -34,6 +34,7 @@ from harness.graph.settled_heap import SETTLED_HEAP
 from harness.graph.unchecked_files import FilesNotRead
 from harness.graph.uses_around import UsesAround
 from harness.graph.whole_check import BrokenInFile, WholeCheck
+from harness.process.background_worker import BACKGROUND_WORKER
 from harness.process.folder_changes import FolderChanges
 from harness.process.whole_path import whole_path
 
@@ -637,9 +638,20 @@ class GraphReads:
             self.open_files(files)
             self._owed_links_made()
 
-    def open_files(self, files: list[Path]) -> None:
+    def open_files_linked_after(self, files: list[Path]) -> None:
+        """Read files as an edit's read reads them (``open_files``), only the practices that may read them, holding the
+        graph's reads for that alone, then take the reads again to make the links that read owes the practices reading
+        after them (*LinksOwed*), so a call waits on one of the two, never on both: the read of every file on the
+        background worker reads each file so. Read as one build, a new file of three lines held the reads 14 s, and one
+        many others import 135 s (card bdf717056bba)."""
+        self.open_files(files, links_after=True)
+        with self.taken():
+            self._owed_links_made()
+
+    def open_files(self, files: list[Path], links_after: bool = False) -> None:
         """Read each of files the graph has not read yet and some practice reads, in this process and with no rule run.
-        A file it has read is left as the graph holds it."""
+        A file it has read is left as the graph holds it. With links_after, on a graph opened by names, only the
+        practices that may read them are read, the links of the rest owed (*LinksOwed*) for the caller to make."""
         unread = [path for path in files if Path(path).is_file() and not self.has_read(path)]
         if not unread:
             return
@@ -647,7 +659,10 @@ class GraphReads:
             chosen = self._graph.practices.chosen
             unread = [*unread, *(found for path in unread for practice in chosen for found in practice.reading.files_read_with(Path(path)) if not self.has_read(found))]
             unread = [str(path) for path in unread if not self.has_read(path) and any(practice.reading.may_read([path]) for practice in chosen)]
-            if unread:
+            if unread and links_after and self.opened_by_names:
+                with self._graph.files_waiting.opened_beside(self._graph):
+                    self._refresh(unread, BuildTask(BuildStep.REFRESH, checks=False, links_after=True))
+            elif unread:
                 with self._graph.files_waiting.opened_beside(self._graph):
                     self.refresh(unread, checks=False)
 
@@ -1127,12 +1142,11 @@ class GraphReads:
         return self.opened_by_names and not checks and answers_a_chat()
 
     def _owed_links_after_answer(self) -> None:
-        """Have the links refreshes for edits owe made (*LinksOwed*): for a chat's call, on a thread of its own once the
-        call lets the graph's reads go, giving way to every call waiting for them, so an edit answers without reading
-        every practice that links to the file it opened (card 68a06042552d); for any other caller, such as a spec or a
-        command, at once, so its next read finds every practice linked. Only a graph opened by names owes links. The
-        build lets no reads go while it runs: it gives way before it starts, and a call arriving
-        during it waits for it, about 0.07 s on this repository."""
+        """Have the links refreshes for edits owe made (*LinksOwed*): for a chat's call, on the process's background
+        worker once the call lets the graph's reads go, so an edit answers without reading every practice that links to
+        the file it opened (card 68a06042552d); for any other caller, such as a spec or a command, at once, so its next
+        read finds every practice linked. Only a graph opened by names owes links. A call arriving while the build runs
+        waits for it, about 0.6 s for a new code file on this repository."""
         if not self.opened_by_names:
             return
         owed = self._graph.build.links_owed
@@ -1142,14 +1156,13 @@ class GraphReads:
             self._owed_links_made()
             return
         if owed.starts_thread():
-            threading.Thread(target=self._owed_links_made_in_background, name="links owed after an edit's answer", daemon=True).start()
+            BACKGROUND_WORKER.run("links owed, linking the practices an edit's read left to what it read", self._owed_links_made_in_background)
 
     def _owed_links_made_in_background(self) -> None:
-        """Make the links owed, in the background (``in_background``), once no call waits for the graph's reads; a graph
-        let go of meanwhile owes nothing any more."""
+        """Make the links owed on the process's background worker (*BackgroundWorker*), holding the graph's reads for
+        that build alone; a graph let go of meanwhile owes nothing any more."""
         try:
-            with BACKGROUND_RUNS.running("links owed, linking the practices an edit's read left to what it read"), self.in_background(), self.taken():
-                self.give_way()
+            with self.taken():
                 self._owed_links_made()
         except GraphLetGo:
             self._graph.build.links_owed.dropped()

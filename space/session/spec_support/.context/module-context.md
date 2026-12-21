@@ -11,7 +11,7 @@ What a spec works in. Spec files import it; production code never does.
 - **Seam (terms):** ThrowawayProject, ExampleHome, OpenProjects, OPEN_PROJECTS (`close_all()`), HeldFolders, HELD_FOLDERS (`hold(folder)`), FolderReaper, SpecFolders, SPEC_FOLDERS (`made(prefix)`, `temporary(prefix)`, `since()`), FoldersMadeSince (`remove()`), FoldersMadeAlone, ReplacedHooks (`hooks()`), the examples in `refund_order_examples.py` (RefundOrderSession).
 - **Dependencies (one-way):** none in production code: every file here is spec support, which only specs import.
 
-At test time it imports harness/mcp (`CDD_HOME_ENV`) and space/session (`SERVED_SESSIONS`), and its examples import space/session, space/session/practices (*FidelitySessionOutput*) and harness/guidance (`PRACTICE_CATALOGUE`).
+At test time it imports harness/mcp (`CDD_HOME_ENV`) and space/session (`SERVED_SESSIONS`), and its examples import space/session, space/session/practices (*Fidelity*) and harness/guidance (`PRACTICE_CATALOGUE`).
 
 ## Constraint
 

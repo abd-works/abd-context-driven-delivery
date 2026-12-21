@@ -17,7 +17,7 @@ from harness.graph.edge import Edge
 from harness.graph.saved_graph import SavedNode, SavedPractice
 from cdd_guidance.align.callout_alignment import PlacedNode
 from cdd_guidance.align.format_alignment import FORMAT_LACKS, FORMATS_CONFLICT, MISSING_FILE, AlignedFile, AlignmentDiagnosis, AlignmentFailure, AlignmentGap, GraphDifference, GraphReading, LeadingNote, RendersDone, _FidelityAlignment
-from space.session.practices.guidance_selection import GuidanceSelection
+from harness.guidance.formats import Formats
 
 STORY_MAP = ".context/story-map.md"
 DRAWING = ".context/story-map.drawio"
@@ -139,11 +139,11 @@ with description("a node of the graph placed in its file") as self:
 
 
 class _MasteredSession:
-    """A session whose guidance selection holds the master a person made, as session.json keeps it."""
+    """A session whose formats hold the master a person made, as session.json keeps it."""
 
     def __init__(self, master: str) -> None:
         self.record = SimpleNamespace(fields=SimpleNamespace(guidance=SimpleNamespace(master_format=master)))
-        self.guidance = GuidanceSelection(self)
+        self.formats = Formats(self)
         self.paths = SimpleNamespace(from_project=lambda file: Path(file).as_posix())
 
 
@@ -160,11 +160,27 @@ class _StoryMapOutput:
     def record_drawn_from(self, group: str) -> None:
         self.drawn_from = group
 
+    def lead(self, master: str, stage: str) -> None:
+        """Be drawn, from now on, from the master a person made, else the default master of the fidelity at stage."""
+        self._master = master
+        self._stage = stage
+
+    @property
+    def leading_format(self) -> str:
+        """The format group its other formats are drawn from, of those chosen, as *Fidelity.leading_format* answers it:
+        the master a person made, else the fidelity's default master (Discovery's diagram, Specification's markdown)."""
+        from harness.markdown.format import Format
+
+        chosen = list(dict.fromkeys(Format(name).group for name in self.chosen_formats))
+        default = {"discovery": "diagram", "specification": "markdown"}.get(getattr(self, "_stage", ""), "")
+        return next((name for name in (getattr(self, "_master", ""), default) if name and name in chosen), chosen[0] if chosen else "")
+
 
 def _story_map_alignment(master: str = "", stage: str = "discovery", drawn_from: str = "", output: _StoryMapOutput | None = None) -> _FidelityAlignment:
     """The alignment of a story map written in markdown and draw.io, or in the formats output holds, in a session whose
     master is master, its formats last drawn from the master drawn_from."""
     held = output or _StoryMapOutput(drawn_from)
+    held.lead(master, stage)
     fidelity = SimpleNamespace(session_output=held, stage=stage, slug="stories-story-map", practice_guidance=SimpleNamespace(key="stories"))
     return _FidelityAlignment(fidelity, _MasteredSession(master), None)
 

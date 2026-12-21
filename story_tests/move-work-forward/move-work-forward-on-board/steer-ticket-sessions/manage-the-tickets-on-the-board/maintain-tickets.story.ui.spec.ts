@@ -363,8 +363,8 @@ test.describe('Tag Ticket Session', () => {
   })
 })
 
-// A right-click on the ticket's card offers Add comment, as the Files app does on lines; the box is the Files app's; the comment is kept in checkout-flow's
-// session and sent by Python (file-comments.add_about, file-comments.send) to the chat working on the ticket.
+// A right-click on the ticket's card offers Add comment, as the Files app does on lines; the box is the Files app's; the comment is kept with the comments
+// of the chat working on the ticket, on no node, and sent by Python (comments.add, comment.send) to that chat.
 test.describe('Comment On Ticket', () => {
   const chat = connectChat('ticket-comment-chat', 'Ticket comment chat')
 

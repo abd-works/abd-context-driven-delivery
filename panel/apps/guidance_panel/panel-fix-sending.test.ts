@@ -3,7 +3,7 @@
 // call the panel makes as it opens, and that it shows the chat CDD answers as chosen.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import type { ChatData } from '@cdd/harness/chat/chat';
+import type { ChatData } from '../../../harness/chat/web/generated/chat';
 
 import type { PageApi } from '@cdd/cdd-page-api';
 import { PanelCalls } from './panel-calls';

@@ -1,5 +1,6 @@
-import type { NodeData } from '@cdd/harness/graph/graph'
-import { FileCommentsClientGenerated, type FileCommentData, type SubjectCommentData } from '@cdd/space/session/files/file-comments'
+import type { NodeData } from '../../../../../harness/graph/web/generated/graph'
+import { CommentClientGenerated } from '../../../../../harness/chat/web/generated/comment'
+import { CommentsClientGenerated, type FileCommentData, type SubjectCommentData } from '../../../../../harness/chat/web/generated/comments'
 import type { CommentComposing, CommentHandling, CommentTarget } from '@comment-box/comment-box-view'
 
 import { HeldCall, ReadInTurn } from '@cdd/cdd-browser-api'
@@ -11,15 +12,18 @@ import { reasonOf } from '@cdd/cdd-page-failures'
 // What the error icon says when the server answers the wait on the comments with nothing, as a server that has no such
 // wait does: the page then shows a comment with a chat as sent until it is read again.
 const WAIT_MISSING = "The session's comments are not waited on: the cdd server answered the wait on them with nothing, as one without that wait does, so a comment a chat works on shows as sent until the page reads the comments again"
-const WAITING_ON_COMMENTS = 'Waiting on the comments of the session open in the guidance page'
+const WAITING_ON_COMMENTS = 'Waiting on the comments of the chat chosen for messages'
 
-// Every comment of the session open in the page, on lines of a file or on a node, in the one FileComments client every
-// pane uses: the Content Viewer's comments on lines go through it, a node any pane draws is commented on through it, kept
-// on the node's path, and the guidance panel counts, sends and clears them all through it. One client, so a comment
-// made in one pane shows at once in every other and on the panel. What a comment is on, its state and every rule about
-// it are Python's (FileComments); a send goes to the chat the guidance panel chose.
+// Every comment of the chat the guidance panel chose for messages, on lines of a file or on a node, in the one Comments
+// client every pane uses for that chat: the Content Viewer's comments on lines go through it, a node any pane draws is
+// commented on through it, kept on the node's path, and the guidance panel counts, sends and clears them all through it.
+// One client for each chat, so a comment made in one pane shows at once in every other and on the panel. What a comment
+// is on, its state and every rule about it are Python's (Comments, Comment); with no chat chosen there are none.
 export class SessionComments implements CommentHandling {
-  readonly client: FileCommentsClientGenerated
+  // The comments of each chat chosen so far, made once, so a chat chosen again shows what was read of it at once.
+  private readonly clients = new Map<string, CommentsClientGenerated>()
+  // The chat whose comments were last shown, so a change of the chosen chat reads the new chat's comments.
+  private chatShown = ''
   // The reads asked for, one in turn (ReadInTurn): as the page starts and whenever it reads the files it shows again.
   private reads: ReadInTurn | null = null
   // While something follows the comments and one is with a chat, the one call held open on them (show_after), answered
@@ -35,7 +39,32 @@ export class SessionComments implements CommentHandling {
   private readonly listeners = new Set<() => void>()
 
   constructor(private readonly page: FilesPage) {
-    this.client = FileCommentsClientGenerated.named(page.api, page.link.sessionFile)
+    this.chatShown = chosenChatOf(page.fixSending)
+    page.fixSending.onChanged(() => this.chatChosen())
+  }
+
+  // The comments of the chat chosen for messages; one read from no chat while none is chosen, which holds none.
+  get client(): CommentsClientGenerated {
+    const chat = chosenChatOf(this.page.fixSending)
+    const known = this.clients.get(chat)
+    if (known) return known
+    const made = CommentsClientGenerated.named(this.page.api, chat)
+    made.onChanged(() => this.told())
+    this.clients.set(chat, made)
+    return made
+  }
+
+  // The chat chosen for messages changed: every view draws that chat's comments, read now while something follows them.
+  private chatChosen(): void {
+    const chat = chosenChatOf(this.page.fixSending)
+    if (chat === this.chatShown) return
+    this.chatShown = chat
+    this.told()
+    if (this.followers) void this.read()
+  }
+
+  private told(): void {
+    for (const listener of this.listeners) listener()
   }
 
   // Reads the comments and keeps them read while a comment is with a chat, until the answer this gives is called: then,
@@ -72,6 +101,7 @@ export class SessionComments implements CommentHandling {
 
   // One read of the comments, made by read: whether it answered.
   private async readOnce(): Promise<boolean> {
+    if (!chosenChatOf(this.page.fixSending)) return true
     try {
       await this.client.show()
       this.answered()
@@ -85,7 +115,8 @@ export class SessionComments implements CommentHandling {
   // One wait on the comments, held open until they change: what it read, null when the server answered nothing. Once
   // signal lets go of it, as when the page closes, the client keeps nothing it answers, and nothing is drawn or read.
   private async waitedOn(signal: AbortSignal): Promise<unknown> {
-    const answer = await this.client.showAfter(this.client.version, undefined, signal)
+    const client = this.client
+    const answer = await client.showAfter(client.version, undefined, signal)
     if (answer) this.answered()
     return answer
   }
@@ -98,7 +129,7 @@ export class SessionComments implements CommentHandling {
   }
 
   private failedToRead(failure: unknown): void {
-    this.page.notices.fail(`The session's comments were not read: ${reasonOf(failure)}`, 'Reading the comments of the session open in the guidance page')
+    this.page.notices.fail(`The session's comments were not read: ${reasonOf(failure)}`, 'Reading the comments of the chat chosen for messages')
     this.failed(true)
   }
 
@@ -113,17 +144,21 @@ export class SessionComments implements CommentHandling {
     if (changedOn.length) this.page.shownContent.commentsChangedOn([...new Set(changedOn)])
   }
 
+  // Whether a chat is chosen for messages, whose comments these are.
+  get hasChat(): boolean {
+    return Boolean(chosenChatOf(this.page.fixSending))
+  }
+
   // Whether the comments have not been read because their last read failed.
   get readFailed(): boolean {
     return this.hasFailed && !this.client.isRead
   }
 
-  // A view subscribes here so it draws the comments again when they change or their read fails; the answer unsubscribes.
+  // A view subscribes here so it draws the comments again when they change, their read fails or another chat is chosen;
+  // the answer unsubscribes.
   onChanged(listener: () => void): () => void {
-    const stopFollowingClient = this.client.onChanged(listener)
     this.listeners.add(listener)
     return () => {
-      stopFollowingClient()
       this.listeners.delete(listener)
     }
   }
@@ -131,7 +166,7 @@ export class SessionComments implements CommentHandling {
   private failed(hasFailed: boolean): void {
     if (this.hasFailed === hasFailed) return
     this.hasFailed = hasFailed
-    for (const listener of this.listeners) listener()
+    this.told()
   }
 
   private stopReading(): void {
@@ -141,19 +176,28 @@ export class SessionComments implements CommentHandling {
     this.waits = null
   }
 
-  // Every comment, on lines and then on nodes, each with what it is on in Python's words; none until they are read.
+  // Every comment, in the order written, each with what it is on in Python's words; none until they are read.
   get every(): (FileCommentData | SubjectCommentData)[] {
-    if (!this.client.isRead) return []
-    return [...this.client.comments, ...this.client.subjectComments]
+    const client = this.client
+    return client.isRead ? client.every : []
   }
 
-  // How many comments are not sent, and how many the chat has worked on, as FileComments counts them; none until read.
+  // The comments on lines of a file, and those on a node or about a subject.
+  get onLines(): FileCommentData[] {
+    return this.every.filter((comment): comment is FileCommentData => 'range' in comment)
+  }
+
+  get onNodes(): SubjectCommentData[] {
+    return this.every.filter((comment): comment is SubjectCommentData => !('range' in comment))
+  }
+
+  // How many comments are not sent, and how many the chat has worked on, by the state Python gives each; none until read.
   get notSentCount(): number {
-    return this.client.isRead ? this.client.notSentCount : 0
+    return this.every.filter(comment => comment.state === 'not_sent').length
   }
 
   get processedCount(): number {
-    return this.client.isRead ? this.client.processedCount : 0
+    return this.every.filter(comment => comment.state === 'processed').length
   }
 
   // Whether a comment can be kept on node: one is kept on the node's path, which every pane names it by, so a node with
@@ -171,13 +215,13 @@ export class SessionComments implements CommentHandling {
   targetOn(node: NodeData): CommentTarget {
     const heading = `Comment on ${node.path}`
     if (!this.client.isRead) return { heading }
-    return { heading, comment: this.client.subjectComments.find(comment => comment.anchor === node.path) }
+    return { heading, comment: this.onNodes.find(comment => comment.anchor === node.path) }
   }
 
-  // Add keeps the comment on node, which the session finds by its practice and path and words for the chat
-  // (FileComments.add_on_node); Enter keeps it and sends it to the chat.
+  // Add keeps the comment on node, which Python finds by its practice and path and words for the chat (Comments.add);
+  // Enter keeps it and sends it to the chat. With no chat chosen, the person is told to pick one.
   composingOn(node: NodeData): CommentComposing {
-    const added = (text: string) => this.page.attempt(`The comment on ${node.path} was not kept`, () => this.client.addOnNode(node.practice, node.path, text.trim()))
+    const added = (text: string) => this.page.attempt(`The comment on ${node.path} was not kept`, () => this.chosen(client => client.add(node.practice, node.path, text.trim())))
     return {
       add: added,
       addAndSend: async text => {
@@ -188,7 +232,7 @@ export class SessionComments implements CommentHandling {
 
   async edit(anchor: string, text: string): Promise<boolean> {
     if (!text.trim()) return false
-    return this.page.attempt(`The comment ${anchor} was not saved`, () => this.client.edit(anchor, text.trim()))
+    return this.page.attempt(`The comment ${anchor} was not saved`, () => this.onComment(anchor, comment => comment.edit(text.trim())))
   }
 
   async editAndSend(anchor: string, text: string): Promise<void> {
@@ -196,34 +240,49 @@ export class SessionComments implements CommentHandling {
   }
 
   async remove(anchor: string): Promise<void> {
-    await this.page.attempt(`The comment ${anchor} was not deleted`, () => this.client.remove(anchor))
+    await this.page.attempt(`The comment ${anchor} was not deleted`, () => this.onComment(anchor, comment => comment.delete()))
   }
 
   // Answers whether the chat has the comment.
   async send(anchor: string): Promise<boolean> {
-    const chat = this.chat
-    if (!chat) return false
-    return this.page.attempt(`The comment ${anchor} was not sent`, () => this.client.send(anchor, chat))
+    if (!this.chat) return false
+    return this.page.attempt(`The comment ${anchor} was not sent`, () => this.onComment(anchor, comment => comment.send()))
   }
 
   // Fix on the places rule breaks in path, every rule's when rule is empty: Python comments on each place's lines in the
-  // words Fix this one comments with and sends them to the chosen chat in one message (FileComments.fix), as every
-  // pane's Fix rule, Fix all and the right panel's Fix send theirs. Answers whether the chat has them.
+  // words Fix this one comments with and sends them to the chosen chat in one message (Comments.fix), as every pane's
+  // Fix rule, Fix all and the right panel's Fix send theirs. Answers whether the chat has them.
   async fix(path: string, rule: string): Promise<boolean> {
-    const chat = this.chat
-    if (!chat) return false
-    return this.page.attempt(`The fixes on ${path} were not sent`, () => this.client.fix(path, chat, rule, this.page.chosenRules.isCrossFile))
+    if (!this.chat) return false
+    return this.page.attempt(`The fixes on ${path} were not sent`, () => this.client.fix(path, rule, this.page.chosenRules.isCrossFile))
   }
 
   // Every comment not sent, made in any pane, to the chosen chat in one message.
   async sendOpen(): Promise<void> {
-    const chat = this.chat
-    if (!chat) return
-    await this.page.attempt('The open comments were not sent', () => this.client.sendOpen(chat))
+    if (!this.chat) return
+    await this.page.attempt('The open comments were not sent', () => this.client.sendAll())
   }
 
   async clearProcessed(): Promise<void> {
-    await this.page.attempt('The processed comments were not cleared', () => this.client.clearProcessed())
+    if (!this.chat) return
+    await this.page.attempt('The processed comments were not cleared', () => this.client.clear())
+  }
+
+  // Asks the comments of the chosen chat for what operation does; with none chosen it is refused, telling the person to
+  // pick one.
+  async chosen<Answer>(operation: (client: CommentsClientGenerated) => Promise<Answer>): Promise<Answer> {
+    if (!chosenChatOf(this.page.fixSending)) throw new Error(NO_CHAT_CHOSEN)
+    return operation(this.client)
+  }
+
+  // Asks the comment at anchor of the chosen chat for what operation does, then reads the chat's comments again, so
+  // every pane shows the comment as Python answered it.
+  private async onComment(anchor: string, operation: (comment: CommentClientGenerated) => Promise<unknown>): Promise<unknown> {
+    const chat = chosenChatOf(this.page.fixSending)
+    if (!chat) throw new Error(NO_CHAT_CHOSEN)
+    const answer = await operation(CommentClientGenerated.named(this.page.api, chat, anchor))
+    await this.client.show()
+    return answer
   }
 
   // The chat the guidance panel chose for messages; with none, the person is told to pick one.

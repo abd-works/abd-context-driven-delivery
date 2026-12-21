@@ -26,7 +26,7 @@ _FORMATS = ("drawio", "claude_artifact")
 _SESSION = ".sessions/budget/session.json"
 _TOOLSETS = (
     "space.session.sessions:Sessions",
-    "space.session.practices.practice_session_output:FidelitySessionOutput",
+    "harness.guidance.practice:Fidelity",
     "harness.graph.graph:Graph",
     "cdd_guidance.practices.stories.model.story_map:StoryMap",
     "cdd_guidance.practices.stories.model.story_map:Epic",
@@ -69,7 +69,7 @@ class _LargeMapProject:
         self._host = McpHost(self._server)
         self._server.invoke("sessions.switch", {"name": "budget", "create": True})
         for format in ("markdown", *_FORMATS):
-            self._server.invoke("fidelity-session-output.choose_format", {"session": _SESSION, "practice": "stories", "fidelity": "story_map", "format": format, "is_chosen": True})
+            self._server.invoke("fidelity.choose_format", {"session": _SESSION, "practice": "stories", "fidelity": "story_map", "format": format, "is_chosen": True})
 
     def call(self, tool: str, **arguments: Any) -> Any:
         answered = self._server.answer(tool, ToolCall(arguments, self.root, ToolRequest(tool=tool, mcp_host=self._host, answers_a_chat=True)))

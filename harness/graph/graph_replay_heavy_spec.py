@@ -36,7 +36,7 @@ _MAP_TEXT = "# (E) Sell Books\n## (E) Fill Cart\n### (S) Shopper --> Add Book\n#
 _DRAWIO = FidelityFormat("stories", "story_map", "drawio")
 _TOOLSETS = (
     "space.session.sessions:Sessions",
-    "space.session.practices.practice_session_output:FidelitySessionOutput",
+    "harness.guidance.practice:Fidelity",
     "harness.graph.graph:Graph",
     "cdd_guidance.practices.stories.model.story_map:StoryMap",
     "cdd_guidance.practices.stories.model.story_map:Story",
@@ -69,7 +69,7 @@ class _StoppedProject:
         self.server.start([ToolsetReference.parsed(reference) for reference in _TOOLSETS])
         self.server.invoke("sessions.switch", {"name": _SESSION, "create": True})
         for chosen in ("markdown", "drawio"):
-            self.server.invoke("fidelity-session-output.choose_format", {"session": _SESSION_FILE, "practice": "stories", "fidelity": "story_map", "format": chosen, "is_chosen": True})
+            self.server.invoke("fidelity.choose_format", {"session": _SESSION_FILE, "practice": "stories", "fidelity": "story_map", "format": chosen, "is_chosen": True})
         held = [{"last": 4}, _ADDED, {"practice": "stories", "fidelity": "story_map", "format": "markdown", "passed": 5}, {"practice": "stories", "fidelity": "story_map", "format": "drawio", "passed": 4}]
         (self.root / ".sessions" / _SESSION / CHANGE_LOG_FILE_NAME).write_text("\n".join(json.dumps(line) for line in held) + "\n", encoding="utf-8")
         self.refreshed: list[list[str]] = []

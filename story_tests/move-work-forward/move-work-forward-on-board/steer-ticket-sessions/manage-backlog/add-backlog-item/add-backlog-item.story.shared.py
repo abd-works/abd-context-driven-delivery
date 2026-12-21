@@ -106,21 +106,6 @@ def seed_ticket_chat(world) -> None:
     world.Ticket.load(CHECKOUT_FLOW.name).assign_chat(chat=TICKET_CHAT)
 
 
-def checkout_flow_comments(world):
-    return world.Ticket.load(CHECKOUT_FLOW.name).session.file_comments
-
-
-def comment_on_checkout_flow(world, text: str) -> dict:
-    """The Person's comment on checkout-flow, kept in its session, on what the board names as its comment subject."""
-    subject = ticket_in(board_of(world), CHECKOUT_FLOW.name)["prompts"]["comment_subject"]
-    checkout_flow_comments(world).add_about(subject=subject["anchor"], about=subject["about"], text=text)
-    return subject
-
-
-def comments_on_checkout_flow(world, anchor: str) -> list[dict]:
-    return world.data_of(checkout_flow_comments(world).about(subject=anchor))
-
-
 def fills_to_ticket_chat(world) -> list[str]:
     newest_first = world.data_of(world.Chat.load(TICKET_CHAT).messages())
     return [message["text"] for message in reversed(newest_first) if message["kind"] == "fill"]

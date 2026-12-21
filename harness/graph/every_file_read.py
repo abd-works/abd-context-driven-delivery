@@ -96,7 +96,7 @@ class EveryFileRead:
             self._found = len(files)
             logger.info("Every file read: %d files not read yet", len(files))
             for file in files:
-                reads.open_files([file])
+                reads.open_files_linked_after([file])
                 self._read += 1
             while reads.run_rules_batch_not_yet_run():
                 pass

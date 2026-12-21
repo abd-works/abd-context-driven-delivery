@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react'
 
 import { ChosenNodes, type ChosenNodesPage, type PressedNode } from '@cdd/harness/graph/chosen-nodes'
-import type { SessionFileData } from '@cdd/space/session/session'
+import type { SessionFileData } from '../../../../../space/session/web/generated/session'
 import type { SyncedSelection, WindowSync } from '@cdd/harness/windows/window-sync'
 
 import { NOT_SENT, SENT_TO_CHAT, type FixOne } from '../source/violation-prompt'

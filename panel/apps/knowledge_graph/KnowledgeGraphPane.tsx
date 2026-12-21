@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import type { ExplorerEntryData, RuleOnNodeData } from '@cdd/harness/graph/graph';
-import type { ChangedNodeData, SessionClientGenerated } from '@cdd/space/session/session';
+import type { ExplorerEntryData, RuleOnNodeData } from '../../../harness/graph/web/generated/graph';
+import type { ChangedNodeData, SessionClientGenerated } from '../../../space/session/web/generated/session';
 import type { NodeTree } from '@cdd/harness/graph/node-tree';
 import { useExplorerFilter, type ExplorerFilter } from './explorer/explorer-filter';
 import { useLoadStatus, useServerProgress, type LoadStatus } from './explorer/load-status';
@@ -16,7 +16,7 @@ import { failures } from '@guidance-panel/shared/page-failures';
 import { useEntriesCaught } from '@cdd/harness/graph/node-view';
 import { pressedOf } from '@cdd/harness/graph/chosen-nodes';
 import { WindowSyncBar } from '@cdd/harness/windows/window-sync-bar';
-import { PaneActions, PaneSync, usePaneParent } from '@panes-app/pane-actions';
+import { PaneActions, PaneSync, usePaneParent } from '@panes-web/pane-actions';
 import { api, sync } from './graph/graph-page';
 
 // The Knowledge Graph pane: the graph of the session open in the page as a tree, whose entries offer Edit, which shows

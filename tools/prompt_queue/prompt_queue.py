@@ -1219,7 +1219,7 @@ class Item:
     @mcp
     @agent_tool
     def wait_on_chat(self, on_chat: str) -> dict:
-        """Mark this item waiting on the work of the chat whose id is on_chat, one picked from chats.list, such as fixes that must reach stable first: the queue's pointer passes over it and a bot whose sub-agent stopped on it is not checked on, until stop_waiting clears the wait. It no longer waits on the person. A chat the chats folder keeps no folder for is refused. Answers only that it worked."""
+        """Mark this item waiting on the work of the chat whose id is on_chat, one picked from chat.every, such as fixes that must reach stable first: the queue's pointer passes over it and a bot whose sub-agent stopped on it is not checked on, until stop_waiting clears the wait. It no longer waits on the person. A chat the chats folder keeps no folder for is refused. Answers only that it worked."""
         if not _chat_folder(on_chat).is_dir():
             raise ChatNotKnown(on_chat, CHATS_FOLDER.path)
         return self._held_queue.change(self._id, lambda found: found._wait_on_chat(on_chat))
@@ -2566,7 +2566,7 @@ class Queue:
     @mcp
     @agent_tool
     def send_to_chat(self, items: list[str], to_chat: str) -> dict:
-        """Send the items whose ids are items, done or not, to the chat whose id is to_chat, one picked from chats.list, as one message it submits: each item's text, bot and the bot's theme, whether it is done, its steps and their states, and its files, with word to file them on its own prompt queue, each bot with its items in one bot.new call. The sent items then leave this queue, a copy of them kept in the chat's queue archive; their files stay where they are, for the other chat to read. An item the queue does not hold, no item at all, this chat itself, or a chat not connected is refused, and nothing is sent or taken off. Answers only that it worked."""
+        """Send the items whose ids are items, done or not, to the chat whose id is to_chat, one picked from chat.every, as one message it submits: each item's text, bot and the bot's theme, whether it is done, its steps and their states, and its files, with word to file them on its own prompt queue, each bot with its items in one bot.new call. The sent items then leave this queue, a copy of them kept in the chat's queue archive; their files stay where they are, for the other chat to read. An item the queue does not hold, no item at all, this chat itself, or a chat not connected is refused, and nothing is sent or taken off. Answers only that it worked."""
         with self._file.held():
             held = self.prompts
             sent = self._to_send(held, items, to_chat)

@@ -459,7 +459,9 @@ class WorkList:
     def take(self, command: GuidanceCommand) -> None:
         """Work on the guidance command names, read once into the practices and fidelities of the action's set. The
         overlays the command names are laid on the session's graph first, so the action runs with them: chosen on the
-        session from then on, or, for an action that only reads, laid for this call alone."""
+        session from then on, in place of those applied, each pattern pressed by its own *PatternOverlay* only when not
+        already as asked; or, for an action that only reads, laid for this call alone. Every name is found first, so a
+        name that is no pattern is refused with NotAPatternError before any is laid on or taken off."""
         self._overlays = command.overlays
         if command.overlays is not None and self._session is not None:
             self._overlaid(list(command.overlays))
@@ -469,11 +471,18 @@ class WorkList:
         self.text = argument.text
         self._items = argument.items if self.text is None else []
 
-    def _overlaid(self, overlays: list[str]) -> None:
-        if self._keeps_overlays:
-            self._session.choose_overlays(overlays)
+    def _overlaid(self, names: list[str]) -> None:
+        if not self._keeps_overlays:
+            self._session.overlay_for_call(names)
             return
-        self._session.overlay_for_call(overlays)
+        overlays = self._session.pattern_overlays
+        named = [overlays[name] for name in names]
+        for overlay in overlays.every:
+            if overlay.applied and overlay.name not in names:
+                overlay.apply(False)
+        for overlay in named:
+            if not overlay.applied:
+                overlay.apply(True)
 
     def _take_listed(self, worked_on: str | list[ListedGuidance]) -> None:
         """Work on what another action already took: its text, or the Guidance it listed, as the same objects. A
@@ -526,7 +535,7 @@ class WorkList:
         if self._practices is None:
             session = self._session
             self._practices = (
-                PracticeSet(output.guidance for output in session.own_practices.values()) if session is not None else PRACTICE_CATALOGUE.create_all()
+                PracticeSet(output.guidance for output in session.practices.every) if session is not None else PRACTICE_CATALOGUE.create_all()
             )
         return self._practices
 
@@ -565,6 +574,11 @@ class WorkList:
         if self.text is not None:
             return [operation(self.text)]
         return [operation(self.at_fidelity(self._entry(index))) for index in range(len(self.listed()))]
+
+    def fidelities(self) -> list[FidelityGuidance]:
+        """The fidelity the action works at on each listed practice, in the order listed; none for text, and Guidance
+        worked at no fidelity is left out."""
+        return [worked for worked in self.each(lambda worked: worked) if isinstance(worked, FidelityGuidance)]
 
     def rules_to_follow(self, replaced: frozenset[str] = frozenset()) -> str:
         """The rules each listed guidance holds the agent to, read from the fidelity the action works at on it: its
@@ -734,6 +748,31 @@ class SessionBrief:
         patterns = self._action.graph.applied_patterns if names else None
         rules = [self._overlay_rules_of(patterns.pattern_named(name), name, source) for name in names]
         return "\n\n".join(part for part in [*rules, self._story_scope(names)] if part)
+
+    def action_guidance(self, paths: list[str] | None = None) -> str:
+        """The prose each pattern the work is held to, found as overlay_rules finds them, adds to this action at the
+        fidelity it works at on each listed practice: the blocks of the pattern's Action guidance section that name
+        that practice, that fidelity and this action. None when no block names them, and for an action made for no
+        session."""
+        held = self._patterns_held_to(paths)
+        if held is None or not held[0]:
+            return ""
+        names, source = held
+        patterns = self._action.graph.applied_patterns
+        guided = [self._action_guidance_of(patterns.pattern_named(name), name, source) for name in names]
+        return "\n\n".join(part for part in guided if part)
+
+    def _action_guidance_of(self, pattern: PracticeGuidance, name: str, source: str) -> str:
+        """The pattern's blocks this action follows at the fidelities it works at, opened by where the pattern came from;
+        none when no block names them."""
+        blocks = [block for fidelity in self._action.work.fidelities() for block in pattern.action_guidance.applying_to(fidelity, self._action)]
+        if not blocks:
+            return ""
+        return "\n\n".join([
+            f"## Action guidance: {name}\n\n{source.format(name=name)}, which says how to do this action at this fidelity: "
+            "follow it as you follow its rules.",
+            *(block.instructions for block in blocks),
+        ])
 
     def replaced_rules(self, paths: list[str] | None = None) -> frozenset[str]:
         """The names of the practices' rules the patterns the work is held to replace: each shared rule of such a pattern
@@ -953,15 +992,15 @@ class GuidanceAction:
         return self.work.listed()
 
     def session_practice(self, practice: WorkedGuidance) -> Any:
-        """What practice, one of this action's practices, has in the session it works in (its PracticeSessionOutput);
+        """What practice, one of this action's practices, has in the session it works in (its Practice);
         none when the action works in no session or practice is no practice of the session."""
         if self._session is None:
             return None
-        return next((output for output in self._session.practices.values() if output.guidance is practice), None)
+        return next((output for output in self._session.practices.every if output.guidance is practice), None)
 
     def _worked_fidelities(self) -> list[Any]:
         """What the fidelity this action works at on each listed practice has in this action's session (its
-        FidelitySessionOutput), which the lines it logs name. Guidance that is no practice CDD has, and a practice
+        Fidelity), which the lines it logs name. Guidance that is no practice CDD has, and a practice
         worked at no fidelity, are left out: a log line names the fidelity work was done at."""
         found = [self._worked_output(listed) for listed in self.listed() if not isinstance(listed, str)]
         return [worked for worked in found if worked is not None]
@@ -1032,9 +1071,10 @@ class GuidanceAction:
     def rules_to_follow(self) -> str:
         """The rules each listed guidance holds the agent to at the fidelity this action works at on it, less those a
         pattern the work is held to replaces with a rule of its own name, then the shared rules of each such pattern, so
-        every action that hands the agent its rules hands those that replace them too."""
+        every action that hands the agent its rules hands those that replace them too, then what each such pattern's
+        Action guidance says about this action at that fidelity."""
         practices = self.work.rules_to_follow(self.brief.replaced_rules())
-        return "\n\n".join(part for part in (practices, self.brief.overlay_rules()) if part)
+        return "\n\n".join(part for part in (practices, self.brief.overlay_rules(), self.brief.action_guidance()) if part)
 
     @property
     def session_context(self) -> str:

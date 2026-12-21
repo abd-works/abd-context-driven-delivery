@@ -104,16 +104,16 @@ with description("a chat's request to the cdd server") as self:
 
             with it("should work on the folder held for the chat"):
                 request = ChatRequest({}, None, _SETTINGS, self.held)
-                expect(request.project_for("ticket.overlay_choices", {"conversation_id": _CHAT})).to(equal(self.worktree))
+                expect(request.project_for("pattern-overlays.show", {"conversation_id": _CHAT})).to(equal(self.worktree))
 
             with it("should keep the held folder over a project header naming the main checkout"):
                 checkout = Path(SPEC_FOLDERS.made(prefix="chat-checkout-"))
                 request = ChatRequest({PROJECT_HEADER: str(checkout)}, None, _SETTINGS, self.held)
-                expect(request.project_for("ticket.overlay_choices", {"conversation_id": _CHAT})).to(equal(self.worktree))
+                expect(request.project_for("pattern-overlays.show", {"conversation_id": _CHAT})).to(equal(self.worktree))
 
             with it("should hold nothing for another chat"):
                 request = ChatRequest({}, None, _SETTINGS, self.held)
-                expect(lambda: request.project_for("ticket.overlay_choices", {"conversation_id": _OTHER_CHAT})).to(raise_error(ProjectNotNamed))
+                expect(lambda: request.project_for("pattern-overlays.show", {"conversation_id": _OTHER_CHAT})).to(raise_error(ProjectNotNamed))
 
         with context("with the chat's agent calling over the same connection, naming no chat"):
             with before.each:
@@ -171,7 +171,7 @@ with description("a chat's project held with the lane's front door") as self:
     with context("read by the server that replaced the one the chat opened its session with"):
         with it("should work on the folder held for the chat"):
             request = ChatRequest({}, None, _SETTINGS, ChatProjects(self.front_door))
-            expect(request.project_for("ticket.overlay_choices", {"conversation_id": _CHAT})).to(equal(self.worktree))
+            expect(request.project_for("pattern-overlays.show", {"conversation_id": _CHAT})).to(equal(self.worktree))
 
         with it("should work on the folder held for the chat's session"):
             request = ChatRequest(_CONNECTION, None, _SETTINGS, ChatProjects(self.front_door))

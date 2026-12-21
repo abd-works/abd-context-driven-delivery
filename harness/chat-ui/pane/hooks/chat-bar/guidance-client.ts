@@ -1,7 +1,10 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface } from 'claude-code'
 
-import type { GuidanceSelectionData } from '@cdd/space/session/session'
+import type { FormatsData } from '../../../../guidance/web/generated/formats'
+import type { PracticeData } from '../../../../guidance/web/generated/practice'
+import type { SessionStageData } from '../../../../guidance/web/generated/session-stage'
+import type { GuidanceSelectionData } from '../../../../../space/session/web/generated/session'
 
 import { shownAsFailure } from '../error-display/failure-client'
 import { callTool } from '../shared/cdd-tool'
@@ -65,33 +68,48 @@ function isSessionNotFound(failure: unknown): boolean {
   return failure instanceof Error && failure.message.includes(SESSION_NOT_FOUND)
 }
 
-// The part of the selection a press toggles, as Session.toggle_guidance names it.
+// The part of the selection a press turns: a stage (SessionStage, session-stage.enable), a practice (Practice,
+// practice.enable) or a format group (Formats, formats.enable). Each press goes to the resource it changes.
 export type SelectionPart = 'stage' | 'practice' | 'format'
 
-// Atom pressesInFlight, declared in pane/types/index.d.ts and kept in this file: the presses whose toggle the server
+// The resource a press of part changes, as its own tool names it, with the arguments its Python operation takes.
+type Press = { readonly tool: string; readonly arguments: { readonly [argument: string]: unknown } }
+
+const PRESSES: Record<SelectionPart, (session: string, name: string, isEnabled: boolean) => Press> = {
+  stage: (session, name, isEnabled) => ({ tool: 'session-stage.enable', arguments: { session, stage: name, is_enabled: isEnabled } }),
+  practice: (session, name, isEnabled) => ({ tool: 'practice.enable', arguments: { session, practice: name, is_enabled: isEnabled } }),
+  format: (session, name, isEnabled) => ({ tool: 'formats.enable', arguments: { session, name, is_enabled: isEnabled } }),
+}
+
+// Atom pressesInFlight, declared in pane/types/index.d.ts and kept in this file: the presses whose resource the server
 // has not answered yet. While one is on its way the bar draws no answer, so an earlier press's answer never draws over a
 // later press the bar already shows.
 const pressesInFlight = atom({ plugin: 'cdd-board', key: 'pressesInFlight' } as const, 0)
 
-// A press on a stage button, a practice's dot, or a format chip: the bar shows it turned at once, and sends the toggle
-// to the session without waiting for it, so a press never waits on cdd and a second press is taken at once too. The
-// session's answer to the last press in flight is drawn when it lands; a failed press shows on the bar and the bar
-// reads the selection again.
+// A press on a stage button, a practice's dot, or a format chip: the bar shows it turned at once, and sends the press
+// to the resource it changes without waiting for it, so a press never waits on cdd and a second press is taken at once
+// too. The resource's answer to the last press in flight is drawn into the selection when it lands, and the waiting read
+// draws the rest of what the press changed, such as the fidelities it covers, at the version it raised; a failed press
+// shows on the bar and the bar reads the selection again.
 export async function toggleGuidance($: EngineInterface, session: string, part: SelectionPart, name: string): Promise<void> {
   if (!session) return
   await clearChosenAction($)
-  await update($, guidance, drawn => (drawn ? turned(drawn as GuidanceSelectionData, part, name) : drawn))
+  const isEnabled = !isEnabledIn(await currentGuidance($), part, name)
+  await update($, guidance, drawn => (drawn ? turned(drawn as GuidanceSelectionData, part, name, isEnabled) : drawn))
   await update($, pressesInFlight, count => count + 1)
-  void sendToggle($, session, part, name)
+  void sendPress($, session, part, name, isEnabled)
 }
 
-async function sendToggle($: EngineInterface, session: string, part: SelectionPart, name: string): Promise<void> {
+async function sendPress($: EngineInterface, session: string, part: SelectionPart, name: string, isEnabled: boolean): Promise<void> {
+  const press = PRESSES[part](session, name, isEnabled)
   try {
-    const answer = await callTool<GuidanceSelectionData>($, 'session.toggle_guidance', { session, part, name })
-    if (await isLastInFlight($)) await drawPressed($, answer)
+    const answer = await callTool<ResourceAnswer>($, press.tool, press.arguments)
+    if (await isLastInFlight($)) await drawPressed($, part, answer)
   } catch (failure) {
-    await shownAsFailure($, `The ${name} ${part} was not changed`, `Pressing ${name} on the chat bar, calling session.toggle_guidance`)(failure)
-    if (await isLastInFlight($)) await drawPressed($, await callTool<GuidanceSelectionData>($, 'session.guidance_selection', { session }))
+    await shownAsFailure($, `The ${name} ${part} was not changed`, `Pressing ${name} on the chat bar, calling ${press.tool}`)(failure)
+    if (!(await isLastInFlight($))) return
+    const selection = await callTool<GuidanceSelectionData>($, 'session.guidance_selection', { session })
+    await update($, guidance, () => selection)
   } finally {
     await update($, pressesInFlight, count => Math.max(0, count - 1))
   }
@@ -101,25 +119,49 @@ async function isLastInFlight($: EngineInterface): Promise<boolean> {
   return (await read($, pressesInFlight)) <= 1
 }
 
-// The selection as the bar shows it the moment a press turns name of part: a stage, practice or format group turned on
-// or off, and the stages it covers, every stage while none is selected. The session's answer then draws what it decided.
-function turned(drawn: GuidanceSelectionData, part: SelectionPart, name: string): GuidanceSelectionData {
-  if (part === 'practice') return { ...drawn, practices: drawn.practices.map(each => (each.key === name ? { ...each, is_selected: !each.is_selected } : each)) }
-  if (part === 'format') return { ...drawn, formats: drawn.formats.map(each => (each.label === name ? { ...each, is_chosen: !each.is_chosen } : each)) }
-  const stages = drawn.stages.map(each => (each.name === name ? { ...each, is_selected: !each.is_selected } : each))
-  const selected = stages.filter(each => each.is_selected)
-  return { ...drawn, is_stage_chosen: true, stages, covered_stages: (selected.length ? selected : stages).map(each => each.title) }
+// Whether name of part is enabled in the selection drawn; none drawn yet enables it.
+function isEnabledIn(drawn: GuidanceSelectionData | null, part: SelectionPart, name: string): boolean {
+  if (!drawn) return false
+  if (part === 'practice') return drawn.practices.some(each => each.name === name && each.enabled)
+  if (part === 'format') return drawn.formats.enabled.includes(name)
+  return drawn.stages.some(each => each.name === name && each.enabled)
+}
+
+// The selection as the bar shows it the moment a press turns name of part on or off: a stage, practice or format group,
+// and the stages it covers, every stage while none is enabled. The resource's answer then draws what it decided.
+function turned(drawn: GuidanceSelectionData, part: SelectionPart, name: string, isEnabled: boolean): GuidanceSelectionData {
+  if (part === 'practice') return { ...drawn, practices: drawn.practices.map(each => (each.name === name ? { ...each, enabled: isEnabled } : each)) }
+  if (part === 'format') return { ...drawn, formats: { ...drawn.formats, enabled: isEnabled ? [...drawn.formats.enabled.filter(each => each !== name), name] : drawn.formats.enabled.filter(each => each !== name) } }
+  return withStages(drawn, drawn.stages.map(each => (each.name === name ? { ...each, enabled: isEnabled } : each)))
+}
+
+function withStages(drawn: GuidanceSelectionData, stages: SessionStageData[]): GuidanceSelectionData {
+  const enabled = stages.filter(each => each.enabled)
+  return { ...drawn, is_stage_chosen: true, stages, covered_stages: (enabled.length ? enabled : stages).map(each => each.title) }
+}
+
+// What a press's resource answers: the stage, the practice or the session's formats as the press left them.
+type ResourceAnswer = SessionStageData | PracticeData | FormatsData
+
+// A press's answer is its resource as the press left it, drawn into the selection whatever version the bar drew before:
+// a bar drawn past its session's version, as after a session switch, would otherwise drop every press as older.
+async function drawPressed($: EngineInterface, part: SelectionPart, answer: ResourceAnswer): Promise<void> {
+  await update($, guidance, drawn => (drawn ? answered(drawn as GuidanceSelectionData, part, answer) : drawn))
+}
+
+function answered(drawn: GuidanceSelectionData, part: SelectionPart, answer: ResourceAnswer): GuidanceSelectionData {
+  if (part === 'format') return { ...drawn, formats: answer as FormatsData }
+  if (part === 'practice') {
+    const practice = answer as PracticeData
+    return { ...drawn, practices: drawn.practices.map(each => (each.name === practice.name ? practice : each)) }
+  }
+  const stage = answer as SessionStageData
+  return withStages(drawn, drawn.stages.map(each => (each.name === stage.name ? stage : each)))
 }
 
 // A reload cuts off the presses that would count themselves out, so a fresh start counts none.
 export async function clearPressesInFlight($: EngineInterface): Promise<void> {
   await update($, pressesInFlight, () => 0)
-}
-
-// A press's answer is the selection as the press left it, so the bar draws it whatever version it drew before: a bar
-// drawn past its session's version, as after a session switch, would otherwise drop every press as older.
-async function drawPressed($: EngineInterface, answer: GuidanceSelectionData): Promise<void> {
-  await update($, guidance, () => answer)
 }
 
 // The waiting read's answer to the version asked about. One below it, which the read answers when its wait ends, is the

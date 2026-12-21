@@ -1,6 +1,6 @@
-import type { BacklogItemData } from '@cdd/space/kanban/backlog-item'
-import { TicketClientGenerated, type TicketData } from '@cdd/space/kanban/ticket'
-import { SessionClientGenerated } from '@cdd/space/session/session'
+import type { BacklogItemData } from '../../../../web/generated/backlog-item'
+import { TicketClientGenerated, type TicketData } from '../../../../web/generated/ticket'
+import { SessionClientGenerated } from '../../../../../session/web/generated/session'
 
 import type { BoardPage } from '../board/board-page'
 import { TicketMove, TicketNewParent, TicketPlacedBefore, TicketPulledOut, TicketTextEdit } from '../shared/pending-changes'

@@ -61,7 +61,7 @@ class FakeFilesServer implements CddApi {
     const refusal = Object.entries(this.refused).find(([ending]) => path.endsWith(ending))
     if (refusal) throw new Error(refusal[1])
     if (path.startsWith('/session/') && path.endsWith('/show')) return { name: 'release-2', repo_name: 'abd-cdd', branch: 'release-2', root: 'C:/dev/abd-cdd-2' } as Result
-    if (path.endsWith('/guidance-selection')) return { version: 1, stages: [], practices: [], formats: [], fidelities: ['stories-story-map'] } as Result
+    if (path.endsWith('/guidance-selection')) return { version: 1, stages: [], practices: [], formats: { every: [], names: [], enabled: [], master: '', leading: [] }, fidelities: ['stories-story-map'] } as Result
     if (path.endsWith('/guidance-selection-after')) return new Promise(() => undefined)
     if (path.endsWith('/listed-files')) return { files: WORKPATH_FILES.filter(file => file.is_listed), hidden_by_formats: [] } as Result
     if (path.endsWith('/files-under-workpath')) return WORKPATH_FILES as Result

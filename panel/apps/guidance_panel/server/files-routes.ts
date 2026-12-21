@@ -3,16 +3,17 @@ import { statSync } from 'node:fs'
 
 import type { CddConnection, ProjectConnections } from '@cdd/cdd-connection'
 import { CddCallRefused, PROJECT_HEADER, type CddRoute } from '@cdd/cdd-shared'
-import { failureRoutes, type FailureData } from '@cdd/tools/error_display/failure'
-import { failureFixRoutes } from '@cdd/tools/error_display/failure-fix'
-import { formatAlignmentRoutes } from '@cdd/align/format-alignment'
-import { fidelityProgressRoutes } from '@cdd/space/kanban/fidelity-progress'
-import { ticketRoutes } from '@cdd/space/kanban/ticket'
-import { fileCommentsRoutes } from '@cdd/space/session/files/file-comments'
-import { FixSendingAdapter, fixSendingRoutes } from '@cdd/space/session/fix-sending'
-import { practiceSessionOutputRoutes } from '@cdd/space/session/practices/practice-session-output'
-import { SessionAdapter, sessionRoutes } from '@cdd/space/session/session'
-import { SessionsAdapter } from '@cdd/space/session/sessions'
+import { failureRoutes, type FailureData } from '../../../../tools/error_display/web/generated/failure'
+import { failureFixRoutes } from '../../../../tools/error_display/web/generated/failure-fix'
+import { formatAlignmentRoutes } from '../../../../align/web/generated/format-alignment'
+import { fidelityProgressRoutes } from '../../../../space/kanban/web/generated/fidelity-progress'
+import { ticketRoutes } from '../../../../space/kanban/web/generated/ticket'
+import { commentRoutes } from '../../../../harness/chat/web/generated/comment'
+import { commentsRoutes } from '../../../../harness/chat/web/generated/comments'
+import { FixSendingAdapter, fixSendingRoutes } from '../../../../space/session/web/generated/fix-sending'
+import { practiceRoutes } from '../../../../harness/guidance/web/generated/practice'
+import { SessionAdapter, sessionRoutes } from '../../../../space/session/web/generated/session'
+import { SessionsAdapter } from '../../../../space/session/web/generated/sessions'
 
 import { API_ROOT, DRAWIO_LINK, DRAWIO_PAGE, PAGE_FILES, filesPageOf, type DrawioOpening } from '../shared/files/files-paths'
 import type { DrawioViewer } from './drawio-viewer'
@@ -35,9 +36,10 @@ const TICKET_ROUTES = ['/ticket/:ticket/files-under-workpath', '/ticket/:ticket/
 export const filesRoutes: CddRoute[] = [
   ...sessionRoutes,
   ...formatAlignmentRoutes,
-  ...fileCommentsRoutes,
+  ...commentsRoutes,
+  ...commentRoutes,
   ...fidelityProgressRoutes,
-  ...practiceSessionOutputRoutes,
+  ...practiceRoutes,
   ...failureRoutes,
   ...failureFixRoutes,
   ...ticketRoutes.filter(route => TICKET_ROUTES.includes(route.path)),

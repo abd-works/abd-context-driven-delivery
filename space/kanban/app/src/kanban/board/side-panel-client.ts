@@ -1,4 +1,4 @@
-import { BoardClientGenerated } from '@cdd/space/kanban/board'
+import { BoardClientGenerated } from '../../../../web/generated/board'
 
 import type { FidelityProgressClient } from '../ticket/fidelity-progress-client'
 import type { TicketClient } from '../ticket/ticket-client'

@@ -37,6 +37,7 @@ import cdd_guidance.practices  # noqa: F401 - registers the practices with the p
 import cdd_guidance.actions  # noqa: F401 - registers the actions with the action catalogue
 import cdd_guidance.patterns  # noqa: F401 - registers the patterns a session can overlay
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
+from space.session.spec_support.guidance_presses import press
 
 
 
@@ -116,7 +117,7 @@ class _StoryMapFolder:
         self.session = Path(self.action.session.work_folder)
         if declared:
             outputs = {"markdown": [str(self.folder / self._MAP)], "drawio": [str(self.folder / "board/.context/story-map.drawio")]}
-            self.action.session.practice("stories").guidance.fidelities.entries["story_map"].session_output.written.output_paths = lambda: outputs
+            self.action.session.practices["stories"].guidance.fidelities.entries["story_map"].session_output.written.output_paths = lambda: outputs
 
     def validate(self, guidance: str = "stories-story-map", paths: list[str] | None = None) -> str:
         return self.action.validate(guidance=[guidance], paths=paths or [self._MAP])
@@ -135,8 +136,8 @@ def _report_of(guidance: list[str], overlays: tuple[str, ...] = (), **asked) -> 
     project = ThrowawayProject()
     try:
         action = Validate(session=ToolCall(project=project.root).session)
-        if overlays:
-            action.session.choose_overlays(list(overlays))
+        for name in overlays:
+            action.session.pattern_overlays[name].apply()
         return action.validate(guidance=guidance, **asked)
     finally:
         project.close()
@@ -301,7 +302,7 @@ with description("a validate action on practice guidance") as self:
             _write(self.hardened, "src/orders/order.ts", OVER_LIMIT.format(name="Order"))
             _write(self.hardened, "src/billing/invoice.ts", OVER_LIMIT.format(name="Invoice"))
             session = working_in(self.hardened_project, self.hardened, self.hardened)
-            session.toggle_guidance("stage", "hardening")
+            press(session, "stage", "hardening")
             Validate(session=session).validate(guidance=["clean-engineering-code"], paths=["src/orders/order.ts"])
             session.graph.reads.every_file_read.wait()
             self.hardened_report = Validate(session=session).validate(guidance=["clean-engineering-code"], paths=["src/orders/order.ts"])
