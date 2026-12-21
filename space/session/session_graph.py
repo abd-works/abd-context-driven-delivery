@@ -388,10 +388,11 @@ class SessionGraph(WriteFailuresTold):
         read when the graph has not read them yet (``GraphReads.open_files``)."""
         return self._made_current(call, None, files)
 
-    def current_of(self, practice_key: str, files: list[Path], call: ToolCall | None = None) -> GraphRebuilt | None:
+    def current_of(self, practice_key: str, files: list[Path], call: ToolCall | None = None, linked: bool = True) -> GraphRebuilt | None:
         """Load the session's graph for the objects of the practice keyed practice_key, checking only files, the files
-        of the nodes asked for, when it is not loaded yet (``GraphReads.current``); a graph already loaded reads none."""
-        return self._made_current(call, [practice_key], files)
+        of the nodes asked for, when it is not loaded yet (``GraphReads.current``); a graph already loaded reads none.
+        Not linked, for a call that only shows the practice's nodes, the links the practice owes are left to be made."""
+        return self._made_current(call, [practice_key], files, linked)
 
     def count_rules_over_every_file(self) -> None:
         """Give the background worker the read of every file the graph has not read and the running of every rule not yet
@@ -494,10 +495,10 @@ class SessionGraph(WriteFailuresTold):
         doing = self._warm_call.last_progress
         return f"Waiting for the session's graph read begun as it opened{': ' + doing if doing else ''}"
 
-    def _made_current(self, call: ToolCall | None, practices: list[str] | None, files: list[Path] | None = None) -> GraphRebuilt | None:
+    def _made_current(self, call: ToolCall | None, practices: list[str] | None, files: list[Path] | None = None, linked: bool = True) -> GraphRebuilt | None:
         self._waited_for_warming()
         with self._first_read_marked():
-            rebuilt = self.graph.load_json(self._session.work_root, call, practices, files)
+            rebuilt = self.graph.load_json(self._session.work_root, call, practices, files, linked)
             checkout_graph = self._checkout_graph_asked
             # The checkout's graph is opened as it is made, before this read: why it dropped its save is answered once.
             return self._logged(call, rebuilt or (checkout_graph.dropped_once() if checkout_graph is not None else None))

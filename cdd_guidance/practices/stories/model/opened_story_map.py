@@ -2389,9 +2389,12 @@ class OpenedStoryMap(OpenedSections):
         not yet, for call, the tool's call that opened it, so a chat's first load builds in a worker process and its
         log line names the chat: what the Story UI shows every two seconds, and what its tools edit and save. A loaded
         graph reads no file for it: an edit changes the graph as it writes its lines, and a hand edit is told to the
-        chat when an edit meets it, never read over in silence."""
-        self._session.session_graph.current_of(self._practice.key, [self._path, *map_files_beside(self._path)], call)
-        with self.graph.reads.unchanging([self._practice.key]):
+        chat when an edit meets it, never read over in silence. Showing edits nothing, so it makes none of the links
+        Stories owes (*LinksOwed*): the map shows epics, stories, their files and screens, none of the links a read of
+        code leaves owed, and made on the show's call they read Stories and BDD again behind each file the count of the
+        rules read (card bdf717056bba)."""
+        self._session.session_graph.current_of(self._practice.key, [self._path, *map_files_beside(self._path)], call, linked=False)
+        with self.graph.reads.unchanging(None):
             return self._shown if self._still_as_kept else self._made_from_graph()
 
     @property

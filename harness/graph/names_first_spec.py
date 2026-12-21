@@ -361,6 +361,29 @@ with description("a file a chat's edit opens on a graph opened by names") as sel
         with it("should leave the graph's scope as the edit left it"):
             expect(self.shop.graph.scope).to(be(self.scope_before))
 
+    # Card bdf717056bba: a story map shown while the rules were counted over every file made, on its own call, the
+    # links each file the count read left owed, reading Stories and BDD again, 3 s and 2.8 s of one show; the map shows
+    # epics, stories and their own files, none of the links a read of code leaves owed.
+    with context("that is code, then made current to show the nodes of Stories before the owed links are made") as self:
+        with before.all:
+            self.shop = OpenedBookshop()
+            self.read = read = PracticesRead()
+            with read.counted():
+                with patch.object(LinksOwed, "starts_thread", return_value=False):
+                    with CALLS_BEING_ANSWERED.answering(ToolCall(request=ToolRequest(answers_a_chat=True))):
+                        self.shop.graph.reads.open_files([self.shop.root / "shop" / "cart.py"])
+                        self.before_call = len(self.read.keys)
+                        self.shop.graph.reads.current(["stories"], linked=False)
+
+        with after.all:
+            self.shop.removed()
+
+        with it("should read no practice for the show"):
+            expect(self.read.keys[self.before_call:]).to(be_empty)
+
+        with it("should still owe Stories its links when the show answers"):
+            expect(self.shop.graph.build.links_owed.owes_any({"stories"})).to(be_true)
+
     with context("that is code, then a node of DDD edited before the owed links are made") as self:
         with before.all:
             self.shop = OpenedBookshop()

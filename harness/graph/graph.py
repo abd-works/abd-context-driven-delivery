@@ -3828,7 +3828,7 @@ class Graph(GraphExplorer):
         trusted, answering why. A graph that read only the files a call named reads nothing."""
         return self.reads.current()
 
-    def load_json(self, folder: str | Path, call: ToolCall | None = None, practices: list[str] | None = None, files: list[Path] | None = None) -> GraphRebuilt | None:
+    def load_json(self, folder: str | Path, call: ToolCall | None = None, practices: list[str] | None = None, files: list[Path] | None = None, linked: bool = True) -> GraphRebuilt | None:
         """Open the graph on folder the one way a graph is read (the person, 2026-12-16), unless it is open on folder
         already, then make it current: hold the graph saved in its JSON file, as ``save_json`` wrote it, when there is one
         it can use, read again the files holding the hierarchy (the story map, the bounded context map ...) that are
@@ -3837,8 +3837,9 @@ class Graph(GraphExplorer):
         practices, roots, or overlays, it reads the files holding the hierarchy alone. The file is held as saved, with
         its rule results, whatever code saved it, so a cdd server restarted for any reason answers in seconds. With
         practices named, only the files they read are checked and read again (``GraphReads.current``); with files named
-        too, only those, the files of the nodes a view shows."""
-        return self.reads.load_saved(Path(folder), practices, files)
+        too, only those, the files of the nodes a view shows; not linked, a call that only shows their nodes makes none
+        of the links they owe (``GraphReads.current``)."""
+        return self.reads.load_saved(Path(folder), practices, files, linked)
 
     @long_call
     @mcp

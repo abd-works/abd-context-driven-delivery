@@ -666,15 +666,16 @@ class GraphReads:
         if saved.rendered is not None:
             graph.render_stamps.restored(saved.rendered.stamps)
 
-    def load_saved(self, folder: Path, practices: list[str] | None = None, files: list[Path] | None = None) -> GraphRebuilt | None:
+    def load_saved(self, folder: Path, practices: list[str] | None = None, files: list[Path] | None = None, linked: bool = True) -> GraphRebuilt | None:
         """Open the graph on folder by names, unless it is open on folder already, then make it current (``current``),
-        of practices alone when named, reading files, the files of the nodes a view shows. Why the graph was opened again
-        rather than held as saved, or made current: none when nothing was dropped."""
+        of practices alone when named, reading files, the files of the nodes a view shows, linked unless a show asks
+        for none. Why the graph was opened again rather than held as saved, or made current: none when nothing was
+        dropped."""
         opened = self._graph.scope.folder
         dropped = None
         if opened is None or whole_path(opened) != whole_path(folder):
             dropped = self.open_names(folder)
-        return self.current(practices, files) or dropped
+        return self.current(practices, files, linked) or dropped
 
     def edited_files(self) -> GraphLoaded:
         """Build each chosen practice from only the files the graph's scope names, as they are now, and run its rules
@@ -725,17 +726,20 @@ class GraphReads:
             return False
         return graph.scope.named == scope.named and self._roots_read.hold(scope.named or [], graph.build.revision)
 
-    def current(self, practices: list[str] | None = None, files: list[Path] | None = None) -> GraphRebuilt | None:
+    def current(self, practices: list[str] | None = None, files: list[Path] | None = None, linked: bool = True) -> GraphRebuilt | None:
         """Make a graph opened by names hold the working copy as it is now before it is read (``_made_current_by_names``),
         of practices alone when named, reading files, the files of the nodes a call names; why it was opened by names
-        again, or none. A graph not opened by names holds the files a call named and nothing else, so nothing is read
-        into it. The changes its Change Log keeps are replayed once."""
+        again, or none. A call naming practices finds them linked (*LinksOwed*), unless it only shows their nodes
+        (not linked), as a story map shown does: it shows none of the links a read of code leaves owed, and making them
+        on its call read Stories and BDD again behind every file the count of the rules read (card bdf717056bba). A
+        graph not opened by names holds the files a call named and nothing else, so nothing is read into it. The changes
+        its Change Log keeps are replayed once."""
         self.refused_once_let_go()
-        rebuilt = self._made_current_by_names(practices, files) if self.opened_by_names else None
+        rebuilt = self._made_current_by_names(practices, files, linked) if self.opened_by_names else None
         self._replayed_once()
         return rebuilt
 
-    def _made_current_by_names(self, practices: list[str] | None, files: list[Path] | None) -> GraphRebuilt | None:
+    def _made_current_by_names(self, practices: list[str] | None, files: list[Path] | None, linked: bool = True) -> GraphRebuilt | None:
         """Make a graph opened by names current, in this process: once for each practice, read again each file it has
         read that changed since, and the files of names added since, such as a new module card; opened by names again
         when the practices or overlays it was read for changed, saying why. Then read files, the files of the nodes a
@@ -757,7 +761,7 @@ class GraphReads:
             if rebuilt is None and (graph.manifest is None or practices is None or not self.holds_whole_read):
                 rebuilt = self._names_read_again(folder)
         self.open_files(files or [] if practices is not None else self._opened_at_once(files or []))
-        if practices is None or self._owes_links_to(practices):
+        if practices is None or (linked and self._owes_links_to(practices)):
             # A call naming no practice, such as a view drawing the whole graph, finds every practice linked, and a call
             # naming a practice that owes its links finds it linked.
             with self.taken():
