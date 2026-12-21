@@ -339,12 +339,24 @@ class EdgeIndex:
         if placed:
             self._placed(None)
 
+    def restored_all(self, edges: list[tuple[EdgeType, Node, Node, EdgeFacts | None]]) -> None:
+        """Record each of edges a saved graph keeps, as ``record_all`` does, without looking for one held between its
+        ends first: a save lists each edge its parent's practice holds once (``SavedFiles.kept_edges``), a restore
+        records it on that practice again, and saved graphs are never merged, as git ignores them, so a restore of this
+        repository found none of its 421,000 edges held, and looking cost about 0.4 s of every restore (card
+        bdf717056bba)."""
+        if not edges:
+            return
+        for edge_type, parent, child, facts in edges:
+            self._held_new(edge_type, parent, child, facts)
+        self._changed()
+        if any(edge_type.display in _PLACING for edge_type, _parent, _child, _facts in edges):
+            self._placed(None)
+
     def _added(self, edge_type: EdgeType, parent: Node, child: Node, facts: EdgeFacts | None) -> bool | None:
         """Hold an edge of edge_type from parent to child in every index, or keep facts on the one held: true for a new
         edge, false for facts kept on one held, none when nothing changed."""
-        kind = edge_type.kind
-        parent_id, child_id = id(parent), id(child)
-        held = self._held_between(kind, parent, child)
+        held = self._held_between(edge_type.kind, parent, child)
         if held is not None:
             if not facts:
                 return None
@@ -353,6 +365,13 @@ class EdgeIndex:
             self._logged(CAME, held)
             self._touch(held)
             return False
+        self._held_new(edge_type, parent, child, facts)
+        return True
+
+    def _held_new(self, edge_type: EdgeType, parent: Node, child: Node, facts: EdgeFacts | None) -> None:
+        """Hold a new edge of edge_type from parent to child, keeping facts, in every index."""
+        kind = edge_type.kind
+        parent_id, child_id = id(parent), id(child)
         if kind not in self.types:
             self.types[kind] = edge_type
         edge = Edge(edge_type, parent, child, facts)
@@ -380,7 +399,6 @@ class EdgeIndex:
             self._logged(CAME, edge)
         if edge_type.display == "direct" and self._direct_edges is not None and child_id not in self._direct_edges:
             self._direct_edges[child_id] = edge
-        return True
 
     def _held_between(self, kind: str, parent: Node, child: Node) -> Edge | None:
         """The edge of kind this index holds from parent to child; none when it holds none. Looked for along the shorter

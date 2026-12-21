@@ -60,6 +60,12 @@ with description("the drawings of a checkout, as its git knows them"):
     with it("should be the whole checkout's when asked from a folder inside it"):
         expect(set(DrawingsInGit(self.clone / "shop").uncommitted())).to(equal({self.clone / "shop/changed.drawio", self.clone / "added.drawio"}))
 
+    # Card bdf717056bba: git lists them while a saved graph is restored, not after it.
+    with it("should be the same drawings when git listed them started ahead"):
+        in_git = DrawingsInGit(self.clone / "shop")
+        in_git.start()
+        expect((set(in_git.all()), set(in_git.uncommitted()))).to(equal((set(DrawingsInGit(self.clone).all()), {self.clone / "shop/changed.drawio", self.clone / "added.drawio"})))
+
     with context("under the render stamps of a cdd server opened on it"):
         with before.each:
             self.drawing = self.clone / "shop/prix d'été.drawio"

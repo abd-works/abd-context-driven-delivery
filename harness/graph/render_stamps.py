@@ -656,7 +656,10 @@ class RenderStamps:
             self._in_git = in_git
             self._git_unanswered_at = None
             self._read_kept()
-            self._stamp_unstamped()
+            try:
+                self._stamp_unstamped()
+            finally:
+                in_git.dropped()
 
     def _stamp_unstamped(self) -> None:
         """Stamp the drawings of the checkout opened that have no stamp (``opened_on``), once it is there and git answers."""

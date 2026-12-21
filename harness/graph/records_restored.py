@@ -175,13 +175,13 @@ class RecordsRestored:
                   if (parent := parent_or_id if not isinstance(parent_or_id, str) else found(parent_or_id)) is not None
                   and (child := child_or_id if not isinstance(child_or_id, str) else found(child_or_id)) is not None]
         self._waiting, self._waiting_groups = [], set()
-        self._graph.edges.record_all(waited)
+        self._graph.edges.restored_all(waited)
         self._restore_violations()
         self._counted()
 
     def _record_joined(self) -> None:
         if self._joined:
-            self._graph.edges.record_all(self._joined)
+            self._graph.edges.restored_all(self._joined)
             self._joined = []
 
     def _restore_violations(self) -> None:

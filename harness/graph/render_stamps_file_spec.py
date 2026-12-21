@@ -46,6 +46,9 @@ class _InGit:
         self.times_asked_uncommitted += 1
         return [each.resolve() for each in self._uncommitted]
 
+    def dropped(self) -> None:
+        pass
+
 
 def _server(root: Path) -> RenderStamps:
     """The stamps of a cdd server on the project at root, as it starts."""

@@ -7,7 +7,9 @@ import functools
 import os
 import shutil
 import subprocess
+import tempfile
 from pathlib import Path
+from typing import IO, Any
 
 _COMMAND_TIMEOUT_SECONDS = 10
 # Push, fetch, and pull wait on the network. Checkout, merge, and worktree rewrite the working
@@ -41,6 +43,20 @@ class Git:
         outside ASCII, a quote, a backslash or a tab is the name the file has on disk. Nothing is trimmed, so a status
         entry keeps the space its two status letters may start with."""
         return [entry for entry in self._output((*args, "-z")).split(chr(0)) if entry]
+
+    def listing_started(self, *args: str) -> GitListing:
+        """Start git listing files for args, as ``listed`` lists them, without waiting for it: git lists them in a
+        process of its own while the caller does other work, and its entries are taken once asked
+        (``GitListing.entries``), as a restore of the graph takes the drawings git holds at its end."""
+        argv = [self._executable(), "-c", "core.longpaths=true", "-C", str(self.folder), *args, "-z"]
+        output, errors = tempfile.TemporaryFile(), tempfile.TemporaryFile()
+        try:
+            process = self._started(argv, None, output, errors, text=False)
+        except OSError as exc:
+            output.close()
+            errors.close()
+            raise RepoConnectError(f"Cannot connect git: {exc}.") from exc
+        return GitListing(self, f"git {' '.join(args)}", process, output, errors)
 
     def found(self, *args: str, paths: tuple[str, ...] = ()) -> list[str]:
         """The files a search such as ``grep -l`` lists, each as git writes it under ``-z``, searched in paths, git
@@ -83,18 +99,7 @@ class Git:
         return found
 
     def _run_process(self, argv: list[str], timeout: float, env: dict[str, str] | None = None) -> tuple[int, str, str]:
-        process = subprocess.Popen(
-            argv,
-            env={**os.environ, **env} if env else None,
-            # Under the MCP stdio host, an inherited stdin pipe can hang git on Windows.
-            stdin=subprocess.DEVNULL,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-            text=True,
-            encoding="utf-8",
-            # The cdd server runs without a console, so on Windows each git it starts would open a window of its own.
-            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
-        )
+        process = self._started(argv, env, subprocess.PIPE, subprocess.PIPE, text=True)
         try:
             stdout, stderr = process.communicate(timeout=timeout)
         except subprocess.TimeoutExpired:
@@ -103,6 +108,22 @@ class Git:
             raise
         return process.returncode, stdout, stderr
 
+    @staticmethod
+    def _started(argv: list[str], env: dict[str, str] | None, stdout: Any, stderr: Any, *, text: bool) -> subprocess.Popen:
+        """git started with argv, its output written to stdout and stderr."""
+        return subprocess.Popen(
+            argv,
+            env={**os.environ, **env} if env else None,
+            # Under the MCP stdio host, an inherited stdin pipe can hang git on Windows.
+            stdin=subprocess.DEVNULL,
+            stdout=stdout,
+            stderr=stderr,
+            text=text,
+            encoding="utf-8" if text else None,
+            # The cdd server runs without a console, so on Windows each git it starts would open a window of its own.
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
+
     def _kill_process_tree(self, process: subprocess.Popen) -> None:
         # Git for Windows' cmd\git.exe is a launcher; killing only the launcher leaves the real
         # git holding the output pipes, so communicate() would block long past the timeout.
@@ -110,3 +131,44 @@ class Git:
             subprocess.run(["taskkill", "/T", "/F", "/PID", str(process.pid)], stdin=subprocess.DEVNULL, capture_output=True, check=False)
             return
         process.kill()
+
+
+class GitListing:
+    """A git command listing files, started by ``Git.listing_started`` and left to run in its own process while its
+    starter does other work: its output goes to a temporary file, so git never waits on a full pipe nobody reads. Its
+    entries are taken once (``entries``), waiting for git no longer than a read's limit from then; a listing never asked
+    for is stopped and dropped (``dropped``)."""
+
+    def __init__(self, git: Git, command: str, process: subprocess.Popen, output: IO[bytes], errors: IO[bytes]) -> None:
+        self._git = git
+        self._command = command
+        self._process = process
+        self._output = output
+        self._errors = errors
+
+    def entries(self) -> list[str]:
+        """The entries git listed, each as it writes it under ``-z``, as ``Git.listed`` answers them; *RepoConnectError*
+        when git failed, or did not end within a read's limit."""
+        try:
+            code = self._process.wait(timeout=_COMMAND_TIMEOUT_SECONDS)
+        except subprocess.TimeoutExpired as exc:
+            self.dropped()
+            raise RepoConnectError(f"Cannot connect git: {self._command} exceeded {_COMMAND_TIMEOUT_SECONDS} seconds in {self._git.folder}.") from exc
+        try:
+            self._output.seek(0)
+            self._errors.seek(0)
+            output, errors = self._output.read().decode("utf-8"), self._errors.read().decode("utf-8", errors="replace")
+        finally:
+            self._output.close()
+            self._errors.close()
+        if code != 0:
+            raise RepoConnectError(f"Cannot connect git: {self._command} failed in {self._git.folder}: {(errors or output).strip()}.")
+        return [entry for entry in output.split(chr(0)) if entry]
+
+    def dropped(self) -> None:
+        """Stop git, when it still runs, and drop what it listed."""
+        if self._process.poll() is None:
+            self._git._kill_process_tree(self._process)
+            self._process.wait()
+        self._output.close()
+        self._errors.close()

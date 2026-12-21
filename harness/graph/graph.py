@@ -2943,14 +2943,24 @@ class GraphEdges:
     def record_all(self, edges: list[tuple[EdgeType, Node, Node, EdgeFacts | None]]) -> None:
         """Record each of edges, its type, parent, child and facts, as ``record`` does, in the order given, on its
         parent's practice: a restore records hundreds of thousands at once (``EdgeIndex.record_all``)."""
+        for index, recorded in self._by_practice(edges):
+            index.record_all(recorded)
+
+    def restored_all(self, edges: list[tuple[EdgeType, Node, Node, EdgeFacts | None]]) -> None:
+        """Record each of edges a saved graph keeps on its parent's practice, as ``record_all`` does, without looking
+        for one held between its ends first (``EdgeIndex.restored_all``)."""
+        for index, recorded in self._by_practice(edges):
+            index.restored_all(recorded)
+
+    def _by_practice(self, edges: list[tuple[EdgeType, Node, Node, EdgeFacts | None]]) -> list[tuple[EdgeIndex, list]]:
+        """edges grouped by their parent's practice, each group with that practice's index, in the order given."""
         by_practice: dict[int, tuple[EdgeIndex, list]] = {}
         for edge in edges:
             practice = edge[1].practice
             if id(practice) not in by_practice:
                 by_practice[id(practice)] = (self._graph.practices.part_of(practice).edge_index, [])
             by_practice[id(practice)][1].append(edge)
-        for index, recorded in by_practice.values():
-            index.record_all(recorded)
+        return list(by_practice.values())
 
     def from_parent(self, kind: str, parent: Node) -> list[Edge]:
         """Edges of one kind leaving parent, in recorded order; none for a node no practice of the graph holds, such as a

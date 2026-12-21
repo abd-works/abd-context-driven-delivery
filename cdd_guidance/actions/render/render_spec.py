@@ -872,6 +872,9 @@ class _DrawingsCommitted:
     def uncommitted(self) -> list[Path]:
         return []
 
+    def dropped(self) -> None:
+        pass
+
 
 class _SessionProject:
     """A throwaway project whose .context holds the story map, and the Render action working in it: each example of a

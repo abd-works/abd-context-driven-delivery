@@ -176,3 +176,25 @@ with description("a practice's edges, many of them, with the edges a test names 
 
     with it("should forget the places of the node's parent's children alone"):
         expect(None in self.placed).to(be_false)
+
+
+# Card bdf717056bba: a restore looked, for each of the 421,000 edges this repository's saved graph keeps, for one held
+# between its ends, and found none, since a save lists each edge once; the looking cost about 0.4 s of every restore.
+with description("a practice's edges restored from a saved graph"):
+    with before.all:
+        self.index = EdgeIndex(lambda: None, lambda node: None, lambda node: None)
+        self.nodes = {name: _Node(name) for name in ("Browse Catalogue", "Search Books", "View Book")}
+        kind = EdgeType("decomposedInto", 2, "direct")
+        self.looked: list[str] = []
+        looked_for = EdgeIndex._held_between
+        EdgeIndex._held_between = lambda index, *ends: self.looked.append(ends[0]) or looked_for(index, *ends)
+        try:
+            self.index.restored_all([(kind, self.nodes["Browse Catalogue"], self.nodes[child], None) for child in ("Search Books", "View Book")])
+        finally:
+            EdgeIndex._held_between = looked_for
+
+    with it("should hold each edge in the order saved"):
+        expect(_children(self.index, self.nodes["Browse Catalogue"])).to(equal(["Search Books", "View Book"]))
+
+    with it("should look for no edge held between the same ends"):
+        expect(self.looked).to(equal([]))

@@ -310,12 +310,15 @@ class SessionGraph(WriteFailuresTold):
         # graph read by names, and a graph opened by names with no manifest takes every file for read, so no filter read
         # one and graph.return_nodes answered [] for every class (card a4f1ebb9cc14).
         graph.overlays = session.overlays
+        # git lists the drawings while the saved graph is restored, for their stamps once it is.
+        in_git = DrawingsInGit(session.work_root)
+        in_git.start()
         self._being_made.graph = graph
         try:
             graph.reads.open_names(session.work_root)
         finally:
             self._being_made.graph = None
-        graph.render_stamps.opened_on(DrawingsInGit(session.work_root))
+        graph.render_stamps.opened_on(in_git)
         graph.render_stamps.places.opened_on(session.checkout.root, session.repo.main_clone.root, Path(SESSIONS_FOLDER) / MAIN_SESSION_NAME)
         return graph
 

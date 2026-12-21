@@ -163,12 +163,15 @@ class CheckoutGraph(WriteFailuresTold):
         # Laid before the graph opens, so it opens with them: laid after, they let go of the manifest of the files the
         # graph read by names (card a4f1ebb9cc14).
         graph.overlays = self._overlays_chosen
+        # git lists the drawings while the saved graph is restored, for their stamps once it is.
+        in_git = DrawingsInGit(main.work_root)
+        in_git.start()
         self._being_made.graph = graph
         try:
             self._dropped = graph.reads.open_names(main.work_root)
         finally:
             self._being_made.graph = None
-        graph.render_stamps.opened_on(DrawingsInGit(main.work_root))
+        graph.render_stamps.opened_on(in_git)
         graph.render_stamps.places.opened_on(main.checkout.root, main.repo.main_clone.root, Path(SESSIONS_FOLDER) / MAIN_SESSION_NAME)
         return graph
 
