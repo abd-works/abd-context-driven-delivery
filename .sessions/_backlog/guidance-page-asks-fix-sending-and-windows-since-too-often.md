@@ -1,0 +1,3 @@
+# Guidance page asks fix-sending and windows since too often
+
+Seen by the Refactor robot on card 693e8979e4f3, 2026-12-19, on the live guidance page (127.0.0.1:6173, session graph-fixes): in about two minutes the page asked fix-sending/show and windows/since about 750 times. Each is a held call or a read that should wait for news, so the page is asking far more often than anything changes. Find which of the panel's reads (panel-fix-sending.ts reads where fixes are sent every 2 s; window-sync.ts asks the hub once a second for every window, exceptions panel c1 and c2 in .context/cdd-architecture-exceptions.md) runs this often, and make both follow the page's one held call.

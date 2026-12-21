@@ -1,0 +1,5 @@
+.install-state.json
+.install-lock
+diagnostics.json
+*.tmp
+*.lock

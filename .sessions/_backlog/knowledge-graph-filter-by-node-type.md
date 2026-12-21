@@ -1,0 +1,3 @@
+# Knowledge Graph filter by node type
+
+The scenario "Choosing a node type keeps only those nodes" of Show Only Chosen Stages And Fidelities In Every Open UI asks the Knowledge Graph app to filter its trees to a chosen node type, such as operations. The app has had no filter of its own since 1d05383f3, when its own filters were removed: its header holds only Force reload, Parent and the close button. Walked on 2026-12-19, verdict "fails: not built" (.sessions/graph-fixes/walks/interact-with-generated-content-using-guidance-panel/show-only-chosen-stages-and-fidelities-in-every-open-ui/verdicts.md). Decide whether the scenario goes, or the filter is built again; the story test holds it as pending until then.

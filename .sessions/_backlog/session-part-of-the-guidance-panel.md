@@ -1,0 +1,12 @@
+# Session part of the guidance panel
+
+Increment 1 asks the guidance panel to name, choose and set up the session for every pane under it (.context/thin-slice.md lines 525-526, 592-593). The panel today draws only the repository's name and a picker of session names (SessionsView, space/session/app/sessions-view.tsx). Walked on card 693e8979e4f3 (2026-12-19); each scenario below has the verdict "fails: not built", and its scenarios stay as written in story_tests/interact-with-generated-content-using-guidance-panel/work-in-a-session/work_in_a_session_story.test.md.
+
+What is not built:
+
+1. SessionView: the open session as `session · branch · worktree` with its Hand off button (space/guidance_panel/.context/guidance-panel-model.md line 368). Scenarios of Select Session Branch And Worktree: "Name the open session, its branch and its worktree", "Name the main session on the main checkout".
+2. The picker of SessionsView (guidance-panel-model.md line 332): each session's branch, the backlog items beside the sessions, and Start. Scenarios: "Show each session's branch in the session picker", "List every session not closed and every backlog item in the picker", "Start a session before its panes show anything".
+3. The areas dialog in the panel: the workpath with Change, the three areas with Add and Take out, Set up with the chat, and Find. Today only the CDD Kanban draws it (space/kanban/app/src/kanban/ticket/root-choice-view.tsx, areas-view.tsx), and the Kanban is not a pane. Scenarios of Choose Session Workpath And Areas: "Choose the session's workpath", "Add a node to an area and take it out again", "Open the areas dialog for a session whose areas are not set", "Have the session's chat work out the areas, then confirm them", "Find no node for a file's path or an empty name".
+4. Active session only in the panel: already its own Backlog idea, "Active session only switch in the panel's SessionsView". Scenarios of Restrict Actions To Active Session: "Every pane shows the active session while Active session only is on", "Every pane follows the session the Person switches to", "Every pane shows the main checkout while Active session only is off"; and of Show Story UI As Pane: "Narrow the Story UI to the ticket with Active session only".
+
+Walk records: .sessions/graph-fixes/walks/interact-with-generated-content-using-guidance-panel/select-session-branch-and-worktree/ and choose-session-workpath-and-areas/ (branch graph-fixes).

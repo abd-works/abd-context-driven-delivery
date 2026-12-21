@@ -1,0 +1,28 @@
+---
+alwaysApply: false
+description: "Whenever you create, alter, or delete production code supported by BDD specs, or the specs themselves. Follow these rules."
+globs: **/*spec.py,**/*_spec.py,**/*spec.ts,**/*.spec.shared.ts,**/*spec.js,**/*.spec.shared.js,**/*-sketch.md
+---
+
+#### Rules
+
+
+
+Whenever you create, alter, or delete production code supported by BDD specs, or the specs themselves. Follow these rules.
+
+If this change will not stay here, follow `practices/bdd/bdd-behavior.mdc`.
+
+- **`node-tools-first`** — Make every change to a spec's tree through BDD's node tools, listed under this fidelity's Node tools, before writing a line by hand: a `that` or `with` added, renamed, moved or removed (`description.new_context`, `context.new_context`, `context.rename`, `context.move_before`, `context.move_under`, `context.remove`), an `it should` added, renamed, moved or removed (`description.new_observation`, `context.new_observation`, `observation.rename`, `observation.move_before`, `observation.move_under`, `observation.remove`), a top describe added (`spec.new_description`), a spec file added, moved, renamed or removed (`spec.new_spec`, `spec.move_to`, `spec.rename`, `spec.remove`), the class a describe is about (`description.link` with `alignsWith`) and the scenario an `it should` makes executable (`observation.link` with `specifies`); send several together in one `graph.batch`. Write by hand only what no node tool writes, such as a test's arrange, act and assert and the setup under a context, and the production code they reach through Clean Engineering's node tools first (`clean-engineering-code`). When no tool makes a change, or a tool fails or refuses, report the call as `mcp-fail-loud` says, then make that one change by hand. A node tool keeps the tree the graph holds, and the realization drawn from it, the same as the spec; a hand edit leaves them behind and hides the tool that is missing.
+- **`hierarchy-preservation`** — 1:1 from sketch nesting to code. Nothing added, removed, or flattened. Same depth, same `it` count. Changing the tree during implementation drops behaviors that were agreed on, or adds ones nobody specified.
+- **`red-then-green`** — Fix code by writing the test first, then watching it fail, then making production code changes.
+- **`minimum-green`** / **`code-minimalism`** — Least production code that makes this assertion pass. Refactor only while green.
+- **`one-signature-at-a-time`** — Implement and test one `BDD: SIGNATURE` at a time — get it passing before moving to the next. Do not fill in every test body first and try to make them all pass together.
+- **`one-assertion-per-test`** — One outcome per `it` — two outcomes in one test and a failure does not tell you which behavior broke. Checked: the graph decides this rule, and what it finds is a violation.
+- **`layer-isolation`** — Mock only at architecture boundaries; never the subject under test. Mocking the subject tests the mock, not your code. Checked: the graph decides this rule, and what it finds is a violation.
+- **`context-sharing`** — Shared construction in `beforeEach` / factory at three sibling dupes. Repeated setup in every test hides what actually differs between them.
+- **`oo-api-design`** — Ask-don't-tell: construct fully; own state on the object; operations on the closest domain concept. Tests that assemble state through getters or pass setup bags couple to how you built it, not what it does.
+- **`honors-documented-surface-contracts`** — Public API must match documented surface contracts; if a spec fights the contract, fix the spec.
+
+---
+
+<!-- Written by the CDD installer: the next install or /clean replaces or removes this file. -->

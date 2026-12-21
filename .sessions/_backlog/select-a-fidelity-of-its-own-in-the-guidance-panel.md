@@ -1,0 +1,3 @@
+# Select a fidelity of its own in the guidance panel
+
+Toggle Fidelities (Filter All UIs By Stage And Fidelity): the scenarios Select a fidelity, Select a second fidelity for one command on both, Take a fidelity out of the selection and Selecting a fidelity of a stage not chosen chooses its stage are not built; the panel has no fidelity control (FidelitySessionOutput.select is in the panel model only). They also disagree with the same story's "Offer a switch for each stage and practice and none for a fidelity", which the app follows: decide which holds. Walked 2026-12-19, card 693e8979e4f3; story test keeps them pending.

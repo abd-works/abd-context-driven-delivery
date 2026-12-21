@@ -1,0 +1,22 @@
+---
+alwaysApply: false
+description: "Whenever you create, alter, or delete shipping UI or how it talks to the backend. Follow these rules."
+globs: **/*View.tsx,**/*View.ts,**/*View.jsx,**/*View.js,**/*-sketch.md
+---
+
+#### Rules
+
+
+
+Whenever you create, alter, or delete shipping UI or how it talks to the backend. Follow these rules.
+
+If this change will not stay here, follow `practices/ux/ux-mockup.mdc`.
+
+- **`node-tools-first`** — Make every change to the screens, regions, controls and interactions a view shows through UX's node tools, listed under this fidelity's Node tools, before writing a line by hand: a screen, region or control added, renamed, moved or removed (`ux-map.new_screen`, `screen.new_region`, `region.new_control`, `screen.rename`, `control.rename`, `control.move_under`, `control.remove`), a field such as a control's type, label or bound property (`control.edit_field`, `screen.edit_field`), each story, scenario or step a screen or control shows (`screen.link`, `screen.unlink`, `screen.relink`, one link a call, so send several in one `graph.batch`) and its interactions (`screen.new_interaction`, `control.set_interaction_pair`, `interaction.edit_field` for its trigger, effect and state, `interaction.link` for the screen it goes to, `interaction.move_under` another control); and a view class's members through Clean Engineering's node tools (`clean-engineering-code`). Write by hand only what no node tool writes, such as a view's markup and its event handlers' bodies. When no tool makes a change, or a tool fails or refuses, report the call as `mcp-fail-loud` says, then make that one change by hand. The UX map is what the design canvas and the stories' screens are drawn from, so a view changed by hand alone shows a screen the map does not know.
+- **`real-frontend-not-mockup`** — Shipping UI is production frontend code, not the greybox Story Demo frame.
+- **`real-backend-wired`** — Client talks to real services/persistence (CE **code**); no silent Fake path as the only path.
+- **`upstream-decisions-carried`** — Layout and domain terms from earlier fidelities stay authoritative.
+
+---
+
+<!-- Written by the CDD installer: the next install or /clean replaces or removes this file. -->

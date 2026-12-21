@@ -1,0 +1,60 @@
+{
+  "name": "overlay-patterns-and-session-chat-migration",
+  "title": "Overlay patterns and Session/Chat migration",
+  "scope": "feature",
+  "overlays": [
+    "cdd_tool"
+  ],
+  "guidance": {
+    "version": 19,
+    "chips": {
+      "diagram": false,
+      "markdown": false,
+      "code": true
+    },
+    "master_format": "",
+    "stages": [
+      "discovery",
+      "specification",
+      "implementation"
+    ]
+  },
+  "practices": {
+    "stories": {
+      "enabled": false
+    },
+    "ddd": {
+      "enabled": false
+    },
+    "ux": {
+      "enabled": false
+    },
+    "clean_engineering": {
+      "enabled": true,
+      "fidelities": {
+        "modules": {
+          "formats": [
+            "drawio",
+            "claude_artifact"
+          ]
+        },
+        "model": {
+          "formats": [
+            "drawio",
+            "python"
+          ]
+        },
+        "code": {
+          "formats": [
+            "python",
+            "typescript",
+            "javascript"
+          ]
+        }
+      }
+    },
+    "bdd": {
+      "enabled": false
+    }
+  }
+}

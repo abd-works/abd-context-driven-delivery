@@ -11,7 +11,8 @@
         "story_map": {
           "formats": [
             "markdown"
-          ]
+          ],
+          "drawn_from": ""
         },
         "scenarios": {
           "formats": [
@@ -28,7 +29,23 @@
       }
     },
     "ddd": {
-      "enabled": false
+      "enabled": false,
+      "fidelities": {
+        "bounded_context": {
+          "formats": [
+            "markdown",
+            "drawio",
+            "claude_artifact"
+          ]
+        },
+        "tactics": {
+          "formats": [
+            "python",
+            "typescript",
+            "javascript"
+          ]
+        }
+      }
     },
     "ux": {
       "enabled": false,
@@ -36,12 +53,21 @@
         "ia": {
           "formats": [
             "json",
-            "markdown"
+            "markdown",
+            "drawio",
+            "claude_artifact"
           ]
         },
         "mockup": {
           "formats": [
+            "drawio",
             "claude_artifact"
+          ]
+        },
+        "front_end_code": {
+          "formats": [
+            "typescript",
+            "javascript"
           ]
         }
       }
@@ -52,15 +78,21 @@
         "modules": {
           "formats": [
             "drawio",
-            "claude_artifact",
-            "markdown"
-          ]
+            "claude_artifact"
+          ],
+          "drawn_from": ""
         },
         "model": {
           "formats": [
-            "drawio",
-            "claude_artifact",
             "markdown"
+          ],
+          "drawn_from": ""
+        },
+        "code": {
+          "formats": [
+            "python",
+            "typescript",
+            "javascript"
           ]
         }
       }
@@ -70,9 +102,10 @@
     }
   },
   "guidance": {
-    "version": 161,
+    "version": 406,
     "stages": [
-      "implementation"
+      "discovery",
+      "specification"
     ],
     "chips": {
       "diagram": false,
@@ -80,15 +113,14 @@
       "code": false
     },
     "files_shown": "all",
-    "rules_on": [
-      "stories/story_map",
-      "stories/scenarios",
-      "stories"
-    ],
+    "rules_on": [],
     "master_format": "",
     "cross_file": false,
-    "rules_counted": false
+    "rules_counted": true
   },
   "chat": "0443b336-2eba-4ae8-a94d-42548d4b3a24",
-  "overlays": []
+  "overlays": [
+    "cdd_tool"
+  ],
+  "workpath": ""
 }

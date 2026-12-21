@@ -1,0 +1,19 @@
+---
+alwaysApply: false
+description: "Whenever you define or change user interactions and resulting system behavior, at any level of detail. Follow these rules."
+globs: **/*story-map*,**/*_story.test.*,**/*story_test*,**/*story-test*,**/*-sketch.md
+---
+
+## Shared rules
+
+
+
+Whenever you define or change user interactions and resulting system behavior, at any level of detail. Follow these rules.
+
+- **`vocabulary-traces-to-domain-source`** - Use terms from the domain language and model when they exist, because one shared definition keeps Stories, examples, and code consistent.
+- **`read-all-source-context-in-full`** - Before fixing the hierarchy or asking a question about an interaction between systems, read every referenced source that informs the decision, including the owning segment, module context, session records, related Story context, build order, code, recorded observations, and relevant run logs. Name the source and location that supports each important interaction, because titles and search results do not explain behaviour.
+- **`do-not-invent-requirements`** - Write only features and behaviour described by a source or explicitly requested by the user. Add a system-to-system interaction only when a named caller invokes it or a source requires it, because an assumed interaction becomes unrequested architecture, Scenarios, and tests. Asking how a described behaviour acts at its edges is required, and is not invention: ask each edge question of the behaviour and take the answer from the source, the running product, or the person, because a behaviour whose edges nobody asked about is specified only for the case its author had in mind.
+
+---
+
+<!-- Written by the CDD installer: the next install or /clean replaces or removes this file. -->
