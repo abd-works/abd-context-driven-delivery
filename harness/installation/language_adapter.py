@@ -263,7 +263,11 @@ class GeneratedPlaces:
         if by_practice and by_practice == practice:
             return self._relative(stem, PurePosixPath(by).parent.as_posix())
         written, importing = self.place(name), self.place(by)
-        if written is None or importing is None:
+        if importing is None:
+            # The importing file is written nowhere, as a practice's is in an install of another project, so its import
+            # is named between the install's names and never read.
+            return self._relative(stem, PurePosixPath(by).parent.as_posix())
+        if written is None:
             raise ValueError(f"{by} imports {name}, which this install writes nowhere")
         return self._relative(_TYPESCRIPT_SUFFIX.sub("", written.as_posix()), importing.parent.as_posix())
 

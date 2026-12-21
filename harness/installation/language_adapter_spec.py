@@ -32,6 +32,7 @@ from harness.installation.repository_toolsets import RepositoryToolsets  # noqa:
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 from harness.installation.language_adapter import (  # noqa: E402
     ChildNotAddedByItsTool,
+    GeneratedPlaces,
     LanguageAdapters,
     MissingIdentityError,
     NodeClassNotNamedByPlace,
@@ -627,6 +628,21 @@ with description("a language adapter"):
             with context("for an object no tool loads by name"):
                 with it("should leave the name out of the path"):
                     expect(self.board).to(contain("path: '/board/show', run: (cdd, request) => new BoardAdapter(cdd).show()"))
+
+    with description("the places of the generated files"):
+        with context("of an install of another project, which writes no practice's web package"):
+            with before.all:
+                self.places = GeneratedPlaces(Path("install"), {})
+
+            with it("should write no practice's file"):
+                expect(self.places.place("practices/bdd/model/spec.ts")).to(equal(None))
+
+            with it("should still name the import of one practice's file by another's, as neither is written"):
+                imported = self.places.imported("practices/bdd/model/spec.ts", "practices/stories/model/epic.ts")
+                expect(imported).to(equal("../../stories/model/epic"))
+
+            with it("should refuse a file it writes that imports a practice's file, which it writes nowhere"):
+                expect(lambda: self.places.imported("space/kanban/ticket.ts", "practices/stories/model/epic.ts")).to(raise_error(ValueError))
 
     with description("the window sync toggle every page draws"):
         with before.all:
