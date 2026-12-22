@@ -20,6 +20,7 @@ import { BoardClient } from './board-client'
 import { BoardLayoutClient } from './board-layout-client'
 import { BoardReader } from './board-reader'
 import { BoardStore } from '../shared/board-store'
+import { BotLanesClient } from './bot-lanes-client'
 import { BuildClient } from './build-client'
 import { EditorAppClient } from './editor-app-client'
 import { PageFailures } from './page-failures'
@@ -44,6 +45,7 @@ export class BoardPage {
   readonly build: BuildClient
   readonly editorApp: EditorAppClient
   readonly layout = new BoardLayoutClient(this.store)
+  readonly botLanes = new BotLanesClient(this)
   readonly reader = new BoardReader(this)
   readonly tiles = new TileClient(this)
   readonly tileActions = new TileActionsClient(this)

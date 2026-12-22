@@ -31,6 +31,10 @@ export class BoardLayoutClient {
     this.store.change(state => ({ hidesDisabled: !state.hidesDisabled }))
   }
 
+  toggleBotLanes(): void {
+    this.store.change(state => ({ hasBotLanes: !state.hasBotLanes }))
+  }
+
   editLimit(stage: string): void {
     this.store.change({ editingLimit: stage })
   }

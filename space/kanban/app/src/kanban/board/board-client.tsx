@@ -67,8 +67,16 @@ export class BoardClient extends BoardClientGenerated {
   // The ticket at an address, such as the one being dragged: a card of its own, or a child stacked in its parent's card,
   // which shows in no column.
   ticketAt(address: string | null): TicketClient | undefined {
-    const shown = this.tickets.find(ticket => ticket.address === address)
-    return shown ?? this.tickets.flatMap(ticket => ticket.childTickets).find(child => child.address === address)
+    return this.ticketWhere(ticket => ticket.address === address)
+  }
+
+  // The ticket of a name, such as a child's parent, a card of its own or stacked in its parent's card.
+  ticketNamed(name: string): TicketClient | undefined {
+    return this.ticketWhere(ticket => ticket.client.name === name)
+  }
+
+  private ticketWhere(isWanted: (ticket: TicketClient) => boolean): TicketClient | undefined {
+    return this.tickets.find(isWanted) ?? this.tickets.flatMap(ticket => ticket.childTickets).find(isWanted)
   }
 
   get ticketCount(): number {

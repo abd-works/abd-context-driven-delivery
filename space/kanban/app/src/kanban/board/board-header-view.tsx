@@ -25,12 +25,16 @@ function HeaderActionsView() {
   )
 }
 
-// The header's switches: Active session only for this page, Send fixes directly for every window, the guidance panel's
+// The header's switches: Bot lanes, kept with the page's layout, Active session only for this page, Send fixes directly for every window, the guidance panel's
 // Send directly, kept by FixSending.
 function HeaderSwitchesView() {
   const { page, state } = useBoard()
   return (
     <>
+      <label className="header-field" title="Show one lane for each bot; a ticket's bot is its tag bot:<name>">
+        <span>Bot lanes</span>
+        <input type="checkbox" role="switch" className="practice-switch" checked={state.hasBotLanes} onChange={() => page.layout.toggleBotLanes()} />
+      </label>
       <label className="header-field" title="Actions only run on the active session's ticket">
         <span>Active session only</span>
         <input type="checkbox" role="switch" className="practice-switch" checked={state.onlyActive} onChange={() => page.layout.toggleOnlyActive()} />
