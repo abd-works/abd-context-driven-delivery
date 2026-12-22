@@ -2,5 +2,7 @@
   "name": "bot-lanes-on-the-board",
   "title": "Bot lanes on the board",
   "scope": "story",
-  "workpath": "space/kanban"
+  "workpath": "space/kanban",
+  "branch": "bot-lanes-on-the-board",
+  "worktree": "C:\\dev\\abd-context-driven-delivery-worktrees\\kind-nash-38a883"
 }
