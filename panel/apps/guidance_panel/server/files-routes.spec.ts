@@ -10,7 +10,10 @@ import { fileURLToPath } from 'node:url'
 import { CddConnection, ProjectConnections } from '@cdd/cdd-connection'
 import { PROJECT_HEADER } from '@cdd/cdd-shared'
 
+import type { PageApi } from '@cdd/cdd-page-api'
+
 import type { DrawioOpening } from '../shared/files/files-paths'
+import { SessionPatterns } from '../session-patterns'
 import { LinkedFileNotThere, ProjectFolderMissingError, connectionOf, drawioPageOf, filesRoutes, pageFilesBaseOf, pageLinkedFrom, tellChat } from './files-routes'
 
 // Seed: a folder that is there, and one that is not, such as a ticket's worktree removed while its page stays open.
@@ -64,6 +67,27 @@ describe("the addresses the page's server answers", () => {
     const called = addressed('fixSending', '/fix-sending')
     expect(called).toContain('/fix-sending/send')
     expect(called.filter(path => !filesRoutes.some(route => route.path === path))).toEqual([])
+  })
+
+  // Defect 319: the panel read and turned the session's patterns through routes this server never answered, so Express
+  // answered its 404 page and the panel said "Invalid JSON from /pattern-overlays/main/show (HTTP 404)". The panel's own
+  // SessionPatterns makes every call it makes, through the real generated clients, and each address must be one served.
+  it("should hold every address the panel calls of the session's patterns", async () => {
+    const called: string[] = []
+    const OVERLAYS = { session_file: 'main', every: [{ session_file: 'main', name: 'lern_domain_driven', icon: '', folder: 'cdd_guidance/patterns/lern_domain_driven', applied: false }] }
+    const api = {
+      post: async (path: string) => {
+        called.push(path)
+        if (path.endsWith('/choose-folder')) return 'C:\\dev\\patterns\\lern_domain_driven'
+        return path.endsWith('/show') ? OVERLAYS : OVERLAYS.every[0]
+      },
+    } as unknown as PageApi
+    const read = await new SessionPatterns(api, 'main').read()
+    await read.toggled('lern_domain_driven')
+    await read.withFolder()
+    const served = (path: string) => filesRoutes.some(route => new RegExp(`^${route.path.replace(/:[^/]+/g, '[^/]+')}$`).test(path))
+    expect([...new Set(called)].filter(path => !served(path))).toEqual([])
+    expect(new Set(called)).toEqual(new Set(['/pattern-overlays/main/show', '/pattern-overlay/main/lern_domain_driven/apply', '/session/main/choose-folder', '/pattern-overlays/main/add-from-folder']))
   })
 })
 
