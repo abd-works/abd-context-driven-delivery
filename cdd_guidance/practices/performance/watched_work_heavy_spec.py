@@ -8,7 +8,7 @@ _REPO = Path(__file__).resolve().parents[3]
 if str(_REPO) not in sys.path:
     sys.path.insert(0, str(_REPO))
 
-from expects import equal, expect
+from expects import be_below, equal, expect
 from mamba import before, context, description, it
 
 from harness.installation.repository_toolsets import RepositoryToolsets
@@ -18,9 +18,12 @@ RepositoryToolsets(_REPO).ensure_import_path()
 import cdd_guidance.practices  # noqa: E402,F401 - registers the practices with the practice catalogue
 from cdd_guidance.practices.performance.watched_work import CallsWork, written_targets  # noqa: E402
 from harness.agent_tools.tool_call import ToolCall, ToolRequest  # noqa: E402
-from harness.mcp.server_watch import ServerWatch  # noqa: E402
+from harness.mcp.server_watch import SERVER_WATCH, ServerWatch  # noqa: E402
+from harness.process.process_memory import own_private_megabytes  # noqa: E402
 
 STORY_MAP = ".context/story-map.md"
+# The most reading the targets may add to the server's memory: read in it, they added about 180 MB (2026-12-23).
+_MOST_MEGABYTES_ADDED = 20
 
 
 # A host whose every tool is a practice's node tool.
@@ -33,7 +36,16 @@ def _call(tool: str, **arguments: object) -> ToolCall:
 
 with description("the targets the cdd server reads as it starts") as self:
     with before.all:
-        self.targets = {(target.node_path, target.dataset) for target in written_targets()}
+        # As the server reads them, first, before this process builds a graph of its own.
+        before_reading = own_private_megabytes()
+        reader = ServerWatch()
+        held = []
+        reader.hold_to = held.extend
+        reader.reads_targets_with(SERVER_WATCH._read_targets)
+        reader._started()
+        self.megabytes_added = own_private_megabytes() - before_reading
+        self.read_by_server = held
+        self.targets = {(target.node_path, target.dataset) for target in held}
 
         def without_target(works: list) -> list[str]:
             return [work.node_path for work in works if (work.node_path, work.dataset) not in self.targets]
@@ -66,3 +78,10 @@ with description("the targets the cdd server reads as it starts") as self:
     with context("for the server's memory"):
         with it("should hold what it keeps for each repository"):
             expect(self.without_target([ServerWatch().repository_memory()])).to(equal([]))
+
+    with context("read in a process of their own"):
+        with it("should leave the server's memory as it was"):
+            expect(self.megabytes_added).to(be_below(_MOST_MEGABYTES_ADDED))
+
+        with it("should be the targets the scenarios and the server's operations write"):
+            expect(self.read_by_server).to(equal(written_targets()))

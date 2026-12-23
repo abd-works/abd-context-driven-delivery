@@ -20,8 +20,8 @@ RepositoryToolsets(_REPO).ensure_import_path()
 from generated_stories import STORY_MAP, GeneratedStories  # noqa: E402
 from written_targets import WrittenTargets  # noqa: E402
 
-_STORY = "connect-sessions-across-channels-and-apps/check-work-in-generate/refresh-graph-after-generate"
-_TARGETS = WrittenTargets("story_tests/connect-sessions-across-channels-and-apps/check-work-in-generate/check_work_in_generate_story.test.md")
+_STORY = "map-work-into-knowledge-graph/edit-knowledge-graph/check-work-in-generate/refresh-graph-after-generate"
+_TARGETS = WrittenTargets("story_tests/map-work-into-knowledge-graph/edit-knowledge-graph/check-work-in-generate/check_work_in_generate_story.test.md")
 
 
 class _Refreshed:

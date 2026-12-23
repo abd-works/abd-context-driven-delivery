@@ -18,11 +18,11 @@ CHECKOUT = Path(__file__).resolve().parents[3]
 # The stories whose scenarios write them, each with its scenarios file, and the module whose operations hold the server's
 # own. The limits stand in those files alone; what stands here is which scenario shows each size of work.
 _EDIT = "map-work-into-knowledge-graph/record-graph-changes/keep-node-edit-in-change-log"
-_REFRESH = "connect-sessions-across-channels-and-apps/check-work-in-generate/refresh-graph-after-generate"
+_REFRESH = "map-work-into-knowledge-graph/edit-knowledge-graph/check-work-in-generate/refresh-graph-after-generate"
 _CHECK = "map-work-into-knowledge-graph/edit-each-practice-graph-using-agentic-operations/edit-and-validate-stories-nodes"
 SCENARIOS_FILES = (
     f"story_tests/{_EDIT}/keep_node_edit_in_change_log_story.test.md",
-    "story_tests/connect-sessions-across-channels-and-apps/check-work-in-generate/check_work_in_generate_story.test.md",
+    "story_tests/map-work-into-knowledge-graph/edit-knowledge-graph/check-work-in-generate/check_work_in_generate_story.test.md",
     f"story_tests/{_CHECK}/edit_and_validate_stories_nodes_story.test.md",
 )
 SERVER_WATCH_FILE = "harness/mcp/server_watch.py"
