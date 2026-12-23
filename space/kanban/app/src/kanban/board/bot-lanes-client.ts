@@ -12,7 +12,7 @@ export interface BoardLane {
   itemsOf(listed: BacklogItemClient[]): BacklogItemClient[]
   // keepsParent is false for a child Alt-dragged out of its parent's card, which is no longer its child once dropped.
   takes(ticket: TicketClient, keepsParent: boolean): boolean
-  readonly takesItems: boolean
+  takesItem(item: BacklogItemClient): boolean
 }
 
 // The whole board, as drawn with the lanes off: every card shows, and no drop is refused for its lane.
@@ -20,11 +20,12 @@ export const WHOLE_BOARD: BoardLane = {
   ticketsOf: listed => listed,
   itemsOf: listed => listed,
   takes: () => true,
-  takesItems: true,
+  takesItem: () => true,
 }
 
-// One bot's lane across every column, or the lane of the tickets with no bot, whose bot is null. A backlog item carries
-// no tags, so the lane with no bot holds them all.
+const namedBot = (tags: string[]): string | null => tags.find(tag => tag.startsWith(BOT_TAG))?.slice(BOT_TAG.length).trim() || null
+
+// One bot's lane across every column, or the lane of the cards with no bot, whose bot is null.
 export class BotLane implements BoardLane {
   constructor(
     readonly bot: string | null,
@@ -40,11 +41,12 @@ export class BotLane implements BoardLane {
   }
 
   itemsOf(listed: BacklogItemClient[]): BacklogItemClient[] {
-    return this.takesItems ? listed : []
+    return listed.filter(item => this.lanes.shownBotOfItem(item) === this.bot)
   }
 
-  get takesItems(): boolean {
-    return this.bot === null
+  // An item dropped on a list starts, or leaves its parent, so it is taken only when it keeps its bot on its own.
+  takesItem(item: BacklogItemClient): boolean {
+    return this.lanes.shownBotOfItem(item) === this.bot && namedBot(item.tags) === this.bot
   }
 
   // It takes only a ticket it already shows, and one that stays in it as a card of its own: a child tagged with another
@@ -64,14 +66,15 @@ export class BotLanesClient {
 
   // The bots of the board's cards by name, then the lane of the cards with none, which is always there.
   get lanes(): BotLane[] {
-    const bots = new Set(this.page.board.tickets.map(ticket => this.shownBotOf(ticket)))
+    const { tickets, backlogItems } = this.page.board
+    const bots = new Set([...tickets.map(ticket => this.shownBotOf(ticket)), ...backlogItems.map(item => this.shownBotOfItem(item))])
     const named = [...bots].filter(bot => bot !== null).sort((one, other) => one.localeCompare(other))
     return [...named, null].map(bot => new BotLane(bot, this))
   }
 
   // The bot its own tag names, else its parent's, so a child the person did not tag stays with its parent.
   botOf(ticket: TicketClient, keepsParent = true): string | null {
-    const named = ticket.client.tags.find(tag => tag.startsWith(BOT_TAG))?.slice(BOT_TAG.length).trim()
+    const named = namedBot(ticket.client.tags)
     if (named) return named
     const parent = keepsParent ? this.parentOf(ticket) : undefined
     return parent ? this.botOf(parent) : null
@@ -83,14 +86,24 @@ export class BotLanesClient {
     return parent ? this.shownBotOf(parent) : this.botOf(ticket)
   }
 
+  // The bot whose lane shows the backlog item: a child stacked in its parent's card shows where that card does.
+  shownBotOfItem(item: BacklogItemClient): string | null {
+    const parent = item.isStacked ? this.page.board.backlogItems.find(kept => kept.title === item.parent) : undefined
+    return namedBot((parent ?? item).tags)
+  }
+
   // Whether a ticket dragged onto target's card stays in the lane it is in.
   areTogether(ticket: TicketClient, target: TicketClient): boolean {
     return !this.isOn || this.shownBotOf(ticket) === this.shownBotOf(target)
   }
 
-  // Whether a backlog item dragged onto target's card stays in the lane backlog items are in.
-  isWithItems(target: TicketClient): boolean {
-    return !this.isOn || this.shownBotOf(target) === null
+  // Whether a backlog item dragged onto a ticket's card, or onto another item's, stays in the lane it is in.
+  isItemWith(item: BacklogItemClient, target: TicketClient): boolean {
+    return !this.isOn || this.shownBotOfItem(item) === this.shownBotOf(target)
+  }
+
+  areItemsTogether(item: BacklogItemClient, target: BacklogItemClient): boolean {
+    return !this.isOn || this.shownBotOfItem(item) === this.shownBotOfItem(target)
   }
 
   private parentOf(ticket: TicketClient): TicketClient | undefined {

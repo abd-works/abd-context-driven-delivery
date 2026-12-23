@@ -40,7 +40,7 @@ const DROP_LOOKS: Record<ItemDrop, string> = { before: 'is-drop-before', after: 
 // before the page redraws.
 function dropAt(page: BoardPage, backlogItem: BacklogItemClient, event: DragEvent): { dragged: BacklogItemClient; drop: ItemDrop } | undefined {
   const dragged = page.board.backlogItems.find(entry => entry.address === page.store.state.dragged)
-  if (!dragged) return undefined
+  if (!dragged || !page.botLanes.areItemsTogether(dragged, backlogItem)) return undefined
   const box = event.currentTarget.getBoundingClientRect()
   const drop = backlogItem.dropOf(dragged, (event.clientY - box.top) / Math.max(box.height, 1))
   return drop ? { dragged, drop } : undefined
@@ -175,6 +175,15 @@ export function BacklogCardView({ item }: { item: BacklogItemClient }) {
       <span className="expand-mark card-mark" aria-hidden="true" />
       <div className="ticket-title">{item.title}</div>
       <div className="ticket-meta">{ageOf(state.now, item.lastActivity)}</div>
+      {item.tags.length ? (
+        <div className="ticket-tags" aria-label="Tags">
+          {item.tags.map(tag => (
+            <span key={tag} className="ticket-tag">
+              {tag}
+            </span>
+          ))}
+        </div>
+      ) : null}
       <ItemTextView item={item} isSelected={isSelected} />
       <ChildItemRowsView item={item} />
     </div>

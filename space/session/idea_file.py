@@ -11,6 +11,7 @@ from typing import Callable
 from space.session.settled_stamps import RACY_NANOSECONDS
 
 _HEADING = "# "
+_TAGS = "Tags:"
 _STORY_LINK = re.compile(r"^#+\s*Story:\s*\[[^\]]*\]\(#([^)\s]+)\)\s*$")
 _STORY_LINK_TARGET = re.compile(r"\]\(#([^)\s]+)\)")
 
@@ -46,6 +47,24 @@ class IdeaFile:
         heading_at = next((index for index, line in enumerate(lines) if line.startswith(_HEADING)), None)
         body = lines if heading_at is None else lines[heading_at + 1 :]
         return "\n".join(body).strip()
+
+    @property
+    def tags(self) -> list[str]:
+        """The words its first `Tags:` line lists, parted by commas, such as `Tags: bot:Patterns, urgent`; none when it
+        has no such line."""
+        line = next((line for line in self.text.splitlines() if line.startswith(_TAGS)), _TAGS)
+        return [word for listed in line[len(_TAGS):].split(",") if (word := listed.strip())]
+
+    def add_tag(self, word: str) -> None:
+        """Add word to its `Tags:` line, once however often it is added; a file with no such line gets one at the top of
+        its text."""
+        tags = self.tags
+        if word in tags:
+            return
+        line = f"{_TAGS} {', '.join([*tags, word])}"
+        lines = self.text.splitlines()
+        at = next((index for index, kept in enumerate(lines) if kept.startswith(_TAGS)), None)
+        self.rewrite_text("\n".join([line, "", *lines] if at is None else [*lines[:at], line, *lines[at + 1:]]))
 
     @property
     def story_paths(self) -> list[str]:

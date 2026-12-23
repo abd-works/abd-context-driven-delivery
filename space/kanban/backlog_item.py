@@ -184,6 +184,12 @@ class BacklogItem(BacklogOrderTools, Card):
         return self._idea.text
 
     @property
+    @data_field
+    def tags(self) -> list[str]:
+        """The words the `Tags:` line of its text lists, which the ticket it starts is tagged with."""
+        return self._idea.tags
+
+    @property
     def last_activity(self) -> str:
         """When the item's file last changed; a backlog item has no session log to read."""
         return str(LogTimestamp(datetime.fromtimestamp(self._path.stat().st_mtime).astimezone()))
@@ -224,6 +230,15 @@ class BacklogItem(BacklogOrderTools, Card):
         """Write text as the backlog item's idea, under its heading in its file, which keeps its title. Committed on main and pushed."""
         self._idea.rewrite_text(text)
         self._board.sessions.saves.later(f"sessions: edit {self.title}'s text in the Backlog")
+        return self.in_answer()
+
+    @mcp
+    @agent_tool
+    @noSessionLog
+    def tag(self, word: str) -> BacklogItem:
+        """Tag the backlog item titled backlog_item with word, such as bot:Patterns, on the Tags: line of its text, which it gets when it has none. The ticket it starts keeps its tags. Committed on main and pushed."""
+        self._idea.add_tag(word)
+        self._board.sessions.saves.later(f"sessions: tag {self.title} in the Backlog")
         return self.in_answer()
 
     @mcp
@@ -356,6 +371,8 @@ class BacklogItem(BacklogOrderTools, Card):
     def _ticket_opened(self, scope: str, path: str) -> Ticket:
         ticket = self._board.placement.open_ticket(self.title, scope, path)
         ticket.work.record(LogLine("backlog", paths=[self._path]))
+        for word in self.tags:
+            ticket.session.add_tag(word)
         return ticket
 
 
