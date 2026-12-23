@@ -45,7 +45,7 @@ function useDropOver(ticket: TicketClient): (event: DragEvent) => Drop | undefin
   const dragged = useDragged()
   return event => {
     const { ticket: other, item } = dragged()
-    if (item) return ticket.client.isMain || !page.botLanes.isWithItems(ticket) ? undefined : { kind: 'item', item }
+    if (item) return ticket.client.isMain || !page.botLanes.isItemWith(item, ticket) ? undefined : { kind: 'item', item }
     if (!other || !page.botLanes.areTogether(other, ticket)) return undefined
     if (isPlacedAbove(ticket, other, event)) return { kind: 'before', ticket: other }
     return ticket.drops.canTakeAsChild(other) ? { kind: 'child', ticket: other } : undefined

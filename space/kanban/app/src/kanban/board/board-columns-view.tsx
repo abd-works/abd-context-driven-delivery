@@ -106,7 +106,7 @@ function DropZoneView({ lane, accepts, onDrop, onItemDrop, acceptsItem = () => t
     const address = page.store.state.dragged
     const ticket = page.board.ticketAt(address)
     const found = onItemDrop ? page.board.backlogItems.find(entry => entry.address === address) : undefined
-    const item = found && lane.takesItems && acceptsItem(found) ? found : undefined
+    const item = found && lane.takesItem(found) && acceptsItem(found) ? found : undefined
     return { ticket, item, isAccepted: (ticket !== undefined && lane.takes(ticket, keepsParent) && (ticket.client.isStacked || accepts(ticket))) || item !== undefined }
   }
   const isAccepted = state.dragged !== null && draggedNow().isAccepted
