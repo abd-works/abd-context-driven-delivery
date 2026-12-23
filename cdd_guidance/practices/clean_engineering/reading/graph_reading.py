@@ -704,8 +704,10 @@ class GraphReading(HoldsProjectTestCode, PracticeReading):
 
     def hold_names(self, files: list[Path]) -> None:
         """Hold the classes files name, and those of each listed model document above one of them again: a class it alone
-        carded may be declared there now."""
-        above = {folder for file in files for folder in file.parents if self.names_listed.holds(folder)}
+        carded may be declared there now. A folder above the graph's own is none of them: its documents have no path from
+        the graph's folder, and once every name is listed ``NamesListed.holds`` says yes to any folder."""
+        root = Path(self.in_graph.source_root)
+        above = {folder for file in files for folder in file.parents if folder.is_relative_to(root) and self.names_listed.holds(folder)}
         documents = (document for folder in above for document in self.model_documents.of_folder(folder) if not self.graph.reads.has_read(document))
         super().hold_names(list(dict.fromkeys([*files, *documents])))
         self.code_index.forget()
