@@ -1,0 +1,57 @@
+---
+fidelity: [specification]
+artifact: [story-scenarios]
+format: md
+section: body
+---
+
+## Story: Divide Board Into Swimlanes
+
+### Behaviors
+
+#### Scenario: Show a lane for each bot
+
+*Given* checkout-flow and move-me are tagged bot:Patterns, billing-report is tagged bot:History, and pricing-rules has no bot tag  
+*When* the Person turns the bot lanes on  
+*Then* the board shows the lanes History, Patterns and No bot, in that order  
+  *And* checkout-flow and move-me show in the lane Patterns, billing-report in History, and pricing-rules in No bot  
+  *And* the backlog item Search the catalog shows in the lane No bot  
+  *And* each column shows its name, its count and its limit once, for the tickets of every lane together
+
+#### Scenario: Move a ticket to another column inside its lane
+
+*Given* the bot lanes are on, and move-me is In progress in Discovery in the lane Patterns  
+*When* the Person moves move-me into Specification's In progress in the lane Patterns  
+*Then* move-me shows In progress in Specification in the lane Patterns
+
+#### Scenario: Refuse a ticket dragged to another lane
+
+*Given* the bot lanes are on, move-me is in the lane Patterns, and billing-report is in the lane History  
+*When* the Person drags move-me over the lists and the card of the lane History  
+*Then* no list and no card of the lane History lights up  
+*When* the Person drops move-me there  
+*Then* move-me is still In progress in Discovery in the lane Patterns
+
+#### Scenario: Keep a child ticket in the lane of its parent
+
+*Given* the bot lanes are on, and gift-cards, a child of checkout-flow with no bot tag, is stacked in checkout-flow's card in the lane Patterns  
+*When* the Person moves gift-cards out into Discovery's Done in the lane Patterns  
+*Then* gift-cards shows as a card of its own in Discovery's Done in the lane Patterns
+
+#### Scenario: Turn the bot lanes off
+
+*Given* the bot lanes are on  
+*When* the Person turns the bot lanes off  
+*Then* the board shows no lane, and each stage shows its tickets in one In progress list and one Done list
+
+#### Scenario: Remember the bot lanes when the board opens again
+
+*Given* the Person turned the bot lanes on in this browser  
+*When* the Person opens the board again  
+*Then* the board still shows a lane for each bot
+
+#### Scenario: Keep the name of each lane in sight
+
+*Given* the bot lanes are on, and the board is wider than the page  
+*When* the Person scrolls the board sideways to Complete  
+*Then* the name of each lane still shows at the left of the board

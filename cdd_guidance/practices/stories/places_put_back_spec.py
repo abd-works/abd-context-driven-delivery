@@ -16,6 +16,7 @@ from cdd_guidance.practices.stories.stories_formats import ThinSlicedMap
 from harness.installation.data_class import data_of
 from harness.drawio import DrawioFile
 from harness.graph.drawn_again import DrawnAgain
+from harness.graph.drawn_mark import DrawnMark
 from harness.graph.drawn_places import MAY_HAVE_BEEN_PUT_BACK, DrawnPlaces
 from harness.graph.render_stamps import RenderStamps
 from harness.guidance.cells_placed import CellsPlaced, PlacedCell
@@ -83,6 +84,10 @@ class _Drawing:
     def with_no_record(self) -> "_Drawing":
         """This drawing as a session that never drew it finds it, as in a new clone."""
         return _Drawing(self._format, self._is_slice, self.text)
+
+    def brought_over(self, held: "_Drawing") -> "_Drawing":
+        """This drawing, a tool's draw on another checkout, once git brought it over held, whose record stays here."""
+        return _Drawing(self._format, self._is_slice, DrawnMark(self.text).marked, held._places)
 
     def changed(self, words: str, right: float = 0, down: float = 0, wider: float = 0) -> "_Drawing":
         """This drawing once the person moved the first card or bar that says words, or made it wider."""
@@ -166,6 +171,11 @@ with description("a story map or thin slice rendered over a drawing a person cha
     with context("with two sub-epics swapped in the story map, and nothing changed by hand"):
         with it("should name nothing"):
             expect([drawn.drawn_again(_CHECK_OUT_FIRST).put_back for drawn in [*self.maps, *self.slices]]).to(equal([[]] * 4))
+
+    with context("with nothing changed by hand, once git brought a tool's draw made on another checkout"):
+        with it("should name nothing"):
+            brought = [drawn.drawn_again(_CHECK_OUT_FIRST).brought_over(drawn) for drawn in [*self.maps, *self.slices]]
+            expect([drawn.drawn_again(markdown).put_back for drawn in brought for markdown in (_STORY_MAP, _NEW_SUB_EPIC)]).to(equal([[]] * 8))
 
     with context("with cards a person placed that a first render kept, and their sub-epic moved in the story map after it"):
         with it("should name them once the move puts them back"):

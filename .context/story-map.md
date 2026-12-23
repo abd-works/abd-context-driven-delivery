@@ -1141,7 +1141,9 @@ The CDD Kanban shows every ticket in the repository. Story files are under `move
 
 Intended (`.sessions/_backlog/customize-board-workflow.md` "customize workflow, add process, assign practices fidelity, HIL column"): a person adds a stage, chooses the practices and fidelities it holds, and adds a column where a person must act before work moves on.
 
-### (S) --> Divide Board Into Swimlanes
+### (S) Person --> [Divide Board Into Swimlanes](../story_tests/manage-cdd-through-kanban-board/define-board-workflow/divide-board-into-swimlanes/divide_board_into_swimlanes_story.test.md)
+
+Requested (2026-12-22): a person who leads several bots turns on one lane for each bot across every column, so they see which bot has which work. A ticket's bot is its tag `bot:<name>`; a ticket with none, and every backlog item, is in the lane No bot. A card moves between columns inside its lane and never to another lane.
 
 ### (S) Person --> Write Column Policies
 

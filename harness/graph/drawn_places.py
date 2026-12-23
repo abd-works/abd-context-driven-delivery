@@ -21,6 +21,7 @@ from typing import Any
 
 from harness.drawio import DrawioFile
 from harness.drawio.drawio import UnreadableDrawio
+from harness.graph.drawn_mark import DrawnMark
 from harness.graph.file_lines import long_path
 from harness.guidance.cells_placed import CellsPlaced, PlacedCell
 from harness.markdown.format import Format
@@ -91,6 +92,16 @@ class LastDrawn:
     def rekeyed(self, ids: Mapping[str, str]) -> LastDrawn:
         """This with each cell of ids under its new id."""
         return replace(self, boxes={ids.get(name, name): box for name, box in self.boxes.items()}, given=_rekeyed(self.given, ids), may_be_given=None if self.may_be_given is None else _rekeyed(self.may_be_given, ids))
+
+    def drawn_since(self, held: Mapping[str, Box]) -> LastDrawn:
+        """This brought up to held, a drawing a tool drew after this was kept, as in another checkout whose drawing git
+        brought here: each cell was last drawn where it stands there. A side that draw changed is no longer known to be a
+        person's; every other stays theirs."""
+        def unchanged(sides: Mapping[str, str]) -> dict[str, str]:
+            left = {name: "".join(side for side in given if name in held and not self.differs(name, held[name], side)) for name, given in sides.items()}
+            return {name: given for name, given in left.items() if given}
+
+        return LastDrawn(dict(held), unchanged(self.given), None if self.may_be_given is None else unchanged(self.may_be_given))
 
     def given_on(self, held: Mapping[str, Box]) -> dict[str, str]:
         """The sides a person gave each cell of held, the drawing as it stands: those given before, and each that
@@ -245,9 +256,23 @@ class DrawnPlaces:
             self._keep(drawing, last.rekeyed(ids))
             return ()
         format = Format.from_extension(Path(drawing).suffix)
-        put_back = PlacesPutBack((last or LastDrawn()).rekeyed(ids), boxes_on(held, format), boxes_on(text, format), placed or CellsPlaced())
+        stood, known = boxes_on(held, format), (last or LastDrawn()).rekeyed(ids)
+        if last is not None and DrawnMark(held).is_drawn_by_a_tool:
+            # A person's change breaks the mark, so each place that differs from the record is a tool's draw elsewhere.
+            # Read as a person's, 1,480 of the 1,785 cells of this repository's story map were (issue 321).
+            known = known.drawn_since(stood)
+        put_back = PlacesPutBack(known, stood, boxes_on(text, format), placed or CellsPlaced())
         self._keep(drawing, put_back.drawn)
         return put_back.told
+
+    def keep_given(self, drawing: Path, text: str) -> None:
+        """Keep each place a person gave the cells of text, the drawing as it stands, as theirs before a tool marks it
+        as its own draw (*RenderStamps* ``stamp``): from then on the mark says a tool put every cell where it is."""
+        last = self.last(drawing) or self._last_in_main_clone(drawing, text)
+        if last is None:
+            return
+        stands = boxes_on(text, Format.from_extension(Path(drawing).suffix))
+        self._keep(drawing, replace(last, boxes=stands, given=last.given_on(stands)))
 
     def last(self, drawing: Path) -> LastDrawn | None:
         """Where the drawing's cells were last drawn; none for one with no record."""

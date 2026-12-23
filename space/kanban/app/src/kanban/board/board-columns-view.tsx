@@ -8,6 +8,8 @@ import { TicketCardView } from '../ticket/ticket-card-view'
 import type { CardSpot } from '../ticket/ticket-card-view'
 import type { TicketClient } from '../ticket/ticket-client'
 import { useBoard } from '../shared/board-context'
+import { WHOLE_BOARD } from './bot-lanes-client'
+import type { BoardLane, BotLane } from './bot-lanes-client'
 import type { ColumnClient } from './column-client'
 import { StageHeadView } from '../shared/stage-head-view'
 
@@ -57,38 +59,32 @@ function EdgeHeadView({ column }: { column: ColumnClient }) {
   )
 }
 
-function EdgeColumnView({ column }: { column: ColumnClient }) {
-  const { state } = useBoard()
-  return (
-    <div className="board-column" data-column={column.name}>
-      <EdgeHeadView column={column} />
-      {column.isBacklog && state.draft.isOpen ? <ComposerView /> : null}
-      <EdgeCardsView column={column} />
-    </div>
-  )
-}
+// A column's lists of cards: all of them, or the ones of one lane.
+type ListsProps = { column: ColumnClient; lane: BoardLane }
 
 // The Backlog's or Complete's one list: its backlog items, then its tickets, taking a ticket or a stacked item dropped on it.
-function EdgeCardsView({ column }: { column: ColumnClient }) {
+function EdgeCardsView({ column, lane }: ListsProps) {
   return (
     <div className="card-lists is-single">
       <DropZoneView
         className="card-list"
+        lane={lane}
         accepts={ticket => ticket.drops.canDropOn(column.name)}
         onDrop={ticket => ticket.drops.dropOn(column.name)}
         acceptsItem={item => column.isBacklog && item.isStacked}
         onItemDrop={item => item.leaveParent()}
       >
-        {column.items.map(item => (
+        {lane.itemsOf(column.items).map(item => (
           <BacklogCardView key={item.path} item={item} />
         ))}
-        <TicketListView tickets={column.tickets} spot="only" />
+        <TicketListView tickets={lane.ticketsOf(column.tickets)} spot="only" />
       </DropZoneView>
     </div>
   )
 }
 
 type DropProps = {
+  lane: BoardLane
   accepts: (ticket: TicketClient) => boolean
   onDrop: (ticket: TicketClient, event: DragEvent) => unknown
   onItemDrop?: (item: BacklogItemClient) => unknown
@@ -100,32 +96,34 @@ type DropProps = {
 
 // A list a dragged card can be dropped on. Only a list that would change where the card is accepts it, and only a list
 // given onItemDrop takes a backlog item, the ones acceptsItem names when it is given. Any list takes a child dragged out
-// of its parent's card, which leaves it there; a list that takesStacked hands the child to onDrop, which also moves it.
-function DropZoneView({ accepts, onDrop, onItemDrop, acceptsItem = () => true, takesStacked = false, className, children }: DropProps) {
+// of its parent's card, which leaves it there; a list that takesStacked hands the child to onDrop, which also moves it. A list takes nothing from
+// another lane than its own.
+function DropZoneView({ lane, accepts, onDrop, onItemDrop, acceptsItem = () => true, takesStacked = false, className, children }: DropProps) {
   const { page, state } = useBoard()
   const [isOver, setOver] = useState(false)
   // Read when each event arrives, not from the last drawing: a quick drag reaches the list before the page redraws.
-  const draggedNow = () => {
+  const draggedNow = (keepsParent = true) => {
     const address = page.store.state.dragged
     const ticket = page.board.ticketAt(address)
     const found = onItemDrop ? page.board.backlogItems.find(entry => entry.address === address) : undefined
-    const item = found && acceptsItem(found) ? found : undefined
-    return { ticket, item, isAccepted: (ticket !== undefined && (ticket.client.isStacked || accepts(ticket))) || item !== undefined }
+    const item = found && lane.takesItems && acceptsItem(found) ? found : undefined
+    return { ticket, item, isAccepted: (ticket !== undefined && lane.takes(ticket, keepsParent) && (ticket.client.isStacked || accepts(ticket))) || item !== undefined }
   }
   const isAccepted = state.dragged !== null && draggedNow().isAccepted
   const draggedOver = (event: DragEvent) => {
-    if (!draggedNow().isAccepted) return
+    if (!draggedNow(!event.altKey).isAccepted) return
     event.preventDefault()
     setOver(true)
   }
   const dropped = (event: DragEvent) => {
     event.preventDefault()
     setOver(false)
-    const { ticket, item, isAccepted: wasAccepted } = draggedNow()
+    const { ticket, item, isAccepted: wasAccepted } = draggedNow(!event.altKey)
     page.store.change({ dragged: null })
+    if (!wasAccepted) return
     if (item && onItemDrop) void onItemDrop(item)
     else if (ticket?.client.isStacked && !takesStacked) void leaveParent(ticket, event)
-    else if (ticket && wasAccepted) void onDrop(ticket, event)
+    else if (ticket) void onDrop(ticket, event)
   }
   const shown = [className, isAccepted ? 'is-drop-zone' : '', isAccepted && isOver ? 'is-drop-over' : ''].filter(Boolean).join(' ')
   return (
@@ -137,12 +135,13 @@ function DropZoneView({ accepts, onDrop, onItemDrop, acceptsItem = () => true, t
 
 // A stage's list takes a ticket where Python lets it land, and a child dragged out of its parent's card, which leaves the
 // card and lands in the list. Starting a backlog item opens it in the first stage's In progress, so only that list takes one.
-function StageListView({ column, done, children }: { column: ColumnClient; done: boolean; children: ReactNode }) {
+function StageListView({ column, lane, done, children }: ListsProps & { done: boolean; children: ReactNode }) {
   const { page } = useBoard()
   const startsItems = !done && page.board.stages[0]?.name === column.name
   return (
     <DropZoneView
       className="card-list"
+      lane={lane}
       accepts={ticket => ticket.drops.acceptsInStage(column.name, done)}
       onDrop={(ticket, event) => ticket.drops.dropInStage(column.name, done, !event.altKey)}
       onItemDrop={startsItems ? item => page.roots.openToStart(item) : undefined}
@@ -165,26 +164,103 @@ function TicketListView({ tickets: listed, spot }: { tickets: TicketClient[]; sp
   )
 }
 
-function StageColumnView({ column }: { column: ColumnClient }) {
+function StageCardsView({ column, lane }: ListsProps) {
   return (
-    <div className="board-column" data-column={column.name}>
-      <div className="stage-head-box">
-        <StageHeadView stage={column} isOverLimit={column.isOverLimit}>
-          <WipLimitView column={column} />
-        </StageHeadView>
-      </div>
-      <div className="card-lists">
-        <StageListView column={column} done={false}>
-          <span className="list-label">IN PROGRESS</span>
-          <TicketListView tickets={column.inProgress} spot="left" />
-        </StageListView>
-        <StageListView column={column} done>
-          <span className="list-label">DONE</span>
-          <TicketListView tickets={column.done} spot="right" />
-        </StageListView>
-      </div>
+    <div className="card-lists">
+      <StageListView column={column} lane={lane} done={false}>
+        <span className="list-label">IN PROGRESS</span>
+        <TicketListView tickets={lane.ticketsOf(column.inProgress)} spot="left" />
+      </StageListView>
+      <StageListView column={column} lane={lane} done>
+        <span className="list-label">DONE</span>
+        <TicketListView tickets={lane.ticketsOf(column.done)} spot="right" />
+      </StageListView>
     </div>
   )
+}
+
+function ColumnCardsView({ column, lane }: ListsProps) {
+  return column.isStage ? <StageCardsView column={column} lane={lane} /> : <EdgeCardsView column={column} lane={lane} />
+}
+
+function StageColumnHeadView({ column }: { column: ColumnClient }) {
+  return (
+    <div className="stage-head-box">
+      <StageHeadView stage={column} isOverLimit={column.isOverLimit}>
+        <WipLimitView column={column} />
+      </StageHeadView>
+    </div>
+  )
+}
+
+// A column's name, count and limit, which are the whole column's whether or not the board is divided into lanes.
+function ColumnHeadView({ column }: { column: ColumnClient }) {
+  const { state } = useBoard()
+  if (column.isStage) return <StageColumnHeadView column={column} />
+  return (
+    <>
+      <EdgeHeadView column={column} />
+      {column.isBacklog && state.draft.isOpen ? <ComposerView /> : null}
+    </>
+  )
+}
+
+function ColumnView({ column, children }: { column: ColumnClient; children: ReactNode }) {
+  return (
+    <div className="board-column" data-column={column.name}>
+      {children}
+    </div>
+  )
+}
+
+function WholeColumnsView() {
+  const { page } = useBoard()
+  return (
+    <div className="column-grid">
+      {page.board.shownColumns.map(column => (
+        <ColumnView key={column.name} column={column}>
+          <ColumnHeadView column={column} />
+          <ColumnCardsView column={column} lane={WHOLE_BOARD} />
+        </ColumnView>
+      ))}
+    </div>
+  )
+}
+
+function BotLaneView({ lane }: { lane: BotLane }) {
+  const { page } = useBoard()
+  return (
+    <section className="bot-lane" aria-label={`Lane ${lane.name}`}>
+      <h2 className="lane-name">{lane.name}</h2>
+      {page.board.shownColumns.map(column => (
+        <ColumnView key={column.name} column={column}>
+          <ColumnCardsView column={column} lane={lane} />
+        </ColumnView>
+      ))}
+    </section>
+  )
+}
+
+// The columns' heads once on top, then one lane for each bot under them.
+function BotLanesView() {
+  const { page } = useBoard()
+  return (
+    <div className="column-grid has-lanes">
+      {page.board.shownColumns.map(column => (
+        <ColumnView key={column.name} column={column}>
+          <ColumnHeadView column={column} />
+        </ColumnView>
+      ))}
+      {page.botLanes.lanes.map(lane => (
+        <BotLaneView key={lane.bot ?? ''} lane={lane} />
+      ))}
+    </div>
+  )
+}
+
+function ColumnsView() {
+  const { page } = useBoard()
+  return page.botLanes.isOn ? <BotLanesView /> : <WholeColumnsView />
 }
 
 function WaitingView({ hasFailed }: { hasFailed: boolean }) {
@@ -197,9 +273,7 @@ export function BoardColumnsView() {
   return (
     <section className="board-region" aria-label="Board" style={{ flexBasis: state.expandedRegion ? 0 : state.boardHeight, flexGrow: state.expandedRegion ? 1 : 0 }}>
       {state.board && !state.serverFailure ? (
-        <div className="column-grid">
-          {page.board.shownColumns.map(column => (column.isStage ? <StageColumnView key={column.name} column={column} /> : <EdgeColumnView key={column.name} column={column} />))}
-        </div>
+        <ColumnsView />
       ) : (
         <WaitingView hasFailed={state.serverFailure !== null} />
       )}

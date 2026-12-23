@@ -502,6 +502,7 @@ class RenderStamps:
         resolved = whole_path(file)
         marked = self._marked(resolved, written)
         if marked != written:
+            self.places.keep_given(resolved, written)
             FileSwap(long_path(resolved)).write_text(marked, newline="")
             self._written(resolved)
         return self._stamped(resolved, marked, by, marked)

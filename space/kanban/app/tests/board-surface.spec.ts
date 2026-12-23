@@ -4,7 +4,7 @@ import { join } from 'node:path'
 
 import { expect, test, type Page } from '@playwright/test'
 
-import { fixtureRoot, resetSessions } from '../test-utils/fixture-repo'
+import { fixtureRoot, resetSessions, writeSession } from '../test-utils/fixture-repo'
 
 import { ACCENT, card, openBoard, openCard, openCardOf, openTileBarOf } from './support'
 
@@ -122,6 +122,28 @@ test.describe('the session board on the page', () => {
       expect(opened!.y).toBeGreaterThanOrEqual(region!.y)
       expect(opened!.y + opened!.height).toBeLessThanOrEqual(region!.y + region!.height)
       await expect(page.locator('.card-open .card-files').getByRole('button', { name: 'Close' })).toBeVisible()
+    })
+  })
+
+  test.describe('with the bot lanes on and a card opened in the lowest lane', () => {
+    test('should show the whole opened card over the lane, inside its column', async ({ page }) => {
+      writeSession(fixtureRoot, { name: 'billing-report', title: 'Billing report', tags: ['bot:History'] })
+      await page.reload()
+      await page.getByRole('switch', { name: 'Bot lanes' }).check()
+      const noBot = page.getByRole('region', { name: 'Lane No bot' })
+      const heading = noBot.locator('.lane-name')
+      const grid = page.locator('.column-grid').first()
+      const placeOf = async () => (await heading.boundingBox())!.y - (await grid.boundingBox())!.y
+      const before = await placeOf()
+      await openCardOf(page, 'pricing-rules')
+      const opened = (await openCard(page, 'pricing-rules').boundingBox())!
+      const lists = (await noBot.locator('[data-column="Specification"] .card-lists').boundingBox())!
+      const drawn = (await grid.boundingBox())!
+      expect(opened.x).toBeGreaterThanOrEqual(lists.x)
+      expect(opened.x + opened.width).toBeLessThanOrEqual(lists.x + lists.width)
+      expect(opened.y + opened.height).toBeLessThanOrEqual(drawn.y + drawn.height)
+      expect(await placeOf()).toBeCloseTo(before, 0)
+      resetSessions(fixtureRoot)
     })
   })
 

@@ -39,12 +39,14 @@ type Drop = { kind: 'before'; ticket: TicketClient } | { kind: 'child'; ticket: 
 
 export type DropKind = Drop['kind']
 
+// With the bot lanes on, a card takes nothing dragged from another lane.
 function useDropOver(ticket: TicketClient): (event: DragEvent) => Drop | undefined {
+  const { page } = useBoard()
   const dragged = useDragged()
   return event => {
     const { ticket: other, item } = dragged()
-    if (item) return ticket.client.isMain ? undefined : { kind: 'item', item }
-    if (!other) return undefined
+    if (item) return ticket.client.isMain || !page.botLanes.isWithItems(ticket) ? undefined : { kind: 'item', item }
+    if (!other || !page.botLanes.areTogether(other, ticket)) return undefined
     if (isPlacedAbove(ticket, other, event)) return { kind: 'before', ticket: other }
     return ticket.drops.canTakeAsChild(other) ? { kind: 'child', ticket: other } : undefined
   }

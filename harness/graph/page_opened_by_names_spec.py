@@ -258,6 +258,26 @@ with description("a folder of code a person opened on the Graph app's page") as 
             expect(self.page.classes()).to(equal(self.before))
 
 
+with description("the names of a graph opened on one folder of a project, whose folder above has a model document") as self:
+    with before.all:
+        with patch.dict(FILES, {".context/bookshop-model.md": "# bookshop\n\n## Bookshop\n\nSells books.\n\n------\n----\n+ open(): None\n"}):
+            self.page = _Page()
+        self.told: list[str] = []
+        graph = self.page.project.graph
+        graph.failures_told.names_not_listed = lambda files: self.told.extend(files)
+        graph.reads.open_names(self.page.project.root / "shop")
+        self.page.asked("graph.explorer_trees", filter={"types": ["OoadClass"], "name": "Cart"})
+
+    with after.all:
+        projects_closed()
+
+    with it("should list each class of the folder"):
+        expect(self.page.classes()).to(equal({"Cart": "cart.py", "Ledger": "ledger.py", "Receipt": ".context/shop-model.md"}))
+
+    with it("should tell of no file whose names cannot be listed"):
+        expect(self.told).to(be_empty)
+
+
 def _unread_links(entry: dict[str, Any]) -> list[tuple[str, bool]]:
     """The name of each entry below entry, with whether a file not read yet may hold the other end of one of its links."""
     return [(child["node"]["name"], child["has_unread_links"]) for child in entry["children"]]
