@@ -24,14 +24,6 @@ section: body
 *When* the Person moves move-me into Specification's In progress in the lane Patterns  
 *Then* move-me shows In progress in Specification in the lane Patterns
 
-#### Scenario: Refuse a ticket dragged to another lane
-
-*Given* the bot lanes are on, move-me is in the lane Patterns, and billing-report is in the lane History  
-*When* the Person drags move-me over the lists and the card of the lane History  
-*Then* no list and no card of the lane History lights up  
-*When* the Person drops move-me there  
-*Then* move-me is still In progress in Discovery in the lane Patterns
-
 #### Scenario: Keep a child ticket in the lane of its parent
 
 *Given* the bot lanes are on, and gift-cards, a child of checkout-flow with no bot tag, is stacked in checkout-flow's card in the lane Patterns  
@@ -55,3 +47,41 @@ section: body
 *Given* the bot lanes are on, and the board is wider than the page  
 *When* the Person scrolls the board sideways to Complete  
 *Then* the name of each lane still shows at the left of the board
+
+#### Scenario: Put the lead's lane last
+
+*Given* move-me is tagged bot:lead, checkout-flow is tagged bot:Patterns, billing-report is tagged bot:History, and pricing-rules has no bot tag  
+*When* the Person turns the bot lanes on  
+*Then* the board shows the lanes History, Patterns, No bot and lead, in that order
+
+#### Scenario: Show a backlog item in the lane of its bot
+
+*Given* the backlog item Overlay tests has the line Tags: bot:Patterns, and the backlog item Search the catalog has no Tags line  
+*When* the Person turns the bot lanes on  
+*Then* Overlay tests shows in the lane Patterns, and Search the catalog in the lane No bot
+
+#### Scenario: Drag a ticket to another lane and column
+
+*Given* the bot lanes are on, and move-me, tagged bot:Patterns and urgent, is In progress in Discovery in the lane Patterns  
+*When* the Person drags move-me into Specification's In progress in the lane History  
+*Then* move-me shows In progress in Specification in the lane History  
+*And* move-me is tagged urgent and bot:History, and no longer bot:Patterns
+
+#### Scenario: Drag a ticket to the lane with no bot
+
+*Given* the bot lanes are on, and move-me is In progress in Discovery in the lane Patterns  
+*When* the Person drags move-me into Discovery's In progress in the lane No bot  
+*Then* move-me shows In progress in Discovery in the lane No bot, with no bot tag
+
+#### Scenario: Drag a backlog item to another lane
+
+*Given* the bot lanes are on, and the backlog item Search the catalog is in the lane No bot  
+*When* the Person drags Search the catalog into the Backlog in the lane History  
+*Then* Search the catalog shows in the lane History, and its file has the line Tags: bot:History
+
+#### Scenario: Reorder backlog items side by side in a lane
+
+*Given* the bot lanes are on, and the backlog items Idea one, Idea two and Idea three are in the lane Patterns, in that order  
+*Then* they stand side by side, first to last from the left  
+*When* the Person drops Idea three on the left edge of Idea one  
+*Then* the lane shows Idea three, Idea one and Idea two, and keeps that order when the board opens again

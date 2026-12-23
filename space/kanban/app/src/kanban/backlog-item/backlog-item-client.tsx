@@ -3,6 +3,7 @@ import type { TicketData } from '../../../../web/generated/ticket'
 
 import type { BoardPage } from '../board/board-page'
 import { EMPTY_DRAFT } from '../shared/board-store'
+import type { GivenBot } from '../shared/bot-tag'
 
 // Where a backlog item dropped on another lands: just above it, just below it, or inside it as its child.
 export type ItemDrop = 'before' | 'after' | 'child'
@@ -56,17 +57,26 @@ export class BacklogItemClient extends BacklogItemClientGenerated {
     return depth < 0.5 ? 'before' : 'after'
   }
 
-  // Takes dragged where drop says. A child placed above or below a card leaves its parent first.
-  async take(dragged: BacklogItemClient, drop: ItemDrop): Promise<void> {
+  // Dropped on the Backlog in another bot's lane, the item is given that bot; a child leaves its parent there.
+  async giveTo(given: GivenBot | null): Promise<void> {
+    await this.page.botLanes.moveItem(this, given, () => (this.isStacked ? this.leaveParent() : Promise.resolve(this)))
+  }
+
+  // Takes dragged where drop says, given the bot of this item's lane when it comes from another. A child placed above or
+  // below a card leaves its parent first.
+  async take(dragged: BacklogItemClient, drop: ItemDrop, given: GivenBot | null = null): Promise<void> {
+    const { botLanes } = this.page
     if (drop === 'child') {
-      await dragged.nestUnder(this.title)
+      await botLanes.moveItem(dragged, given, () => dragged.nestUnder(this.title))
       // Where each item can go next is Python's answer (parent_choices), so the board is read again before the toast.
       await this.page.reader.refresh()
       this.page.store.toast(`${dragged.title} is now a child of ${this.title}`)
       return
     }
-    if (dragged.isStacked) await dragged.leaveParent()
-    await (drop === 'before' ? dragged.moveBefore(this.title) : dragged.moveAfter(this.title))
+    await botLanes.moveItem(dragged, given, async () => {
+      if (dragged.isStacked) await dragged.leaveParent()
+      return drop === 'before' ? dragged.moveBefore(this.title) : dragged.moveAfter(this.title)
+    })
   }
 
   // Its file in the guidance page, as a ticket's text file opens there. The page reads every file through a session, and

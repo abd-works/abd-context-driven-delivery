@@ -11,6 +11,7 @@ import { useBoard } from '../shared/board-context'
 import { WHOLE_BOARD } from './bot-lanes-client'
 import type { BoardLane, BotLane } from './bot-lanes-client'
 import type { ColumnClient } from './column-client'
+import type { GivenBot } from '../shared/bot-tag'
 import { StageHeadView } from '../shared/stage-head-view'
 
 function WipLimitFieldView({ column }: { column: ColumnClient }) {
@@ -70,9 +71,10 @@ function EdgeCardsView({ column, lane }: ListsProps) {
         className="card-list"
         lane={lane}
         accepts={ticket => ticket.drops.canDropOn(column.name)}
-        onDrop={ticket => ticket.drops.dropOn(column.name)}
-        acceptsItem={item => column.isBacklog && item.isStacked}
-        onItemDrop={item => item.leaveParent()}
+        holds={ticket => ticket.client.column.name === column.name}
+        onDrop={(ticket, _event, given) => ticket.drops.dropOn(column.name, given)}
+        acceptsItem={(item, given) => column.isBacklog && (item.isStacked || given !== null)}
+        onItemDrop={(item, given) => item.giveTo(given)}
       >
         {lane.itemsOf(column.items).map(item => (
           <BacklogCardView key={item.path} item={item} />
@@ -86,9 +88,11 @@ function EdgeCardsView({ column, lane }: ListsProps) {
 type DropProps = {
   lane: BoardLane
   accepts: (ticket: TicketClient) => boolean
-  onDrop: (ticket: TicketClient, event: DragEvent) => unknown
-  onItemDrop?: (item: BacklogItemClient) => unknown
-  acceptsItem?: (item: BacklogItemClient) => boolean
+  // Whether the ticket stands in this column and list already, in whichever lane.
+  holds: (ticket: TicketClient) => boolean
+  onDrop: (ticket: TicketClient, event: DragEvent, given: GivenBot | null) => unknown
+  onItemDrop?: (item: BacklogItemClient, given: GivenBot | null) => unknown
+  acceptsItem?: (item: BacklogItemClient, given: GivenBot | null) => boolean
   takesStacked?: boolean
   className: string
   children: ReactNode
@@ -96,9 +100,9 @@ type DropProps = {
 
 // A list a dragged card can be dropped on. Only a list that would change where the card is accepts it, and only a list
 // given onItemDrop takes a backlog item, the ones acceptsItem names when it is given. Any list takes a child dragged out
-// of its parent's card, which leaves it there; a list that takesStacked hands the child to onDrop, which also moves it. A list takes nothing from
-// another lane than its own.
-function DropZoneView({ lane, accepts, onDrop, onItemDrop, acceptsItem = () => true, takesStacked = false, className, children }: DropProps) {
+// of its parent's card, which leaves it there; a list that takesStacked hands the child to onDrop, which also moves it. A card from
+// another lane is given this lane's bot, which is all that changes when it stands in this column and list already.
+function DropZoneView({ lane, accepts, holds, onDrop, onItemDrop, acceptsItem = () => true, takesStacked = false, className, children }: DropProps) {
   const { page, state } = useBoard()
   const [isOver, setOver] = useState(false)
   // Read when each event arrives, not from the last drawing: a quick drag reaches the list before the page redraws.
@@ -106,8 +110,10 @@ function DropZoneView({ lane, accepts, onDrop, onItemDrop, acceptsItem = () => t
     const address = page.store.state.dragged
     const ticket = page.board.ticketAt(address)
     const found = onItemDrop ? page.board.backlogItems.find(entry => entry.address === address) : undefined
-    const item = found && lane.takesItem(found) && acceptsItem(found) ? found : undefined
-    return { ticket, item, isAccepted: (ticket !== undefined && lane.takes(ticket, keepsParent) && (ticket.client.isStacked || accepts(ticket))) || item !== undefined }
+    const given = ticket ? lane.givenTo(ticket, keepsParent) : found ? lane.givenToItem(found) : null
+    const item = found && acceptsItem(found, given) ? found : undefined
+    const isTaken = ticket !== undefined && lane.takes(ticket, keepsParent) && (ticket.client.isStacked || accepts(ticket) || (given !== null && holds(ticket)))
+    return { ticket, item, given, isAccepted: isTaken || item !== undefined }
   }
   const isAccepted = state.dragged !== null && draggedNow().isAccepted
   const draggedOver = (event: DragEvent) => {
@@ -118,12 +124,12 @@ function DropZoneView({ lane, accepts, onDrop, onItemDrop, acceptsItem = () => t
   const dropped = (event: DragEvent) => {
     event.preventDefault()
     setOver(false)
-    const { ticket, item, isAccepted: wasAccepted } = draggedNow(!event.altKey)
+    const { ticket, item, given, isAccepted: wasAccepted } = draggedNow(!event.altKey)
     page.store.change({ dragged: null })
     if (!wasAccepted) return
-    if (item && onItemDrop) void onItemDrop(item)
-    else if (ticket?.client.isStacked && !takesStacked) void leaveParent(ticket, event)
-    else if (ticket) void onDrop(ticket, event)
+    if (item && onItemDrop) void onItemDrop(item, given)
+    else if (ticket?.client.isStacked && !takesStacked) void page.botLanes.moveTicket(ticket, given, () => leaveParent(ticket, event))
+    else if (ticket) void onDrop(ticket, event, given)
   }
   const shown = [className, isAccepted ? 'is-drop-zone' : '', isAccepted && isOver ? 'is-drop-over' : ''].filter(Boolean).join(' ')
   return (
@@ -143,8 +149,9 @@ function StageListView({ column, lane, done, children }: ListsProps & { done: bo
       className="card-list"
       lane={lane}
       accepts={ticket => ticket.drops.acceptsInStage(column.name, done)}
-      onDrop={(ticket, event) => ticket.drops.dropInStage(column.name, done, !event.altKey)}
-      onItemDrop={startsItems ? item => page.roots.openToStart(item) : undefined}
+      holds={ticket => ticket.client.column.name === column.name && ticket.client.isDone === done}
+      onDrop={(ticket, event, given) => ticket.drops.dropInStage(column.name, done, !event.altKey, given)}
+      onItemDrop={startsItems ? (item, given) => page.roots.openToStart(item, given) : undefined}
       takesStacked
     >
       {children}

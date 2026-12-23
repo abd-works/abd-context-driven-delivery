@@ -80,7 +80,10 @@ a:hover { color: #C64514; }
 /* The full board less its padding: side panels make the board scroll, never narrow its columns. */
 /* Columns stretch to the tallest one, so they always end level, and each list has room for three cards before it grows. */
 .column-grid { --card-room: 104px; min-width: 1846px; display: grid; grid-template-columns: 14fr 24fr 24fr 24fr 24fr 14fr; gap: 10px; align-items: stretch; }
-.column-grid.has-lanes { align-content: start; }
+.column-grid.has-lanes { --backlog-width: clamp(206px, 40vw, 780px); min-width: calc(1640px + var(--backlog-width)); grid-template-columns: var(--backlog-width) 24fr 24fr 24fr 24fr 14fr; align-content: start; }
+/* A lane's Backlog cards stand side by side, so a long Backlog leaves the other lanes in sight: four across on a wide
+   window, fewer on a narrow one, while the stages keep the width they have without lanes. */
+.bot-lane [data-column="Backlog"] .card-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); align-content: start; }
 /* Each lane keeps the board's columns; its name stays at the board's left edge while the board scrolls sideways. */
 .bot-lane { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; gap: 6px 10px; }
 .bot-lane .card-list { min-height: var(--card-room); }
@@ -372,6 +375,8 @@ ul.help-overview, ul.help-guidance { padding-left: 18px; }
 /* A dragged ticket of the same column lands above the card whose top edge it is over. */
 .ticket-card.is-drop-before { box-shadow: 0 -3px 0 var(--accent); }
 .ticket-card.is-drop-after { box-shadow: 0 3px 0 var(--accent); }
+.bot-lane [data-column="Backlog"] .ticket-card.is-drop-before { box-shadow: -3px 0 0 var(--accent); }
+.bot-lane [data-column="Backlog"] .ticket-card.is-drop-after { box-shadow: 3px 0 0 var(--accent); }
 .ticket-card.is-drop-over { outline: 2px dashed var(--accent); outline-offset: 1px; }
 
 /* A parent's title sits small above its children, stacked in its card; a pulled-out child keeps a dashed row. */

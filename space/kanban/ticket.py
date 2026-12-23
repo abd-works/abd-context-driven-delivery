@@ -439,6 +439,16 @@ class TicketTextTools:
         self.forget_reads()
         return self.in_answer()
 
+    @mcp
+    @agent_tool
+    @noSessionLog
+    def set_bot(self, bot: str = "") -> Ticket:
+        """Give ticket to bot, such as Patterns, as dragging its card into that bot's lane does: its tag bot:Patterns takes the place of every bot tag it had, and its other tags stay; an empty bot leaves it with none. Committed on main and pushed. Main, the default session, is refused."""
+        self._refuse_main("be given to a bot")
+        self.session.set_bot(bot)
+        self.forget_reads()
+        return self.in_answer()
+
 
 @identity("name")
 @language_adapter(language="typescript")

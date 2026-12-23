@@ -1,29 +1,37 @@
 import type { BacklogItemClient } from '../backlog-item/backlog-item-client'
+import { namedBot, type GivenBot } from '../shared/bot-tag'
+import { TicketBot } from '../shared/pending-changes'
 import type { TicketClient } from '../ticket/ticket-client'
 import type { BoardPage } from './board-page'
 
-// A ticket's bot is its tag of this form, such as bot:Patterns.
-const BOT_TAG = 'bot:'
 const NO_BOT = 'No bot'
+// The lead hands work out to the other bots, so its lane stands under every other. The prompt queue writes it lead.
+const LEAD = 'lead'
 
-// The part of the board a list draws: which of a column's cards it shows, and which dragged cards it takes.
+// The part of the board a list draws: which of a column's cards it shows, which dragged cards it takes, and the bot a card
+// dropped there is given; null when the card keeps the bot it has.
 export interface BoardLane {
   ticketsOf(listed: TicketClient[]): TicketClient[]
   itemsOf(listed: BacklogItemClient[]): BacklogItemClient[]
   // keepsParent is false for a child Alt-dragged out of its parent's card, which is no longer its child once dropped.
   takes(ticket: TicketClient, keepsParent: boolean): boolean
-  takesItem(item: BacklogItemClient): boolean
+  givenTo(ticket: TicketClient, keepsParent: boolean): GivenBot | null
+  givenToItem(item: BacklogItemClient): GivenBot | null
+  // A card made the child of one in this lane shows inside that card, so one with no bot of its own needs none.
+  givenToChild(tags: string[]): GivenBot | null
 }
 
-// The whole board, as drawn with the lanes off: every card shows, and no drop is refused for its lane.
+// The whole board, as drawn with the lanes off: every card shows, and no drop changes a card's bot.
 export const WHOLE_BOARD: BoardLane = {
   ticketsOf: listed => listed,
   itemsOf: listed => listed,
   takes: () => true,
-  takesItem: () => true,
+  givenTo: () => null,
+  givenToItem: () => null,
+  givenToChild: () => null,
 }
 
-const namedBot = (tags: string[]): string | null => tags.find(tag => tag.startsWith(BOT_TAG))?.slice(BOT_TAG.length).trim() || null
+const isLead = (bot: string): boolean => bot.toLowerCase() === LEAD
 
 // One bot's lane across every column, or the lane of the cards with no bot, whose bot is null.
 export class BotLane implements BoardLane {
@@ -44,16 +52,44 @@ export class BotLane implements BoardLane {
     return listed.filter(item => this.lanes.shownBotOfItem(item) === this.bot)
   }
 
-  // An item dropped on a list starts, or leaves its parent, so it is taken only when it keeps its bot on its own.
-  takesItem(item: BacklogItemClient): boolean {
-    return this.lanes.shownBotOfItem(item) === this.bot && namedBot(item.tags) === this.bot
+  // A child with no bot of its own shows in its parent's lane, so the lane with no bot refuses one that keeps a parent
+  // with a bot.
+  takes(ticket: TicketClient, keepsParent: boolean): boolean {
+    return this.bot !== null || !keepsParent || this.lanes.parentsBotOf(ticket) === null
   }
 
-  // It takes only a ticket it already shows, and one that stays in it as a card of its own: a child tagged with another
-  // bot than its parent's would leave for that bot's lane.
-  takes(ticket: TicketClient, keepsParent: boolean): boolean {
-    return this.lanes.shownBotOf(ticket) === this.bot && this.lanes.botOf(ticket, keepsParent) === this.bot
+  givenTo(ticket: TicketClient, keepsParent: boolean): GivenBot | null {
+    return this.given(this.lanes.botOf(ticket, keepsParent))
   }
+
+  // An item dropped on a list leaves its parent or starts, so it needs the bot on its own Tags line.
+  givenToItem(item: BacklogItemClient): GivenBot | null {
+    return this.given(namedBot(item.tags))
+  }
+
+  givenToChild(tags: string[]): GivenBot | null {
+    return this.given(namedBot(tags) ?? this.bot)
+  }
+
+  private given(bot: string | null): GivenBot | null {
+    return bot === this.bot ? null : { bot: this.bot }
+  }
+}
+
+// A card whose bot a tool sets: a ticket, or a backlog item.
+interface CardWithBot {
+  tags: string[]
+  setBot(bot?: string): Promise<unknown>
+}
+
+// Gives the card its new bot, then makes its move; a move the server refuses gives it back the bot it had, so a drop
+// changes both or neither.
+async function movedWithBot<Moved>(card: CardWithBot, given: GivenBot, move: () => Promise<Moved | null>): Promise<Moved | null> {
+  const had = namedBot(card.tags)
+  if ((await card.setBot(given.bot ?? '')) === null) return null
+  const moved = await move()
+  if (moved === null) await card.setBot(had ?? '')
+  return moved
 }
 
 // The board divided into one lane for each bot, when the person has the lanes on.
@@ -64,19 +100,21 @@ export class BotLanesClient {
     return this.page.store.state.hasBotLanes
   }
 
-  // The bots of the board's cards by name, then the lane of the cards with none, which is always there.
+  // The bots of the board's cards by name, then the lane of the cards with none, which is always there, then the lead's.
   get lanes(): BotLane[] {
     const { tickets, backlogItems } = this.page.board
     const bots = new Set([...tickets.map(ticket => this.shownBotOf(ticket)), ...backlogItems.map(item => this.shownBotOfItem(item))])
     const named = [...bots].filter(bot => bot !== null).sort((one, other) => one.localeCompare(other))
-    return [...named, null].map(bot => new BotLane(bot, this))
+    return [...named.filter(bot => !isLead(bot)), null, ...named.filter(isLead)].map(bot => new BotLane(bot, this))
   }
 
   // The bot its own tag names, else its parent's, so a child the person did not tag stays with its parent.
   botOf(ticket: TicketClient, keepsParent = true): string | null {
-    const named = namedBot(ticket.client.tags)
-    if (named) return named
-    const parent = keepsParent ? this.parentOf(ticket) : undefined
+    return namedBot(ticket.client.tags) ?? (keepsParent ? this.parentsBotOf(ticket) : null)
+  }
+
+  parentsBotOf(ticket: TicketClient): string | null {
+    const parent = this.parentOf(ticket)
     return parent ? this.botOf(parent) : null
   }
 
@@ -92,18 +130,24 @@ export class BotLanesClient {
     return namedBot((parent ?? item).tags)
   }
 
-  // Whether a ticket dragged onto target's card stays in the lane it is in.
-  areTogether(ticket: TicketClient, target: TicketClient): boolean {
-    return !this.isOn || this.shownBotOf(ticket) === this.shownBotOf(target)
+  // The lane a card stands in, whose bot a card dropped on it is given; the whole board with the lanes off.
+  laneOf(ticket: TicketClient): BoardLane {
+    return this.isOn ? new BotLane(this.shownBotOf(ticket), this) : WHOLE_BOARD
   }
 
-  // Whether a backlog item dragged onto a ticket's card, or onto another item's, stays in the lane it is in.
-  isItemWith(item: BacklogItemClient, target: TicketClient): boolean {
-    return !this.isOn || this.shownBotOfItem(item) === this.shownBotOf(target)
+  laneOfItem(item: BacklogItemClient): BoardLane {
+    return this.isOn ? new BotLane(this.shownBotOfItem(item), this) : WHOLE_BOARD
   }
 
-  areItemsTogether(item: BacklogItemClient, target: BacklogItemClient): boolean {
-    return !this.isOn || this.shownBotOfItem(item) === this.shownBotOfItem(target)
+  // Makes a dropped ticket's move with the bot its new lane gives it, which the board shows at once.
+  moveTicket<Moved>(ticket: TicketClient, given: GivenBot | null, move: () => Promise<Moved | null>): Promise<Moved | null> {
+    if (!given) return move()
+    return this.page.reader.change(new TicketBot(ticket.client.name, given.bot), () => movedWithBot(ticket.client, given, move))
+  }
+
+  // Makes a dropped backlog item's move with the bot its new lane gives it.
+  moveItem<Moved>(item: BacklogItemClient, given: GivenBot | null, move: () => Promise<Moved | null>): Promise<Moved | null> {
+    return given ? movedWithBot(item, given, move) : move()
   }
 
   private parentOf(ticket: TicketClient): TicketClient | undefined {

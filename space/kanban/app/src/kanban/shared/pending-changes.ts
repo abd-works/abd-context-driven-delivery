@@ -1,6 +1,8 @@
 import type { BoardData, ColumnData } from '../../../../web/generated/board'
 import type { TicketData } from '../../../../web/generated/ticket'
 
+import { namedBot, withBot } from './bot-tag'
+
 // A change a person made on the page that the server has not shown in a board read yet: how the board looks with it
 // made, and whether a read already shows it.
 export interface PendingChange {
@@ -196,6 +198,23 @@ export class TicketNewParent implements PendingChange {
   isShownIn(board: BoardData): boolean {
     const holding = everyTicket(board).filter(ticket => ticket.children.some(child => child.name === this.ticket))
     return this.parent === null ? holding.length === 0 : holding.some(ticket => ticket.name === this.parent)
+  }
+}
+
+// A ticket given to another bot, or to none, by a drop in that lane.
+export class TicketBot implements PendingChange {
+  constructor(
+    private readonly ticket: string,
+    private readonly bot: string | null,
+  ) {}
+
+  appliedTo(board: BoardData): BoardData {
+    return withTickets(board, tickets => tickets.map(ticket => (ticket.name === this.ticket ? { ...ticket, tags: withBot(ticket.tags, this.bot) } : ticket)))
+  }
+
+  isShownIn(board: BoardData): boolean {
+    const shown = ticketNamed(board, this.ticket)
+    return !shown || namedBot(shown.tags) === this.bot
   }
 }
 
