@@ -216,4 +216,31 @@ test.describe('Divide Board Into Swimlanes', () => {
       expect(file).toContain('Tags: bot:History')
     })
   })
+
+  test('Reorder backlog items side by side in a lane', async ({ page }) => {
+    const items = lane(page, 'Patterns').locator('[data-item]')
+    const titles = (): Promise<(string | null)[]> => items.evaluateAll(cards => cards.map(item => item.getAttribute('data-item')))
+    await step(page, 'Given the bot lanes are on, and the backlog items Idea one, Idea two and Idea three are in the lane Patterns, in that order', async () => {
+      for (const [place, name] of ['one', 'two', 'three'].entries()) writeInto(`${fixtureRoot}/.sessions/_backlog/idea-${place + 1}.md`, `# Idea ${name}\n\nTags: bot:Patterns\n`)
+      await openWithLanes(page)
+    })
+    await step(page, 'Then they stand side by side, first to last from the left', async () => {
+      expect(await titles()).toEqual(['Idea one', 'Idea two', 'Idea three'])
+      const boxes = await items.evaluateAll(cards => cards.map(item => item.getBoundingClientRect()).map(({ left, top }) => ({ left, top })))
+      expect(new Set(boxes.map(box => Math.round(box.top))).size).toBe(1)
+      expect(boxes.map(box => box.left)).toEqual([...boxes.map(box => box.left)].sort((one, other) => one - other))
+    })
+    await step(page, 'When the Person drops Idea three on the left edge of Idea one', async () => {
+      const box = (await items.first().boundingBox())!
+      await holdOver(page, page.locator('[data-item="Idea three"]'), items.first())
+      await page.mouse.move(box.x + 6, box.y + box.height / 2, { steps: 5 })
+      await expect(items.first()).toHaveClass(/is-drop-before/)
+      await page.mouse.up()
+    })
+    await step(page, 'Then the lane shows Idea three, Idea one and Idea two, and keeps that order when the board opens again', async () => {
+      await expect.poll(titles).toEqual(['Idea three', 'Idea one', 'Idea two'])
+      await readBoardAgain(page)
+      expect(await titles()).toEqual(['Idea three', 'Idea one', 'Idea two'])
+    })
+  })
 })

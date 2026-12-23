@@ -6,10 +6,11 @@ import type { TicketClientGenerated } from '../../../../web/generated/ticket'
 import type { BacklogItemClient } from '../backlog-item/backlog-item-client'
 import { useBoard } from '../shared/board-context'
 import type { GivenBot } from '../shared/bot-tag'
+import { placeOver } from '../shared/drop-place'
 import type { BoardPage } from '../board/board-page'
 import type { TicketClient } from './ticket-client'
 
-// How far into a card from its top edge a dragged ticket is put above it, rather than made its child.
+// How far into a card from its first edge a dragged ticket is put before it, rather than made its child.
 const BEFORE_EDGE_PIXELS = 12
 
 // Dragging a card, or a child's row in its parent's card, marks its ticket as the one dragged; an opened card closes when
@@ -52,15 +53,16 @@ function useDropOver(ticket: TicketClient): (event: DragEvent) => Drop | undefin
     const lane = page.botLanes.laneOf(ticket)
     if (item) return ticket.client.isMain ? undefined : { kind: 'item', item, given: lane.givenToChild(item.tags) }
     if (!other) return undefined
-    if (isPlacedAbove(ticket, other, event)) return lane.takes(other, true) ? { kind: 'before', ticket: other, given: lane.givenTo(other, true) } : undefined
+    if (isPlacedAbove(ticket, other, event, page.botLanes.isOn && ticket.client.column.name === 'Backlog')) return lane.takes(other, true) ? { kind: 'before', ticket: other, given: lane.givenTo(other, true) } : undefined
     return ticket.drops.canTakeAsChild(other) ? { kind: 'child', ticket: other, given: lane.givenToChild(other.client.tags) } : undefined
   }
 }
 
-// Only cards of their own keep a place in a column; a stacked child goes where its parent's card is.
-function isPlacedAbove(ticket: TicketClient, other: TicketClient, event: DragEvent): boolean {
+// Only cards of their own keep a place in a column; a stacked child goes where its parent's card is. The bot lanes'
+// Backlog cards stand side by side, so there the ticket goes before the card near its left edge.
+function isPlacedAbove(ticket: TicketClient, other: TicketClient, event: DragEvent, isSideBySide: boolean): boolean {
   if (!other.drops.canDropAbove(ticket)) return false
-  return event.clientY - event.currentTarget.getBoundingClientRect().top < BEFORE_EDGE_PIXELS
+  return placeOver(event, event.currentTarget.getBoundingClientRect(), isSideBySide).pixels < BEFORE_EDGE_PIXELS
 }
 
 function dropped(ticket: TicketClient, drop: Drop, { botLanes }: BoardPage): Promise<unknown> {

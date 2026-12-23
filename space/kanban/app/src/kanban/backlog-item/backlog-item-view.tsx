@@ -4,6 +4,7 @@ import type { DragEvent, FormEvent, MouseEvent } from 'react'
 
 import { ageOf } from '../shared/board-brand'
 import { useBoard } from '../shared/board-context'
+import { placeOver } from '../shared/drop-place'
 import { useTypedField, withoutSelecting } from '../shared/card-field-view'
 import type { CardField } from '../shared/card-field-view'
 import { SessionActionIcon } from '../shared/icons'
@@ -36,14 +37,13 @@ export function ComposerView() {
 
 const DROP_LOOKS: Record<ItemDrop, string> = { before: 'is-drop-before', after: 'is-drop-after', child: 'is-drop-over' }
 
-// Another backlog item dragged onto this one goes above it near its top edge, below it near its bottom edge, and in the
-// middle becomes its child. Read when each event arrives, not from the last drawing: a quick drag reaches the card
+// Another backlog item dragged onto this one goes before it near its first edge, after it near its last edge, and in the
+// middle becomes its child: top and bottom edges, or left and right ones in the bot lanes, whose items stand side by side. Read when each event arrives, not from the last drawing: a quick drag reaches the card
 // before the page redraws.
 function dropAt(page: BoardPage, backlogItem: BacklogItemClient, event: DragEvent): { dragged: BacklogItemClient; drop: ItemDrop; given: GivenBot | null } | undefined {
   const dragged = page.board.backlogItems.find(entry => entry.address === page.store.state.dragged)
   if (!dragged) return undefined
-  const box = event.currentTarget.getBoundingClientRect()
-  const drop = backlogItem.dropOf(dragged, (event.clientY - box.top) / Math.max(box.height, 1))
+  const drop = backlogItem.dropOf(dragged, placeOver(event, event.currentTarget.getBoundingClientRect(), page.botLanes.isOn).share)
   if (!drop) return undefined
   const lane = page.botLanes.laneOfItem(backlogItem)
   return { dragged, drop, given: drop === 'child' ? lane.givenToChild(dragged.tags) : lane.givenToItem(dragged) }

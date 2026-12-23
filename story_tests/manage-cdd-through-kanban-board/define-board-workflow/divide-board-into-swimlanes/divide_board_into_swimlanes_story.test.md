@@ -78,3 +78,10 @@ section: body
 *Given* the bot lanes are on, and the backlog item Search the catalog is in the lane No bot  
 *When* the Person drags Search the catalog into the Backlog in the lane History  
 *Then* Search the catalog shows in the lane History, and its file has the line Tags: bot:History
+
+#### Scenario: Reorder backlog items side by side in a lane
+
+*Given* the bot lanes are on, and the backlog items Idea one, Idea two and Idea three are in the lane Patterns, in that order  
+*Then* they stand side by side, first to last from the left  
+*When* the Person drops Idea three on the left edge of Idea one  
+*Then* the lane shows Idea three, Idea one and Idea two, and keeps that order when the board opens again
