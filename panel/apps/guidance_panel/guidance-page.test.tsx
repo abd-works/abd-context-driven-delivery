@@ -126,6 +126,8 @@ class GuidancePageServer {
   sendsDirectly = false;
   chats: ChatData[] = [CHECKOUT_CHAT, BILLING_CHAT];
   chosenChat = '';
+  // The pattern overlays the session has laid over its graph.
+  patternsOn: string[] = ['cdd_architecture'];
   // The collections of rules turned on and Cross-file, as the session keeps them, and how many presses changed them.
   rulesOn: string[] = [];
   isCrossFile = false;
@@ -201,7 +203,16 @@ class GuidancePageServer {
     const names = Object.keys(this.sessions);
     if (path === '/sessions/show') return { names, open_session: this.sessions[this.openInCheckout[project ?? '']] ?? Object.values(this.sessions).find(({ root }) => root === project) };
     if (path === '/sessions/open') return this.sessions[String(body.name)];
-    if (/^\/ticket\/.+\/(overlay-choices|toggle-overlay)$/.test(path)) return ['cdd_architecture', 'lern_domain_driven'].map((pattern) => ({ pattern, icon: '', is_chosen: (body.pattern ? ['cdd_architecture', String(body.pattern)] : ['cdd_architecture']).includes(pattern) }));
+    // The session's pattern overlays (pattern-overlays.show), cdd_architecture on, and a press laying one on beside it
+    // (pattern-overlay.apply).
+    const overlays = /^\/pattern-overlays\/([^/]+)\/show$/.exec(path);
+    if (overlays) return { session_file: overlays[1], every: ['cdd_architecture', 'lern_domain_driven'].map((name) => ({ session_file: overlays[1], name, icon: '', folder: `cdd_guidance/patterns/${name}`, applied: this.patternsOn.includes(name) })) };
+    const applying = /^\/pattern-overlay\/([^/]+)\/([^/]+)\/apply$/.exec(path);
+    if (applying) {
+      const name = decodeURIComponent(applying[2]!);
+      this.patternsOn = body.is_applied ? [...this.patternsOn.filter((each) => each !== name), name] : this.patternsOn.filter((each) => each !== name);
+      return { session_file: applying[1], name, icon: '', folder: `cdd_guidance/patterns/${name}`, applied: Boolean(body.is_applied) };
+    }
     if (path === '/pane-layout/show') return { panes: this.panes };
     // A wait on where messages go is held as the cdd server holds it while nothing changes elsewhere.
     if (path === '/fix-sending/show-after') return new Promise<never>(() => undefined);

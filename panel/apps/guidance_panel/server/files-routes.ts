@@ -12,6 +12,8 @@ import { commentRoutes } from '../../../../harness/chat/web/generated/comment'
 import { commentsRoutes } from '../../../../harness/chat/web/generated/comments'
 import { FixSendingAdapter, fixSendingRoutes } from '../../../../space/session/web/generated/fix-sending'
 import { practiceRoutes } from '../../../../harness/guidance/web/generated/practice'
+import { patternOverlayRoutes } from '../../../../harness/graph/web/generated/pattern-overlay'
+import { patternOverlaysRoutes } from '../../../../harness/graph/web/generated/pattern-overlays'
 import { SessionAdapter, sessionRoutes } from '../../../../space/session/web/generated/session'
 import { SessionsAdapter } from '../../../../space/session/web/generated/sessions'
 
@@ -24,14 +26,15 @@ const NOT_FOUND = 404
 const FAILED = 500
 
 // The ticket routes the page lists its files through, every fidelity's files in one call, and reads the violations the
-// file menu displays through, and those the panel reads and turns the session's patterns through.
-const TICKET_ROUTES = ['/ticket/:ticket/files-under-workpath', '/ticket/:ticket/violations-of', '/ticket/:ticket/overlay-choices', '/ticket/:ticket/toggle-overlay', '/ticket/:ticket/add-overlay-folder']
+// file menu displays through.
+const TICKET_ROUTES = ['/ticket/:ticket/files-under-workpath', '/ticket/:ticket/violations-of']
 
 // The Files app reads a session's files, a fidelity's files, and the comments on them, follows the cdd server's progress
 // while its graph view reads the graph, turns the session's practices on or off, tells the chat chosen for messages,
 // asks for the most common causes of a failure its Fix button sends that chat (failure.describe) and how far that chat's
 // fix has come (failure-fix.of), and reads and turns where every message goes (fix-sending: the chat chosen and Send
-// directly, which the CDD Kanban turns too) and sends through it; it never reads a whiteboard file, which only points at
+// directly, which the CDD Kanban turns too) and sends through it, and the guidance panel reads the session's pattern
+// overlays, turns one on or off and adds one from a folder (pattern-overlays, pattern-overlay); it never reads a whiteboard file, which only points at
 // its board in Claude.
 export const filesRoutes: CddRoute[] = [
   ...sessionRoutes,
@@ -44,6 +47,8 @@ export const filesRoutes: CddRoute[] = [
   ...failureFixRoutes,
   ...ticketRoutes.filter(route => TICKET_ROUTES.includes(route.path)),
   ...fixSendingRoutes,
+  ...patternOverlaysRoutes,
+  ...patternOverlayRoutes,
 ]
 
 // A request naming a project folder that is not there, such as a ticket's worktree removed while its Files tab stays
