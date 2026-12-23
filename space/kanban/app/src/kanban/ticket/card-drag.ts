@@ -59,7 +59,7 @@ function useDropOver(ticket: TicketClient): (event: DragEvent) => Drop | undefin
 }
 
 // Only cards of their own keep a place in a column; a stacked child goes where its parent's card is. The bot lanes'
-// Backlog cards stand side by side, so there the ticket goes before the card near its left edge.
+// Backlog cards stand side by side, so there the ticket goes before the card near its right edge.
 function isPlacedAbove(ticket: TicketClient, other: TicketClient, event: DragEvent, isSideBySide: boolean): boolean {
   if (!other.drops.canDropAbove(ticket)) return false
   return placeOver(event, event.currentTarget.getBoundingClientRect(), isSideBySide).pixels < BEFORE_EDGE_PIXELS

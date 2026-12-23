@@ -38,7 +38,7 @@ export function ComposerView() {
 const DROP_LOOKS: Record<ItemDrop, string> = { before: 'is-drop-before', after: 'is-drop-after', child: 'is-drop-over' }
 
 // Another backlog item dragged onto this one goes before it near its first edge, after it near its last edge, and in the
-// middle becomes its child: top and bottom edges, or left and right ones in the bot lanes, whose items stand side by side. Read when each event arrives, not from the last drawing: a quick drag reaches the card
+// middle becomes its child: top and bottom edges, or right and left ones in the bot lanes, whose items stand side by side. Read when each event arrives, not from the last drawing: a quick drag reaches the card
 // before the page redraws.
 function dropAt(page: BoardPage, backlogItem: BacklogItemClient, event: DragEvent): { dragged: BacklogItemClient; drop: ItemDrop; given: GivenBot | null } | undefined {
   const dragged = page.board.backlogItems.find(entry => entry.address === page.store.state.dragged)

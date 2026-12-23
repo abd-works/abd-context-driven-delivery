@@ -3,6 +3,8 @@ import type { BoardStore, Region } from '../shared/board-store'
 const MINIMUM_REGION = 160
 const ROOM_OVER_REGIONS = 90
 
+const toggled = (names: string[], name: string): string[] => (names.includes(name) ? names.filter(kept => kept !== name) : [...names, name])
+
 // How a person has arranged the page. None of it reaches cdd.
 export class BoardLayoutClient {
   constructor(private readonly store: BoardStore) {}
@@ -33,6 +35,14 @@ export class BoardLayoutClient {
 
   toggleBotLanes(): void {
     this.store.change(state => ({ hasBotLanes: !state.hasBotLanes }))
+  }
+
+  toggleColumn(name: string): void {
+    this.store.change(state => ({ closedColumns: toggled(state.closedColumns, name) }))
+  }
+
+  toggleLane(name: string): void {
+    this.store.change(state => ({ closedLanes: toggled(state.closedLanes, name) }))
   }
 
   editLimit(stage: string): void {

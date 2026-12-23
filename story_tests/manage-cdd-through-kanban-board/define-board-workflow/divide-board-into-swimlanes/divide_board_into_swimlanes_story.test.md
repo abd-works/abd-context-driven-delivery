@@ -82,6 +82,6 @@ section: body
 #### Scenario: Reorder backlog items side by side in a lane
 
 *Given* the bot lanes are on, and the backlog items Idea one, Idea two and Idea three are in the lane Patterns, in that order  
-*Then* they stand side by side, first to last from the left  
-*When* the Person drops Idea three on the left edge of Idea one  
+*Then* they stand side by side, first to last from the right  
+*When* the Person drops Idea three on the right edge of Idea one  
 *Then* the lane shows Idea three, Idea one and Idea two, and keeps that order when the board opens again

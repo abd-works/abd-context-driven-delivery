@@ -43,6 +43,15 @@ function WipLimitView({ column }: { column: ColumnClient }) {
   )
 }
 
+function CollapseColumnView({ column }: { column: ColumnClient }) {
+  const { page } = useBoard()
+  return (
+    <button className="icon-button collapse-column" aria-label={`Collapse ${column.name}`} title={`Collapse ${column.name}`} onClick={() => page.layout.toggleColumn(column.name)}>
+      ‹
+    </button>
+  )
+}
+
 function EdgeHeadView({ column }: { column: ColumnClient }) {
   const { page } = useBoard()
   return (
@@ -55,6 +64,7 @@ function EdgeHeadView({ column }: { column: ColumnClient }) {
             +
           </button>
         ) : null}
+        <CollapseColumnView column={column} />
       </span>
     </div>
   )
@@ -187,6 +197,8 @@ function StageCardsView({ column, lane }: ListsProps) {
 }
 
 function ColumnCardsView({ column, lane }: ListsProps) {
+  const { state } = useBoard()
+  if (state.closedColumns.includes(column.name)) return null
   return column.isStage ? <StageCardsView column={column} lane={lane} /> : <EdgeCardsView column={column} lane={lane} />
 }
 
@@ -195,14 +207,27 @@ function StageColumnHeadView({ column }: { column: ColumnClient }) {
     <div className="stage-head-box">
       <StageHeadView stage={column} isOverLimit={column.isOverLimit}>
         <WipLimitView column={column} />
+        <CollapseColumnView column={column} />
       </StageHeadView>
     </div>
+  )
+}
+
+function ClosedColumnHeadView({ column }: { column: ColumnClient }) {
+  const { page } = useBoard()
+  return (
+    <button className="closed-column-head" aria-label={`Expand ${column.name}`} title={`Expand ${column.name}`} onClick={() => page.layout.toggleColumn(column.name)}>
+      <span>›</span>
+      <span>{column.name.toUpperCase()}</span>
+      <span>{column.count}</span>
+    </button>
   )
 }
 
 // A column's name, count and limit, which are the whole column's whether or not the board is divided into lanes.
 function ColumnHeadView({ column }: { column: ColumnClient }) {
   const { state } = useBoard()
+  if (state.closedColumns.includes(column.name)) return <ClosedColumnHeadView column={column} />
   if (column.isStage) return <StageColumnHeadView column={column} />
   return (
     <>
@@ -220,10 +245,22 @@ function ColumnView({ column, children }: { column: ColumnClient; children: Reac
   )
 }
 
+// The width of each column the board shows: a collapsed one takes only its name's, and in the lanes the Backlog is wider,
+// since its cards stand in one line there.
+function useColumnWidths(): { gridTemplateColumns: string } {
+  const { page, state } = useBoard()
+  const widthOf = (column: ColumnClient): string => {
+    if (state.closedColumns.includes(column.name)) return '40px'
+    if (column.isBacklog && state.hasBotLanes) return 'var(--backlog-width)'
+    return column.isStage ? 'minmax(347px, 24fr)' : 'minmax(203px, 14fr)'
+  }
+  return { gridTemplateColumns: page.board.shownColumns.map(widthOf).join(' ') }
+}
+
 function WholeColumnsView() {
   const { page } = useBoard()
   return (
-    <div className="column-grid">
+    <div className="column-grid" style={useColumnWidths()}>
       {page.board.shownColumns.map(column => (
         <ColumnView key={column.name} column={column}>
           <ColumnHeadView column={column} />
@@ -235,11 +272,16 @@ function WholeColumnsView() {
 }
 
 function BotLaneView({ lane }: { lane: BotLane }) {
-  const { page } = useBoard()
+  const { page, state } = useBoard()
+  const isClosed = state.closedLanes.includes(lane.name)
   return (
     <section className="bot-lane" aria-label={`Lane ${lane.name}`}>
-      <h2 className="lane-name">{lane.name}</h2>
-      {page.board.shownColumns.map(column => (
+      <h2 className="lane-name">
+        <button aria-expanded={!isClosed} title={`${isClosed ? 'Expand' : 'Collapse'} ${lane.name}`} onClick={() => page.layout.toggleLane(lane.name)}>
+          {lane.name}
+        </button>
+      </h2>
+      {isClosed ? null : page.board.shownColumns.map(column => (
         <ColumnView key={column.name} column={column}>
           <ColumnCardsView column={column} lane={lane} />
         </ColumnView>
@@ -252,7 +294,7 @@ function BotLaneView({ lane }: { lane: BotLane }) {
 function BotLanesView() {
   const { page } = useBoard()
   return (
-    <div className="column-grid has-lanes">
+    <div className="column-grid has-lanes" style={useColumnWidths()}>
       {page.board.shownColumns.map(column => (
         <ColumnView key={column.name} column={column}>
           <ColumnHeadView column={column} />

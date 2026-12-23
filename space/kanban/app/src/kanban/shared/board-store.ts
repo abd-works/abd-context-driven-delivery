@@ -87,6 +87,9 @@ export type BoardState = {
   hidesDisabled: boolean
   // The board is divided into one lane for each bot.
   hasBotLanes: boolean
+  // The columns and the lanes a person collapsed, by name: each shows only its name until it is expanded.
+  closedColumns: string[]
+  closedLanes: string[]
   editingLimit: string | null
   toasts: Toast[]
   // The chats checking in, the one chosen for every window's messages and Send directly, as FixSending last answered.
@@ -113,7 +116,7 @@ const TOAST_MILLISECONDS = 3200
 const FAILURE_TOAST_MILLISECONDS = 6000
 const SAVED_KEY = 'cdd-session-board'
 
-type SavedLayout = Pick<BoardState, 'boardHeight' | 'panelWidths' | 'hidesDisabled' | 'hasBotLanes'>
+type SavedLayout = Pick<BoardState, 'boardHeight' | 'panelWidths' | 'hidesDisabled' | 'hasBotLanes' | 'closedColumns' | 'closedLanes'>
 
 const initialState = (): BoardState => ({
   board: null,
@@ -135,6 +138,8 @@ const initialState = (): BoardState => ({
   onlyActive: true,
   hidesDisabled: false,
   hasBotLanes: false,
+  closedColumns: [],
+  closedLanes: [],
   editingLimit: null,
   toasts: [],
   chats: [],
@@ -170,9 +175,9 @@ function storedLayout(): string {
   }
 }
 
-function saveLayout({ boardHeight, panelWidths, hidesDisabled, hasBotLanes }: BoardState): void {
+function saveLayout({ boardHeight, panelWidths, hidesDisabled, hasBotLanes, closedColumns, closedLanes }: BoardState): void {
   try {
-    globalThis.localStorage?.setItem(SAVED_KEY, JSON.stringify({ boardHeight, panelWidths, hidesDisabled, hasBotLanes }))
+    globalThis.localStorage?.setItem(SAVED_KEY, JSON.stringify({ boardHeight, panelWidths, hidesDisabled, hasBotLanes, closedColumns, closedLanes }))
   } catch (refusal) {
     // The layout simply is not remembered in this browser.
     if (!(refusal instanceof DOMException)) throw refusal
