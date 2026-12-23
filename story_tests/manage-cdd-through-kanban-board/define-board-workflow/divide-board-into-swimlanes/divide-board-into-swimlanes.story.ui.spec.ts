@@ -7,7 +7,7 @@
  * (space/kanban/app/test-utils/fixture-repo.ts) with its real cdd server. A Given tags the fixture project's sessions.
  */
 
-import { boardColumn, card, dragCard, expect, fixtureRoot, holdOver, openWholeBoard, readBoardAgain, resetSessions, step, test, writeSession } from '../../../../space/kanban/app/tests/story-ui'
+import { boardColumn, card, dragCard, expect, fixtureRoot, holdOver, openWholeBoard, readBoardAgain, resetSessions, step, test, writeInto, writeSession } from '../../../../space/kanban/app/tests/story-ui'
 import type { Locator, Page } from '../../../../space/kanban/app/tests/story-ui'
 
 const lanes = (page: Page): Locator => page.locator('.bot-lane')
@@ -154,6 +154,33 @@ test.describe('Divide Board Into Swimlanes', () => {
       const left = (await region.boundingBox())!.x
       const places = await page.locator('.lane-name').evaluateAll(names => names.map(name => name.getBoundingClientRect().left))
       expect(places.map(place => Math.abs(place - left) < 20)).toEqual([true, true, true])
+    })
+  })
+
+  test("Put the lead's lane last", async ({ page }) => {
+    await step(page, 'Given move-me is tagged bot:lead, checkout-flow is tagged bot:Patterns, billing-report is tagged bot:History, and pricing-rules has no bot tag', async () => {
+      writeSession(fixtureRoot, { name: 'move-me', title: 'Move me', tags: ['bot:lead'] })
+      await openWholeBoard(page)
+    })
+    await step(page, 'When the Person turns the bot lanes on', async () => {
+      await lanesSwitch(page).check()
+    })
+    await step(page, 'Then the board shows the lanes History, Patterns, No bot and lead, in that order', async () => {
+      await expect(page.locator('.lane-name')).toHaveText(['History', 'Patterns', 'No bot', 'lead'])
+    })
+  })
+
+  test('Show a backlog item in the lane of its bot', async ({ page }) => {
+    await step(page, 'Given the backlog item Overlay tests has the line Tags: bot:Patterns, and the backlog item Search the catalog has no Tags line', async () => {
+      writeInto(`${fixtureRoot}/.sessions/_backlog/overlay-tests.md`, '# Overlay tests\n\nTags: bot:Patterns\n')
+      await openWholeBoard(page)
+    })
+    await step(page, 'When the Person turns the bot lanes on', async () => {
+      await lanesSwitch(page).check()
+    })
+    await step(page, 'Then Overlay tests shows in the lane Patterns, and Search the catalog in the lane No bot', async () => {
+      await expect(lane(page, 'Patterns').locator('[data-item="Overlay tests"]')).toBeVisible()
+      await expect(lane(page, 'No bot').locator('[data-item="Search the catalog"]')).toBeVisible()
     })
   })
 })

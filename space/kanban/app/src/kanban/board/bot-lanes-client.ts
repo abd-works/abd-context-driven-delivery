@@ -5,6 +5,8 @@ import type { BoardPage } from './board-page'
 // A ticket's bot is its tag of this form, such as bot:Patterns.
 const BOT_TAG = 'bot:'
 const NO_BOT = 'No bot'
+// The lead hands work out and takes no new work, so its lane stands under every other. The prompt queue writes it lead.
+const LEAD = 'lead'
 
 // The part of the board a list draws: which of a column's cards it shows, and which dragged cards it takes.
 export interface BoardLane {
@@ -22,6 +24,8 @@ export const WHOLE_BOARD: BoardLane = {
   takes: () => true,
   takesItem: () => true,
 }
+
+const isLead = (bot: string): boolean => bot.toLowerCase() === LEAD
 
 const namedBot = (tags: string[]): string | null => tags.find(tag => tag.startsWith(BOT_TAG))?.slice(BOT_TAG.length).trim() || null
 
@@ -64,12 +68,12 @@ export class BotLanesClient {
     return this.page.store.state.hasBotLanes
   }
 
-  // The bots of the board's cards by name, then the lane of the cards with none, which is always there.
+  // The bots of the board's cards by name, then the lane of the cards with none, which is always there, then the lead's.
   get lanes(): BotLane[] {
     const { tickets, backlogItems } = this.page.board
     const bots = new Set([...tickets.map(ticket => this.shownBotOf(ticket)), ...backlogItems.map(item => this.shownBotOfItem(item))])
     const named = [...bots].filter(bot => bot !== null).sort((one, other) => one.localeCompare(other))
-    return [...named, null].map(bot => new BotLane(bot, this))
+    return [...named.filter(bot => !isLead(bot)), null, ...named.filter(isLead)].map(bot => new BotLane(bot, this))
   }
 
   // The bot its own tag names, else its parent's, so a child the person did not tag stays with its parent.

@@ -19,6 +19,7 @@ beforeAll(async () => {
   board.writeSession({ name: 'returns', title: 'Returns', parent: 'checkout-flow', pulledOut: true })
   board.writeSession({ name: 'billing-report', title: 'Billing report', tags: ['bot:History'] })
   board.writeSession({ name: 'move-me', title: 'Move me', tags: ['bot: '] })
+  board.write('.sessions/_backlog/hand-out-cards.md', '# Hand out cards\n\nTags: bot:lead\n')
   board.write('.sessions/_backlog/overlay-tests.md', '# Overlay tests\n\nTags: bot:Overlays, urgent\n\nAn idea.\n')
   board.write('.sessions/_backlog/checkout-ideas.md', '# Checkout ideas\n\nTags: bot:Patterns\n')
   page = (await board.page()).page
@@ -38,8 +39,8 @@ const takenBy = (ticket: TicketClient, keepsParent = true): string[] => page.bot
 
 describe('Divide Board Into Swimlanes', () => {
   describe('the lanes of the board', () => {
-    it('should be one for each bot by name, then the one with no bot', () => {
-      expect(page.botLanes.lanes.map(lane => lane.name)).toEqual(['History', 'Overlays', 'Patterns', 'No bot'])
+    it('should be one for each bot by name, then the one with no bot, then the lead whatever its capitals', () => {
+      expect(page.botLanes.lanes.map(lane => lane.name)).toEqual(['History', 'Overlays', 'Patterns', 'No bot', 'lead'])
     })
 
     it('should each show the tickets tagged with their bot', () => {
