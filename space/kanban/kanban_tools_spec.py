@@ -887,6 +887,19 @@ with description("the board tools") as self:
             with it("should take the item off the Backlog"):
                 expect(column_of(self.board, "Backlog")["items"]).to(equal([]))
 
+        # (S) Person --> Divide Board Into Swimlanes
+        with context("that starts a backlog item tagged with a bot"):
+            with before.all:
+                def started(project: ProjectTools) -> dict:
+                    pet_visits(project)
+                    project.call("backlog-item.tag", backlog_item="Returns and refunds", word="bot:Patterns")
+                    return project.call("backlog-item.start", backlog_item="Returns and refunds")
+
+                self.started = ProjectTools.answer_of(started)
+
+            with it("should tag the new ticket with the bot"):
+                expect(self.started["tags"]).to(equal(["bot:Patterns"]))
+
         # (S) Person --> Move Ticket, a ticket that is done in Discovery
         with context("that moves a ticket to the next column"):
             with before.all:
@@ -1866,7 +1879,7 @@ with description("the board tools") as self:
                 "session.guidance_selection", "session.guidance_selection_after", "session.graph_nodes_shown", "session.graph_violation_totals", "session.record_test_tier", "session.hand_edit_refusal",
                 "session.write_handoff", "session.read_handoff_format", "session.read_cdr_format", "session.list_cdrs", "session.write_cdr",
                 "practice.enable", "fidelity.choose_format", "pattern-overlays.show", "pattern-overlays.add_from_folder", "pattern-overlays.choose", "pattern-overlay.apply",
-                "backlog-item.create", "backlog-item.start", "backlog-item.start_under", "backlog-item.edit_text", "backlog-item.move_before",
+                "backlog-item.create", "backlog-item.start", "backlog-item.start_under", "backlog-item.edit_text", "backlog-item.tag", "backlog-item.move_before",
                 "backlog-item.move_after", "backlog-item.nest_under", "backlog-item.leave_parent", "backlog-item.delete",
             }))
 
@@ -1967,6 +1980,7 @@ CARD_TOOL_CALLS = {
     "backlog-item.start_under": [("backlog-item.start_under", {"backlog_item": "Gift cards", "parent": "checkout-flow"})],
     "backlog-item.create": [("backlog-item.create", {"title": "Loyalty points", "text": LONG_PLAN})],
     "backlog-item.edit_text": [("backlog-item.edit_text", {"backlog_item": "Gift cards", "text": LONG_PLAN})],
+    "backlog-item.tag": [("backlog-item.tag", {"backlog_item": "Gift cards", "word": "bot:Patterns"})],
     "backlog-item.move_before": [("backlog-item.move_before", {"backlog_item": "Gift cards", "other": "Returns"})],
     "backlog-item.move_after": [("backlog-item.move_after", {"backlog_item": "Gift cards", "other": "Returns"})],
     "backlog-item.nest_under": [("backlog-item.nest_under", {"backlog_item": "Returns", "parent": "Gift cards"})],

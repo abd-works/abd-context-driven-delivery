@@ -67,3 +67,20 @@ with description("an idea file") as self:
     with context("that is not there"):
         with it("should link no stories"):
             expect(IdeaFile(Path(SPEC_FOLDERS.made()) / "missing.md").story_paths).to(equal([]))
+
+    with context("that a person tags"):
+        with before.each:
+            self.idea = IdeaFile(Path(SPEC_FOLDERS.made()) / "overlay-tests.md")
+            self.idea.write("Overlay tests", "An idea.")
+
+        with it("should have no tags before"):
+            expect(self.idea.tags).to(equal([]))
+
+        with it("should list each tag once, in the order they were added"):
+            for word in ("bot:Patterns", "urgent", "bot:Patterns"):
+                self.idea.add_tag(word)
+            expect(self.idea.tags).to(equal(["bot:Patterns", "urgent"]))
+
+        with it("should keep its heading and its text under the Tags line"):
+            self.idea.add_tag("bot:Patterns")
+            expect((self.idea.heading, self.idea.text)).to(equal(("Overlay tests", "Tags: bot:Patterns\n\nAn idea.")))
