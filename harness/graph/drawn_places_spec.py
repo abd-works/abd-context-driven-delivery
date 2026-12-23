@@ -7,6 +7,7 @@ from expects import be_none, contain, equal, expect, raise_error
 from mamba import after, before, context, description, it
 
 from harness.drawio import DrawioFile
+from harness.graph.drawn_mark import DrawnMark
 from harness.graph.drawn_places import DRAWN_PLACES_FOLDER, DrawnPlaces, LastDrawnUnreadable
 from harness.guidance.cells_placed import CellsPlaced, PlacedCell
 from harness.whiteboard import Box
@@ -57,6 +58,33 @@ with description("the places of a drawing's cells, as CDD last drew them") as se
             renamed = _drawing("add-novel", across=40)
             self.places.redrawn(self.drawing, renamed, renamed, None, {"add-book": "add-novel"})
             expect(self.places.redrawn(self.drawing, renamed, _drawing("add-novel"), _placed("add-novel"))[0]).to(contain("(add-novel) stood at (40, 461)"))
+
+    with context("that a tool drew again in another checkout, whose drawing git brought here"):
+        with before.each:
+            self.brought = DrawnMark(_drawing(across=150)).marked
+
+        with it("should name no card that draw moved, since no person did"):
+            expect(self.places.redrawn(self.drawing, self.brought, _drawing(), _placed())).to(equal(()))
+
+        with it("should name a card a person dragged on it since"):
+            told = self.places.redrawn(self.drawing, self.brought.replace('x="150"', 'x="170"'), _drawing(), _placed())
+            expect(told).to(equal(("'Add Book' (add-book) stood at (170, 461), and is drawn at (25, 461).",)))
+
+    with context("whose drawing a tool marks as its own after a person dragged a card"):
+        with before.each:
+            self.places.keep_given(self.drawing, _drawing(across=150))
+
+        with it("should still name the card once a later draw puts it back"):
+            told = self.places.redrawn(self.drawing, DrawnMark(_drawing(across=150)).marked, _drawing(), _placed())
+            expect(told).to(equal(("'Add Book' (add-book) stood at (150, 461), and is drawn at (25, 461).",)))
+
+    with context("whose dragged card a tool's draw kept, in a drawing git brought back as it was"):
+        with before.each:
+            self.kept = DrawnMark(_drawing(across=40)).marked
+            self.places.redrawn(self.drawing, _drawing(across=40), self.kept, _placed())
+
+        with it("should still name the card once a later draw puts it back"):
+            expect(self.places.redrawn(self.drawing, self.kept, _drawing(), _placed())[0]).to(contain("stood at (40, 461), and is drawn at (25, 461)"))
 
     with context("in a checkout opened by its sessions"):
         with before.each:
