@@ -1,8 +1,12 @@
 import { useState } from 'react'
 import type { DragEvent } from 'react'
 
+import type { TicketClientGenerated } from '../../../../web/generated/ticket'
+
 import type { BacklogItemClient } from '../backlog-item/backlog-item-client'
 import { useBoard } from '../shared/board-context'
+import type { GivenBot } from '../shared/bot-tag'
+import type { BoardPage } from '../board/board-page'
 import type { TicketClient } from './ticket-client'
 
 // How far into a card from its top edge a dragged ticket is put above it, rather than made its child.
@@ -35,20 +39,21 @@ function useDragged(): () => { ticket?: TicketClient; item?: BacklogItemClient }
 
 // What a drop over this card would do: put the dragged ticket above it, near its top edge, whichever column it comes
 // from; make the dragged ticket its child, where Python names it a parent choice; or start a dragged backlog item as its child.
-type Drop = { kind: 'before'; ticket: TicketClient } | { kind: 'child'; ticket: TicketClient } | { kind: 'item'; item: BacklogItemClient }
+// With the bot lanes on, one dragged from another lane is given the bot of the card's.
+type Drop = ({ kind: 'before'; ticket: TicketClient } | { kind: 'child'; ticket: TicketClient } | { kind: 'item'; item: BacklogItemClient }) & { given: GivenBot | null }
 
 export type DropKind = Drop['kind']
 
-// With the bot lanes on, a card takes nothing dragged from another lane.
 function useDropOver(ticket: TicketClient): (event: DragEvent) => Drop | undefined {
   const { page } = useBoard()
   const dragged = useDragged()
   return event => {
     const { ticket: other, item } = dragged()
-    if (item) return ticket.client.isMain || !page.botLanes.isItemWith(item, ticket) ? undefined : { kind: 'item', item }
-    if (!other || !page.botLanes.areTogether(other, ticket)) return undefined
-    if (isPlacedAbove(ticket, other, event)) return { kind: 'before', ticket: other }
-    return ticket.drops.canTakeAsChild(other) ? { kind: 'child', ticket: other } : undefined
+    const lane = page.botLanes.laneOf(ticket)
+    if (item) return ticket.client.isMain ? undefined : { kind: 'item', item, given: lane.givenToChild(item.tags) }
+    if (!other) return undefined
+    if (isPlacedAbove(ticket, other, event)) return lane.takes(other, true) ? { kind: 'before', ticket: other, given: lane.givenTo(other, true) } : undefined
+    return ticket.drops.canTakeAsChild(other) ? { kind: 'child', ticket: other, given: lane.givenToChild(other.client.tags) } : undefined
   }
 }
 
@@ -58,10 +63,10 @@ function isPlacedAbove(ticket: TicketClient, other: TicketClient, event: DragEve
   return event.clientY - event.currentTarget.getBoundingClientRect().top < BEFORE_EDGE_PIXELS
 }
 
-function dropped(ticket: TicketClient, drop: Drop): Promise<unknown> {
-  if (drop.kind === 'before') return drop.ticket.drops.dropAbove(ticket)
-  if (drop.kind === 'child') return drop.ticket.reassignParent(ticket.client.name)
-  return drop.item.startUnder(ticket.client.name)
+function dropped(ticket: TicketClient, drop: Drop, { botLanes }: BoardPage): Promise<unknown> {
+  if (drop.kind === 'before') return drop.ticket.drops.dropAbove(ticket, drop.given)
+  if (drop.kind === 'child') return botLanes.moveTicket(drop.ticket, drop.given, () => drop.ticket.reassignParent(ticket.client.name))
+  return botLanes.moveItem(drop.item, drop.given, () => drop.item.startUnder(ticket.client.name))
 }
 
 // The card takes the event, so the card or list under it does not act on the drop as well.
@@ -87,7 +92,7 @@ function useCardDrop(ticket: TicketClient) {
     if (!drop) return
     takeHere(event)
     page.store.change({ dragged: null })
-    void dropped(ticket, drop)
+    void dropped(ticket, drop, page)
   }
   return { shownDrop, onDragOver, onDragLeave: () => setShownDrop(null), onDrop }
 }
@@ -101,6 +106,6 @@ export function useCardDrag(ticket: TicketClient) {
 
 // A child stacked in its parent's card, dropped on a column's list, leaves its parent's card: pulled out, it moves as a
 // card of its own and keeps its parent; Alt-dragged out, it is no longer a child at all.
-export function leaveParent(child: TicketClient, event: DragEvent): Promise<unknown> {
+export function leaveParent(child: TicketClient, event: DragEvent): Promise<TicketClientGenerated | null> {
   return event.altKey ? child.reassignParent() : child.pullOut()
 }

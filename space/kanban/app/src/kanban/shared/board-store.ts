@@ -6,6 +6,7 @@ import type { FidelityProgressData } from '../../../../web/generated/fidelity-pr
 import type { AreaNodeData, SessionFileData } from '../../../../../session/web/generated/session'
 
 import type { ChatData, ChatMessageData } from '../../../../../../harness/chat/web/generated/chat'
+import type { GivenBot } from './bot-tag'
 import type { FidelityProgressClient } from '../ticket/fidelity-progress-client'
 import type { ReportClient } from '../ticket/report-client'
 import type { ColumnClient } from '../board/column-client'
@@ -30,6 +31,8 @@ export type Closing = {
   ticket: TicketClient
   // The closed ticket it was dropped above, which it is put above once it has closed; none for any other close.
   above: string | null
+  // The bot of the lane it was dropped in, which it is given as it closes; null when it keeps its own.
+  given: GivenBot | null
   leaving: string[]
   offeredLeaving: string[]
   leavingBranch: string
@@ -50,6 +53,8 @@ export type ShownAreas = { nodes: Record<string, AreaNodeData[]>; areNamesRead: 
 export type RootChoice = {
   ticket: TicketClient | null
   startingItem: BacklogItemData | null
+  // The bot of the lane the item was dropped in, which it is given as it starts; null when it keeps its own.
+  startingGiven: GivenBot | null
   browsing: { path: string; folders: string[] } | null
   areas: ShownAreas | null
 }

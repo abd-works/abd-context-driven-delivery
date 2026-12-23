@@ -1,6 +1,7 @@
 import type { BacklogItemClient } from '../backlog-item/backlog-item-client'
 import type { BoardPage } from '../board/board-page'
 import type { RootChoice } from '../shared/board-store'
+import type { GivenBot } from '../shared/bot-tag'
 import type { TicketClient } from './ticket-client'
 
 const parentOf = (path: string): string => path.split('/').slice(0, -1).join('/')
@@ -31,13 +32,13 @@ export class RootChoiceClient {
   }
 
   openFor(ticket: TicketClient): Promise<void> {
-    this.page.store.change({ rootChoice: { ticket, startingItem: null, browsing: null, areas: null } })
+    this.page.store.change({ rootChoice: { ticket, startingItem: null, startingGiven: null, browsing: null, areas: null } })
     return this.page.areas.read()
   }
 
-  // An item starts once a person has chosen the folder its session works in.
-  async openToStart(backlogItem: BacklogItemClient): Promise<void> {
-    this.page.store.change({ rootChoice: { ticket: null, startingItem: backlogItem.toJSON(), browsing: null, areas: null } })
+  // An item starts once a person has chosen the folder its session works in, given the bot of the lane it was dropped in.
+  async openToStart(backlogItem: BacklogItemClient, given: GivenBot | null = null): Promise<void> {
+    this.page.store.change({ rootChoice: { ticket: null, startingItem: backlogItem.toJSON(), startingGiven: given, browsing: null, areas: null } })
     await this.browse('')
   }
 
@@ -74,7 +75,8 @@ export class RootChoiceClient {
     const item = this.choice?.startingItem
     if (!item || this.starting === item.title) return
     this.starting = item.title
-    const started = await this.page.item(item).start(undefined, path).finally(() => {
+    const starting = this.page.item(item)
+    const started = await this.page.botLanes.moveItem(starting, this.choice?.startingGiven ?? null, () => starting.start(undefined, path)).finally(() => {
       this.starting = null
     })
     if (!started) return

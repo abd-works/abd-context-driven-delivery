@@ -18,6 +18,7 @@ from space.kanban.card_name import BacklogItemTakenError, CardName, TicketNameTa
 # Imported for real, not only for type checking: the backlog-item.start_under tool reads its parent's type to load the
 # ticket the call names.
 from space.kanban.ticket import Ticket
+from space.session.bot_tag import bot_of
 from space.session.idea_file import IdeaFile
 from harness.process.log_timestamp import LogTimestamp
 from space.session.session_log import LogLine
@@ -95,12 +96,13 @@ class BacklogItem(BacklogOrderTools, Card):
     @classmethod
     def from_ticket(cls, ticket: Ticket) -> BacklogItem:
         """The item a ticket moved back into the Backlog becomes: its own folder, history and all, with its idea file
-        inside, made holding its title when the ticket never had one."""
+        inside, made holding its title when the ticket never had one, and naming the bot the ticket was given to."""
         board = ticket.board
         item = cls(board.sessions.backlog_folder / ticket.name / f"{ticket.name}.md", board)
         # A ticket that never had an idea file gets one holding its title, so it shows in the Backlog.
         if not item._idea.exists():
             item._idea.write(ticket.title, "")
+        item._idea.set_bot(bot_of(ticket.tags))
         return item
 
     @property
@@ -244,6 +246,15 @@ class BacklogItem(BacklogOrderTools, Card):
     @mcp
     @agent_tool
     @noSessionLog
+    def set_bot(self, bot: str = "") -> BacklogItem:
+        """Give the backlog item titled backlog_item to bot, such as Patterns, as dragging its card into that bot's lane does: bot:Patterns takes the place of every bot tag on the Tags: line of its text, and its other tags stay; an empty bot leaves it with none. The ticket it starts keeps its bot. Committed on main and pushed."""
+        self._idea.set_bot(bot)
+        self._board.sessions.saves.later(f"sessions: give {self.title} in the Backlog to {bot or 'no bot'}")
+        return self.in_answer()
+
+    @mcp
+    @agent_tool
+    @noSessionLog
     def delete(self) -> None:
         """Delete the backlog item titled backlog_item, as Delete on its selected card does: its markdown file goes, or, for an item kept in a folder of its own name (a parent with its children, or a ticket moved back with its work), that whole folder. A child's file goes alone, and its parent stays. A file or folder a running program holds open refuses the delete with everything still in place. Committed on main and pushed."""
         title = self.title
@@ -366,7 +377,11 @@ class BacklogItem(BacklogOrderTools, Card):
         return [item for item in kept if held.load(item._place.ticket_folder).hierarchy.parent == ticket.name]
 
     def _ticket_brought_back(self, kept_folder: Path) -> Ticket:
-        return self._board.placement.ticket_of(self._board.sessions.held.load(kept_folder).folder.reopen())
+        """The ticket kept_folder holds, back among the open sessions, given to the bot the item names now."""
+        bot = bot_of(self.tags)
+        ticket = self._board.placement.ticket_of(self._board.sessions.held.load(kept_folder).folder.reopen())
+        ticket.session.set_bot(bot)
+        return ticket
 
     def _ticket_opened(self, scope: str, path: str) -> Ticket:
         ticket = self._board.placement.open_ticket(self.title, scope, path)

@@ -1,5 +1,6 @@
 import type { BoardPage } from '../board/board-page'
 import type { Closing } from '../shared/board-store'
+import type { GivenBot } from '../shared/bot-tag'
 import type { TicketClient } from './ticket-client'
 
 const LEFT_STEPS: Record<string, string> = { handoff: 'handoff written', commit: 'committed', push: 'pushed', merge: 'merged to main', delete_branch: 'branch deleted', delete_worktree: 'worktree deleted' }
@@ -56,12 +57,14 @@ export class ActivationClient {
   // Python says what closing the ticket can do with its work now, with those chosen at first. A read that failed
   // offers nothing, since the page has shown the failure.
   // above names the closed ticket it was dropped above, which closing it puts it above in the same call.
-  async startClosing(ticket: TicketClient, above: string | null = null): Promise<void> {
+  // given is the bot of the lane it was dropped in, which it is given once the person closes it.
+  async startClosing(ticket: TicketClient, above: string | null = null, given: GivenBot | null = null): Promise<void> {
     ticket.selection.select()
     const choices = await ticket.client.closeChoices()
     this.show({
       ticket,
       above,
+      given,
       leaving: choices?.chosen ?? [],
       offeredLeaving: choices?.choices ?? [],
       leavingBranch: choices?.branch ?? '',
@@ -83,7 +86,8 @@ export class ActivationClient {
     if (!closing) return
     this.show(null)
     // Dropped above a closed card, Python closes it and puts it above that card in one call (ticket.move_before).
-    const closed = closing.above ? await closing.ticket.moveBefore(closing.above, closing.leaving) : await closing.ticket.client.close(closing.leaving)
+    const { ticket, above, given, leaving } = closing
+    const closed = await this.page.botLanes.moveTicket(ticket, given, () => (above ? ticket.moveBefore(above, leaving) : ticket.client.close(leaving)))
     await this.page.reader.refresh()
     if (!closed) return
     this.page.ticket(closed.toJSON()).selection.select()

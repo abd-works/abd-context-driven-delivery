@@ -84,3 +84,21 @@ with description("an idea file") as self:
         with it("should keep its heading and its text under the Tags line"):
             self.idea.add_tag("bot:Patterns")
             expect((self.idea.heading, self.idea.text)).to(equal(("Overlay tests", "Tags: bot:Patterns\n\nAn idea.")))
+
+    with context("that a person gives a bot"):
+        with before.each:
+            self.idea = IdeaFile(Path(SPEC_FOLDERS.made()) / "overlay-tests.md")
+            self.idea.write("Overlay tests", "Tags: bot:Patterns, urgent, bot:History\n\nAn idea.")
+
+        with it("should have that bot alone, beside its other tags"):
+            self.idea.set_bot("Overlays")
+            expect(self.idea.tags).to(equal(["urgent", "bot:Overlays"]))
+
+        with it("should keep its other tags once it has no bot"):
+            self.idea.set_bot("")
+            expect(self.idea.tags).to(equal(["urgent"]))
+
+        with it("should lose its Tags line with its last tag"):
+            self.idea.write("Overlay tests", "Tags: bot:Patterns\n\nAn idea.")
+            self.idea.set_bot("")
+            expect(self.idea.text).to(equal("An idea."))

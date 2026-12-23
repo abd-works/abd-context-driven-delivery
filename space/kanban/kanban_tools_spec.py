@@ -900,6 +900,34 @@ with description("the board tools") as self:
             with it("should tag the new ticket with the bot"):
                 expect(self.started["tags"]).to(equal(["bot:Patterns"]))
 
+        # (S) Person --> Divide Board Into Swimlanes
+        with context("that gives a ticket another bot"):
+            with before.all:
+                def given(project: ProjectTools) -> list[dict]:
+                    pet_visits(project)
+                    project.ticket("loyalty", title="Loyalty")
+                    for word in ("bot:Patterns", "urgent", "bot:History"):
+                        project.call("ticket.tag", ticket="loyalty", word=word)
+                    tagged = [project.call("ticket.set_bot", ticket="loyalty", bot=bot)["tags"] for bot in ("Overlays", "")]
+                    project.call("ticket.set_bot", ticket="loyalty", bot="Lead")
+                    shelved = project.call("ticket.move_to", ticket="loyalty", stage="Backlog")["tags"]
+                    project.call("backlog-item.set_bot", backlog_item="Loyalty", bot="Graph")
+                    return [*tagged, shelved, project.call("backlog-item.start", backlog_item="Loyalty")["tags"]]
+
+                self.overlays, self.none, self.shelved, self.started_again = ProjectTools.answer_of(given)
+
+            with it("should take every bot it had, and keep its other tags"):
+                expect(self.overlays).to(equal(["urgent", "bot:Overlays"]))
+
+            with it("should have no bot when none is named"):
+                expect(self.none).to(equal(["urgent"]))
+
+            with it("should keep its bot as it goes to the Backlog"):
+                expect(self.shelved).to(equal(["bot:Lead"]))
+
+            with it("should come back from the Backlog with the bot its item has"):
+                expect(self.started_again).to(equal(["urgent", "bot:Graph"]))
+
         # (S) Person --> Move Ticket, a ticket that is done in Discovery
         with context("that moves a ticket to the next column"):
             with before.all:
@@ -1871,7 +1899,7 @@ with description("the board tools") as self:
             expect(names).to(equal({
                 "board.show", "board.show_after", "board.overview", "board.help", "board.folders", "board.save_again", "stage.set_wip_limit",
                 "ticket.create", "ticket.activate", "ticket.branch", "ticket.work_branch", "ticket.close_choices", "ticket.fidelity_files", "ticket.files_under_workpath", "ticket.format_choices", "ticket.choose_formats", "ticket.move_next", "ticket.move_previous", "ticket.move_to", "ticket.close", "ticket.archive", "ticket.violations", "ticket.violations_of", "ticket.show", "ticket.assign_chat",
-                "ticket.edit_text", "ticket.tag", "ticket.delete", "ticket.add_child", "ticket.pull_out", "ticket.reassign_parent", "ticket.move_before", "ticket.drop_in_stage",
+                "ticket.edit_text", "ticket.tag", "ticket.set_bot", "ticket.delete", "ticket.add_child", "ticket.pull_out", "ticket.reassign_parent", "ticket.move_before", "ticket.drop_in_stage",
                 "fidelity-progress.report", "fidelity-progress.accept_violation", "fidelity-progress.reopen_violation", "fidelity-progress.files", "fidelity-progress.help",
                 "sessions.current", "sessions.switch", "sessions.open", "sessions.show", "session.close", "session.append_log", "session.mark_loop", "session.read_loop",
                 "session.choose_workpath", "session.all_files", "session.graph_filter", "session.delete_file", "session.read_file", "session.write_file", "session.check_changed_artifact", "session.file", "session.graph_trees", "session.graph_branch", "session.graph_changes_after", "session.graph_fix_prompt", "session.graph_filter_choices", "session.graph_node_ranges", "session.graph_source", "session.graph_members", "session.add_to_chat_context", "session.show", "session.areas", "session.area_nodes", "session.matching_nodes", "session.file_nodes", "session.set_area", "session.add_to_area", "session.remove_from_area", "session.work_out_areas", "session.add_file_to_area", "session.listed_files", "session.open_report",
@@ -1879,7 +1907,7 @@ with description("the board tools") as self:
                 "session.guidance_selection", "session.guidance_selection_after", "session.graph_nodes_shown", "session.graph_violation_totals", "session.record_test_tier", "session.hand_edit_refusal",
                 "session.write_handoff", "session.read_handoff_format", "session.read_cdr_format", "session.list_cdrs", "session.write_cdr",
                 "practice.enable", "fidelity.choose_format", "pattern-overlays.show", "pattern-overlays.add_from_folder", "pattern-overlays.choose", "pattern-overlay.apply",
-                "backlog-item.create", "backlog-item.start", "backlog-item.start_under", "backlog-item.edit_text", "backlog-item.tag", "backlog-item.move_before",
+                "backlog-item.create", "backlog-item.start", "backlog-item.start_under", "backlog-item.edit_text", "backlog-item.tag", "backlog-item.set_bot", "backlog-item.move_before",
                 "backlog-item.move_after", "backlog-item.nest_under", "backlog-item.leave_parent", "backlog-item.delete",
             }))
 
@@ -1966,6 +1994,7 @@ CARD_TOOL_CALLS = {
     "ticket.reassign_parent": [("ticket.reassign_parent", {"ticket": "card-form", "parent": "billing-report"})],
     "ticket.edit_text": [("ticket.edit_text", {"ticket": "checkout-flow", "text": LONG_PLAN})],
     "ticket.tag": [("ticket.tag", {"ticket": "checkout-flow", "word": "big"})],
+    "ticket.set_bot": [("ticket.set_bot", {"ticket": "checkout-flow", "bot": "Patterns"})],
     "ticket.move_next": [("ticket.move_next", {"ticket": "billing-report"})],
     "ticket.move_previous": [("ticket.move_to", {"ticket": "billing-report", "stage": "Specification"}), ("ticket.move_previous", {"ticket": "billing-report"})],
     "ticket.move_to": [("ticket.move_to", {"ticket": "billing-report", "stage": "Specification"})],
@@ -1980,6 +2009,7 @@ CARD_TOOL_CALLS = {
     "backlog-item.start_under": [("backlog-item.start_under", {"backlog_item": "Gift cards", "parent": "checkout-flow"})],
     "backlog-item.create": [("backlog-item.create", {"title": "Loyalty points", "text": LONG_PLAN})],
     "backlog-item.edit_text": [("backlog-item.edit_text", {"backlog_item": "Gift cards", "text": LONG_PLAN})],
+    "backlog-item.set_bot": [("backlog-item.set_bot", {"backlog_item": "Gift cards", "bot": "Patterns"})],
     "backlog-item.tag": [("backlog-item.tag", {"backlog_item": "Gift cards", "word": "bot:Patterns"})],
     "backlog-item.move_before": [("backlog-item.move_before", {"backlog_item": "Gift cards", "other": "Returns"})],
     "backlog-item.move_after": [("backlog-item.move_after", {"backlog_item": "Gift cards", "other": "Returns"})],

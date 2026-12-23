@@ -20,6 +20,7 @@ from harness.graph.format_settings import FormatSettings
 from harness.installation.context_config import CONTEXT_FOLDER, ContextConfig
 from space.repo.cdd_written import VALIDATION_REPORTS_FOLDER
 from space.repo.repo import Repo
+from space.session.bot_tag import with_bot
 from space.session.chat_injections import ChatInjections
 from space.session.decision_records import FORMAT_FILE, DecisionRecords
 from space.session.files.file_manager import FileEntry, FileText, FolderEntry, LinkedFile
@@ -866,6 +867,16 @@ class Session(SessionFileTools, SessionExplorer, SessionGuidanceTools, SessionTe
                 fields.tags = [*fields.tags, word]
 
         self.record.update(tagged, f"tags {word}")
+
+    def set_bot(self, bot: str) -> None:
+        """Make bot the one bot this session's tags name, or none when bot is empty, its other tags kept."""
+        if with_bot(self.tags, bot) == self.tags:
+            return
+
+        def given(fields: SessionFields) -> None:
+            fields.tags = with_bot(fields.tags, bot)
+
+        self.record.update(given, f"bot {bot or 'none'}")
 
     @property
     def idea_file(self) -> IdeaFile:

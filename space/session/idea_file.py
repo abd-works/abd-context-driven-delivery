@@ -8,6 +8,7 @@ import time
 from pathlib import Path
 from typing import Callable
 
+from space.session.bot_tag import with_bot
 from space.session.settled_stamps import RACY_NANOSECONDS
 
 _HEADING = "# "
@@ -58,13 +59,21 @@ class IdeaFile:
     def add_tag(self, word: str) -> None:
         """Add word to its `Tags:` line, once however often it is added; a file with no such line gets one at the top of
         its text."""
-        tags = self.tags
-        if word in tags:
-            return
-        line = f"{_TAGS} {', '.join([*tags, word])}"
+        if word not in self.tags:
+            self._write_tags([*self.tags, word])
+
+    def set_bot(self, bot: str) -> None:
+        """Make bot the one bot its tags name, or none when bot is empty, its other tags kept."""
+        tags = with_bot(self.tags, bot)
+        if tags != self.tags:
+            self._write_tags(tags)
+
+    def _write_tags(self, tags: list[str]) -> None:
+        """Write tags on its `Tags:` line, at the top of its text when it has none; with no tag left, the line goes."""
+        line = [f"{_TAGS} {', '.join(tags)}"] if tags else []
         lines = self.text.splitlines()
         at = next((index for index, kept in enumerate(lines) if kept.startswith(_TAGS)), None)
-        self.rewrite_text("\n".join([line, "", *lines] if at is None else [*lines[:at], line, *lines[at + 1:]]))
+        self.rewrite_text("\n".join([*line, "", *lines] if at is None else [*lines[:at], *line, *lines[at + 1:]]).strip())
 
     @property
     def story_paths(self) -> list[str]:

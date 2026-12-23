@@ -1143,7 +1143,7 @@ Intended (`.sessions/_backlog/customize-board-workflow.md` "customize workflow, 
 
 ### (S) Person --> [Divide Board Into Swimlanes](../story_tests/manage-cdd-through-kanban-board/define-board-workflow/divide-board-into-swimlanes/divide_board_into_swimlanes_story.test.md)
 
-Requested (2026-12-22): a person who leads several bots turns on one lane for each bot across every column, so they see which bot has which work. A ticket's bot is its tag `bot:<name>`, and a backlog item's is the same tag on its `Tags:` line; a card with none is in the lane No bot. The lanes stand by name, then No bot, then the lead's, which takes no new work. A card moves between columns inside its lane and never to another lane.
+Requested (2026-12-22): a person who leads several bots turns on one lane for each bot across every column, so they see which bot has which work. A ticket's bot is its tag `bot:<name>`, and a backlog item's is the same tag on its `Tags:` line; a card with none is in the lane No bot. The lanes stand by name, then No bot, then the lead's. A card dragged to another lane is given that lane's bot in place of its own, and moves to the column it is dropped in with it; the lane No bot takes its bot away.
 
 ### (S) Person --> Write Column Policies
 
