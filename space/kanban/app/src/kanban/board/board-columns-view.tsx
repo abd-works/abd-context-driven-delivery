@@ -245,13 +245,14 @@ function ColumnView({ column, children }: { column: ColumnClient; children: Reac
   )
 }
 
-// The width of each column the board shows: a collapsed one takes only its name's, and in the lanes the Backlog is wider,
+// The width of each column the board shows: a collapsed one takes only its name's, the others share the
+// room it leaves, and in the lanes the Backlog is wider,
 // since its cards stand in one line there.
 function useColumnWidths(): { gridTemplateColumns: string } {
   const { page, state } = useBoard()
   const widthOf = (column: ColumnClient): string => {
     if (state.closedColumns.includes(column.name)) return '40px'
-    if (column.isBacklog && state.hasBotLanes) return 'var(--backlog-width)'
+    if (column.isBacklog && state.hasBotLanes) return 'minmax(var(--backlog-width), 48fr)'
     return column.isStage ? 'minmax(347px, 24fr)' : 'minmax(203px, 14fr)'
   }
   return { gridTemplateColumns: page.board.shownColumns.map(widthOf).join(' ') }

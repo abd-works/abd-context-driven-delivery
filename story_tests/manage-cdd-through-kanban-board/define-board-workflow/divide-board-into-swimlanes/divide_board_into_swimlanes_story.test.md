@@ -13,7 +13,7 @@ section: body
 
 *Given* checkout-flow and move-me are tagged bot:Patterns, billing-report is tagged bot:History, and pricing-rules has no bot tag  
 *When* the Person turns the bot lanes on  
-*Then* the board shows the lanes History, Patterns and No bot, in that order  
+*Then* the board shows the lanes No bot, History and Patterns, in that order, since only No bot has a card in the Backlog  
   *And* checkout-flow and move-me show in the lane Patterns, billing-report in History, and pricing-rules in No bot  
   *And* the backlog item Search the catalog shows in the lane No bot  
   *And* each column shows its name, its count and its limit once, for the tickets of every lane together
@@ -52,7 +52,7 @@ section: body
 
 *Given* move-me is tagged bot:lead, checkout-flow is tagged bot:Patterns, billing-report is tagged bot:History, and pricing-rules has no bot tag  
 *When* the Person turns the bot lanes on  
-*Then* the board shows the lanes History, Patterns, No bot and lead, in that order
+*Then* the board shows the lanes No bot, History, Patterns and lead, in that order
 
 #### Scenario: Show a backlog item in the lane of its bot
 

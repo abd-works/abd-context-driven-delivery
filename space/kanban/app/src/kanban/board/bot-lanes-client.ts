@@ -100,12 +100,15 @@ export class BotLanesClient {
     return this.page.store.state.hasBotLanes
   }
 
-  // The bots of the board's cards by name, then the lane of the cards with none, which is always there, then the lead's.
+  // The bots of the board's cards by name, then the lane of the cards with none, which is always there. The lanes with
+  // nothing in the Backlog stand under those, since no work waits there, and the lead's under every other.
   get lanes(): BotLane[] {
     const { tickets, backlogItems } = this.page.board
     const bots = new Set([...tickets.map(ticket => this.shownBotOf(ticket)), ...backlogItems.map(item => this.shownBotOfItem(item))])
     const named = [...bots].filter(bot => bot !== null).sort((one, other) => one.localeCompare(other))
-    return [...named.filter(bot => !isLead(bot)), null, ...named.filter(isLead)].map(bot => new BotLane(bot, this))
+    const lanes = [...named.filter(bot => !isLead(bot)), null].map(bot => new BotLane(bot, this))
+    const hasBacklog = (lane: BotLane): boolean => lane.itemsOf(backlogItems).length > 0
+    return [...lanes.filter(hasBacklog), ...lanes.filter(lane => !hasBacklog(lane)), ...named.filter(isLead).map(bot => new BotLane(bot, this))]
   }
 
   // The bot its own tag names, else its parent's, so a child the person did not tag stays with its parent.

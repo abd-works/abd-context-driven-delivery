@@ -39,8 +39,8 @@ const givenBy = (ticket: TicketClient, keepsParent = true) => Object.fromEntries
 
 describe('Divide Board Into Swimlanes', () => {
   describe('the lanes of the board', () => {
-    it('should be one for each bot by name, then the one with no bot, then the lead whatever its capitals', () => {
-      expect(page.botLanes.lanes.map(lane => lane.name)).toEqual(['History', 'Overlays', 'Patterns', 'No bot', 'lead'])
+    it('should be one for each bot by name, then the one with no bot, then those with nothing in the Backlog, then the lead whatever its capitals', () => {
+      expect(page.botLanes.lanes.map(lane => lane.name)).toEqual(['Overlays', 'Patterns', 'No bot', 'History', 'lead'])
     })
 
     it('should each show the tickets tagged with their bot', () => {

@@ -45,8 +45,8 @@ test.describe('Divide Board Into Swimlanes', () => {
     await step(page, 'When the Person turns the bot lanes on', async () => {
       await lanesSwitch(page).check()
     })
-    await step(page, 'Then the board shows the lanes History, Patterns and No bot, in that order', async () => {
-      await expect(page.locator('.lane-name')).toHaveText(['History', 'Patterns', 'No bot'])
+    await step(page, 'Then the board shows the lanes No bot, History and Patterns, in that order, since only No bot has a card in the Backlog', async () => {
+      await expect(page.locator('.lane-name')).toHaveText(['No bot', 'History', 'Patterns'])
     })
     await step(page, 'And checkout-flow and move-me show in the lane Patterns, billing-report in History, and pricing-rules in No bot', async () => {
       await expect(lane(page, 'Patterns').locator('[data-ticket]')).toHaveCount(2)
@@ -117,7 +117,7 @@ test.describe('Divide Board Into Swimlanes', () => {
       await readBoardAgain(page)
     })
     await step(page, 'Then the board still shows a lane for each bot', async () => {
-      await expect(page.locator('.lane-name')).toHaveText(['History', 'Patterns', 'No bot'])
+      await expect(page.locator('.lane-name')).toHaveText(['No bot', 'History', 'Patterns'])
     })
   })
 
@@ -146,8 +146,8 @@ test.describe('Divide Board Into Swimlanes', () => {
     await step(page, 'When the Person turns the bot lanes on', async () => {
       await lanesSwitch(page).check()
     })
-    await step(page, 'Then the board shows the lanes History, Patterns, No bot and lead, in that order', async () => {
-      await expect(page.locator('.lane-name')).toHaveText(['History', 'Patterns', 'No bot', 'lead'])
+    await step(page, 'Then the board shows the lanes No bot, History, Patterns and lead, in that order', async () => {
+      await expect(page.locator('.lane-name')).toHaveText(['No bot', 'History', 'Patterns', 'lead'])
     })
   })
 
